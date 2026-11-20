@@ -1,3 +1,5 @@
+> تحديث التنفيذ: العمل موزع الآن على شخصين P1/P2. راجع [دليل الشخصين](docs/project/TEAM_WORKFLOW_AR.md). تصنيفات A/B/C/ALL اختصاصات تاريخية؛ التوزيع الحالي في execution_role.
+
 
 # MenuAR AI
 

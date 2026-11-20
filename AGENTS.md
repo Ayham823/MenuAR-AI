@@ -1,6 +1,6 @@
 # MenuAR AI repository instructions
 
-This is a three-person collaborative research project. The user explicitly
+This is a two-person collaborative research project. The user explicitly
 requires completed work to be shared on GitHub and organized for the team.
 
 - Use GitHub Issues as the live task/ownership/status system. Preserve source IDs
@@ -12,7 +12,7 @@ requires completed work to be shared on GitHub and organized for the team.
   Git state before editing. Do not merge a PR that still needs independent review.
 - Team GitHub handles are currently unavailable. Do not invent identities,
   assign all work to the repository owner, or send invitations to guessed users.
-  Use A/B/C/ALL role ownership until the team provides names.
+  Use P1/P2 execution ownership in TEAM_WORKFLOW_AR.md. A/B/C/ALL are legacy domain labels, not people.
 - Every handwritten .py/.ts/.tsx/.js/.jsx/.go/.sql/.sh file, including tests,
   needs a nonempty adjacent file.ext.md. Run the documentation gate and checks
   appropriate to the change; reviewers verify explanation quality.

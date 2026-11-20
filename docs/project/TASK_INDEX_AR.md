@@ -1,3 +1,5 @@
+> تحديث التنفيذ: العمل موزع الآن على شخصين P1/P2. راجع [دليل الشخصين](TEAM_WORKFLOW_AR.md). تصنيفات A/B/C/ALL اختصاصات تاريخية؛ التوزيع الحالي في execution_role.
+
 # فهرس مهام الفريق
 
 [تنسيق الفريق](https://github.com/Ayham823/MenuAR-AI/issues/1) | [دليل التعاون](TEAM_WORKFLOW_AR.md)
