@@ -1,0 +1,32 @@
+name: Project task
+description: Track a task from the G0–G6 backlog with acceptance evidence.
+title: '[Gx-xx] '
+body:
+  - type: input
+    id: reference
+    attributes:
+      label: Task ID, gate and priority
+      placeholder: G0-07 / G0 / P0
+    validations:
+      required: true
+  - type: input
+    id: responsibility
+    attributes:
+      label: Owner and independent reviewer
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Work, dependencies and acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Validation and evidence
+      description: Add commands, results, Commit/Run/Hash and documentation paths.
+  - type: input
+    id: hours
+    attributes:
+      label: Estimated and actual person-hours

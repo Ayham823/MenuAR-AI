@@ -1,0 +1,443 @@
+# MenuAR AI — Complete Development Plan
+### Version 1.1 — Reviewed & Organized
+**26 Phases | 7 Research & Development Gates | 3 Students**
+
+## 1. Project Overview
+
+**Project Name:** MenuAR AI — AI-Driven Food-to-3D Generation & Augmented Reality
+
+**Project Type:** Computer Science Graduation Project
+
+**Team Size:** 3 Students
+
+### Project Goal
+
+تطوير نظام يعتمد على الذكاء الاصطناعي لتحويل صورة واحدة لوجبة طعام إلى نموذج ثلاثي الأبعاد (3D)، ثم عرض النموذج عبر متصفح الهاتف باستخدام QR وAugmented Reality.
+
+يحتوي المشروع على مسارين مترابطين:
+
+**A. Research & AI Development**
+
+تخصيص نموذج Image-to-3D موجود للطعام، وتطوير خوارزمية FAAR واختبار قدرتها على تحسين النتائج.
+
+**B. Software & AR Platform**
+
+تطوير نظام بسيط لإدارة الصور والوجبات، وإنشاء المجسمات، ومراجعتها، وعرضها باستخدام 3D وAR.
+
+**الأولوية الأكاديمية:** البحث والخوارزميات والتقييم العلمي، وليس بناء منصة مطاعم تجارية متكاملة.
+
+---
+
+## 2. Research Objectives
+
+### H1 — Main Research Question
+
+هل تحقق FAAR تحسنًا في جودة إنشاء المجسمات ثلاثية الأبعاد مقارنة بـFine-Tuning العادي، باستخدام النموذج نفسه وبيانات التدريب نفسها وميزانية حسابية متقاربة؟
+
+### H2 — Secondary Research Question
+
+هل يحسن Fine-Tuning على بيانات الطعام أداء نموذج Image-to-3D الأصلي؟
+
+### Required Experiments
+
+| Experiment | Method | Purpose |
+|---|---|---|
+| E0 | Original Pretrained Model | Baseline |
+| E1 | Standard Food Fine-Tuning | اختبار H2 |
+| E1-F | FAAR Fine-Tuning | اختبار H1 |
+| E2 | Preprocessing Comparison | قياس تأثير تجهيز الصور |
+| E3 | FAAR Ablation | عزل تأثير أحد مكونات FAAR |
+
+**Research Rules:**
+
+- تثبيت بروتوكول المقارنة قبل Locked Test.
+- عدم استخدام Test Data لضبط النموذج.
+- تسجيل إعدادات جميع التجارب ومواردها.
+- عدم الادعاء بأن FAAR تحقق تحسنًا قبل ظهور النتائج.
+- توثيق النتائج السلبية والقيود العلمية أيضًا.
+
+---
+
+## 3. Algorithmic Components
+
+| ID | Algorithm / Component | Classification |
+|---|---|---|
+| ALG-1 | FAAR — Food-Aware Adaptive 3D Reconstruction | Research Core |
+| ALG-2 | Difficulty-Aware Adaptive Sampling | FAAR Core Mechanism |
+| ALG-3 | Food Segmentation & Preprocessing | Supporting Algorithm |
+| ALG-4 | Multi-View 3D Quality Evaluation | Evaluation Algorithm |
+| ALG-5 | Mesh Validation & Processing | Engineering Algorithm |
+| ALG-6 | Cross-Food Meta-Learning | Optional Research Extension |
+
+### FAAR Core
+
+تتكون الآلية البحثية الأساسية من:
+
+1. **Difficulty Scoring:** تقدير صعوبة كل عينة تدريب.
+2. **Adaptive Sampling:** تعديل احتمالات اختيار العينات أثناء التدريب.
+3. **Category Balancing:** موازنة الأصناف المختلفة.
+4. **Curriculum Updating:** تحديث التوزيع خلال التدريب.
+5. **Exploration:** الحفاظ على فرصة اختيار العينات المختلفة.
+
+ALG-1 هو الإطار البحثي، وALG-2 هو الآلية الأساسية داخله؛ لا يُحسبان كنموذجين مستقلين.
+
+---
+
+# Part 1 — Project Foundation
+
+| Phase | Name | ما سننفذه |
+|---|---|---|
+| **0** | Project Setup | إنشاء المشروع، Git، README، `.gitignore`، Monorepo، Python venv |
+| **1** | Development Environment | تجهيز Python، PyTorch، NumPy، Pillow، pytest، Node.js، Docker، CPU/GPU |
+| **2** | GitHub & CI/CD | Repository، Branches، Issues، PRs، CI، حماية main، اختبارات وتوثيق تلقائي |
+| **3** | Research Planning | تحديد النطاق، H1/H2، Literature Review، خطة التجارب، توزيع الفريق ومراجعة المشرف |
+| **4** | Resources & Licensing | فحص GPU وVRAM، الميزانية، البيانات، تراخيص النماذج، التخزين والمخاطر |
+
+### Completion Criteria
+
+- المشروع يعمل في بيئة تطوير موثقة.
+- GitHub Workflow واضح وقابل للتطبيق.
+- الكود الأساسي واجتياز الاختبارات الأولية موثقان.
+- نطاق المشروع وسؤال البحث محددان.
+- قرار مبدئي بشأن موارد GPU والتراخيص.
+- المخاطر الأساسية معروفة.
+
+---
+
+# Part 2 — AI & Computer Vision
+
+| Phase | Name | ما سننفذه |
+|---|---|---|
+| **5** | AI Model Exploration | دراسة Pixal3D وInstantMesh وبدائل مناسبة، ومقارنة التدريب والموارد |
+| **6** | Image-to-3D Inference | تشغيل نموذج فعلي وتحويل صورة إلى Mesh وTextures وتسجيل الأداء |
+| **7** | Training Feasibility | التحقق من Forward/Backward وLoss وGradients وOptimizer وCheckpoint وResume |
+| **8** | Dataset Development | تجهيز صور الطعام و3D Assets، وMetadata وManifests وLicenses وHashes |
+| **9** | Image Preprocessing | Resize، Crop، Segmentation، Background Removal، Masks |
+| **10** | Data Validation | تقسيم Train/Validation/Test، منع التكرار وData Leakage |
+| **11** | 3D Evaluation | إعداد Cameras وRendering وLPIPS وSSIM وIoU وGeometry Metrics المناسبة |
+
+### Important Decisions
+
+**Model Selection:** لا نعتمد Pixal3D نهائيًا قبل إثبات أن Fine-Tuning ممكن بمواردنا. InstantMesh بديل محتمل، وTripoSR مرجع مقارنة ممكن.
+
+**Dataset:** MetaFood3D مرشح، لكن يجب فحص النسخة والملفات والتراخيص فعليًا. لا نعتمد أعداد العناصر الواردة في الأوراق دون التحقق من الإصدار.
+
+**Data Splitting:** الفصل يكون حسب هوية المجسم أو الوجبة، وليس عشوائيًا على الصور فقط.
+
+**Metrics:** لا نستخدم Chamfer Distance أو غيره من المقاييس الهندسية عندما لا تتوفر بيانات مرجعية صالحة أو محاذاة مناسبة.
+
+### Completion Criteria
+
+- تشغيل Inference موثق.
+- إثبات إمكانية التدريب الجزئي أو اختيار بديل مناسب.
+- Dataset منظمة وقابلة للتتبع.
+- Splits خالية من التسرب المعروف.
+- Evaluation Pipeline قابلة للاختبار.
+
+---
+
+# Part 3 — Algorithm Development & Training
+
+| Phase | Name | ما سننفذه |
+|---|---|---|
+| **12** | Research Protocol | تثبيت E0/E1/E1-F/E2/E3، Seeds، Metrics، الميزانية الحسابية وLocked Test |
+| **13** | Standard Training | بناء DataLoader وStandard Fine-Tuning وتشغيل Pilot E1 |
+| **14** | FAAR Algorithm | تطوير Difficulty Scoring وAdaptive Sampling وCategory Balancing وCurriculum Updates |
+| **15** | FAAR Pilot | تشغيل E1-F ومقارنته مع E1 والتحقق من استقرار التدريب |
+| **16** | Full AI Training | تدريب E1 وE1-F، Checkpoints، Experiment Registry، Logs وGPU Monitoring |
+| **17** | Ablation & Optimization | تشغيل E2 وE3 وتحليل تأثير المعالجة ومكونات FAAR |
+
+### Scientific Requirements
+
+يجب أن يكون الفرق الأساسي بين E1 وE1-F هو طريقة التدريب المقترحة، مع ضبط العوامل الأخرى قدر الإمكان.
+
+عند إجراء E3، يجب إزالة مكوّن محدد من FAAR، مثل Category Balancing، لمعرفة مساهمته.
+
+تحديد الصيغة الرياضية النهائية لـFAAR يتم خلال تصميم البروتوكول واختبارات Pilot، وليس بعد الاطلاع على نتائج Locked Test.
+
+### Completion Criteria
+
+- تنفيذ Standard Fine-Tuning قابل لإعادة الإنتاج.
+- تنفيذ FAAR قابل للاختبار.
+- مقارنة عادلة بين E1 وE1-F.
+- حفظ Checkpoints ونتائج التجارب.
+- إجراء Ablation مناسب.
+- توثيق النتائج حتى في حالة عدم وجود تحسن.
+
+---
+
+# Part 4 — Full-Stack & 3D/AR Development
+
+| Phase | Name | ما سننفذه |
+|---|---|---|
+| **18** | Backend & Database | FastAPI، PostgreSQL، Upload APIs، Dish/Job/Asset Models، صلاحيات |
+| **19** | AI Processing Pipeline | Async Jobs، Worker، Storage، Queue، Retry، Failure Handling |
+| **20** | 3D Model Processing | Mesh/Texture Validation، GLB Export، إعداد الملفات للعرض |
+| **21** | Frontend & Dashboard | Next.js، TypeScript، Upload UI، Job Status، 3D Preview، Approval |
+| **22** | QR Menu & WebAR | QR Menu، 3D Viewer، Android AR، iPhone AR، Fallback |
+
+### System Workflow
+
+1. صاحب المطعم يرفع صورة الطبق.
+2. Backend يفحص الطلب ويحفظ البيانات.
+3. يتم إنشاء AI Job.
+4. Worker ينفذ Image Preprocessing و3D Generation.
+5. النظام يتحقق من المجسم ويجهز GLB.
+6. صاحب المطعم يراجع النتيجة ويوافق على نشرها.
+7. الزبون يمسح QR.
+8. الزبون يشاهد 3D أو AR عندما يكون الجهاز مدعومًا.
+
+**Development Strategy:** يمكن تطوير Backend وFrontend باستخدام Mock AI Output قبل انتهاء التدريب الحقيقي.
+
+### Completion Criteria
+
+- Upload-to-3D Pipeline تعمل.
+- فشل الوظائف وإعادة المحاولة قابلان للاختبار.
+- تخزين الملفات والصلاحيات يعملان.
+- الموافقة على المجسم تسبق نشره.
+- QR و3D Viewer يعملان.
+- AR مختبرة على أجهزة مدعومة، مع Fallback.
+
+---
+
+# Part 5 — Testing, Evaluation & Delivery
+
+| Phase | Name | ما سننفذه |
+|---|---|---|
+| **23** | Integration & Testing | Unit/Integration/E2E، Security، Performance، CI، Reproducibility |
+| **24** | Scientific Evaluation | Locked Test، تحليل H1/H2، مقارنة E0/E1/E1-F، الإحصاء، الأخطاء والقيود |
+| **25** | Final Delivery | Academic Report، Documentation، Demo، Hebrew Presentation، GitHub Release |
+
+### Final Deliverables
+
+- AI Pipeline عاملة.
+- تنفيذ FAAR التجريبي.
+- Dataset Manifest وتوثيق البيانات.
+- Training & Evaluation Code.
+- نتائج علمية مقارنة وقابلة للتتبع.
+- نظام لرفع صور الوجبات وإنتاج المجسمات.
+- QR Menu و3D/AR Viewer.
+- Documentation كاملة.
+- تقرير أكاديمي وعرض بالعبرية.
+
+---
+
+# Part 6 — Optional Research Extensions
+
+هذه الإضافات خارج الالتزامات الأساسية.
+
+| Extension | Purpose | Priority |
+|---|---|---|
+| Cross-Food Meta-Learning | التكيف مع فئات جديدة باستخدام Few-Shot | Optional |
+| Alternative Model Benchmark | مقارنة نموذج Image-to-3D إضافي | Optional |
+| Multi-View Reconstruction | المقارنة مع Photogrammetry / COLMAP | Optional |
+| Advanced GLB Optimization | تحسين الحجم والأداء بطرق متقدمة | Optional |
+| Generalized Image-to-3D | التوسع للأثاث والغرف والأغراض الأخرى | Future |
+
+لا تُضاف هذه الأبحاث إلى النطاق الإلزامي إلا بعد دراسة الموارد والوقت وموافقة المشرف عند الحاجة.
+
+---
+
+## 4. Development Gates — G0 to G6
+
+الـGates ليست مراحل إضافية فوق المراحل الـ26، بل نقاط للتحقق من استعداد المشروع للانتقال إلى التزامات أكبر.
+
+| Gate | المعنى | معيار الانتقال |
+|---|---|---|
+| **G0** | Project Preparation | البيئة والمستودع والخطة والمسؤوليات |
+| **G1** | Feasibility | تشغيل نموذج واختبار إمكانية Fine-Tuning |
+| **G2** | Research Design | Dataset وSplits وProtocol مثبتة |
+| **G3** | Training Pilot | نجاح تشغيل E1 وE1-F تجريبيًا بصورة صالحة |
+| **G4** | Implementation | AI Pipeline والتكامل الوظيفي |
+| **G5** | Evaluation | نتائج Locked Test وتحليلها |
+| **G6** | Final Submission | التقرير والعرض والتوثيق والتسليم |
+
+---
+
+## 5. Repository Structure
+
+```text
+MenuAR-AI/
+├── ai/
+│   ├── models/
+│   ├── data/
+│   ├── preprocessing/
+│   ├── faar/
+│   ├── train/
+│   ├── evaluation/
+│   ├── experiments/
+│   └── mesh/
+│
+├── backend/
+│   └── app/
+│       ├── api/
+│       ├── workers/
+│       ├── services/
+│       ├── db/
+│       └── security/
+│
+├── frontend/
+│   └── src/
+│       ├── app/
+│       └── components/
+│
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   └── manifests/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+│
+├── docs/
+│   ├── research/
+│   ├── architecture/
+│   ├── experiments/
+│   ├── decisions/
+│   └── progress/
+│
+├── scripts/
+├── infra/
+├── .github/workflows/
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+**Implementation Rule:** إنشاء ملفات الكود تدريجيًا عند الحاجة، وليس إنشاء جميع الملفات المستقبلية فارغة منذ البداية.
+
+---
+
+## 6. Project-Wide Engineering Rules
+
+### Documentation First
+
+لكل ملف كود أو اختبار نكتبه يدويًا، يوجد ملف Markdown مرافق بالإنجليزية.
+
+مثال:
+
+`ai/faar/sampler.py`
+`ai/faar/sampler.py.md`
+
+`tests/unit/test_sampler.py`
+`tests/unit/test_sampler.py.md`
+
+يشمل الشرح: Purpose، Inputs، Outputs، Dependencies، Usage، Errors، Security، Tests، Limitations.
+
+### Testing
+
+- Unit Tests للخوارزميات والمكونات المستقلة.
+- Integration Tests للتفاعل بين الخدمات.
+- E2E Tests للمسار الكامل.
+- فحص CI قبل دمج التغييرات.
+
+### Reproducibility
+
+توثيق Model Version، Dataset Version، Seed، Configuration، Run ID، Metrics، Checkpoint وHardware.
+
+### GitHub Workflow
+
+كل ميزة أو إصلاح في Branch مناسب، ثم Pull Request ومراجعة واختبارات قبل الدمج، بحسب إمكانات الفريق وإعدادات GitHub المتاحة.
+
+### Security & Licensing
+
+عدم نشر Secrets أو بيانات غير مرخصة. تطبيق فحص الملفات المرفوعة، وحدود الاستخدام، والتحكم في الوصول وسياسات التخزين.
+
+### Scope Control
+
+لا ندخل Payments أو Inventory أو نظام مطاعم تجاريًا كاملًا ضمن النطاق الأساسي.
+
+---
+
+## 7. Current Project Status
+
+**الحالة التالية مبنية على التقدم الذي أبلغ عنه الفريق، ولم يُعد التحقق منها مباشرة من المستودع في هذه المراجعة.**
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Project Setup | Completed — Basic Setup |
+| 1 | Development Environment | Partially Completed |
+| 2 | GitHub & CI/CD | In Progress |
+| 3–25 | Remaining Phases | Not Started / Not Verified |
+
+### Confirmed by Team Report
+
+- إنشاء مشروع MenuAR-AI جديد.
+- إنشاء README و`.gitignore` والمجلدات الأولية.
+- إعداد Python Virtual Environment.
+- تشغيل PyTorch على CPU.
+- نجاح Smoke Test باستخدام pytest.
+- إنشاء GitHub Repository خاص ورفع التغييرات إلى `main`.
+
+لا نستنتج من ذلك أن GPU أو النموذج التوليدي أو التدريب أو FAAR قد اختُبرت.
+
+---
+
+## 8. Phase 2 — Remaining Checklist
+
+هذه هي المهام التي أبلغت بأنها لم تُستكمل أو لم يتم إثبات اكتمالها بعد.
+
+- [ ] إنشاء Development Branch.
+- [ ] اعتماد Branch Naming Convention.
+- [ ] إعداد Pull Request Template.
+- [ ] إعداد Issue Templates.
+- [ ] إنشاء Issues للمراحل الأولى.
+- [ ] إعداد قواعد حماية `main` والمراجعة.
+- [ ] إنشاء GitHub Actions Workflow.
+- [ ] تشغيل pytest تلقائيًا في CI.
+- [ ] إنشاء فحص وجود ملف توثيق لكل ملف كود واختبار.
+- [ ] التأكد من فشل CI عند غياب التوثيق.
+- [ ] تجربة أول Pull Request ومراجعته ودمجه.
+- [ ] إضافة أعضاء الفريق بالصلاحيات المناسبة.
+- [ ] توثيق GitHub Workflow.
+
+### Definition of Done — Phase 2
+
+نعتبر Phase 2 منتهية فقط بعد وجود دليل على أن PR حقيقيًا اجتاز الاختبارات وفحص التوثيق، وجرى دمجه وفق قواعد العمل المتفق عليها.
+
+---
+
+## 9. Team Responsibilities
+
+تقسيم أولي، وليس توزيعًا شخصيًا نهائيًا:
+
+| Track | Responsibility |
+|---|---|
+| A | AI Models, Training, FAAR |
+| B | Dataset, Computer Vision, Evaluation |
+| C | Backend, Frontend, 3D/AR |
+
+يشترك الطلاب الثلاثة في مراجعة الأبحاث، وتصميم التجارب، والتوثيق والتقرير النهائي.
+
+يجب تثبيت مسؤول ومراجع لكل مهمة قبل تنفيذها.
+
+---
+
+## 10. Main Risks
+
+| Risk | Mitigation |
+|---|---|
+| GPU غير كافية | Pilot صغير أو نموذج بديل |
+| Fine-Tuning غير ممكن | إعادة تقييم اختيار النموذج والنطاق مع المشرف |
+| Dataset غير مناسبة | فحص البيانات والتراخيص مبكرًا |
+| Data Leakage | تقسيم وفحص على مستوى المجسم |
+| FAAR لا تحسن النتائج | توثيق وتحليل علمي للنتائج |
+| WebAR غير مدعومة | Fallback 3D Viewer |
+| ضغط الوقت | تقديم Research Core على الإضافات |
+| تكامل الخدمات معقد | تطوير مبكر باستخدام Mock AI |
+
+---
+
+## 11. Final Planning Decisions
+
+1. **26 Phases** هي ترتيب المتابعة اليومية.
+2. **G0–G6** هي بوابات التحقق من الجاهزية.
+3. **FAAR** هي المساهمة البحثية الرئيسية.
+4. **Cross-Food Meta-Learning** توسعة اختيارية.
+5. **Documentation First** إلزامية طوال المشروع.
+6. **Research Evaluation** شرط أساسي للتسليم الأكاديمي.
+7. **Project Presentation & Report** بالعبرية.
+8. لا ندّعي إنجاز أي مرحلة أو نجاح أي تجربة دون دليل.
+9. تستمر هذه الخطة كمرجع واحد، وتُحدَّث عند ظهور قرارات أو نتائج جديدة.

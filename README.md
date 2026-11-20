@@ -1,6 +1,8 @@
 
 # MenuAR AI
 
+[تنسيق الفريق](https://github.com/Ayham823/MenuAR-AI/issues/1) | [تقسيم العمل](docs/project/TEAM_WORKFLOW_AR.md) | [فهرس المهام](docs/project/TASK_INDEX_AR.md) | [المراحل](https://github.com/Ayham823/MenuAR-AI/milestones)
+
 **AI-Driven Food-to-3D Generation & Augmented Reality**
 
 ## Project Overview
@@ -71,3 +73,24 @@ Computer Science Graduation Project
 **Team:** Three students
 
 **Development Approach:** Built from scratch in a new repository.
+
+
+## Start working
+
+The existing repository now has local G0 foundation files. Start with the
+[Arabic work guide](docs/README.md), [G0 actions](docs/project/G0_START_AR.md)
+and [observed environment](docs/evidence/ENVIRONMENT_2026-11-20.md).
+The [backlog](docs/project/backlog.csv) preserves the 125 source task IDs and
+749 estimated person-hours. No research result or academic approval is implied.
+
+```bash
+source .venv/bin/activate
+python scripts/check_code_docs.py
+python -m unittest discover -s tests/unit -p 'test_check_code_docs.py' -v
+python -m pytest -q
+```
+
+The initial GitHub workflow runs source-documentation checks and their stdlib
+tests without installing model dependencies. The existing CPU PyTorch smoke test
+is checked locally. Hosted CI execution and branch protection remain unverified.
+Read [CONTRIBUTING](CONTRIBUTING.md) before making further changes.

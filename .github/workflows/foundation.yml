@@ -1,0 +1,25 @@
+name: Foundation checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Enforce adjacent source documentation
+        run: python scripts/check_code_docs.py
+      - name: Test policy including an intentional missing-document case
+        run: python -m unittest discover -s tests/unit -p 'test_check_code_docs.py' -v
