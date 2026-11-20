@@ -94,10 +94,23 @@ python -m ai.data_prepare data/examples/manifest_v0_1/manifest.json \
 
 - [ ] I can explain why an identical synthetic fixture verifies the measurement pipeline and why a model comparison still needs real reference pairs.
 
+## 7. Controlled training pilots, adaptive sampling and ablation
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Matched experimental arms | Start each arm from the same decoder weights. Hold the input data, optimizer, seeds, batch size and step count fixed so the sampling policy is the intended difference. |
+| Standard sampling and FAAR | Uniform sampling gives every training point equal weight. FAAR uses an exponential moving average of observed training loss, equal category mass for its adaptive component and a uniform exploration floor. |
+| Checkpointing stochastic training | Save the decoder, Adam state, sample difficulty history and sampler random state. Replay the remaining updates and compare draws and weights with the uninterrupted run. |
+| Ablation and metric aggregation | E3 disables category balancing only. Compare point MSE with equal-stratum MSE to see how rare groups affect interpretation. E2 changes image preprocessing while holding the model fixed. |
+
+**Practice:** Download the [development run report](https://github.com/Ayham823/MenuAR-AI/blob/feat/faar-development-pilot/docs/evidence/phase15/development-decoder-pilot.json). Compare the interior draw counts for seed 47 and explain why the point mean and equal-stratum mean have different scales. In the research pilot branch, run `python -m unittest discover -s tests/unit -p test_faar_sampling.py -v` to verify the sampling and replay behavior. Follow the [experiment protocol](https://github.com/Ayham823/MenuAR-AI/blob/feat/faar-development-pilot/docs/research/EXPERIMENT_PROTOCOL.md) for the full CPU command.
+
+- [ ] I can describe the isolated change in E3 and distinguish a synthetic validation loss from reconstruction quality on real food objects.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
-- [ ] Standard food fine-tuning, FAAR sampling, matched budgets and E2/E3 ablations.
+- [ ] Fine-tuning and controlled FAAR/E2/E3 comparisons on approved, object-disjoint food data.
 - [ ] Connecting real inference to the application worker.
 - [ ] Public menu, QR, phone AR and the 3D fallback.
 - [ ] Frozen evaluation protocol, locked test analysis and end-to-end reproduction.
