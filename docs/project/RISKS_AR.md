@@ -1,16 +1,14 @@
-# سجل المخاطر
+# Risk register
 
-| المعرّف | الخطر | إجراء مبكر | نقطة القرار |
-|---|---|---|---|
-| R01 | اعتماد أكاديمي غير محسوم | توثيق اجتماع وأسئلة المشرف | G0 |
-| R02 | GPU أو VRAM غير كافيين | تجربة تدريب صغيرة وقياس ذروة الذاكرة | G1 |
-| R03 | بيانات غير مناسبة أو غير مرخصة | فحص عينة ملفات وحقوقها | G0/G1 |
-| R04 | تسرب بين الصور والرندرات | التقسيم حسب object_id وتدقيق المشتقات | G2 |
-| R05 | تقييم غير صالح بسبب الكاميرات أو المقياس | تجربة محاذاة قبل اعتماد المقاييس | G2 |
-| R06 | عدم تحسن FAAR | مقارنة مضبوطة وE3 وتقرير نتيجة سلبية | G3/G5 |
-| R07 | تجاوز وقت أو تكلفة التدريب | سقف Run وتتبع الزمن وإعادة التخطيط | G1/G3 |
-| R08 | عدم توافق AR | اختبار هاتف مبكر وFallback 3D | G4 |
-| R09 | غياب إعادة التشغيل | نسخ Checkpoints وConfig وHashes واختبار زميل | G1/G6 |
-| R10 | توسع النطاق | تأجيل P1 والإضافات لصالح البحث الأساسي | أسبوعيًا |
-| R11 | نفاد التخزين الفعلي | فحص قرص Windows قبل تنزيلات WSL الكبيرة | قبل التنزيل |
-| R12 | ادعاء إنجاز من وجود ملف فقط | ربط كل حالة بدليل ومراجع مستقل | كل PR |
+- **R01** Academic approval pending → record supervisor feedback at G0.
+- **R02** Insufficient memory → measure a bounded feasibility step at G1.
+- **R03** Unsuitable data or rights → inspect the source and sample at G0/G1.
+- **R04** Split leakage → group derivatives by object identity at G2.
+- **R05** Camera or scale mismatch → verify alignment before choosing metrics.
+- **R06** FAAR does not improve scores → controlled comparison, E3 and report negative results.
+- **R07** Cost overruns → per-run cap, measure GPU time and reassess.
+- **R08** AR incompatibility → early phone and static 3D fallback checks.
+- **R09** Irreproducible runs → retain checkpoints, configurations, hashes and peer reproduction.
+- **R10** Scope creep → protect core research and defer extras.
+- **R11** Storage shortfall → check the Windows host before large WSL downloads.
+- **R12** Outputs mistaken for acceptance → require linked evidence and peer review.

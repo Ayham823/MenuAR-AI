@@ -1,74 +1,44 @@
-> تحديث التنفيذ: العمل موزع الآن على شخصين P1/P2. راجع [دليل الشخصين](TEAM_WORKFLOW_AR.md). تصنيفات A/B/C/ALL اختصاصات تاريخية؛ التوزيع الحالي في execution_role.
+# Work plan from G0 to G6
 
-# خطة التنفيذ من G0 إلى G6
+Based on the v1.2 master reference. The estimates below are planning anchors and should be reassessed for two contributors. Total effort is 125 tasks and 749 person-hours (619 P0 and 130 P1). GPU time is separate.
 
-المرجع: وثيقة MenuAR AI الموحدة v1.2 المرفقة بتاريخ 20 نوفمبر 2026، مع
-توجيه المستخدم لبدء العمل. يحفظ backlog.csv المعرفات والنصوص الأصلية
-بالعبرية لتجنب تغيير معناها. الشروحات التشغيلية هنا بالعربية.
-
-| البوابة | نافذة هدف مقترحة | المهام | ساعات الفريق | دليل العبور |
+| Gate | Original target window | Tasks | Hours | Evidence |
 |---|---|---:|---:|---|
-| G0 | 20 نوفمبر–3 ديسمبر 2026 | 18 | 72 | نطاق، مستودع، توثيق، موارد، تراخيص ومسؤوليات |
-| G1 | 30 نوفمبر–24 ديسمبر 2026 | 15 | 81 | Inference وGradient وتحديث معاملات وResume على النموذج |
-| G2 | 14 ديسمبر–7 يناير 2027 | 16 | 86 | بيانات وSplits وتقييم صالح وبروتوكول أولي |
-| G3 | 28 ديسمبر–21 يناير 2027 | 16 | 103 | Pilot لـE1 وE1-F وقرار E3 وميزانية التدريب |
-| G4 | 11 يناير–25 فبراير 2027 | 24 | 196 | تدريب كامل ومنصة وGLB وViewer وإعادة تشغيل صغيرة |
-| G5 | 15 فبراير–17 مارس 2027 | 18 | 101 | Locked Test وتحليل H1/H2 واختبارات الأجهزة |
-| G6 | 1–31 مارس 2027 | 18 | 110 | تقرير وعرض بالعبرية وDemo وإعادة تشغيل مستقلة |
-| الإجمالي | نحو 19 أسبوعًا | 125 | 749 | مراجعة الأدلة وإعادة تقدير الجهد بعد G1 |
+| G0 | Nov 20–Dec 3, 2026 | 18 | 72 | Scope, repository, documentation, resources, licenses and owners |
+| G1 | Nov 30–Dec 24, 2026 | 15 | 81 | Real inference, gradients, optimizer update and resume |
+| G2 | Dec 14, 2026–Jan 7, 2027 | 16 | 86 | Data, splits, valid evaluation and initial protocol |
+| G3 | Dec 28, 2026–Jan 21, 2027 | 16 | 103 | E1 and E1-F pilots, E3 and full-training budget |
+| G4 | Jan 11–Feb 25, 2027 | 24 | 196 | Training, platform, GLB, viewer and a reproduction run |
+| G5 | Feb 15–Mar 17, 2027 | 18 | 101 | Locked test, H1/H2 analysis and device checks |
+| G6 | Mar 1–31, 2027 | 18 | 110 | Report, Hebrew presentation, demo and independent reproduction |
 
-هذه أهداف تخطيطية وليست مواعيد رسمية. التقدير 619 ساعة P0 و130 ساعة P1؛
-ساعات تشغيل GPU منفصلة. يحتاج التقدير إلى نحو 17 ساعة أسبوعيًا لكل طالب
-مع احتياطي قدرة 20%، ويعاد حسابه بعد معرفة التفرغ والامتحانات.
+## Development phases
 
-## المراحل الموضوعية
+0. Project foundation
+1. Environment, tools and hardware
+2. GitHub, pull requests and CI
+3. Scope, research questions and literature
+4. Resources and licensing
+5. Candidate model evaluation
+6. Real inference
+7. Training feasibility and checkpoint resume
+8. Dataset, metadata and manifest
+9. Preprocessing and masks
+10. Data splits and leakage audit
+11. Rendering, cameras and metrics
+12. Protocol, budgets, seeds and failure policy
+13. Standard fine-tuning
+14. Difficulty, sampling and category balance
+15. FAAR pilot
+16. Full training and run tracking
+17. E2 and E3 analysis
+18. Backend and database
+19. Worker, queue and storage
+20. Mesh, textures and GLB
+21. Frontend, status, preview and approval
+22. QR, 3D, AR and fallback
+23. Integration, security and performance
+24. Locked test, results and limitations
+25. Report, documentation, presentation and delivery
 
-| Phase | العمل | قيادة مقترحة |
-|---|---|---|
-| 0 | تأسيس المشروع والمستودع | C |
-| 1 | البيئة والأدوات والعتاد | A/C |
-| 2 | GitHub وPR وCI | C |
-| 3 | النطاق والأسئلة والأدبيات | الجميع |
-| 4 | الموارد والتراخيص | A/B |
-| 5 | تقييم النماذج المرشحة | A |
-| 6 | Inference حقيقي | A |
-| 7 | جدوى التدريب وCheckpoint/Resume | A |
-| 8 | Dataset وMetadata وManifest | B |
-| 9 | preprocessing وMasks | B |
-| 10 | Splits وتدقيق التسرب | B |
-| 11 | Renderer والكاميرات والمقاييس | B |
-| 12 | البروتوكول والتكلفة وSeeds وسياسة الفشل | A/B |
-| 13 | Standard Fine-Tuning | A |
-| 14 | Difficulty وSampling وBalancing | A |
-| 15 | FAAR Pilot | A/B |
-| 16 | التدريب الكامل وتتبع Runs | A |
-| 17 | E2 وE3 والتحليل | A/B |
-| 18 | Backend وDatabase | C |
-| 19 | Worker وQueue وStorage | C |
-| 20 | Mesh وTextures وGLB | A/C |
-| 21 | Frontend والحالة والمعاينة والاعتماد | C |
-| 22 | QR و3D وAR وFallback | C |
-| 23 | التكامل والأمان والأداء | الجميع |
-| 24 | Locked Test والنتائج والقيود | B |
-| 25 | التقرير والتوثيق والعرض والتسليم | الجميع |
-
-## الترتيب والتبعيات
-
-المسار الحرج: بيانات وموارد مرخصة → اختبار نموذج → تدريب حقيقي وResume
-→ بيانات وتقييم → Pilot عادي وFAAR → تدريب كامل → تجميد نهائي → Locked Test
-→ تحليل وتقرير. نجاح CPU smoke الحالي لا يغلق G1.
-
-يمكن تنفيذ دراسة البيانات والأدبيات وواجهة Mock بالتوازي. كل Mock يوسم بوضوح؛
-لا يقدم كمخرج AI. لا يبدأ تدريب كامل قبل G1 وG3؛ لا يفتح Test قبل تجميد
-Checkpoints والإعدادات وRenderer وسياسة الفشل والتحليل.
-
-## إدارة العمل
-
-A يقود النماذج والتدريب؛ B البيانات والتقييم؛ C النظام وAR. لا تعني الحروف
-تعيين أسماء. اجتماع أسبوعي 30–45 دقيقة وDemo كل أسبوعين. نسجل الساعات
-الفعلية وتكلفة GPU والحواجز. لا تنقل المهمة إلى مكتمل قبل دليل ومراجع مستقل.
-
-الحقول في backlog.csv هي سجل محلي أولي. عند إنشاء GitHub Issues لاحقًا،
-نضيف روابطها ونختار سجل حالة واحدًا لتجنب تضارب التحديثات.
-
-تحديث النشر: أُنشئت جميع المهام الـ125 على GitHub وربطت حقول issue_url. GitHub Issues هو مصدر الحالة الجاري؛ حقول الحالة والمسؤول في CSV لقطة وقت النشر. راجع TASK_INDEX_AR.md وTEAM_WORKFLOW_AR.md.
+Verify licensed data and compute, then model feasibility, data and evaluation, standard and FAAR pilots, full training and a frozen locked test. Data, literature and the mock platform can progress in parallel. See [team workflow](TEAM_WORKFLOW_AR.md) and [task index](TASK_INDEX_AR.md).

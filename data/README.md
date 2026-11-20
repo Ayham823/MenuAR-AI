@@ -2,4 +2,5 @@
 
 Versioned manifests and dataset metadata. Do not commit raw, processed or unlicensed assets. No dataset has been adopted.
 
-[عقد البيانات 0.1](../docs/research/DATA_CONTRACT.md): فاحص Manifest وعينة تطوير اصطناعية متاحة دون GPU.
+
+[Image manifest contract and synthetic example](../docs/research/DATA_CONTRACT.md) are available for CPU development.
