@@ -26,3 +26,24 @@ PR and hosted validation will be recorded after creation and completion.
 Reference DOCX and supplied planning texts are included for team access. No
 virtual environment, secret, raw dataset, model weight or generated asset is
 intended for publication. No issue or gate was marked complete without review.
+
+
+## Observed publication and hosted validation
+
+Published commit: 331da13d6664af04816ee401f76667d447a51a53 on
+chore/g0-foundation; working tree was clean after push.
+
+- PR: https://github.com/Ayham823/MenuAR-AI/pull/127 (open, awaiting team review).
+- Pull-request CI: https://github.com/Ayham823/MenuAR-AI/actions/runs/44759453482
+  completed with conclusion success for the published commit.
+- Push CI: https://github.com/Ayham823/MenuAR-AI/actions/runs/44759347592
+  completed with conclusion success for the same commit.
+- Actions is enabled for this repository.
+- Paginated REST inspection verified all 125 task issues, unique source IDs,
+  role/gate/priority/status labels, milestone assignment and every dependency URL.
+- Track counts: A=29, B=33, C=33, ALL=30. Gate counts: 18/15/16/16/24/18/18.
+- All personal assignee lists are empty because handles remain unavailable.
+
+This documentation follow-up records those already-observed runs; its own head
+will receive another workflow run. CI success is not independent research review
+and does not close G0. No merge, invitation or branch-protection change was made.

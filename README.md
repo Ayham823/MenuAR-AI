@@ -92,5 +92,9 @@ python -m pytest -q
 
 The initial GitHub workflow runs source-documentation checks and their stdlib
 tests without installing model dependencies. The existing CPU PyTorch smoke test
-is checked locally. Hosted CI execution and branch protection remain unverified.
+is checked locally. Hosted CI passed for the publication commit; see the
+[GitHub evidence](docs/evidence/GITHUB_ORGANIZATION_2026-11-20.md).
+Branch protection still needs team review and configuration.
 Read [CONTRIBUTING](CONTRIBUTING.md) before making further changes.
+
+[طلب مراجعة التأسيس #127](https://github.com/Ayham823/MenuAR-AI/pull/127) مفتوح لمراجعة الفريق.

@@ -27,3 +27,7 @@ The workflow uses their documented v7 tags with read-only contents permissions.
 Alternatives: a duplicate repository would fragment work; installing a GPU/model
 stack now would precede hardware and license decisions. No remote publication,
 branch protection change or paid resource provisioning is part of this change.
+
+Update on 2026-11-20: the user explicitly authorized GitHub publication.
+The branch is published, PR #127 is open, and hosted push/PR CI passed
+for commit 331da13. See docs/evidence/GITHUB_ORGANIZATION_2026-11-20.md.
