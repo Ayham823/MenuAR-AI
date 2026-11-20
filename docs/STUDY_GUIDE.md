@@ -122,11 +122,26 @@ Read [PR #136](https://github.com/Ayham823/MenuAR-AI/pull/136), the [menu route 
 
 - [ ] I can explain how QR origin selection and publication checks affect a customer opening a shared link.
 
+## 9. Pretrained inference in an application worker
+
+Read the [worker setup](https://github.com/Ayham823/MenuAR-AI/blob/feat/triposr-worker/backend/README.md#run-with-triposr-on-cpu), the [provider companion](https://github.com/Ayham823/MenuAR-AI/blob/feat/triposr-worker/backend/app/triposr_provider.py.md) and the [measured run](https://github.com/Ayham823/MenuAR-AI/blob/feat/triposr-worker/docs/evidence/TRIPOSR_WORKER_CPU.md).
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Pretrained inference | TripoSR reads the uploaded image with fixed weights and produces vertices, faces and vertex colors without an optimizer. Inspect the checkpoint and output hashes in the run evidence. |
+| Process isolation | The HTTP app and worker use a lightweight environment. The worker launches the pinned inference command in its separate CPU PyTorch environment and applies a timeout. |
+| Staging and publication | Validate artifacts before exposing a successful job. A successful job enters owner review. Public access still requires approval and a separate publish action. |
+| GLB validation and quality | GLB stores a JSON descriptor and binary geometry together. The worker checks the format and file size, while the Khronos validator checks conformance more deeply. Either check can pass when the reconstruction has visible defects. |
+
+**Practice:** Run the mock worker and the TripoSR worker separately against the local demo and upload the same development image to each. Before publishing, compare the provider label, GLB size and model in the dashboard. Run `python -m unittest discover -s backend/tests -p test_triposr_worker.py -v` in the backend environment to observe timeout, failed-result and retry coverage without loading weights.
+
+- [ ] I can explain why the worker reports inference failure instead of substituting a mock GLB, and distinguish vertex color from a baked texture.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
 - [ ] Fine-tuning and controlled FAAR/E2/E3 comparisons on approved, object-disjoint food data.
-- [ ] Connecting real inference to the application worker.
+- [ ] Baked textures and reconstruction quality on authorized restaurant photos.
 - [ ] Physical-device QR scanning and AR verification on Android and iOS.
 - [ ] Frozen evaluation protocol, locked test analysis and end-to-end reproduction.
 
