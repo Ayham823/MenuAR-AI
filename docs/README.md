@@ -6,3 +6,5 @@
 - [Open decisions](project/OPEN_DECISIONS_AR.md), [risk register](project/RISKS_AR.md) and [CPU decision](decisions/0002-cpu-development.md)
 - [Environment report](evidence/ENVIRONMENT_2026-11-20.md) and [foundation validation](evidence/FOUNDATION_VALIDATION_2026-11-20.md)
 - [Contribution policy](../CONTRIBUTING.md), [templates](templates/README.md) and [original references](references/README.md)
+
+- [Study guide with exercises](STUDY_GUIDE.md)

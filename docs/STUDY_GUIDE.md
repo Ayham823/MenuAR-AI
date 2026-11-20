@@ -1,0 +1,116 @@
+# MenuAR AI study guide
+
+Use this guide to learn the techniques already used in MenuAR AI. Read the linked source and its adjacent English `.md` explanation, run the exercise, then explain the observed result in your own words. The checkboxes track personal study progress. GitHub Issues tracks project completion.
+
+Read in order for a first pass. Chapters on the backend and research tools can be studied independently after the foundations. Use the branch specified for each exercise because the project changes are under review on separate branches.
+
+## 1. Development foundations
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Ubuntu under WSL | How Linux paths, the shell and the Windows host relate. Run project commands in Ubuntu. |
+| Python virtual environments and dependency pins | Use one interpreter per environment. The backend lockfile pins packages for repeatable setup. |
+| Git branches, commits and pull requests | A branch isolates a change, a commit records it, and a PR provides a place to review the diff and checks. |
+| Tests, fixtures and CI | A fixture gives repeatable inputs. Unit tests check one behavior, integration tests cross component boundaries, and GitHub Actions repeats the checks. |
+| Source documentation | Each handwritten source or test file has an adjacent `.md` explanation. The repository checker verifies that these explanations exist and contain text. |
+
+**Practice:** In the project root on a feature branch, run `python3 scripts/check_code_docs.py`, then open that branch's PR and find the same check under **Checks**. Explain what a successful check verifies. [Documentation checker](https://github.com/Ayham823/MenuAR-AI/blob/chore/g0-foundation/scripts/check_code_docs.py) · [Foundation PR](https://github.com/Ayham823/MenuAR-AI/pull/127)
+
+- [ ] I can identify the active branch and Python interpreter and find its test results.
+
+## 2. HTTP, FastAPI and the generation worker
+
+| Topic | What to learn and where we used it |
+|---|---|
+| HTTP, REST and JSON | Understand request methods, path identifiers, response bodies and status codes. FastAPI exposes interactive OpenAPI documentation at `/docs`. |
+| Multipart uploads and Pillow | The API receives a PNG/JPEG file, checks size, format and dimensions, and saves a normalized image under a server-generated identifier. |
+| SQLite and state machines | SQLite persists jobs between processes. Job states are `queued`, `running`, `succeeded` and `failed`. |
+| Workers, atomic claims and bounded retries | A separate worker claims the job, calls the provider and records the result. A retry is permitted only in an eligible failed state and has a limit. |
+| Provider boundary, test doubles and GLB | The mock provider produces a fixed cube and `result.json`. GLB packages mesh data for display. The provider boundary is where an actual model can be integrated later. |
+
+**Practice:** Follow the local setup on the dish-review branch, then create a dish and upload a PNG in the owner UI. In `/docs`, inspect the job while the worker is stopped, start the worker and check the new state. Explain why the HTTP upload can return before the GLB exists. [Backend setup and route reference](https://github.com/Ayham823/MenuAR-AI/blob/feat/dish-review-ownership/backend/README.md) · [Queue and worker implementation](https://github.com/Ayham823/MenuAR-AI/pull/131/files)
+
+- [ ] I can trace an uploaded file through the API, queue, worker and GLB preview.
+
+## 3. Authentication, ownership and publication
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Authentication and authorization | Authentication identifies the owner. Authorization checks whether that owner can inspect or change the requested dish, image, job or model. |
+| Tokens, SHA-256 and browser sessions | The local CLI provisions random owner tokens. The app stores token digests and uses expiring browser sessions with HttpOnly and SameSite cookie settings. |
+| Browser write protection | The backend checks the origin and action header for relevant browser writes. The UI treats user-provided names and descriptions as text. |
+| Approval and publication state | A processed asset is ready for review. Approval and publication are distinct steps. Unpublishing or replacing the image removes public access to the old result. |
+| Migration and access tests | The SQLite migration preserves legacy jobs. Tests exercise two independent owners and an anonymous client through allowed and denied paths. |
+
+**Practice:** Using the dish-review branch and a local account, approve and publish a processed dish. Open its public link in an unsigned-in browser session, then unpublish and refresh the link. Explain the difference between owning a dish and the public having access to its published asset. [Dish review and ownership tests](https://github.com/Ayham823/MenuAR-AI/blob/feat/dish-review-ownership/backend/tests/test_dishes.py) · [Publication implementation](https://github.com/Ayham823/MenuAR-AI/pull/132/files)
+
+- [ ] I can explain who may access a draft, an approved asset and a published asset.
+
+## 4. Dataset preparation and leakage prevention
+
+| Topic | What to learn and where we used it |
+|---|---|
+| JSON schema, provenance and data rights | The manifest describes sample IDs, object IDs, file paths, hashes and usage rights. A valid manifest records rights information. Access and permission still need source verification. |
+| File integrity and safe data paths | SHA-256 detects changed file bytes. The validator keeps asset paths inside the selected data root and rejects missing files. |
+| Object-level splits | Keep every view, crop and render of the same object together. Exact duplicate bytes can be detected even if filenames differ. Derivative and near-duplicate audits need additional checks. |
+| Image preparation, masks and aspect ratio | Correct orientation, trim the foreground using alpha or a supplied mask, resize without stretching and pad to the target size. Preserve provenance in the output manifest. |
+| Development, validation and locked test | Use development fixtures to check tools. Reserve validation for choices and the locked test for the frozen protocol. |
+
+**Practice:** In the research branch, run the commands below. Copy the example directory to a scratch location and change a record's `image_sha256`. Re-run the check against the copy and read the failure. [Manifest contract](https://github.com/Ayham823/MenuAR-AI/blob/feat/data-manifest-contract/docs/research/DATA_CONTRACT.md) · [Image preparation](https://github.com/Ayham823/MenuAR-AI/blob/feat/research-phases-0-11/ai/data_prepare.py.md)
+
+```bash
+python scripts/check_manifest.py data/examples/manifest_v0_1/manifest.json
+python -m ai.data_prepare data/examples/manifest_v0_1/manifest.json \
+  "$(mktemp -d)/prepared" --size 256
+```
+
+- [ ] I can explain the difference between a sample ID and an object ID and why random image-level splits can leak data.
+
+## 5. TripoSR inference and training mechanics
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Inference, pretrained weights and model pinning | Inference executes fixed trained weights. The CPU runner pins the upstream source and verifies the checkpoint hash before reconstruction. |
+| Image features, triplanes and mesh extraction | TripoSR encodes the input image, represents its scene using three feature planes and extracts a mesh from the predicted density field using marching cubes. |
+| CPU profiling and reproducibility | Record the input and configuration hashes, model revision, mesh counts, elapsed time and memory. These explain the run conditions and aid comparison. |
+| Tensors, autograd and the Adam optimizer | A differentiable loss produces gradients. Adam uses gradients and its accumulated state to update the trainable decoder parameters. |
+| Checkpoints and resuming | Restore the model parameters and optimizer state, then compare the next update to an uninterrupted run. The current probe uses a synthetic target and a frozen scene representation. |
+
+**Practice:** Read the inference and decoder reports. Find the vertex and face counts, peak memory, gradient magnitude and resume comparison. For a first hands-on run, try `python ai/smoke_test.py` in the research environment. Follow the measured run commands when you have the pinned dependencies and checkpoint. [CPU run and reproduction guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/research-phases-0-11/docs/research/PHASES_0_11.md) · [Decoder probe](https://github.com/Ayham823/MenuAR-AI/blob/feat/research-phases-0-11/ai/probe_triposr_decoder.py.md)
+
+- [ ] I can distinguish inference, the decoder update/resume probe and real fine-tuning on food data.
+
+## 6. Cameras, silhouettes and paired-view metrics
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Camera transforms, projection and alignment | A camera transform puts the mesh into camera coordinates. Our development renderer uses orthographic projection and shared bounds. Paired inputs must use a matching camera and alignment. |
+| Silhouette IoU | Divide intersecting foreground pixels by the union of the two masks. Identical nonempty masks score 1. |
+| SSIM | Compare local image structure using paired RGB images. Identical images score 1. |
+| LPIPS | Compare paired images using pretrained feature activations. The optional SqueezeNet path returns 0 for identical inputs. |
+| Per-object aggregation | Average views within each object, then weight each object equally in the overall result. Objects with many views should not dominate. |
+
+**Practice:** Run `python -m ai.evaluate_views score data/examples/evaluation_v0_1/views.json` from the research branch. Confirm IoU and SSIM are both 1.0. Run the development test and find the translated-box case, which lowers IoU under the same camera. Try `--lpips` after installing the optional dependencies. [View evaluator](https://github.com/Ayham823/MenuAR-AI/blob/feat/research-phases-0-11/ai/evaluate_views.py.md) · [Research test cases](https://github.com/Ayham823/MenuAR-AI/blob/feat/research-phases-0-11/tests/unit/test_phase11_research.py)
+
+- [ ] I can explain why an identical synthetic fixture verifies the measurement pipeline and why a model comparison still needs real reference pairs.
+
+## Topics to add when implemented
+
+- [ ] Real food data access, verified licenses and calibrated reference views.
+- [ ] Standard food fine-tuning, FAAR sampling, matched budgets and E2/E3 ablations.
+- [ ] Connecting real inference to the application worker.
+- [ ] Public menu, QR, phone AR and the 3D fallback.
+- [ ] Frozen evaluation protocol, locked test analysis and end-to-end reproduction.
+
+## Add a topic with each relevant change
+
+Update this file in the same PR that introduces a substantive technique or tool. Put it in the closest chapter, link the implementation or evidence, and add a small exercise with an observable result. Move a topic from the planned list into a chapter once its implementation and verification exist. Keep the guide in English.
+
+```markdown
+### Topic name
+
+- Concept: Define the idea and why it matters here.
+- Where we used it: Link to the code, test, PR or evidence.
+- Practice: Give one command or short exercise and the expected observation.
+- [ ] I can explain the concept and reproduce the observation.
+```
