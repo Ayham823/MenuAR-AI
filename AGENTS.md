@@ -25,3 +25,7 @@ requires completed work to be shared on GitHub and organized for the team.
   present unrun experiments, negative results or academic approvals inaccurately.
 
 Read docs/project/TEAM_WORKFLOW_AR.md and CONTRIBUTING.md for the shared workflow.
+
+Current execution instruction: implement both P1 and P2 workstreams with the
+user until they explicitly say the teammate has started. Keep role boundaries
+and handoff contracts, but do not pause one workstream waiting for that person.

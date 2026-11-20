@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1",
+  "purpose": "development",
+  "records": [
+    {
+      "sample_id": "fixture-view-1",
+      "object_id": "fixture-object-1",
+      "category": "synthetic-fixture",
+      "source": "Repository-generated 1x1 PNG for development",
+      "license": "CC0-1.0",
+      "split": "development",
+      "image_path": "fixture-1.png",
+      "image_sha256": "4ff6ab670a58c14270e034e2090d9a432caa263a14e0a25785386b0c12f880b5",
+      "mesh_path": null,
+      "is_synthetic": true
+    },
+    {
+      "sample_id": "fixture-view-2",
+      "object_id": "fixture-object-1",
+      "category": "synthetic-fixture",
+      "source": "Repository-generated 1x1 PNG for development",
+      "license": "CC0-1.0",
+      "split": "development",
+      "image_path": "fixture-2.png",
+      "image_sha256": "619b0e8b0c8741604b8628c64323444df334846a0dfe13963662586a3603f14c",
+      "mesh_path": null,
+      "is_synthetic": true
+    }
+  ]
+}

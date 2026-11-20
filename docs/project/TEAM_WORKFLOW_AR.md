@@ -234,3 +234,7 @@ P2: Mock Provider وJob states وعقد API، ثم مسار Upload إلى Previe
 | [G6-18](https://github.com/Ayham823/MenuAR-AI/issues/126) | P1 | ALL |
 
 قائمتا التنفيذ: [P1 — 62 مهمة و375 ساعة](https://github.com/Ayham823/MenuAR-AI/issues/128)، [P2 — 63 مهمة و374 ساعة](https://github.com/Ayham823/MenuAR-AI/issues/129).
+
+تحديث التنفيذ: طلب المستخدم تنفيذ عمل المسارين معًا حاليًا حتى يخبرنا
+ببدء الزميل. يبقى الفصل بين P1 وP2 للتسليم لاحقًا، ولا ينتظر التنفيذ
+توفر شخص آخر للأعمال المستقلة. تبقى المراجعة المستقلة شرطًا لإغلاق المهام.

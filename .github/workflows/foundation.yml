@@ -22,4 +22,6 @@ jobs:
       - name: Enforce adjacent source documentation
         run: python scripts/check_code_docs.py
       - name: Test policy including an intentional missing-document case
-        run: python -m unittest discover -s tests/unit -p 'test_check_code_docs.py' -v
+        run: python -m unittest discover -s tests/unit -p 'test_check_*.py' -v
+      - name: Validate bundled development manifest
+        run: python scripts/check_manifest.py data/examples/manifest_v0_1/manifest.json

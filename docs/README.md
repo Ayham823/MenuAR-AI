@@ -22,3 +22,5 @@
 - [تقسيم عمل الفريق ودورة PR](project/TEAM_WORKFLOW_AR.md)
 - [فهرس 125 مهمة على GitHub](project/TASK_INDEX_AR.md)
 - [المراجع الأصلية](references/README.md)
+
+[عقد البيانات 0.1](research/DATA_CONTRACT.md): فاحص Manifest وعينة تطوير اصطناعية متاحة دون GPU.
