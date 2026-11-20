@@ -7,7 +7,7 @@ from pathlib import Path
 import time
 
 from backend.app.mock_provider import MockProvider, Provider
-from backend.app.store import Store
+from backend.app.dish_store import DishStore as Store
 
 
 def process_one(store: Store, provider: Provider | None = None):

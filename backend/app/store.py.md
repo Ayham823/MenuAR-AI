@@ -14,7 +14,7 @@ and the source documentation check. Tests include explicit negative cases.
 Tracking: P2 #129; G2-13/14 and G4-02/03/04 (partial prototype).
 
 ## Errors security and limitations
-Local-only prototype; no authentication, publication approval, external storage,
+Local development app with owner authentication and review gates; no external storage,
 PostgreSQL, quota enforcement or stale-running recovery. Bind to 127.0.0.1.
 The multipart framework may spool a body before the application checks size;
 a deployment needs request-body limits upstream. Image decoding is bounded but

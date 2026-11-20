@@ -29,6 +29,8 @@ class DemoTests(unittest.TestCase):
         self.app=create_app(self.root)
         self.client=TestClient(self.app)
         self.addCleanup(self.client.close)
+        self.owner=self.app.state.store.create_owner('Test owner')
+        self.client.headers['Authorization']='Bearer '+self.owner['token']
         output=io.BytesIO()
         Image.new('RGB',(3,2),'red').save(output,format='PNG')
         self.png=output.getvalue()
@@ -70,6 +72,7 @@ class DemoTests(unittest.TestCase):
         job=self.upload().json()
         reopened=TestClient(create_app(self.root))
         self.addCleanup(reopened.close)
+        reopened.headers['Authorization']='Bearer '+self.owner['token']
         self.assertEqual(reopened.get('/jobs/'+job['id']).json()['status'],'queued')
 
     def test_atomic_claim_and_no_duplicate_processing(self):

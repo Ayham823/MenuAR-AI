@@ -1,33 +1,53 @@
-<!doctype html>
-<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MenuAR — تجربة المسار</title>
-<style>body{font:18px system-ui;max-width:850px;margin:50px auto;padding:20px;background:#f5f3ed;color:#202c2b}main{background:white;padding:30px;border-radius:18px}button{background:#17665c;color:white;border:0;padding:12px 22px;border-radius:8px;cursor:pointer}input{margin:20px 0}model-viewer{width:100%;height:380px;background:#eff5f3;border-radius:12px}#status{min-height:50px}a{color:#17665c}</style>
-<main><h1>من الصورة إلى معاينة تجريبية</h1>
-<p>هذا اختبار لمسار المنصة. الناتج مكعب ثابت، ولا يمثل الطعام في الصورة المرفوعة.</p>
-<form id="upload"><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><br><input id="image" name="file" type="file" accept="image/png,image/jpeg" required><br><button id="submit">رفع وإنشاء مهمة</button></form>
-<p id="status" role="status" aria-live="polite">اختر صورة للبدء. يلزم تشغيل الـWorker في الطرفية الثانية.</p>
-<section id="preview" hidden><h2>المجسّم التجريبي</h2><model-viewer id="viewer" camera-controls auto-rotate alt="مكعب تجريبي ثابت"></model-viewer><p><a id="download">تنزيل GLB</a></p><p>إذا تعذر تحميل العارض من الإنترنت، يبقى تنزيل الملف متاحًا.</p></section></main>
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MenuAR — مراجعة الأطباق</title>
+<style>body{font:17px system-ui;max-width:1000px;margin:35px auto;padding:20px;background:#f5f3ed;color:#20352f}section,article{background:white;padding:24px;border-radius:16px;margin:16px 0}input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:8px 0;border:1px solid #b5c5be;border-radius:8px}button{background:#17665c;color:white;border:0;padding:10px 18px;border-radius:7px;cursor:pointer;margin:5px}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap}model-viewer{width:100%;height:300px;background:#eef5f1}img{max-width:180px;max-height:130px}a{color:#17665c}.error{color:#a31c28}</style>
+<h1>أطباقي ومراجعة المجسّم</h1><p>الناتج حاليًا مكعب ثابت، ولا يمثل الطعام في الصورة. النشر يتطلب اعتمادك أولًا.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
+<div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button>
+<section><h2>إضافة طبق</h2><form id="dishform"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" accept="image/png,image/jpeg" required><button>إضافة ومعالجة</button></form></section>
+<div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
-const form=document.querySelector('#upload'),statusEl=document.querySelector('#status'),button=document.querySelector('#submit');
-form.addEventListener('submit',async event=>{
- event.preventDefault();button.disabled=true;document.querySelector('#preview').hidden=true;
- try{
-  const response=await fetch('/jobs',{method:'POST',body:new FormData(form)});
-  const created=await response.json();if(!response.ok)throw new Error(typeof created.detail==='string'?created.detail:'تعذر رفع الصورة');
-  let job=created;
-  for(let i=0;i<120;i++){
-   statusEl.textContent=`المهمة ${job.id} — الحالة: ${job.status}`;
-   if(job.status==='failed')throw new Error('فشلت المعالجة التجريبية. راجع سجل الـWorker.');
-   if(job.status==='succeeded'){
-    document.querySelector('#viewer').src=job.model_url;
-    document.querySelector('#download').href=job.model_url;
-    document.querySelector('#preview').hidden=false;statusEl.textContent='اكتمل مسار التجربة — الناتج مكعب ثابت.';return;
+const statusEl=document.querySelector('#status'),list=document.querySelector('#dishes');let logged=false,timer;
+const names={draft:'مسودة',processing:'قيد المعالجة',failed:'فشلت المعالجة',review:'جاهز للمراجعة',approved:'معتمد ولم يُنشر',rejected:'مرفوض',published:'منشور'};
+function say(message,error=false){statusEl.textContent=message;statusEl.className=error?'error':'';}
+async function api(path,options={}){
+ const response=await fetch(path,{...options,headers:{'X-MenuAR-Action':'1',...options.headers}});
+ if(response.status===401&&path!='/auth/session'){show(false);throw Error('انتهت جلسة الدخول؛ أدخل المفتاح مجددًا.');}
+ if(!response.ok){const body=await response.json();throw Error(typeof body.detail==='string'?body.detail:'تحقق من المدخلات وحاول مجددًا.');}
+ return response.status===204?null:response.json();
+}
+function show(active){logged=active;document.querySelector('#login').hidden=active;document.querySelector('#dashboard').hidden=!active;if(!active){clearTimeout(timer);list.replaceChildren();}}
+function text(tag,value){const el=document.createElement(tag);el.textContent=value;return el;}
+async function refresh(){
+ if(!logged)return;clearTimeout(timer);
+ try{const dishes=await api('/dishes');list.replaceChildren();
+  for(const dish of dishes){
+   const card=document.createElement('article');card.append(text('h2',dish.name),text('p',dish.description),text('p',names[dish.asset_status]||dish.asset_status));
+   if(dish.image_url){const img=document.createElement('img');img.src=dish.image_url;img.alt=dish.name;card.append(img);}
+   if(dish.model_url){const viewer=document.createElement('model-viewer');viewer.src=dish.model_url;viewer.setAttribute('camera-controls','');viewer.setAttribute('alt','مكعب تجريبي ثابت');card.append(viewer);const a=text('a','تنزيل المجسّم التجريبي');a.href=dish.model_url;card.append(a);}
+   const actions=document.createElement('div');actions.className='actions';
+   const allowed={review:[['approve','اعتماد'],['reject','رفض']],approved:[['publish','نشر'],['reject','رفض']],published:[['unpublish','إلغاء النشر'],['reject','رفض وإزالة النشر']],rejected:[['reopen','إعادة للمراجعة']]};
+   for(const [action,label] of allowed[dish.asset_status]||[]){const b=text('button',label);b.onclick=async()=>{b.disabled=true;try{await api(`/dishes/${dish.id}/${action}`,{method:'POST'});say('تم تحديث حالة الطبق.');await refresh();}catch(e){say(e.message,true);b.disabled=false;}};actions.append(b);}
+   if(dish.asset_status==='failed'){const b=text('button','إعادة محاولة المعالجة');b.onclick=async()=>{try{await api(`/jobs/${dish.job_id}/retry`,{method:'POST'});await refresh();}catch(e){say(e.message,true);}};actions.append(b);}
+   if(dish.public_url){const a=text('a','بيانات الطبق المنشور');a.href=dish.public_url;a.target='_blank';a.rel='noopener';actions.append(a);}
+   if(dish.asset_status!=='processing'){
+    const upload=document.createElement('form'),file=document.createElement('input'),button=text('button','رفع صورة جديدة');file.type='file';file.accept='image/png,image/jpeg';file.required=true;
+    upload.append(text('p','رفع صورة جديدة يلغي الاعتماد والنشر السابقين.'),file,button);
+    upload.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{const data=new FormData();data.append('file',file.files[0]);await api(`/dishes/${dish.id}/image`,{method:'POST',body:data});say('بدأت معالجة الصورة الجديدة.');await refresh();}catch(e){say(e.message,true);button.disabled=false;}};card.append(upload);
    }
-   await new Promise(resolve=>setTimeout(resolve,1000));
-   const polled=await fetch(`/jobs/${job.id}`);if(!polled.ok)throw new Error('تعذر قراءة حالة المهمة');job=await polled.json();
+   card.append(actions);list.append(card);
   }
-  statusEl.textContent=`المهمة ${job.id} ما زالت قيد الانتظار. تحقق من تشغيل الـWorker؛ المهمة محفوظة ويمكن قراءتها من /jobs/${job.id}.`;
- }catch(error){statusEl.textContent=error.message;}finally{button.disabled=false;}
-});
+  if(!dishes.length)list.append(text('p','لا توجد أطباق بعد.'));
+  if(dishes.some(d=>d.asset_status==='processing'))timer=setTimeout(refresh,1500);
+ }catch(e){say(e.message,true);}
+}
+document.querySelector('#loginform').onsubmit=async event=>{event.preventDefault();try{await api('/auth/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value})});document.querySelector('#token').value='';show(true);say('تم الدخول.');await refresh();}catch(e){say(e.message,true);}};
+document.querySelector('#logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'});show(false);say('تم الخروج.');}catch(e){say(e.message,true);}};
+document.querySelector('#refresh').onclick=refresh;
+document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
+ try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.querySelector('#name').value,description:document.querySelector('#description').value})});const form=new FormData();form.append('file',document.querySelector('#image').files[0]);await api(`/dishes/${dish.id}/image`,{method:'POST',body:form});event.target.reset();say('أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
+ catch(e){say(e.message+(dish?' — بقي الطبق مسودة ويمكن رفع صورته من API.':''),true);await refresh();}finally{button.disabled=false;}};
+api('/auth/me').then(()=>{show(true);refresh();}).catch(()=>show(false));
 </script></html>

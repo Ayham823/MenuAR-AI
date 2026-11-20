@@ -14,7 +14,7 @@ and the source documentation check. Tests include explicit negative cases.
 Tracking: P2 #129; G2-13/14 and G4-02/03/04 (partial prototype).
 
 ## Errors security and limitations
-Local-only prototype; no authentication, publication approval, external storage,
+Local development app with owner authentication and review gates; no external storage,
 PostgreSQL, quota enforcement or stale-running recovery. Bind to 127.0.0.1.
 The multipart framework may spool a body before the application checks size;
 a deployment needs request-body limits upstream. Image decoding is bounded but
@@ -22,3 +22,6 @@ synchronous. GLB output is fixed mock geometry; no real model has been run.
 The viewer requires internet; downloading GLB works independently of the CDN.
 Tests verify HTTP/file behavior and GLB structure, not visual browser rendering
 or device AR. These limitations must be addressed before a public deployment.
+
+## Ownership review update
+Replaces anonymous upload with owner login, named dish creation/listing, image/model previews and review actions. Session cookies are HttpOnly; the browser never stores the API key in localStorage, clears the input after login, and uses textContent for metadata. New images reset publication. Invalid first upload leaves an editable draft with a retry upload form.

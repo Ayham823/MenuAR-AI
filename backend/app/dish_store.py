@@ -1,0 +1,148 @@
+"""Ownership, sessions and transactional dish lifecycle over the local queue."""
+from contextlib import closing
+import hashlib
+import secrets
+import time
+from uuid import uuid4
+
+from backend.app.store import Store
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class DishStore(Store):
+    def __init__(self, root):
+        super().__init__(root)
+        with closing(self.connect()) as db, db:
+            # BEGIN IMMEDIATE also serializes two API/worker startup migrations.
+            db.execute('BEGIN IMMEDIATE')
+            columns = {r['name'] for r in db.execute('PRAGMA table_info(jobs)')}
+            for name in ('owner_id', 'dish_id'):
+                if name not in columns:
+                    db.execute(f'ALTER TABLE jobs ADD COLUMN {name} TEXT')
+            db.execute('''CREATE TABLE IF NOT EXISTS owners (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1)''')
+            db.execute('''CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL, expires_at REAL NOT NULL)''')
+            db.execute('''CREATE TABLE IF NOT EXISTS dishes (
+                id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, name TEXT NOT NULL,
+                description TEXT NOT NULL, job_id TEXT, asset_status TEXT NOT NULL DEFAULT 'draft')''')
+
+    def create_owner(self, name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 100:
+            raise ValueError('owner name must contain 1–100 characters')
+        owner_id, token = str(uuid4()), secrets.token_urlsafe(32)
+        with closing(self.connect()) as db, db:
+            db.execute('INSERT INTO owners(id,name,token_hash) VALUES (?,?,?)',
+                       (owner_id, name.strip(), digest(token)))
+        return {'id': owner_id, 'name': name.strip(), 'token': token}
+
+    def owner_for_token(self, token):
+        if not token or len(token) > 256:
+            return None
+        with closing(self.connect()) as db:
+            row = db.execute('SELECT id,name FROM owners WHERE active=1 AND token_hash=?', (digest(token),)).fetchone()
+        return dict(row) if row else None
+
+    def create_session(self, owner_id):
+        token = secrets.token_urlsafe(32)
+        with closing(self.connect()) as db, db:
+            db.execute('DELETE FROM sessions WHERE expires_at<=?', (time.time(),))
+            db.execute('INSERT INTO sessions VALUES (?,?,?)', (digest(token), owner_id, time.time()+28800))
+        return token
+
+    def owner_for_session(self, token):
+        if not token or len(token) > 256:
+            return None
+        with closing(self.connect()) as db:
+            row = db.execute('''SELECT o.id,o.name FROM owners o JOIN sessions s ON o.id=s.owner_id
+                WHERE o.active=1 AND s.token_hash=? AND s.expires_at>?''', (digest(token), time.time())).fetchone()
+        return dict(row) if row else None
+
+    def logout(self, token):
+        with closing(self.connect()) as db, db:
+            db.execute('DELETE FROM sessions WHERE token_hash=?', (digest(token),))
+
+    def revoke_owner(self, owner_id):
+        with closing(self.connect()) as db, db:
+            return db.execute('UPDATE owners SET active=0 WHERE id=?', (owner_id,)).rowcount == 1
+
+    def create_dish(self, owner_id, name, description):
+        dish_id = str(uuid4())
+        with closing(self.connect()) as db, db:
+            db.execute('INSERT INTO dishes(id,owner_id,name,description) VALUES (?,?,?,?)',
+                       (dish_id, owner_id, name, description))
+        return self.dish(dish_id, owner_id)
+
+    def dish(self, dish_id, owner_id):
+        with closing(self.connect()) as db:
+            row = db.execute('SELECT * FROM dishes WHERE id=? AND owner_id=?', (dish_id, owner_id)).fetchone()
+        return dict(row) if row else None
+
+    def list_dishes(self, owner_id):
+        with closing(self.connect()) as db:
+            return [dict(r) for r in db.execute('SELECT * FROM dishes WHERE owner_id=? ORDER BY rowid DESC', (owner_id,))]
+
+    def create(self, job_id, owner_id=None, dish_id=None):
+        if owner_id is None:
+            raise ValueError('new jobs require an owner')
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if dish_id:
+                dish = db.execute('SELECT * FROM dishes WHERE id=? AND owner_id=?', (dish_id, owner_id)).fetchone()
+                if not dish:
+                    raise LookupError('dish not found')
+                existing = db.execute('SELECT status FROM jobs WHERE id=?', (dish['job_id'],)).fetchone()
+                if existing and existing['status'] in ('queued', 'running'):
+                    raise ValueError('dish already has an active job')
+            db.execute('INSERT INTO jobs(id,status,owner_id,dish_id) VALUES (?,?,?,?)',
+                       (job_id, 'queued', owner_id, dish_id))
+            if dish_id:
+                db.execute("UPDATE dishes SET job_id=?,asset_status='processing' WHERE id=?", (job_id, dish_id))
+
+    def finish(self, job_id, status, error=None, provider='mock'):
+        if status not in ('succeeded', 'failed'):
+            raise ValueError('invalid final job status')
+        with closing(self.connect()) as db, db:
+            changed = db.execute("UPDATE jobs SET status=?,error=?,provider=? WHERE id=? AND status='running'",
+                                 (status, error, provider, job_id)).rowcount
+            if changed != 1:
+                raise ValueError('job was not running')
+            db.execute('UPDATE dishes SET asset_status=? WHERE job_id=?',
+                       ('review' if status == 'succeeded' else 'failed', job_id))
+
+    def retry(self, job_id):
+        with closing(self.connect()) as db, db:
+            changed = db.execute("UPDATE jobs SET status='queued',error=NULL WHERE id=? AND status='failed' AND attempts<3", (job_id,)).rowcount
+            if changed:
+                db.execute("UPDATE dishes SET asset_status='processing' WHERE job_id=?", (job_id,))
+            return changed == 1
+
+    def transition(self, dish_id, owner_id, action):
+        rules = {'approve': (('review',), 'approved'),
+                 'reject': (('review', 'approved', 'published'), 'rejected'),
+                 'publish': (('approved',), 'published'),
+                 'unpublish': (('published',), 'approved'),
+                 'reopen': (('rejected',), 'review')}
+        allowed, target = rules[action]
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            dish = db.execute('SELECT * FROM dishes WHERE id=? AND owner_id=?', (dish_id, owner_id)).fetchone()
+            if not dish:
+                raise LookupError('dish not found')
+            job = db.execute('SELECT status FROM jobs WHERE id=?', (dish['job_id'],)).fetchone()
+            artifact = self.root / str(dish['job_id']) / 'model.glb'
+            if dish['asset_status'] not in allowed or not job or job['status'] != 'succeeded' or not artifact.is_file():
+                raise ValueError('transition requires an available successful model and a valid review state')
+            db.execute('UPDATE dishes SET asset_status=? WHERE id=?', (target, dish_id))
+        return self.dish(dish_id, owner_id)
+
+    def public_dish(self, dish_id):
+        with closing(self.connect()) as db:
+            row = db.execute('''SELECT d.id,d.name,d.description,d.job_id,j.provider FROM dishes d
+                JOIN jobs j ON j.id=d.job_id JOIN owners o ON o.id=d.owner_id
+                WHERE d.id=? AND d.asset_status='published' AND j.status='succeeded' AND o.active=1''', (dish_id,)).fetchone()
+        return dict(row) if row else None

@@ -102,3 +102,5 @@ Read [CONTRIBUTING](CONTRIBUTING.md) before making further changes.
 [طلب مراجعة التأسيس #127](https://github.com/Ayham823/MenuAR-AI/pull/127) مفتوح لمراجعة الفريق.
 
 [تشغيل مسار الرفع والـWorker التجريبي محليًا](backend/README.md). الناتج مكعب محاكاة ثابت.
+
+تحديث الأطباق: [دليل الدخول والمراجعة والنشر](backend/README.md). الرفع وقراءة المهام الخاصة أصبحا يتطلبان مفتاح مالك؛ لا توجد مفاتيح افتراضية.

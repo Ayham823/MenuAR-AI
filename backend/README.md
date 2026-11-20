@@ -1,45 +1,94 @@
-# Local mock upload pipeline
+# Local dish review and ownership prototype
 
-This is a local development prototype. It produces a fixed orange cube, not
-food reconstruction. P2 can build application flows without waiting for the model.
-FastAPI and multipart/testing APIs follow https://fastapi.tiangolo.com/tutorial/request-files/
-and https://fastapi.tiangolo.com/tutorial/testing/. Viewer: https://modelviewer.dev/.
+This local development app uploads images, queues mock generation, associates
+outputs with named dishes and requires owner approval before publication. Output
+is still a fixed cube. No real model inference or AR validation is implied.
 
-## Setup and run from repository root
+## Install and run
+
+From repository root:
 
 ```bash
 python3 -m venv .venv-backend
 .venv-backend/bin/python -m pip install -r backend/requirements.lock.txt
+# Provision a local account: copy its token from this one-time terminal output.
+.venv-backend/bin/python -m backend.app.accounts create --name "Local owner"
 # Terminal 1
-.venv-backend/bin/python -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port 8000
-# Terminal 2, same repository working directory
+.venv-backend/bin/python -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port 8010
+# Terminal 2, same directory/environment
 .venv-backend/bin/python -m backend.app.worker
 ```
 
-Open http://localhost:8000. Upload PNG/JPEG, wait for the worker, preview/download
-the fixed mock GLB. Viewer script is pinned to model-viewer 4.4.0 and needs internet.
-API documentation is at /docs. MENUAR_DEMO_DIR defaults to .local/menuar-demo;
-set the same value for API and worker when overriding it. Local files and the
-separate backend venv are ignored by Git.
+Open http://localhost:8010, paste the token in the login field, create a named dish
+with a PNG/JPEG and wait for review. Approve then publish; reject or unpublish
+to remove public access. A replacement image resets review and publication.
+Invalid first uploads leave a draft with a new-upload form. The viewer uses
+model-viewer 4.4.0 from unpkg and requires internet; GLB download works separately.
 
-## API contract
+Do not commit credentials. There is no public registration, guessed identity or
+default key. Every CLI create issues a separate owner. Reuse your saved key for
+login. Losing a key needs local reprovisioning; there is no password recovery.
 
-- POST /jobs: multipart field file; 202 returns UUID, queued status, attempts,
-  provider=mock, error and model_url=null. Max source 5 MiB, PNG/JPEG only,
-  MIME must match decoded format; max 16 million pixels. Stored RGB PNG strips metadata.
-- GET /jobs/{uuid}: queued/running/succeeded/failed; model_url only on success.
-- GET /jobs/{uuid}/model: GLB on success; 409 before success, 404 if unavailable.
-- POST /jobs/{uuid}/retry: only failed jobs with fewer than 3 attempts; otherwise 409.
-- GET /health: mode=mock. Unknown UUID 404; malformed UUID 422.
+```bash
+.venv-backend/bin/python -m backend.app.accounts revoke --owner-id OWNER_UUID
+```
 
-Worker executes outside HTTP and atomically claims one SQLite job. Failure records
-generation_failed without internal paths. Retry is explicit; idle --once prints null.
-Provider.generate(input_path, output_dir, config_path=None) returns schema_version=0.1, status,
-relative model_path=model.glb, elapsed_seconds, provider and error; result.json
-is written beside GLB. Replace MockProvider at the worker boundary when a real
-model is validated. No training happens per upload.
+MENUAR_DEMO_DIR defaults to .local/menuar-demo for API, CLI and worker. When
+overriding it, set it identically in all terminals. Accounts and jobs persist in
+the ignored SQLite directory. Stop the previous API/worker and restart both after
+upgrading: an old worker cannot perform new dish state transitions.
 
-## Checks
+## Authentication and request contract
+
+API clients send Authorization: Bearer TOKEN (use Authorize in /docs).
+POST /auth/session with JSON token creates a separate random HttpOnly,
+SameSite=Strict browser cookie; its database record expires after eight hours.
+HTTPS cookies are Secure; local HTTP is supported only for localhost development.
+GET /auth/me returns id/name. POST /auth/logout deletes the current server-side
+session. Cookie writes require X-MenuAR-Action: 1 and reject mismatched Origin.
+Bearer keys remain valid until CLI revocation; logout revokes only the session.
+Raw API/session tokens are never stored in SQLite; high-entropy values are hashed.
+Source: https://docs.python.org/3/library/secrets.html and FastAPI security docs.
+
+## Dishes and publication
+
+| Route | Behavior |
+|---|---|
+| POST /dishes | JSON name (1–120), description (0–2000), returns owner draft |
+| GET /dishes | Lists only current owner's dishes |
+| GET /dishes/{id} | Owner metadata, job state, private preview and image links |
+| POST /dishes/{id}/image | Multipart file; starts a new owned job and clears approval |
+| GET /dishes/{id}/image | Canonical image, owner only |
+| POST /dishes/{id}/approve | review → approved |
+| POST /dishes/{id}/reject | review/approved/published → rejected |
+| POST /dishes/{id}/publish | approved → published |
+| POST /dishes/{id}/unpublish | published → approved |
+| POST /dishes/{id}/reopen | rejected → review |
+| GET /public/dishes/{id} | Anonymous narrow metadata only while published |
+| GET /public/dishes/{id}/model | Anonymous GLB only while published and successful |
+
+Worker success sets review; failure sets failed. A new image sets processing.
+Every transition checks current job success and presence of the artifact.
+An active queued/running job cannot be replaced. Failed retry returns processing.
+Published metadata includes provider=mock and never discloses owner IDs/tokens.
+No public menu listing or QR generator is implemented in this increment.
+
+## Jobs and uploads
+
+POST /jobs still supports standalone owned uploads. GET /jobs/{id}, POST
+/jobs/{id}/retry and GET /jobs/{id}/model now require the matching owner too.
+Legacy jobs with no owner remain in storage without being assigned to anyone
+and return 404 to authenticated owners. Anonymous private requests return 401;
+other-owner and missing resources return 404; lifecycle conflicts return 409.
+
+Image limits remain 5 MiB and 16 million decoded pixels, PNG/JPEG with matching
+MIME, normalized to RGB PNG under a UUID. Never use client filenames for storage.
+The worker is a separate process with atomic SQLite claims; retries are manual
+and capped at three attempts. Provider.generate(input_path, output_dir,
+config_path=None) produces model.glb and result.json. Replace MockProvider only
+after validating a real model; it does not train per upload.
+
+## Tests
 
 ```bash
 .venv-backend/bin/python -m unittest discover -s backend/tests -p 'test_*.py' -v
@@ -47,15 +96,15 @@ model is validated. No training happens per upload.
 .venv/bin/python scripts/check_code_docs.py
 ```
 
-The original test suite remains separate from backend dependencies. CI runs both
-stdlib foundation tests and a backend job using the pinned backend environment.
+## Limits
 
-## Current limits
-
-Bind to localhost: no authentication, approval/publishing flow, PostgreSQL,
-storage permissions, body-limit proxy or durable crash lease has been implemented.
-A killed worker can leave a running job needing operator recovery. The upload
-cap is checked after multipart parsing, so public deployment requires upstream
-request size limits and quotas. No visual browser or AR device validation yet.
-The fixture cube is structural test output; successful generation is not a
-quality or research result. G4 production acceptance remains open.
+Local prototype: no signup/recovery, rate limiting, deployment HTTPS setup,
+PostgreSQL, distributed leases, storage quotas or audit trail. A killed worker
+can leave a running job requiring operator recovery. Multipart parsing can spool
+before application size checks; public deployments need upstream limits. Cookie
+origin checking assumes a direct localhost service, not an unconfigured proxy.
+Revocation/unpublication block new requests; they cannot recall completed
+downloads or a file stream already authorized. Filesystem changes are not
+transactional with SQLite, so failed/crashed operations may require cleanup.
+Review/publication is owner approval, not independent academic review. All model
+outputs remain mock. Browser rendering and AR devices are not verified by HTTP tests.

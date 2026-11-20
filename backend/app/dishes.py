@@ -1,0 +1,86 @@
+"""Owner-only dish management and explicit approval before public access."""
+from typing import Literal
+from uuid import UUID
+from fastapi import Depends, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
+
+
+class DishInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default='', max_length=2000)
+
+    @field_validator('name', 'description', mode='before')
+    @classmethod
+    def trimmed(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+def install_dishes(app, store, require_owner, save_upload):
+    def owned(dish_id, owner):
+        dish = store.dish(str(dish_id), owner['id'])
+        if not dish:
+            raise HTTPException(404, 'dish not found')
+        dish['job_status'] = store.get(dish['job_id'])['status'] if dish['job_id'] else None
+        dish['model_url'] = f"/jobs/{dish['job_id']}/model" if dish['job_status'] == 'succeeded' else None
+        dish['image_url'] = f"/dishes/{dish_id}/image" if dish['job_id'] else None
+        dish['public_url'] = f'/public/dishes/{dish_id}' if dish['asset_status'] == 'published' else None
+        return dish
+
+    @app.post('/dishes', status_code=201)
+    def create(body: DishInput, owner: dict = Depends(require_owner)):
+        return store.create_dish(owner['id'], body.name, body.description)
+
+    @app.get('/dishes')
+    def listing(owner: dict = Depends(require_owner)):
+        return [owned(d['id'], owner) for d in store.list_dishes(owner['id'])]
+
+    @app.get('/dishes/{dish_id}')
+    def detail(dish_id: UUID, owner: dict = Depends(require_owner)):
+        return owned(dish_id, owner)
+
+    @app.post('/dishes/{dish_id}/image', status_code=202)
+    async def upload(dish_id: UUID, file: UploadFile, owner: dict = Depends(require_owner)):
+        owned(dish_id, owner)
+        return await save_upload(file, owner, str(dish_id))
+
+    @app.get('/dishes/{dish_id}/image')
+    def image(dish_id: UUID, owner: dict = Depends(require_owner)):
+        dish = owned(dish_id, owner)
+        path = store.root / str(dish['job_id']) / 'input.png'
+        if not dish['job_id'] or not path.is_file():
+            raise HTTPException(404, 'image not available')
+        return FileResponse(path, media_type='image/png', headers={'Cache-Control': 'no-store'})
+
+    @app.post('/dishes/{dish_id}/{action}')
+    def transition(dish_id: UUID,
+                   action: Literal['approve', 'reject', 'publish', 'unpublish', 'reopen'],
+                   owner: dict = Depends(require_owner)):
+        try:
+            store.transition(str(dish_id), owner['id'], action)
+        except LookupError:
+            raise HTTPException(404, 'dish not found')
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+        return owned(dish_id, owner)
+
+    def published(dish_id):
+        dish = store.public_dish(str(dish_id))
+        if not dish:
+            raise HTTPException(404, 'published dish not found')
+        return dish
+
+    @app.get('/public/dishes/{dish_id}')
+    def public_detail(dish_id: UUID):
+        dish = published(dish_id)
+        return {key: dish[key] for key in ('id', 'name', 'description', 'provider')} | {
+            'model_url': f'/public/dishes/{dish_id}/model'}
+
+    @app.get('/public/dishes/{dish_id}/model')
+    def public_model(dish_id: UUID):
+        dish = published(dish_id)
+        path = store.root / dish['job_id'] / 'model.glb'
+        if not path.is_file():
+            raise HTTPException(404, 'model file missing')
+        return FileResponse(path, media_type='model/gltf-binary',
+                            headers={'Cache-Control': 'no-store'})

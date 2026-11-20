@@ -6,11 +6,13 @@ import shutil
 from uuid import UUID, uuid4
 import warnings
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, UploadFile, Depends
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image, UnidentifiedImageError
 
-from backend.app.store import Store
+from backend.app.dish_store import DishStore as Store
+from backend.app.auth import install_auth
+from backend.app.dishes import install_dishes
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -20,10 +22,11 @@ def create_app(data_dir: Path | None = None):
     store = Store(data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo')))
     app = FastAPI(title='MenuAR local mock prototype', version='0.1')
     app.state.store = store
+    require_owner = install_auth(app, store)
 
-    def job(job_id: UUID):
+    def job(job_id: UUID, owner):
         row = store.get(str(job_id))
-        if row is None:
+        if row is None or row['owner_id'] != owner['id']:
             raise HTTPException(404, 'job not found')
         row['model_url'] = f'/jobs/{job_id}/model' if row['status'] == 'succeeded' else None
         return row
@@ -36,8 +39,7 @@ def create_app(data_dir: Path | None = None):
     def health():
         return {'status': 'ok', 'mode': 'mock'}
 
-    @app.post('/jobs', status_code=202)
-    async def upload(file: UploadFile):
+    async def save_upload(file: UploadFile, owner: dict, dish_id=None):
         try:
             raw = await file.read(MAX_UPLOAD_BYTES+1)
             if not raw or len(raw) > MAX_UPLOAD_BYTES:
@@ -62,32 +64,40 @@ def create_app(data_dir: Path | None = None):
             folder.mkdir()
             try:
                 canonical.save(folder/'input.png', format='PNG')
-                store.create(str(job_id))
+                store.create(str(job_id), owner['id'], dish_id)
+            except (LookupError, ValueError) as exc:
+                shutil.rmtree(folder)
+                raise HTTPException(404 if isinstance(exc, LookupError) else 409, str(exc))
             except Exception:
                 shutil.rmtree(folder)
                 raise
-            return job(job_id)
+            return job(job_id, owner)
         finally:
             await file.close()
 
+    @app.post('/jobs', status_code=202)
+    async def upload(file: UploadFile, owner: dict = Depends(require_owner)):
+        return await save_upload(file, owner)
+
     @app.get('/jobs/{job_id}')
-    def status(job_id: UUID):
-        return job(job_id)
+    def status(job_id: UUID, owner: dict = Depends(require_owner)):
+        return job(job_id, owner)
 
     @app.post('/jobs/{job_id}/retry', status_code=202)
-    def retry(job_id: UUID):
-        job(job_id)
+    def retry(job_id: UUID, owner: dict = Depends(require_owner)):
+        job(job_id, owner)
         if not store.retry(str(job_id)):
             raise HTTPException(409, 'retry requires failed status and fewer than 3 attempts')
-        return job(job_id)
+        return job(job_id, owner)
 
     @app.get('/jobs/{job_id}/model')
-    def model(job_id: UUID):
-        if job(job_id)['status'] != 'succeeded':
+    def model(job_id: UUID, owner: dict = Depends(require_owner)):
+        if job(job_id, owner)['status'] != 'succeeded':
             raise HTTPException(409, 'model is not ready')
         path = store.root / str(job_id) / 'model.glb'
         if not path.is_file():
             raise HTTPException(404, 'model file missing')
         return FileResponse(path, media_type='model/gltf-binary', filename='mock-model.glb')
 
+    install_dishes(app, store, require_owner, save_upload)
     return app
