@@ -107,12 +107,27 @@ python -m ai.data_prepare data/examples/manifest_v0_1/manifest.json \
 
 - [ ] I can describe the isolated change in E3 and distinguish a synthetic validation loss from reconstruction quality on real food objects.
 
+## 8. Public menus, QR codes and customer 3D views
+
+Read [PR #136](https://github.com/Ayham823/MenuAR-AI/pull/136), the [menu route guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/public-menu-qr/backend/app/menus.py.md) and the [integration test guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/public-menu-qr/backend/tests/test_public_menu.py.md).
+
+| Topic | What to learn and where we used it |
+|---|---|
+| Public read projection | Menu responses expose display names, dish IDs and descriptions. A scoped SQL query checks the active owner and published job state. The application checks for the GLB file. |
+| Publication and caching | Fetches use no-store to recheck publication. Unpublishing removes the menu listing and blocks new dish and GLB requests. |
+| QR payload and public origin | A QR code encodes a URL. The server uses a configured origin for shared links, so a forwarded hostname cannot choose where customers land. |
+| Inline 3D and AR | The customer uses inline 3D or downloads the GLB. A compatible phone can launch an AR mode. Each phone needs a reachable origin and its AR mode has its own requirements. |
+
+**Practice:** Follow the [local setup](https://github.com/Ayham823/MenuAR-AI/blob/feat/public-menu-qr/backend/README.md) to publish one mock dish. Open the public menu in a private window, expand its QR section and open the 3D view. Unpublish from the dashboard and refresh the public menu. Confirm that the card disappears and the old customer dish URL returns HTTP 404.
+
+- [ ] I can explain how QR origin selection and publication checks affect a customer opening a shared link.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
 - [ ] Fine-tuning and controlled FAAR/E2/E3 comparisons on approved, object-disjoint food data.
 - [ ] Connecting real inference to the application worker.
-- [ ] Public menu, QR, phone AR and the 3D fallback.
+- [ ] Physical-device QR scanning and AR verification on Android and iOS.
 - [ ] Frozen evaluation protocol, locked test analysis and end-to-end reproduction.
 
 ## Add a topic with each relevant change
