@@ -25,3 +25,5 @@ requires completed work to be shared on GitHub and organized for the team.
   present unrun experiments, negative results or academic approvals inaccurately.
 
 Read docs/project/TEAM_WORKFLOW_AR.md and CONTRIBUTING.md for the shared workflow.
+
+Use English for GitHub issue and PR titles and descriptions, comments, commit messages, and maintained documentation. Keep original source references and localized application UI or test fixtures in their source languages.
