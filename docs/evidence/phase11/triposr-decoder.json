@@ -1,0 +1,26 @@
+{
+  "scope": "TripoSR decoder only, frozen input latent, synthetic occupancy supervision",
+  "source_commit": "107cefdc244c39106fa830359024f6a2f1c78871",
+  "weights_sha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "latent_sha256": "eb1fa01b177ba761eaa864c0655e41ca033b95022b9b91eee4320f44144112a3",
+  "device": "cpu",
+  "torch": "2.15.0+cpu",
+  "seed": 47,
+  "sample_count": 256,
+  "optimizer": "Adam",
+  "learning_rate": 0.0001,
+  "trainable_parameter_count": 41284,
+  "first_step": {
+    "loss": 1.6632723808288574,
+    "max_gradient": 3.913804054260254,
+    "max_parameter_delta": 0.00010001659393310547
+  },
+  "resumed_step": {
+    "loss": 1.4153895378112793,
+    "max_gradient": 3.607927083969116,
+    "max_parameter_delta": 0.00010013580322265625
+  },
+  "resume_matches_control": true,
+  "checkpoint_sha256": "c0fd8af254d1b46974ad8d423bd4137ec8ec55e51eb65ed45814986a09e7a11e",
+  "elapsed_seconds": 38.69
+}

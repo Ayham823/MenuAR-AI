@@ -1,0 +1,52 @@
+{
+  "purpose": "development",
+  "views": [
+    {
+      "object_id": "analytic-box",
+      "view_id": "front",
+      "split": "development",
+      "camera": {
+        "projection": "orthographic",
+        "width": 64,
+        "height": 64,
+        "units": "fixture_units",
+        "bounds": [
+          -2,
+          2,
+          -2,
+          2
+        ],
+        "world_to_camera": [
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "reference_mask": "reference.png",
+      "prediction_mask": "reference.png",
+      "reference_rgb": "reference.png",
+      "prediction_rgb": "reference.png"
+    }
+  ]
+}

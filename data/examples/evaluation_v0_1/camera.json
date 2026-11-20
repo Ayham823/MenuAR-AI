@@ -1,0 +1,38 @@
+{
+  "projection": "orthographic",
+  "width": 64,
+  "height": 64,
+  "units": "fixture_units",
+  "bounds": [
+    -2,
+    2,
+    -2,
+    2
+  ],
+  "world_to_camera": [
+    [
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ]
+}

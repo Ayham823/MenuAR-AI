@@ -1,0 +1,5 @@
+# Measured TripoSR CPU inference
+
+The CLI loads a clean pinned upstream TripoSR checkout and a local checkpoint with the official SHA-256. PyTorch loads weights only, using memory-mapped storage. DINO receives its local architecture configuration. The original weights produce scene latents from an image. Scikit-image provides a CPU replacement for the upstream marching cubes call, with the vertex axes adapted to the upstream helper. The valid mesh exports as a vertex-colored GLB. `result.json` records input, configuration and output hashes, vertex and face counts, timing and Linux RSS. Optional `scene.pt` is a local CPU probe input. Existing output directories are rejected.
+
+Requires a compatible CPU PyTorch environment, the tools requirements, TripoSR dependencies, upstream config files and manually downloaded weights. Run the commands in `docs/research/PHASES_0_11.md`. Alpha is composited onto gray without learned background removal. Extraction resolution is a measured CPU choice. Each run uses no storefront or user upload service. Inference quality requires independent reference data and evaluation.

@@ -1,0 +1,32 @@
+{
+  "purpose": "development",
+  "per_view": [
+    {
+      "object_id": "analytic-box",
+      "view_id": "front",
+      "silhouette_iou": 1.0,
+      "ssim": 1.0,
+      "lpips_squeeze": 0.0
+    }
+  ],
+  "per_object": [
+    {
+      "object_id": "analytic-box",
+      "views": 1,
+      "silhouette_iou": 1.0,
+      "ssim": 1.0,
+      "lpips_squeeze": 0.0
+    }
+  ],
+  "macro_average": {
+    "silhouette_iou": 1.0,
+    "ssim": 1.0,
+    "lpips_squeeze": 0.0
+  },
+  "lpips_provenance": {
+    "model": "LPIPS v0.1 SqueezeNet",
+    "trunk_sha256": "b8a52dc049b60e4b6ab68ad0df457362afab8b6304b2febdc1650a5dab4d7e7b",
+    "linear_sha256": "4a5350f23600cb79923ce65bb07cbf57dca461329894153e05a1346bd531cf76",
+    "torch": "2.15.0+cpu"
+  }
+}
