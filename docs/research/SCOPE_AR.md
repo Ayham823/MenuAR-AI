@@ -1,47 +1,17 @@
-# نطاق البحث والنظام
+# Research and application scope
 
-الحالة في 20 نوفمبر 2026: مسودة تنفيذ مبنية على طلب المستخدم والمراجع
-المرفقة. اعتماد المشرف وتوزيع أسماء الطلاب وميزانية GPU ما زالت غير محسومة.
+Study food adaptation for an existing image-to-3D model and compare FAAR with standard fine-tuning. The application demonstrates image upload, a separate worker, GLB preview, owner approval, publication, QR and supported 3D/AR viewing.
 
-## الهدف
-
-اختبار تخصيص نموذج Image-to-3D موجود للطعام، وتقييم FAAR مقابل Fine-Tuning
-عادي. نعرض استخدام النموذج في منصة رفع صورة وإنتاج GLB ومعاينته واعتماده
-ثم عرضه عبر QR و3D وAR على الأجهزة المدعومة.
-
-## الأسئلة والتجارب
-
-| المعرّف | المقارنة | الغرض |
+| ID | Comparison or experiment | Purpose |
 |---|---|---|
-| H1 | E1-F مقابل E1 | أثر FAAR، وهو السؤال الرئيسي |
-| H2 | E1 مقابل E0 | أثر Fine-Tuning على الطعام |
-| E0 | النموذج الأصلي | Baseline دون تخصيص |
-| E1 | تدريب عادي | مرجع المقارنة لـFAAR |
-| E1-F | تدريب باستخدام FAAR | Sampling حسب الصعوبة والفئات |
-| E2 | تغيير preprocessing محدد | عزل أثر تجهيز الصور |
-| E3 | إزالة مكوّن واحد من FAAR | Ablation داخلي محدد مسبقًا |
+| H1 | E1-F vs E1 | Test the effect of FAAR |
+| H2 | E1 vs E0 | Test food fine-tuning |
+| E0 | Original model | Untuned baseline |
+| E1 | Standard fine-tuning | Baseline for FAAR |
+| E1-F | FAAR fine-tuning | Difficulty- and category-based sampling |
+| E2 | One preprocessing change | Isolate preprocessing impact |
+| E3 | Drop one preselected FAAR component | Isolate its effect |
 
-FAAR آلية تدريب؛ لا يعاد تدريب النموذج عند كل رفع صورة. نثبت بقية عوامل E1
-وE1-F ونقيس تكلفة FAAR الإضافية. لا نفترض تحسنها أو أصالة كل مكوناتها مسبقًا.
+Use licensed, object-disjoint assets, a manifest, matched budgets and traceable runs. FAAR runs during training. Select metrics with validated camera and alignment metadata. LPIPS is a candidate primary metric with SSIM and silhouette IoU as complements. Chamfer and F-score need suitable geometry and scale. Aggregate by object and report failures separately. Freeze settings before the locked test. Consider 15–20 self-captured dishes for an independent holdout and exclude objects used in development. Accept negative findings.
 
-## حدود التنفيذ
-
-يشمل: بيانات مرخصة، Manifest، Splits حسب هوية المجسم، تدريب وتقييم قابلان
-للتتبع، Worker مستقل، تخزين، صلاحيات، GLB، اعتماد قبل النشر، QR وViewer.
-
-يؤجل: الطلبات والدفع والمخزون والاشتراكات وتدريب نموذج أساس من الصفر.
-Meta-Learning وMulti-View كمنتج أساسي خارج الالتزام الحالي. لا نضمن قياسًا
-فيزيائيًا حقيقيًا أو هندسة صحيحة للأجزاء المخفية من صورة واحدة.
-
-## صلاحية النتائج
-
-LPIPS مرشح رئيسي بشرط إثبات صلاحية الرندرات والكاميرات والمحاذاة؛ SSIM
-وSilhouette IoU مكملان. Chamfer وF-score مشروطان بمرجع هندسي صالح ومحاذاة
-وقياس مناسبين. نجمع النتائج على مستوى المجسم، ونسجل فشل التوليد منفصلًا.
-
-تُحجز هوية المجسم بكامل صورها ورندراتها لقسم واحد. تكتب نسخة البروتوكول
-الأولى في G2 وتوثق تعديلات Pilot؛ تثبت الاختيارات نهائيًا قبل Locked Test.
-لا تدخل بيانات الاختبار في Difficulty Scores أو اختيار Checkpoint.
-
-المقترح تصوير 15–20 طبقًا لاختبار واقعي؛ أي طبق يستخدم للتطوير يستبعد من
-Holdout النهائي. لم تجمع هذه البيانات بعد. النتيجة السلبية نتيجة قابلة للتقرير.
+Orders, payments, stock, subscriptions, training a foundation model from scratch and a required multiview or meta-learning product are deferred. Single-view reconstruction does not establish exact physical dimensions or hidden geometry. Supervisor approval, team appointments and funding remain open.

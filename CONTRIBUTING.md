@@ -36,3 +36,5 @@ memory and failures for experimental runs. Do not tune on Locked Test results.
 Record changes to model, data, metrics, budget or research scope in an ADR. Report
 negative results and limitations. Keep task status in one active system when
 GitHub Issues replace the initial local backlog.
+
+Use English for GitHub issue and PR titles and descriptions, comments, commit messages, and maintained documentation. Keep original source references and localized application UI or test fixtures in their source languages.

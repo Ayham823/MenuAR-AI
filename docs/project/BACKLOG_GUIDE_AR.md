@@ -1,20 +1,3 @@
-> تحديث التنفيذ: العمل موزع الآن على شخصين P1/P2. راجع [دليل الشخصين](TEAM_WORKFLOW_AR.md). تصنيفات A/B/C/ALL اختصاصات تاريخية؛ التوزيع الحالي في execution_role.
+# Backlog guide
 
-# قراءة سجل المهام
-
-125 مهمة و749 ساعة من المرجع v1.2. النص العبري محفوظ كما استخرج من DOCX؛
-التقديرات ليست ساعات منفذة. التبعيات الأصلية محفوظة وقد تتطلب مراجعة الفريق.
-كل المعرفات فريدة وكل التبعيات تشير إلى معرف موجود. التعريفات التشغيلية
-بالعربية موجودة في WORK_PLAN_AR.md وG0_START_AR.md.
-
-owner وreviewer حقول تنفيذ ومراجعة. أسندت أعمال التأسيس الجارية إلى Codex
-كتوثيق لمن يجري التغييرات الحالية، دون تعيين مسؤوليات الطلاب نيابة عنهم.
-تركت reviewer فارغًا حتى يعيّن الفريق مراجعًا مستقلًا. لا توجد مهمة done.
-actual_person_hours فارغ لأننا لم نقس ساعات الفريق الأصلية.
-
-حالات العمل: not_started وin_progress وin_review وdone وblocked. لا تنقل
-إلى in_review قبل اكتمال المخرج؛ لا تنقل إلى done قبل الأدلة والمراجعة.
-مسارات evidence محلية نسبة إلى المستودع. لم تُنشأ GitHub Issues بعد؛
-عند إنشائها املأ issue_url وحدد مصدر حالة واحدًا لتجنب الإدارة المزدوجة.
-
-تحديث النشر: أُنشئت جميع المهام الـ125 على GitHub وربطت حقول issue_url. GitHub Issues هو مصدر الحالة الجاري؛ حقول الحالة والمسؤول في CSV لقطة وقت النشر. راجع TASK_INDEX_AR.md وTEAM_WORKFLOW_AR.md.
+`backlog.csv` preserves the task IDs, Hebrew source titles and acceptance criteria, prerequisites, estimates and GitHub URLs from v1.2. `title_en` is the working title and `execution_role` is the P1/P2 lead. A/B/C/ALL identify subject areas. The CSV status, owner and reviewer columns record the source snapshot. GitHub Issues holds current status and evidence. An estimate is not time worked. Link commit, run or hash evidence and obtain independent review before closure.

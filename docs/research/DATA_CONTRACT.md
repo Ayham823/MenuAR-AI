@@ -1,70 +1,27 @@
-# عقد Manifest للصور الإصدار 0.1
+# Image manifest contract v0.1
 
-حالة العقد: منفذ مبدئيًا، قيد مراجعة الزميل. ملكية P1؛ يستخدمه P2 في fixtures
-والمنصة والتقييم دون انتظار Dataset أو النموذج الحقيقي. لا يثبت العقد
-حقوق البيانات أو اعتماد بروتوكول البحث أو جدوى التدريب.
+P1 owns this input contract. P2 uses it to build mock fixtures and tooling. UTF-8 JSON requires `schema_version: "0.1"`, `purpose` set to `development` or `research`, and a nonempty `records` array. Duplicate JSON keys are invalid.
 
-## البنية
-
-ملف JSON بترميز UTF-8، يحتوي schema_version="0.1" وpurpose بقيمة development
-أو research وrecords كمصفوفة غير فارغة. مفاتيح JSON المكررة مرفوضة.
-
-| الحقل في كل سجل | القاعدة |
+| Field | Requirement |
 |---|---|
-| sample_id | معرف فريد لكل صورة/عينة، نص غير فارغ |
-| object_id | هوية الطبق/المجسم؛ قد تتكرر لصور مختلفة في القسم نفسه |
-| category | فئة ثابتة لكل object_id |
-| source | وصف مصدر الأصل أو رابطه؛ لا يفتح الفاحص الرابط |
-| license | معرف الترخيص أو وصف إذن الاستخدام؛ وجوده لا يثبت صلاحية الحقوق |
-| split | development أو train أو validation أو locked_test أو real_world_holdout |
-| image_path | مسار POSIX نسبي إلى data-root |
-| image_sha256 | SHA-256 فعلي للصورة، 64 رمزًا سداسيًا بحروف صغيرة |
-| is_synthetic | boolean إلزامي، لا يقبل نص false/true |
-| mesh_path | اختياري؛ null أو مسار ملف موجود داخل data-root |
+| `sample_id` | Unique nonempty sample identifier |
+| `object_id` | Dish or mesh identity, reusable for views within one split |
+| `category` | Consistent category for each object |
+| `source` | Provenance description or link |
+| `license` | License identifier or permission description |
+| `split` | `development`, `train`, `validation`, `locked_test` or `real_world_holdout` |
+| `image_path` | Normalized POSIX path relative to the data root |
+| `image_sha256` | 64 lowercase hexadecimal characters matching the file |
+| `is_synthetic` | Required JSON boolean |
+| `mesh_path` | Optional null or existing file within the data root |
 
-النصوص الإلزامية لا تقبل فراغات عند الأطراف. لا يجوز اختلاف split أو category
-لنفس object_id، ولا ظهور بايتات الصورة نفسها في أقسام مختلفة حتى لو تغير
-المعرف أو الاسم. يتم الحساب من الملف الفعلي، لا من الحقل المعلن وحده.
-
-الـfixtures الاصطناعية تتطلب purpose=development وsplit=development. لا
-تتحول إلى نتائج بحث بتغيير اسم ملف أو وضعها في Locked Test. هذا قيد للعينات
-التجريبية هنا، وليس اعتمادًا لسياسة بيانات صناعية مستقبلية؛ يلزم إصدار عقد
-وقرار بحثي إذا اعتمد المشروع لاحقًا تدريبًا ببيانات صناعية.
-
-## الملفات والأمان
-
-تستخدم المسارات /، ولا تقبل .. أو المسارات المطلقة أو أحرف Windows drive
-أو الصيغ غير المطبعة مثل ./a.png. يجب أن يحل الرابط الرمزي داخل data-root؛
-يُرفض الهروب خارجه. لا ينفذ الفاحص الملفات ولا يحمل بيانات من الشبكة.
-
-لا يفك ترميز الصورة ولا يتحقق من صحة GLB أو الخامات أو كاميرات المرجع أو
-الأحجام. hash يثبت المحتوى فقط. لا يكشف التشابه البصري أو القص أو الرندرات
-المنسوبة خطأ لهوية جديدة؛ يبقى تدقيق الهوية والمشتقات يدويًا/بأداة لاحقة.
-
-لا يفحص دلالة الترخيص أو الموافقات، ولا hashes للمجسمات حتى الآن. الحقول
-الإضافية مسموحة للتجريب لكنها لا تصبح متطلبات مستقرة دون تحديث العقد.
-
-## التشغيل والتقرير
+Required strings must be trimmed. An object cannot span splits or categories. Identical file bytes cannot cross splits even under different paths or IDs. Synthetic fixtures require development purpose and split. Paths cannot be absolute, include traversal, use Windows drives or escape the root through symlinks. The validator performs no downloads or writes.
 
 ```bash
 python scripts/check_manifest.py data/examples/manifest_v0_1/manifest.json
 python scripts/check_manifest.py /path/to/manifest.json --data-root /path/to/assets
 ```
 
-تقرير JSON إلى stdout: valid وschema_version وrecords_checked وerrors،
-وكل خطأ له code وlocation وmessage. لا يكتب فوق المدخلات أو ينشئ ملفات.
-Exit 0 نجاح، 1 مخالفات عقد، 2 تعذر قراءة JSON أو تكرار مفاتيحه أو خطأ إدخال.
+Output contains `valid`, `schema_version`, `records_checked` and `errors` as applicable. Each error has a code, location and message. Exit codes are 0 for valid, 1 for contract violations and 2 for input or JSON failures. Two synthetic PNGs represent one development object and run without GPU or extra dependencies.
 
-العينة المرفقة صورتا PNG اصطناعيتان لطبق تجريبي واحد، ولا تمثلان طعامًا
-حقيقيًا أو Dataset تدريب أو نتائج نموذج. لا تحتاج GPU أو مكتبات خارجية.
-
-## ربط المسارين
-
-هذا الإصدار عقد بيانات الإدخال؛ ليس عقد نتائج التقييم النهائي. يتفق الطرفان
-لاحقًا على prediction_path وreference_path والكاميرات والـMasks والوحدات
-ومواصفات inference عبر إصدار موثق. يستطيع P2 الآن كتابة fixtures بنفس
-هوية الطبق وتقسيماته. لا نستخدم عينة development لاتخاذ قرارات Locked Test.
-
-الخطوة التالية: فحص الوصول والحقوق لعينة حقيقية، تدقيق هوياتها، ثم إنتاج
-Manifest وفق هذا العقد. مهام G2-04/G2-05/G2-06 مستفيدة جزئيًا من هذه الأداة؛
-لا تُغلق دون Dataset حقيقية والتدقيق والمراجعة المستقلة.
+Validate rights and visual near-duplicates separately. The validator does not decode imagery, inspect GLB, validate cameras, verify mesh hashes or grant data rights. Extra fields remain experimental. Define prediction/reference paths, cameras, masks and units in the evaluation contract. Keep real dataset acceptance, derivative identity audits and independent review open on G2-04 to G2-06.

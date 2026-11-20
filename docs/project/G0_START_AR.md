@@ -1,47 +1,22 @@
-# تنفيذ G0
+# G0 foundation checklist
 
-هذه القائمة تشرح المعرفات الأصلية، ولا تعني إغلاقها آليًا بإنشاء الملفات.
-راجع backlog.csv للحالة والأدلة والتبعيات. أسماء الطلاب والمراجعين لم تعيّن.
+- [G0-01](https://github.com/Ayham823/MenuAR-AI/issues/2) — Document supervisor approval status and meeting topics
+- [G0-02](https://github.com/Ayham823/MenuAR-AI/issues/3) — Define the MVP scope and deferred features
+- [G0-03](https://github.com/Ayham823/MenuAR-AI/issues/4) — Define H1, H2 and the role of FAAR
+- [G0-04](https://github.com/Ayham823/MenuAR-AI/issues/5) — Verify the independent repository and project baseline
+- [G0-05](https://github.com/Ayham823/MenuAR-AI/issues/6) — Define branches, pull requests and main protection
+- [G0-06](https://github.com/Ayham823/MenuAR-AI/issues/7) — Adopt adjacent documentation for source files
+- [G0-07](https://github.com/Ayham823/MenuAR-AI/issues/8) — Run the source documentation check in CI
+- [G0-08](https://github.com/Ayham823/MenuAR-AI/issues/9) — Record team skills and learning gaps
+- [G0-09](https://github.com/Ayham823/MenuAR-AI/issues/10) — Assign workstream leads and peer reviewers
+- [G0-10](https://github.com/Ayham823/MenuAR-AI/issues/11) — Link learning objectives to exercises and evidence
+- [G0-11](https://github.com/Ayham823/MenuAR-AI/issues/12) — Set up GitHub Issues and the definition of done
+- [G0-12](https://github.com/Ayham823/MenuAR-AI/issues/13) — Inspect MetaFood3D access and license terms
+- [G0-13](https://github.com/Ayham823/MenuAR-AI/issues/14) — Check model, weight and dependency licenses
+- [G0-14](https://github.com/Ayham823/MenuAR-AI/issues/15) — Record available hardware and assess GPU options
+- [G0-15](https://github.com/Ayham823/MenuAR-AI/issues/16) — Estimate compute and storage costs and budget
+- [G0-16](https://github.com/Ayham823/MenuAR-AI/issues/17) — Prepare reproducible Python, Node and Docker environments
+- [G0-17](https://github.com/Ayham823/MenuAR-AI/issues/18) — Establish risk, decision and evidence logs
+- [G0-18](https://github.com/Ayham823/MenuAR-AI/issues/19) — Review G0 with the supervisor and record the outcome
 
-| المهمة | المطلوب | الدليل أو الحالة الحالية |
-|---|---|---|
-| G0-01 | توثيق حالة المشرف ونقاط الاجتماع | اعتماد رسمي غير مثبت؛ إعداد قائمة قرارات |
-| G0-02 | حدود MVP | مسودة SCOPE_AR.md |
-| G0-03 | H1/H2 ومكان FAAR | مسودة SCOPE_AR.md |
-| G0-04 | مستودع مستقل | المستودع القائم فُحص؛ لا تنشأ نسخة مكررة |
-| G0-05 | الفروع وPR وحماية main | فرع عمل وقالب PR؛ حماية GitHub لم تتحقق |
-| G0-06 | شرح مجاور لكل كود | checker وسياسة واستثناءات exact-file |
-| G0-07 | CI للتوثيق | workflow واختبار غياب شرح؛ نجح CI على GitHub، ومراجعة الزميل مفتوحة |
-| G0-08 | مهارات الأعضاء | يحتاج اجتماع الفريق |
-| G0-09 | قيادة A/B/C ومراجعون | الأسماء غير معيّنة |
-| G0-10 | تعلم مرتبط بتجارب | يبدأ من الأدلة المطلوبة لكل مسار |
-| G0-11 | Issues ومعيار الإنجاز | backlog وقوالب جاهزة محليًا |
-| G0-12 | بيانات MetaFood3D وترخيصها | لم تحمل أو تعتمد بيانات |
-| G0-13 | ترخيص الكود والأوزان | اختيار الفرع والوزن وفحص التبعيات مفتوح |
-| G0-14 | خريطة GPU والعتاد | تقرير محلي؛ CUDA غير متاحة في torch الحالي |
-| G0-15 | تكلفة التدريب والتخزين | لا يوجد سقف إنفاق معتمد |
-| G0-16 | Python وNode وDocker | Python CPU يعمل؛ محرك Docker غير متصل وقت الفحص |
-| G0-17 | مخاطر وقرارات وأدلة | سجلات وقوالب محلية |
-| G0-18 | مراجعة G0 مع المشرف | لا تغلق قبل حسم الأدلة المطلوبة |
-
-## الخطوة التالية
-
-تعيين مسؤول ومراجع للمسارات وتفرغهم. تحديد GPU محلي أو بعيد وسقف Pilot.
-فحص عينة Dataset وحقوقها، ثم اختيار فرع ووزن ومرحلة نموذج لاختبار G1.
-يمكن دراسة الكود والتراخيص على CPU بينما قرار العتاد مفتوح.
-
-## أوامر التحقق الحالية داخل Ubuntu
-
-```bash
-cd ~/MenuAR-AI
-source .venv/bin/activate
-python scripts/check_code_docs.py
-python -m unittest discover -s tests/unit -p 'test_check_code_docs.py' -v
-python -m pytest -q
-```
-
-لا تثبت CUDA أو تبدل PyTorch قبل مطابقة النموذج والعتاد. الملف
-`docs/evidence/python-freeze-2026-11-20.txt` لقطة رصد، وليس lockfile صالحًا
-لكل جهاز أو بيئة تدريب. اختيار بيئة تدريب مثبتة منفصلة جزء من G1.
-
-نشر الفريق: [PR #127](https://github.com/Ayham823/MenuAR-AI/pull/127) و[أدلة النشر](../evidence/GITHUB_ORGANIZATION_2026-11-20.md).
+Review evidence and confirm approval, roles, data rights and resources before accepting the full gate. See the [environment report](../evidence/ENVIRONMENT_2026-11-20.md), [hosted checks](../evidence/GITHUB_ORGANIZATION_2026-11-20.md) and [foundation PR](https://github.com/Ayham823/MenuAR-AI/pull/127). Run `python scripts/check_code_docs.py` for the documentation check.

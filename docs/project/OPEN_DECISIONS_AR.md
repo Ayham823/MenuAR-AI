@@ -1,22 +1,16 @@
-# القرارات المفتوحة
+# Open decisions
 
-| المعرّف | القرار | الموعد المطلوب | جهة الحسم |
-|---|---|---|---|
-| D01 | حالة اعتماد المشرف وموعد وشروط التسليم | G0 | الفريق والمشرف |
-| D02 | قيادة A/B/C، المراجعون، والتفرغ الأسبوعي | G0 | الفريق |
-| D03 | طراز GPU وVRAM ومكان التشغيل | قبل تدريب G1 | A/C والفريق |
-| D04 | سقف تكلفة Pilot والتدريب والتخزين | قبل تشغيل مدفوع | الفريق |
-| D05 | Dataset وإصدار الملفات وحقوق الاستخدام | قبل تنزيل/استخدام البيانات | B |
-| D06 | النموذج والفرع والوزن ومرحلة التدريب | G1 | A/B |
-| D07 | الطعام وحده أم مع الصحن | G2 | A/B والفريق |
-| D08 | الكاميرات والـMasks والمقياس الرئيسي | G2 | B |
-| D09 | صيغة FAAR وتكرار التحديث ومكوّن E3 | G3 | A/B |
-| D10 | حجم العينات وSeeds وميزانية المقارنة | G2–G3 | A/B |
-| D11 | Queue وStorage وبيئة النشر | قبل ربط Worker | C |
-| D12 | أجهزة Android وiPhone المتاحة للاختبار | اختبار عرض مبكر | C والفريق |
+- **D01** Supervisor approval, submission deadline and requirements
+- **D02** Workstream leads, reviewers and weekly availability
+- **D03** GPU model, VRAM and location before G1 training
+- **D04** Pilot, training and storage cost ceilings
+- **D05** Dataset version and permitted uses
+- **D06** Model branch, weights and trainable stage
+- **D07** Whether to include the plate
+- **D08** Cameras, masks and primary metric
+- **D09** FAAR formula, update frequency and E3 component
+- **D10** Sample count, seeds and matched budget
+- **D11** Queue, storage and deployment environment
+- **D12** Available Android and iPhone test devices
 
-كل اختيار مؤثر يسجل في ADR مع السبب والبدائل والأثر على البروتوكول والتكلفة.
-لا توجد في هذه القائمة افتراضات بأن الأجهزة أو الميزانية أو الموافقات متاحة.
-
-تحديث مؤكد من المستخدم: لا يوجد GPU آخر حاليًا. D03 يبقى مفتوحًا لاختيار
-مسار جدوى التدريب؛ الجهاز الحالي متاح لأعمال CPU. راجع ADR 0002.
+Record impactful decisions, alternatives and protocol/cost effects in ADRs. No alternative GPU was identified. See [ADR 0002](../decisions/0002-cpu-development.md).
