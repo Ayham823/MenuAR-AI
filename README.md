@@ -1,9 +1,5 @@
-> تحديث التنفيذ: العمل موزع الآن على شخصين P1/P2. راجع [دليل الشخصين](docs/project/TEAM_WORKFLOW_AR.md). تصنيفات A/B/C/ALL اختصاصات تاريخية؛ التوزيع الحالي في execution_role.
-
-
 # MenuAR AI
 
-[تنسيق الفريق](https://github.com/Ayham823/MenuAR-AI/issues/1) | [تقسيم العمل](docs/project/TEAM_WORKFLOW_AR.md) | [فهرس المهام](docs/project/TASK_INDEX_AR.md) | [المراحل](https://github.com/Ayham823/MenuAR-AI/milestones)
 
 **AI-Driven Food-to-3D Generation & Augmented Reality**
 
@@ -99,4 +95,5 @@ is checked locally. Hosted CI passed for the publication commit; see the
 Branch protection still needs team review and configuration.
 Read [CONTRIBUTING](CONTRIBUTING.md) before making further changes.
 
-[طلب مراجعة التأسيس #127](https://github.com/Ayham823/MenuAR-AI/pull/127) مفتوح لمراجعة الفريق.
+
+[Team coordination](https://github.com/Ayham823/MenuAR-AI/issues/1) · [Team workflow](docs/project/TEAM_WORKFLOW_AR.md) · [Task index](docs/project/TASK_INDEX_AR.md) · [Foundation PR #127](https://github.com/Ayham823/MenuAR-AI/pull/127).
