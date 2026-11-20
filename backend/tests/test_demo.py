@@ -1,0 +1,131 @@
+import concurrent.futures
+import io
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from PIL import Image
+from backend.app.main import create_app, MAX_UPLOAD_BYTES
+from backend.app.store import Store
+from backend.app.worker import process_one
+
+
+class BrokenProvider:
+    def generate(self, *args):
+        raise RuntimeError('/private/internal/path')
+
+
+class DemoTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.app=create_app(self.root)
+        self.client=TestClient(self.app)
+        self.addCleanup(self.client.close)
+        output=io.BytesIO()
+        Image.new('RGB',(3,2),'red').save(output,format='PNG')
+        self.png=output.getvalue()
+
+    def upload(self, name='image.png'):
+        return self.client.post('/jobs',files={'file':(name,self.png,'image/png')})
+
+    def test_full_cycle_through_separate_worker_process(self):
+        response=self.upload('../../outside.png')
+        self.assertEqual(response.status_code,202)
+        job=response.json();self.assertEqual(job['status'],'queued')
+        self.assertIsNone(job['model_url'])
+        self.assertEqual(self.client.get(f"/jobs/{job['id']}/model").status_code,409)
+        result=subprocess.run([sys.executable,'-m','backend.app.worker','--data-dir',str(self.root),'--once'],check=True,capture_output=True,text=True)
+        self.assertEqual(json.loads(result.stdout)['status'],'succeeded')
+        state=self.client.get('/jobs/'+job['id']).json()
+        self.assertEqual(state['attempts'],1)
+        self.assertEqual(state['provider'],'mock')
+        artifact=self.client.get(state['model_url'])
+        self.assertEqual(artifact.status_code,200)
+        self.assertEqual(artifact.headers['content-type'],'model/gltf-binary')
+        magic,version,total=struct.unpack('<4sII',artifact.content[:12])
+        self.assertEqual((magic,version,total),(b'glTF',2,len(artifact.content)))
+        length,kind=struct.unpack('<I4s',artifact.content[12:20])
+        self.assertEqual(kind,b'JSON')
+        model=json.loads(artifact.content[20:20+length])
+        self.assertEqual(model['asset']['version'],'2.0')
+        self.assertEqual(model['accessors'][0]['count'],8)
+        binary_length,binary_kind=struct.unpack('<I4s',artifact.content[20+length:28+length])
+        self.assertEqual(binary_kind,b'BIN\0')
+        self.assertEqual(binary_length,model['buffers'][0]['byteLength'])
+        binary=artifact.content[28+length:]
+        self.assertTrue(all(i<8 for i in struct.unpack('<36H',binary[96:168])))
+        metadata=json.loads((self.root/job['id']/'result.json').read_text())
+        self.assertEqual(metadata['model_path'],'model.glb')
+        self.assertFalse((self.root.parent/'outside.png').exists())
+
+    def test_reopen_store_preserves_queue(self):
+        job=self.upload().json()
+        reopened=TestClient(create_app(self.root))
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.get('/jobs/'+job['id']).json()['status'],'queued')
+
+    def test_atomic_claim_and_no_duplicate_processing(self):
+        job=self.upload().json()
+        def claim(_): return Store(self.root).claim()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(claim,range(2)))
+        self.assertEqual(results.count(job['id']),1)
+        self.assertEqual(results.count(None),1)
+
+    def test_failure_retry_cap_and_no_error_path_leak(self):
+        job=self.upload().json();url='/jobs/'+job['id']
+        for attempt in range(1,4):
+            with self.assertLogs(level='ERROR'):
+                process_one(self.app.state.store,BrokenProvider())
+            state=self.client.get(url).json()
+            self.assertEqual(state['status'],'failed')
+            self.assertEqual(state['error'],'generation_failed')
+            self.assertNotIn('/private',json.dumps(state))
+            retry=self.client.post(url+'/retry')
+            self.assertEqual(retry.status_code,202 if attempt<3 else 409)
+
+    def test_success_and_queued_jobs_cannot_retry(self):
+        job=self.upload().json();url='/jobs/'+job['id']+'/retry'
+        self.assertEqual(self.client.post(url).status_code,409)
+        process_one(self.app.state.store)
+        self.assertEqual(self.client.post(url).status_code,409)
+        self.assertIsNone(process_one(self.app.state.store))
+
+    def test_corrupt_mime_empty_oversize_and_unsupported_images(self):
+        cases=[(b'not an image','image/png',415),(self.png,'image/jpeg',415),
+               (b'','image/png',413),(b'x'*(MAX_UPLOAD_BYTES+1),'image/png',413)]
+        gif=io.BytesIO();Image.new('RGB',(2,2)).save(gif,format='GIF')
+        cases.append((gif.getvalue(),'image/gif',415))
+        for data,mime,expected in cases:
+            with self.subTest(mime=mime,length=len(data)):
+                response=self.client.post('/jobs',files={'file':('input',data,mime)})
+                self.assertEqual(response.status_code,expected)
+        self.assertEqual(list(self.root.glob('*/input.png')),[])
+
+    def test_unknown_and_malformed_ids(self):
+        for suffix in ('','/model','/retry'):
+            response=(self.client.post if suffix=='/retry' else self.client.get)('/jobs/'+str(uuid4())+suffix)
+            self.assertEqual(response.status_code,404)
+        self.assertEqual(self.client.get('/jobs/not-a-uuid').status_code,422)
+
+    def test_rejects_excessive_decoded_dimensions(self):
+        from unittest.mock import patch
+        with patch('backend.app.main.MAX_PIXELS',1):
+            self.assertEqual(self.upload().status_code,415)
+
+    def test_ui_and_health_make_mock_provenance_visible(self):
+        self.assertEqual(self.client.get('/health').json()['mode'],'mock')
+        html=self.client.get('/').text
+        self.assertIn('مكعب ثابت',html)
+        self.assertIn('model-viewer',html)
+
+
+if __name__=='__main__': unittest.main()
