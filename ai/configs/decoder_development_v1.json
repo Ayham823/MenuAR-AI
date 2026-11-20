@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1",
+  "purpose": "development",
+  "data_seed": 20261120,
+  "seeds": [47, 53, 59],
+  "train_points": 1536,
+  "validation_points": 1024,
+  "steps": 32,
+  "batch_size": 64,
+  "learning_rate": 0.0001,
+  "momentum": 0.8,
+  "exploration": 0.1,
+  "difficulty_floor": 0.0001
+}

@@ -1,0 +1,348 @@
+{
+  "purpose": "development",
+  "supervision": "analytic sphere on a shared frozen upstream example latent",
+  "target_unit": "synthetic 3D query point",
+  "validation_unit": "disjoint point draw, same latent and sphere",
+  "source_commit": "107cefdc244c39106fa830359024f6a2f1c78871",
+  "input_sha256": {
+    "upstream_weights": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+    "upstream_config": "74ca708ce086bf68e97709ea6b3d91f14717921c04691e84043f0eb8fcc68e62",
+    "dino_config": "b87c0270b97db085fd82cf114a761fd0f62ae7914fbd407c752a2260646b689c",
+    "latent": "eb1fa01b177ba761eaa864c0655e41ca033b95022b9b91eee4320f44144112a3",
+    "pilot_config": "51855861502987e76399b3279fd976cc547ff013181c190e1e1153905e232386"
+  },
+  "config": {
+    "schema_version": "0.1",
+    "purpose": "development",
+    "data_seed": 20261120,
+    "seeds": [
+      47,
+      53,
+      59
+    ],
+    "train_points": 1536,
+    "validation_points": 1024,
+    "steps": 32,
+    "batch_size": 64,
+    "learning_rate": 0.0001,
+    "momentum": 0.8,
+    "exploration": 0.1,
+    "difficulty_floor": 0.0001
+  },
+  "device": "cpu",
+  "torch": "2.15.0+cpu",
+  "python": "3.12.3",
+  "threads": 4,
+  "trainable_parameters": 41284,
+  "train_stratum_counts": {
+    "exterior": 1432,
+    "interior": 41,
+    "surface_band": 63
+  },
+  "validation_stratum_counts": {
+    "surface_band": 28,
+    "exterior": 976,
+    "interior": 20
+  },
+  "E0-development": {
+    "point_mean": 0.498312771320343,
+    "equal_stratum_mean": 6.886609175967561,
+    "by_stratum": {
+      "exterior": 0.08943786857432665,
+      "interior": 19.123745465278624,
+      "surface_band": 1.446644194049733
+    }
+  },
+  "arms": [
+    {
+      "arm": "E1-development",
+      "seed": 47,
+      "sampling": "uniform",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1900,
+        "surface_band": 86,
+        "interior": 62
+      },
+      "final_stratum_mass": {
+        "exterior": 0.9322916666666478,
+        "interior": 0.026692708333333346,
+        "surface_band": 0.041015624999999986
+      },
+      "validation": {
+        "point_mean": 0.046630315482616425,
+        "equal_stratum_mean": 0.4574749392232463,
+        "by_stratum": {
+          "exterior": 0.017824269383714515,
+          "interior": 0.9469826296670363,
+          "surface_band": 0.407617918618988
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "5bec4e5949f63cd563b2675c823ce7880a7a20707f52f6decf9139d829933151",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.673
+    },
+    {
+      "arm": "E1-F-development",
+      "seed": 47,
+      "sampling": "faar",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 800,
+        "surface_band": 672,
+        "interior": 576
+      },
+      "final_stratum_mass": {
+        "exterior": 0.3932291666666695,
+        "interior": 0.3026692708333333,
+        "surface_band": 0.3041015625000001
+      },
+      "validation": {
+        "point_mean": 0.03051285818219185,
+        "equal_stratum_mean": 0.2893496804855499,
+        "by_stratum": {
+          "exterior": 0.011230697215092754,
+          "interior": 0.4633633904275484,
+          "surface_band": 0.3934549538140085
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "a0812c0d366145748ad350f68b8ca5d11cef934ca6c211680a916a488ce13905",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.493
+    },
+    {
+      "arm": "E3-development",
+      "seed": 47,
+      "sampling": "faar_no_balance",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1837,
+        "surface_band": 87,
+        "interior": 124
+      },
+      "final_stratum_mass": {
+        "exterior": 0.9068813100442399,
+        "interior": 0.04926635221135239,
+        "surface_band": 0.043852337744412176
+      },
+      "validation": {
+        "point_mean": 0.029923085123300552,
+        "equal_stratum_mean": 0.32587440478830615,
+        "by_stratum": {
+          "exterior": 0.008073715147505841,
+          "interior": 0.5482614334439859,
+          "surface_band": 0.42128806577342665
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "51c3929995cea0f3157bc719d0611026d401bf75d0e7f793a9985586dd9c346b",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.435
+    },
+    {
+      "arm": "E1-development",
+      "seed": 53,
+      "sampling": "uniform",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1904,
+        "surface_band": 97,
+        "interior": 47
+      },
+      "final_stratum_mass": {
+        "exterior": 0.9322916666666478,
+        "interior": 0.026692708333333346,
+        "surface_band": 0.041015624999999986
+      },
+      "validation": {
+        "point_mean": 0.042302440851926804,
+        "equal_stratum_mean": 0.3928011896207066,
+        "by_stratum": {
+          "exterior": 0.01738868014358667,
+          "interior": 0.770258595654741,
+          "surface_band": 0.39075629306379206
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "90315afa99ebf690688936d2f8e16fc069a75529f76e73adc2cab74479473cdd",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.478
+    },
+    {
+      "arm": "E1-F-development",
+      "seed": 53,
+      "sampling": "faar",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 826,
+        "interior": 583,
+        "surface_band": 639
+      },
+      "final_stratum_mass": {
+        "exterior": 0.3932291666666739,
+        "interior": 0.30266927083333334,
+        "surface_band": 0.30410156250000003
+      },
+      "validation": {
+        "point_mean": 0.03091469593346119,
+        "equal_stratum_mean": 0.2788782689022932,
+        "by_stratum": {
+          "exterior": 0.012425083006276835,
+          "interior": 0.44351305517193396,
+          "surface_band": 0.38069666852866896
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "46ae6aa83c36796d84188eab3a04ce188281a0911881604014f8a4d4e5111c77",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.443
+    },
+    {
+      "arm": "E3-development",
+      "seed": 53,
+      "sampling": "faar_no_balance",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1837,
+        "surface_band": 107,
+        "interior": 104
+      },
+      "final_stratum_mass": {
+        "exterior": 0.8993796414887497,
+        "interior": 0.05308019497481484,
+        "surface_band": 0.04754016353643225
+      },
+      "validation": {
+        "point_mean": 0.032115161418914795,
+        "equal_stratum_mean": 0.33666214863336186,
+        "by_stratum": {
+          "exterior": 0.009732852051859354,
+          "interior": 0.5775546826189384,
+          "surface_band": 0.42269891122928777
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "cb2d011797c580619a68ba08ebe529360198364621c089c05b79b3471729be82",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.492
+    },
+    {
+      "arm": "E1-development",
+      "seed": 59,
+      "sampling": "uniform",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1901,
+        "surface_band": 92,
+        "interior": 55
+      },
+      "final_stratum_mass": {
+        "exterior": 0.9322916666666478,
+        "interior": 0.026692708333333346,
+        "surface_band": 0.041015624999999986
+      },
+      "validation": {
+        "point_mean": 0.046537771821022034,
+        "equal_stratum_mean": 0.507304188360798,
+        "by_stratum": {
+          "exterior": 0.014451677563223301,
+          "interior": 1.0823828738648444,
+          "surface_band": 0.42507801365432635
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "3953955c0fdd90b9917501357e1c2a0177299b1afc6b553cb40a0b03011c3b43",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.415
+    },
+    {
+      "arm": "E1-F-development",
+      "seed": 59,
+      "sampling": "faar",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "interior": 641,
+        "surface_band": 635,
+        "exterior": 772
+      },
+      "final_stratum_mass": {
+        "exterior": 0.3932291666666717,
+        "interior": 0.30266927083333334,
+        "surface_band": 0.30410156250000003
+      },
+      "validation": {
+        "point_mean": 0.030131151899695396,
+        "equal_stratum_mean": 0.2799395272262685,
+        "by_stratum": {
+          "exterior": 0.011562059054601026,
+          "interior": 0.45268146497546696,
+          "surface_band": 0.37557505764873766
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "1ab579dd5e231485324823a30bfaf537e2964c38a8030026ae861bfda0889c92",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.435
+    },
+    {
+      "arm": "E3-development",
+      "seed": 59,
+      "sampling": "faar_no_balance",
+      "optimizer_steps": 32,
+      "training_draws": 2048,
+      "draws_by_stratum": {
+        "exterior": 1846,
+        "surface_band": 97,
+        "interior": 105
+      },
+      "final_stratum_mass": {
+        "exterior": 0.9071230581075145,
+        "interior": 0.046450960538913885,
+        "surface_band": 0.04642598135356666
+      },
+      "validation": {
+        "point_mean": 0.03078649751842022,
+        "equal_stratum_mean": 0.3411168115010753,
+        "by_stratum": {
+          "exterior": 0.007836763544414973,
+          "interior": 0.5697112175258845,
+          "surface_band": 0.44580245343292646
+        }
+      },
+      "checkpoint_step": 16,
+      "checkpoint_sha256": "d3a8795cdfbcd538fea4b43d0c865801a9105c301ca9a2a40fd60fadbd97859f",
+      "resume_matches_control": true,
+      "train_and_checkpoint_seconds": 0.498
+    }
+  ],
+  "summary": {
+    "E1-development": {
+      "mean_point_mse": 0.04515684271852175,
+      "sample_sd": 0.002472417560676367
+    },
+    "E1-F-development": {
+      "mean_point_mse": 0.03051956867178281,
+      "sample_sd": 0.000391815117390084
+    },
+    "E3-development": {
+      "mean_point_mse": 0.03094158135354519,
+      "sample_sd": 0.0011042363281409766
+    }
+  },
+  "elapsed_seconds": 34.3,
+  "peak_rss_mib": 2029.1,
+  "implementation_sha256": {
+    "ai/decoder_pilot.py": "b96f1b7317dd6449f2209273c0eaf2ac7b6be9b4de35d6774d5d53a9361d2467",
+    "ai/faar_sampling.py": "8fa1e066799f919e706208913f98112e3811bb44f02a1d0628368e055c756067"
+  }
+}

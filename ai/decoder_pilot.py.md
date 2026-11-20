@@ -1,0 +1,7 @@
+# Matched TripoSR decoder development pilot
+
+This CLI loads the pinned TripoSR decoder and a local frozen scene tensor, then trains copies of the decoder with Adam on synthetic sphere supervision. Each arm and seed starts from the same weights, uses the same point pools, optimizer settings, step count and batch size, and changes only its sampling policy. The held-out point pool is scored after the final step. Its images, object identities and licenses are not a food dataset. No Locked Test input is supported.
+
+The inputs are a pinned upstream checkout, checkpoint and architecture configs, a Phase 6 latent, and the versioned pilot JSON. See the [protocol](../docs/research/EXPERIMENT_PROTOCOL.md) for exact commands. The default config runs nine trials. Each trial writes a local midpoint checkpoint, then reloads its decoder, Adam moments and sampler state and replays the suffix. The resumed draws, loss trace, sampler state and final weights must match the uninterrupted run exactly. The replay is a verification step outside the matched training budget.
+
+The JSON report records model and input hashes, counts, validation losses, draw counts by geometric stratum, resume checks, timing and memory. Scores use squared error between `log1p(density)` and a binary synthetic target. The report provides a point mean and an equal-stratum mean. These are development diagnostics, not reconstruction quality metrics. Dependencies include CPU PyTorch and the upstream TripoSR environment. Keep `*.pt` checkpoints and model weights local.
