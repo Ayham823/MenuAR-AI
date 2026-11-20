@@ -29,3 +29,5 @@ Read docs/project/TEAM_WORKFLOW_AR.md and CONTRIBUTING.md for the shared workflo
 Current execution instruction: implement both P1 and P2 workstreams with the
 user until they explicitly say the teammate has started. Keep role boundaries
 and handoff contracts, but do not pause one workstream waiting for that person.
+
+Use English for GitHub issue and PR titles and descriptions, comments, commit messages, and maintained documentation. Keep original source references and localized application UI or test fixtures in their source languages.
