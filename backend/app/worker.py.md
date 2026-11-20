@@ -1,7 +1,7 @@
 # backend/app/worker.py
 
 ## Purpose and implementation
-process_one claims a persisted job, calls a replaceable Provider, checks the expected artifact path and records success/failure. Exceptions are logged locally; API errors are generic. CLI supports --once or a polling loop outside HTTP. A crashed running job has no lease recovery yet; there is no automatic retry.
+process_one claims a persisted job, calls a replaceable Provider, checks the staged GLB and records success/failure. Exceptions are logged locally; API errors are generic. CLI supports --once or a polling loop outside HTTP. A crashed running job has no lease recovery yet; there is no automatic retry.
 
 ## Inputs outputs and dependencies
 See backend/README.md for routes and commands; backend/requirements.lock.txt
@@ -18,10 +18,19 @@ Local development app with owner authentication and review gates; no external st
 PostgreSQL, quota enforcement or stale-running recovery. Bind to 127.0.0.1.
 The multipart framework may spool a body before the application checks size;
 a deployment needs request-body limits upstream. Image decoding is bounded but
-synchronous. GLB output is fixed mock geometry; no real model has been run.
+synchronous. The default provider emits fixed mock geometry.
 The viewer requires internet; downloading GLB works independently of the CDN.
 Tests verify HTTP/file behavior and GLB structure, not visual browser rendering
 or device AR. These limitations must be addressed before a public deployment.
 
 ## Ownership review update
 Worker now uses DishStore so job success enters review and failure enters failed for the linked dish in one transaction. Existing NULL-owner jobs retain their historical processing behavior but cannot be read through authenticated owner APIs.
+
+## Provider selection and staged output
+
+Use the default mock provider for UI development or select `--provider triposr`
+with the separate research interpreter, runner checkout and model assets.
+Generation takes place in a temporary path under the job. Both files are
+promoted after the GLB check, before marking the database job successful.
+A failed job has a generic API error and the attempted provider name. The
+worker logs the detail and never substitutes mock output for failed inference.

@@ -18,7 +18,7 @@ Local development app with owner authentication and review gates; no external st
 PostgreSQL, quota enforcement or stale-running recovery. Bind to 127.0.0.1.
 The multipart framework may spool a body before the application checks size;
 a deployment needs request-body limits upstream. Image decoding is bounded but
-synchronous. GLB output is fixed mock geometry; no real model has been run.
+synchronous. The worker records the provider for each completed job.
 The viewer requires internet; downloading GLB works independently of the CDN.
 Tests verify HTTP/file behavior and GLB structure, not visual browser rendering
 or device AR. These limitations must be addressed before a public deployment.
@@ -27,3 +27,6 @@ or device AR. These limitations must be addressed before a public deployment.
 Private upload/status/model/retry routes now require owner authentication. DishStore replaces the queue store; owned uploads may attach a dish atomically. Anonymous access to historical jobs has been removed. See auth.py/dishes.py for review and session routes.
 
 The app factory also installs public menu, QR and dish viewer routes. Set `MENUAR_PUBLIC_ORIGIN` to advertise a deliberately configured external origin.
+
+The health endpoint reports the local API mode independently of worker
+settings. The private download uses the format-level name `model.glb`.

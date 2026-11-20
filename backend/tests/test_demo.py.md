@@ -25,3 +25,6 @@ or device AR. These limitations must be addressed before a public deployment.
 
 ## Ownership review update
 Existing upload/queue tests now provision a test owner and send bearer credentials, including the reopened API client. Original integrity, concurrency and retry tests remain unchanged otherwise.
+
+The health route reports the local API mode. Dashboard text identifies fixed
+cube outputs, and job tests assert the active provider for the default worker.

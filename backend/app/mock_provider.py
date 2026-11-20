@@ -11,6 +11,8 @@ class Provider(Protocol):
 
 
 class MockProvider:
+    name = 'mock'
+
     def generate(self, input_path: Path, output_dir: Path, config_path: Path | None = None) -> dict:
         started = time.monotonic()
         if not input_path.is_file():

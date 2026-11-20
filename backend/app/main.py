@@ -1,4 +1,4 @@
-"""Local-only development API: upload, durable job status and mock artifacts."""
+"""Local development API for uploads, durable job status and generated artifacts."""
 import io
 import os
 from pathlib import Path
@@ -21,7 +21,7 @@ MAX_PIXELS = 16_000_000
 
 def create_app(data_dir: Path | None = None, *, public_origin: str | None = None):
     store = Store(data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo')))
-    app = FastAPI(title='MenuAR local mock prototype', version='0.1')
+    app = FastAPI(title='MenuAR local prototype', version='0.1')
     app.state.store = store
     require_owner = install_auth(app, store)
 
@@ -38,7 +38,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
 
     @app.get('/health')
     def health():
-        return {'status': 'ok', 'mode': 'mock'}
+        return {'status': 'ok', 'mode': 'local'}
 
     async def save_upload(file: UploadFile, owner: dict, dish_id=None):
         try:
@@ -98,7 +98,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         path = store.root / str(job_id) / 'model.glb'
         if not path.is_file():
             raise HTTPException(404, 'model file missing')
-        return FileResponse(path, media_type='model/gltf-binary', filename='mock-model.glb')
+        return FileResponse(path, media_type='model/gltf-binary', filename='model.glb')
 
     install_dishes(app, store, require_owner, save_upload)
     if public_origin is None:

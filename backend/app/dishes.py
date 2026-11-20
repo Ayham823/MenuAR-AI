@@ -21,7 +21,9 @@ def install_dishes(app, store, require_owner, save_upload):
         dish = store.dish(str(dish_id), owner['id'])
         if not dish:
             raise HTTPException(404, 'dish not found')
-        dish['job_status'] = store.get(dish['job_id'])['status'] if dish['job_id'] else None
+        job = store.get(dish['job_id']) if dish['job_id'] else None
+        dish['job_status'] = job['status'] if job else None
+        dish['provider'] = job['provider'] if job and job['status'] in ('succeeded', 'failed') else None
         dish['model_url'] = f"/jobs/{dish['job_id']}/model" if dish['job_status'] == 'succeeded' else None
         dish['image_url'] = f"/dishes/{dish_id}/image" if dish['job_id'] else None
         dish['public_url'] = f'/public/dishes/{dish_id}' if dish['asset_status'] == 'published' else None

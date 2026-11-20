@@ -92,6 +92,7 @@
       const viewer = byId('viewer');
       const status = byId('viewer-status');
       if (dish.provider === 'mock') panel.prepend(element('p', 'المجسّم الحالي مثال تجريبي ثابت.'));
+      if (dish.provider === 'triposr') panel.prepend(element('p', 'مجسّم ولّده TripoSR من الصورة.'));
       byId('download').href = dish.model_url;
       viewer.alt = dish.name;
       viewer.setAttribute('src', dish.model_url);

@@ -3,7 +3,7 @@
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
 Published dishes appear on a public menu customers can open with a QR code.
-The mock worker generates a fixed cube for this flow.
+The default mock worker generates a fixed cube. An opt-in worker runs pretrained TripoSR on CPU.
 
 ## Install and run
 
@@ -71,7 +71,8 @@ Source: https://docs.python.org/3/library/secrets.html and FastAPI security docs
 Worker success sets review; failure sets failed. A new image sets processing.
 Every transition checks current job success and presence of the artifact.
 An active queued/running job cannot be replaced. Failed retry returns processing.
-Published metadata includes provider=mock and never discloses owner IDs/tokens.
+Published dish metadata includes the recorded provider.
+
 ## Public menu and QR
 
 After publishing a dish, open the public menu from the owner dashboard. Expand
@@ -111,8 +112,52 @@ Image limits remain 5 MiB and 16 million decoded pixels, PNG/JPEG with matching
 MIME, normalized to RGB PNG under a UUID. Never use client filenames for storage.
 The worker is a separate process with atomic SQLite claims; retries are manual
 and capped at three attempts. Provider.generate(input_path, output_dir,
-config_path=None) produces model.glb and result.json. Replace MockProvider only
-after validating a real model; it does not train per upload.
+config_path=None) produces model.glb and result.json. The worker runs either MockProvider or the opt-in TripoSRProvider.
+Each successful job records the selected provider. Inference uses existing weights.
+
+## Run with TripoSR on CPU
+
+The API, account tools and owner workflow use the same commands as above.
+Stop the default mock worker before starting the TripoSR worker on the same
+database. Provider selection is per worker process. Run one worker against this
+local demo database to keep provider choice predictable.
+
+Prepare three local paths: an isolated research Python environment, the pinned
+MenuAR research checkout and the upstream assets directory. The runner used in
+this integration is at commit
+[`13bf5d2`](https://github.com/Ayham823/MenuAR-AI/tree/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f).
+The [CPU setup](https://github.com/Ayham823/MenuAR-AI/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f/docs/research/PHASES_0_11.md#reproduce-the-cpu-model-checks)
+lists dependency and asset download commands. Keep the checkpoint, upstream
+source and generated outputs outside tracked files. The research runner checks
+the upstream commit and weight/config hashes and runs offline.
+
+For the existing WSL installation, run from the feature worktree:
+
+```bash
+MENUAR_ROOT="$HOME/MenuAR-AI"
+"$MENUAR_ROOT/.venv-backend/bin/python" -m backend.app.worker --provider triposr \
+  --triposr-python "$MENUAR_ROOT/.venv/bin/python" \
+  --triposr-runtime "$MENUAR_ROOT/.local/phase15-research" \
+  --triposr-assets "$MENUAR_ROOT/.local/phase11"
+```
+
+On a new machine substitute your own absolute paths. The assets directory has
+`TripoSR/` and `weights/` containing `model.ckpt`, `config.yaml` and
+`dino-config.json`. Use the same `MENUAR_DEMO_DIR` for the API, account CLI
+and worker if preserving an existing local database.
+
+Upload a photo with one centered dish and a plain background. The API converts
+uploads to RGB, so composite transparent examples on a neutral background before
+uploading. The worker does no foreground segmentation. It creates a vertex-colored
+GLB and records the CPU checkpoint, source commit, input and output hashes and
+timing in the job's local `result.json`. Approve and publish before testing the
+customer viewer. The current CPU worker loads TripoSR for each job.
+
+Models must pass a local GLB 2.0 check with a 16 MiB cap and embedded resources.
+The worker defaults to a 300-second timeout for its inference subprocess. An
+operator may set `--triposr-timeout` in seconds for slower hardware. Failed jobs
+enter the existing retry flow and retain the attempted provider in their status.
+Check the worker terminal for details.
 
 ## Tests
 
@@ -132,5 +177,6 @@ origin checking assumes a direct localhost service, not an unconfigured proxy.
 Revocation/unpublication block new requests; they cannot recall completed
 downloads or a file stream already authorized. Filesystem changes are not
 transactional with SQLite, so failed/crashed operations may require cleanup.
-Review/publication is owner approval, not independent academic review. All model
-outputs remain mock. Browser rendering and AR devices are not verified by HTTP tests.
+Review/publication records owner approval. This development run uses pretrained
+TripoSR with vertex colors. Dataset-backed quality, physical phone AR and peer
+review remain open.

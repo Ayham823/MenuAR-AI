@@ -125,7 +125,7 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(self.upload().status_code,415)
 
     def test_ui_and_health_make_mock_provenance_visible(self):
-        self.assertEqual(self.client.get('/health').json()['mode'],'mock')
+        self.assertEqual(self.client.get('/health').json()['mode'],'local')
         html=self.client.get('/').text
         self.assertIn('مكعب ثابت',html)
         self.assertIn('model-viewer',html)

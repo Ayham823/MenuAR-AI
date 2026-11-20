@@ -14,15 +14,14 @@ and the source documentation check. Tests include explicit negative cases.
 Tracking: P2 #129; G2-13/14 and G4-02/03/04 (partial prototype).
 
 ## Errors security and limitations
-Local-only prototype; no authentication, publication approval, external storage,
+Local prototype with ownership and publication approval. There is no external storage,
 PostgreSQL, quota enforcement or stale-running recovery. Bind to 127.0.0.1.
 The multipart framework may spool a body before the application checks size;
 a deployment needs request-body limits upstream. Image decoding is bounded but
-synchronous. GLB output is fixed mock geometry; no real model has been run.
+synchronous. The default mock provider generates fixed geometry.
 The viewer requires internet; downloading GLB works independently of the CDN.
 Tests verify HTTP/file behavior and GLB structure, not visual browser rendering
 or device AR. These limitations must be addressed before a public deployment.
 
 Provider.generate accepts optional config_path=None for compatibility with the
-shared P1/P2 seam. The mock ignores config contents. Real provider validation
-will define a separate configuration contract.
+shared P1/P2 seam. The mock ignores config contents. The TripoSR provider uses its pinned runtime configuration.
