@@ -1,8 +1,9 @@
-# Local dish review and ownership prototype
+# Local MenuAR prototype
 
 This local development app uploads images, queues mock generation, associates
-outputs with named dishes and requires owner approval before publication. Output
-is still a fixed cube. No real model inference or AR validation is implied.
+outputs with named dishes and requires owner approval before publication.
+Published dishes appear on a public menu customers can open with a QR code.
+The mock worker generates a fixed cube for this flow.
 
 ## Install and run
 
@@ -71,7 +72,32 @@ Worker success sets review; failure sets failed. A new image sets processing.
 Every transition checks current job success and presence of the artifact.
 An active queued/running job cannot be replaced. Failed retry returns processing.
 Published metadata includes provider=mock and never discloses owner IDs/tokens.
-No public menu listing or QR generator is implemented in this increment.
+## Public menu and QR
+
+After publishing a dish, open the public menu from the owner dashboard. Expand
+the sharing section to show the QR code. Open a dish to rotate it in the 3D
+viewer, download the GLB or launch AR when the device supports it. Unpublish
+the dish and refresh the menu to verify that both the listing and the customer
+dish link reflect the change.
+
+| Route | Behavior |
+|---|---|
+| GET /menu/{owner_id} | Public customer menu for an active owner |
+| GET /public/menus/{owner_id} | Menu name and published dishes with available files |
+| GET /menu/{owner_id}/qr.png | PNG QR code linking to the customer menu |
+| GET /view/dishes/{dish_id} | Customer 3D and AR page for a published dish |
+
+The menu and its QR remain available when all dishes have been unpublished.
+All four routes work without a login. Menu metadata exposes the display name,
+dish IDs, names and descriptions. Use a restaurant-facing display name when
+creating the owner account.
+
+Local QR codes point to the loopback address used to open the menu. For a
+phone, configure `MENUAR_PUBLIC_ORIGIN` on the API with an origin reachable
+from the device, such as `https://menu.example.com`. The origin contains only
+the scheme, host and optional port. Serve the app at the root of that origin.
+WebXR requires a secure context. Check each device's AR mode and the inline 3D
+fallback separately using the [model-viewer AR guide](https://modelviewer.dev/examples/augmentedreality/).
 
 ## Jobs and uploads
 

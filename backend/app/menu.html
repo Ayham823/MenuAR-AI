@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MenuAR | القائمة</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #20352f; background: #f5f3ed; }
+    body { margin: 0; }
+    main { max-width: 650px; margin: auto; padding: 28px 18px 48px; }
+    h1 { font-size: clamp(1.7rem, 6vw, 2.4rem); margin: 0.4rem 0; }
+    p { color: #455752; line-height: 1.6; overflow-wrap: anywhere; }
+    .panel, article { background: white; border: 1px solid #dce6df; border-radius: 16px; padding: 18px; margin-top: 14px; }
+    article h2 { margin: 0 0 6px; overflow-wrap: anywhere; }
+    a, button { color: #14534b; }
+    .action, button { display: inline-block; font: inherit; font-weight: 600; padding: 10px 16px; border: 0;
+      border-radius: 9px; color: white; background: #17665c; cursor: pointer; }
+    #qr { display: block; width: min(100%, 230px); height: auto; margin: 10px auto; image-rendering: pixelated; }
+    model-viewer { width: 100%; height: clamp(265px, 50vh, 440px); background: #eaf2ef; border-radius: 12px; }
+    model-viewer:not(:defined) [slot="ar-button"] { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="heading">قائمة الأطباق</h1>
+    <p id="status" role="status" aria-live="polite">جارٍ التحميل…</p>
+    <section id="items" aria-label="الأطباق المنشورة" hidden></section>
+    <details id="share" class="panel" hidden>
+      <summary>مشاركة القائمة برمز QR</summary>
+      <img id="qr" alt="رمز QR لفتح هذه القائمة">
+      <p id="qr-error" hidden>تعذّر إنشاء الرمز. يمكنك فتح رابط القائمة مباشرة.</p>
+      <a id="share-link">فتح القائمة</a>
+    </details>
+    <section id="viewer-panel" class="panel" hidden>
+      <model-viewer id="viewer" camera-controls ar ar-modes="webxr scene-viewer quick-look">
+        <button slot="ar-button" type="button">عرض بالواقع المعزّز</button>
+      </model-viewer>
+      <p id="viewer-status" role="status" aria-live="polite" hidden></p>
+      <p><a id="download" download>تنزيل المجسّم بصيغة GLB</a></p>
+    </section>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const view = location.pathname.startsWith('/view/dishes/');
+    const id = encodeURIComponent(location.pathname.split('/').filter(Boolean).at(-1));
+
+    function element(tag, content) {
+      const result = document.createElement(tag);
+      result.textContent = content;
+      return result;
+    }
+
+    async function fetchData(path) {
+      const response = await fetch(path, {cache: 'no-store'});
+      if (!response.ok) throw Error(response.status === 404 ? 'هذا المحتوى غير متاح.' : 'تعذّر تحميل الصفحة.');
+      return response.json();
+    }
+
+    function showMenu(menu) {
+      byId('heading').textContent = menu.name;
+      byId('status').textContent = menu.dishes.length ? '' : 'لا توجد أطباق منشورة الآن.';
+      const items = byId('items');
+      for (const dish of menu.dishes) {
+        const card = document.createElement('article');
+        card.append(element('h2', dish.name));
+        if (dish.description) card.append(element('p', dish.description));
+        const link = element('a', 'معاينة الطبق ثلاثي الأبعاد');
+        link.href = `/view/dishes/${encodeURIComponent(dish.id)}`;
+        link.className = 'action';
+        card.append(link);
+        items.append(card);
+      }
+      items.hidden = false;
+      byId('share').hidden = false;
+      byId('share-link').href = `/menu/${id}`;
+      byId('share').addEventListener('toggle', () => {
+        if (byId('share').open && !byId('qr').getAttribute('src')) {
+          byId('qr').src = `/menu/${id}/qr.png`;
+        }
+      });
+      byId('qr').addEventListener('error', () => {
+        byId('qr').hidden = true;
+        byId('qr-error').hidden = false;
+      });
+    }
+
+    function showDish(dish) {
+      byId('heading').textContent = dish.name;
+      byId('status').textContent = dish.description;
+      const panel = byId('viewer-panel');
+      const viewer = byId('viewer');
+      const status = byId('viewer-status');
+      if (dish.provider === 'mock') panel.prepend(element('p', 'المجسّم الحالي مثال تجريبي ثابت.'));
+      byId('download').href = dish.model_url;
+      viewer.alt = dish.name;
+      viewer.setAttribute('src', dish.model_url);
+      panel.hidden = false;
+      function showFallback(message) {
+        status.textContent = message;
+        status.hidden = false;
+      }
+      viewer.addEventListener('error', () => showFallback('تعذّرت المعاينة. يمكنك تنزيل ملف GLB.'));
+      viewer.addEventListener('ar-status', event => {
+        if (event.detail.status === 'failed') showFallback('تعذّر تشغيل الواقع المعزّز. يمكنك استخدام المعاينة ثلاثية الأبعاد.');
+      });
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = 'https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+      script.addEventListener('error', () => showFallback('تعذّر تحميل العارض. يمكنك تنزيل ملف GLB.'));
+      document.head.append(script);
+    }
+
+    const endpoint = view ? `/public/dishes/${id}` : `/public/menus/${id}`;
+    fetchData(endpoint).then(view ? showDish : showMenu).catch(error => {
+      byId('status').textContent = error.message;
+    });
+  </script>
+</body>
+</html>

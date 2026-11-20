@@ -146,3 +146,25 @@ class DishStore(Store):
                 JOIN jobs j ON j.id=d.job_id JOIN owners o ON o.id=d.owner_id
                 WHERE d.id=? AND d.asset_status='published' AND j.status='succeeded' AND o.active=1''', (dish_id,)).fetchone()
         return dict(row) if row else None
+
+    def public_menu(self, owner_id):
+        with closing(self.connect()) as db:
+            rows = db.execute("""
+                SELECT o.name AS menu_name, p.id, p.name, p.description, p.job_id
+                FROM owners o
+                LEFT JOIN (
+                    SELECT d.owner_id, d.id, d.name, d.description, d.job_id
+                    FROM dishes d JOIN jobs j ON j.id=d.job_id
+                    WHERE d.asset_status='published' AND j.status='succeeded'
+                ) p ON p.owner_id=o.id
+                WHERE o.id=? AND o.active=1
+                ORDER BY p.name COLLATE NOCASE, p.id
+                """, (owner_id,)).fetchall()
+        if not rows:
+            return None
+        dishes = [
+            {key: row[key] for key in ('id', 'name', 'description')}
+            for row in rows
+            if row['id'] and (self.root / row['job_id'] / 'model.glb').is_file()
+        ]
+        return {'name': rows[0]['menu_name'], 'dishes': dishes}

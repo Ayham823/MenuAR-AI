@@ -25,3 +25,5 @@ or device AR. These limitations must be addressed before a public deployment.
 
 ## Ownership review update
 Private upload/status/model/retry routes now require owner authentication. DishStore replaces the queue store; owned uploads may attach a dish atomically. Anonymous access to historical jobs has been removed. See auth.py/dishes.py for review and session routes.
+
+The app factory also installs public menu, QR and dish viewer routes. Set `MENUAR_PUBLIC_ORIGIN` to advertise a deliberately configured external origin.

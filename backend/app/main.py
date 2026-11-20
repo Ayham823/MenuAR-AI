@@ -13,12 +13,13 @@ from PIL import Image, UnidentifiedImageError
 from backend.app.dish_store import DishStore as Store
 from backend.app.auth import install_auth
 from backend.app.dishes import install_dishes
+from backend.app.menus import install_menus
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 
 
-def create_app(data_dir: Path | None = None):
+def create_app(data_dir: Path | None = None, *, public_origin: str | None = None):
     store = Store(data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo')))
     app = FastAPI(title='MenuAR local mock prototype', version='0.1')
     app.state.store = store
@@ -100,4 +101,7 @@ def create_app(data_dir: Path | None = None):
         return FileResponse(path, media_type='model/gltf-binary', filename='mock-model.glb')
 
     install_dishes(app, store, require_owner, save_upload)
+    if public_origin is None:
+        public_origin = os.environ.get('MENUAR_PUBLIC_ORIGIN')
+    install_menus(app, store, public_origin)
     return app

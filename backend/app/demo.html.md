@@ -25,3 +25,5 @@ or device AR. These limitations must be addressed before a public deployment.
 
 ## Ownership review update
 Replaces anonymous upload with owner login, named dish creation/listing, image/model previews and review actions. Session cookies are HttpOnly; the browser never stores the API key in localStorage, clears the input after login, and uses textContent for metadata. New images reset publication. Invalid first upload leaves an editable draft with a retry upload form.
+
+Owner login now adds the public menu and QR link to the dashboard. Published dish cards open the corresponding public customer page.
