@@ -176,6 +176,15 @@ after publication, returns the expected MIME type with HEAD, and returns
 HTTP 404 after unpublishing. Try the AR action in Safari on a physical
 iPhone separately to confirm native placement.
 
+### Model units and physical AR evidence
+
+**Practice:** Enter the measured plate diameter during a new dish upload.
+Compare the longest horizontal span in the resulting USDZ with the entered
+value. Place that published output on an iPhone beside the physical reference
+and record what you see. Explain why package dimensions and placement
+accuracy need separate measurements. Attach the run and device evidence
+using the [milestone template](https://github.com/Ayham823/MenuAR-AI/blob/feat/measured-plate-scale/docs/templates/AI_AR_EVIDENCE.md).
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
