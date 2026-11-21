@@ -66,10 +66,12 @@ def chart(report, path, *, labels=('E0', 'E1', 'E1-F', 'E3')):
                   if row['arm'] == f'{arm}-development']
         rows.append((label, mean(values)))
     font = ImageFont.truetype(FONT, 16)
+    bar_start = 50 + round(max(draw.textlength(label, font=font) for label, _ in rows))
+    scale = (616 - bar_start) / max(value for _, value in rows)
     for index, (label, value) in enumerate(rows):
         y = 106 + 48 * index
         draw.text((32, y), label, fill='#163b36', font=font)
-        draw.rectangle((106, y, 106 + 510 * value / max(v for _, v in rows), y + 25), fill='#267f72')
+        draw.rectangle((bar_start, y, bar_start + value * scale, y + 25), fill='#267f72')
         draw.text((635, y + 2), f'{value:.5f}', fill='#163b36', font=font)
     draw.text((32, 310), f'{labels[0]} is a single reference. Trained arms show means across three seeds.', fill='#435a55', font=font)
     canvas.save(path)
