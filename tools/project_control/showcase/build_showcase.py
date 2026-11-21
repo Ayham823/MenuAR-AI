@@ -21,12 +21,11 @@ sys.path.insert(0, str(CONTROL))
 from render_evidence import chart, mesh_view
 from review_evidence import digest, load_reviews, matching_review
 from research_pages import write_release, write_research
+from exhibit_catalog import load_catalog
+from showcase_layout import navigation, write_entry_pages
 
 REPO = 'https://github.com/Ayham823/MenuAR-AI'
 RESEARCH = f'{REPO}/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f'
-UPSTREAM = 'https://github.com/VAST-AI-Research/TripoSR'
-
-
 @dataclass
 class Exhibit:
     key: str
@@ -59,14 +58,15 @@ def document(output, filename, title, body, *, viewer=False):
     script = ('<script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>'
               if viewer else '')
     quicklook = (output / 'assets/burger.usdz').is_file()
-    navigation = ('<li><a href="ar.html">iPhone AR</a></li>'
-                  '<li><a href="/control/">Control Center</a></li>') if quicklook else ''
-    values = {'title': escape(title), 'body': body, 'viewer': script, 'site_navigation': navigation}
+    values = {'title': escape(title), 'body': body, 'viewer': script,
+              'site_navigation': navigation(quicklook, filename)}
     page = re.sub(r'\{\{(\w+)\}\}', lambda match: values[match[1]], template)
     (output / filename).write_text(page, encoding='utf-8')
 
 
-def model_exhibit(key, run_dir, original, actual_input, assets):
+def model_exhibit(spec, assets):
+    key, run_dir = spec['key'], spec['run_dir']
+    original, actual_input = spec['original'], spec['input']
     record = run_dir / 'result.json'
     run = json.loads(record.read_text(encoding='utf-8'))
     model = run_dir / 'model.glb'
@@ -77,17 +77,18 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
     shutil.copyfile(model, assets.parent / model_name)
     poster = f'assets/{key}.png'
     mesh_view(trimesh.load_mesh(model, process=False), (0, 2, 1)).save(assets.parent / poster)
-    normalized = actual_input != original
+    original_file = f'assets/{key}-original.png'
+    with Image.open(original) as source:
+        source.convert('RGBA').save(assets.parent / original_file)
     processed = f'assets/{key}-input.png'
     with Image.open(actual_input) as source:
         rgba = source.convert('RGBA')
         background = Image.new('RGBA', rgba.size, (128, 128, 128, 255))
         Image.alpha_composite(background, rgba).convert('RGB').save(assets.parent / processed)
-    inputs = [('assets/original.png', 'Original upstream image'),
+    inputs = [(original_file, 'Original image'),
               (processed, 'RGB input reproduced from the recorded preprocessing')]
     return Exhibit(
-        key=key, label='Image preprocessing' if normalized else 'Original image reconstruction',
-        title='Burger after image preprocessing' if normalized else 'Burger from one image',
+        key=key, label=spec['label'], title=spec['title'],
         summary='Pretrained TripoSR reconstruction with vertex colors.',
         inputs=inputs, poster=poster, model=model_name, run_sha256=digest(record),
         model_version=run['weights_sha256'],
@@ -97,30 +98,23 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
             ('GLB', f'{model.stat().st_size:,} bytes'), ('Runner time', f'{run["elapsed_seconds"]:.2f} s'),
             ('Peak memory', f'{run["peak_rss_mib"]:,.1f} MiB'),
             ('Source commit', run['source_commit']), ('Runner commit', RESEARCH.rsplit('/', 1)[1]),
-            ('Data version', f'TripoSR official examples at {run["source_commit"]}'),
+            ('Data version', spec['data_version']),
             ('Seed', 'No seed recorded for this inference run'),
             ('Mesh resolution', str(run['resolution'])), ('Model configuration SHA-256', run['config_sha256']),
             ('Checkpoint SHA-256', run['weights_sha256']), ('Input SHA-256', run['input_sha256']),
             ('Output SHA-256', run['mesh_sha256']),
         ],
-        steps=(['Applied alpha crop, aspect-preserving resize and transparent padding to a 512-pixel canvas.']
-               if normalized else ['Loaded the pinned upstream burger example as the input.'])
-              + ['Composited transparency over neutral gray and passed RGB to pretrained TripoSR.',
-                 f'Extracted the mesh at resolution {run["resolution"]} and exported GLB with vertex colors.'],
-        finding=('This changed the mesh relative to the baseline. A paired calibrated reference would be needed to compare quality.'
-                 if normalized else 'The model reconstructed the form from one view. The mesh includes coarse surfaces and plate geometry.'),
+        steps=[spec['input_step'], 'Composited transparency over neutral gray and passed RGB to pretrained TripoSR.',
+               f'Extracted the mesh at resolution {run["resolution"]} and exported GLB with vertex colors.'],
+        finding=spec['finding'],
         phone_checks=(
             'Confirm the original and processed images load. Swipe the Before / After slider in both directions.',
             'Swipe across the 3D model and pinch to zoom. Capture the model with the 3D Result label visible.',
-        ) if normalized else (
-            'Open the original image and check that it displays.',
-            'Rotate the 3D result until the burger is visible from the side. Capture the model and its 3D Result label.',
         ),
-        sources=[('Official input', f'{UPSTREAM}/blob/{run["source_commit"]}/examples/hamburger.png'),
+        sources=[('Input source', spec['source_url']),
                  ('Runner code', f'{RESEARCH}/ai/triposr_cpu.py'),
-                 ('Run record', f'{RESEARCH}/docs/evidence/phase15/e2-preprocessing.json' if normalized else
-                  f'{RESEARCH}/docs/evidence/phase11/triposr-inference.json'),
-                 ('GitHub work item', f'{REPO}/issues/{83 if normalized else 74}')],
+                 ('Run record', spec['record_url']),
+                 ('GitHub work item', f'{REPO}/issues/{spec["work_item"]}')],
     )
 
 
@@ -186,13 +180,13 @@ def write_comparison(output, exhibits):
     comparison = ''.join(f'<tr><th scope="row">{escape(key)}</th>'
                          + ''.join(f'<td>{escape(dict(run.metadata)[key])}</td>' for run in exhibits)
                          + '</tr>' for key in keys)
-    body = ('<div class="hero"><h1>Compare reconstructions</h1><p>The same upstream image and '
-            'pretrained checkpoint, with two input treatments.</p></div>'
+    compare_headers = ''.join(f'<th scope="col">{escape(run.label)}</th>' for run in exhibits)
+    body = ('<div class="hero"><h1>Compare reconstructions</h1><p>Interactive models and measured outputs from '
+            'the two selected runs.</p></div>'
             '<label class="control"><input type="checkbox" id="sync-cameras" checked> '
             'Link rotation and zoom</label><div class="split camera-comparison">'
             + ''.join(panels) + '</div><section><h2>Measured comparison</h2><table>'
-            '<thead><tr><th scope="col">Measure</th><th scope="col">Original input</th>'
-            '<th scope="col">Processed input</th></tr></thead><tbody>' + comparison
+            '<thead><tr><th scope="col">Measure</th>' + compare_headers + '</tr></thead><tbody>' + comparison
             + '</tbody></table><p>Geometry, size and time describe the recorded runs. Estimating '
             'reconstruction quality requires a calibrated reference.</p></section>')
     document(output, 'compare.html', 'Compare reconstructions', body, viewer=True)
@@ -281,7 +275,7 @@ def write_quicklook(output, exhibit):
             '<section><a class="quick-look" rel="ar" href="assets/burger.usdz">'
             + image(exhibit.poster, 'Open the burger in augmented reality')
             + '</a><p>' + link(exhibit.key + '.html', 'View the recorded model and original image')
-            + '</p></section>')
+            + ' · ' + link(f'{REPO}/issues/79', 'iPhone test evidence') + '</p></section>')
     document(output, 'ar.html', 'iPhone AR', body)
 
 
@@ -329,47 +323,32 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
         raise ValueError('Keep the optional archive outside the showcase directory')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=CONTROL,
                                      encoding='utf-8', timeout=5).strip()
+    catalog = load_catalog(run_root, Path(__file__).with_name('exhibits.json'))
     assets = output / 'assets'
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir()
-    shutil.copyfile(Path(__file__).with_name('showcase.js'), assets / 'showcase.js')
-    original = run_root / 'phase11/TripoSR/examples/hamburger.png'
-    shutil.copyfile(original, assets / 'original.png')
-    pilot_file = run_root / 'phase15-decoder-run-v1/report.json'
-    exhibits = [
-        model_exhibit('triposr-cpu', run_root / 'phase11/hamburger-run', original, original, assets),
-        model_exhibit('triposr-preprocessed', run_root / 'phase17-e2/normalized-run', original,
-                      run_root / 'phase17-e2/normalized.png', assets),
-        pilot_exhibit(pilot_file, assets),
-    ]
+    for name in ('showcase.js', 'showcase.css'):
+        shutil.copyfile(Path(__file__).with_name(name), assets / name)
+    exhibits = [model_exhibit(spec, assets) for spec in catalog['reconstructions']]
+    by_key = {exhibit.key: exhibit for exhibit in exhibits}
+    baseline = by_key['triposr-cpu']
+    shutil.copyfile(output / baseline.inputs[0][0], assets / 'original.png')
+    pilot_file = catalog['sampling_report']
+    exhibits.append(pilot_exhibit(pilot_file, assets))
     if quick_look:
         from export_quicklook import export_quicklook
-        baseline = exhibits[0]
         export_quicklook(output / baseline.model, assets / 'burger.usdz',
                          dict(baseline.metadata)['Output SHA-256'])
         write_quicklook(output, baseline)
-    ar_link = ' · ' + link('ar.html', 'Open iPhone AR') if quick_look else ''
     cards = []
     for exhibit in exhibits:
         write_exhibit(output, exhibit, address, reviews)
         filename = exhibit.key + '.html'
-        cards.append(f'<article>{link(filename, exhibit.title, "card-title")}'
-                     f'<p class="tag">{escape(exhibit.label)}</p>{image(exhibit.poster, exhibit.title)}'
-                     f'<p>{escape(exhibit.summary)}</p><div class="card-actions">'
-                     f'{link(filename, "View evidence", "button")}</div></article>')
-    body = ('<div class="hero"><p class="tag">Development evidence</p><h1>From input to result</h1>'
-            '<p>Original images, reconstruction results and recorded experiments from MenuAR AI.</p>'
-            f'<p>{link("phone-checks.html", "Phone evidence checklist", "button")}</p></div>'
-            '<div class="gallery">' + ''.join(cards) + '</div>'
-            f'<section><h2>Compare results</h2><p>{link("compare.html", "Open both reconstructions side by side")}'
-            '</p></section><section><h2>QR and AR device evidence</h2>'
-            '<p>Desktop menu and QR verification are recorded. Device AR videos are awaiting physical device tests.</p>'
-            f'<p>{link(f"{REPO}/pull/136", "Desktop menu and QR evidence")} · '
-            f'{link(f"{REPO}/issues/79", "iPhone test record")} · {link(f"{REPO}/issues/78", "Android test record")}'
-            f'{ar_link}</p>'
-            f'</section><p class="source">{link(f"{REPO}/pull/138", "Project tracking and evidence criteria")}</p>')
-    document(output, 'index.html', 'Project showcase', body)
-    write_comparison(output, [exhibit for exhibit in exhibits if exhibit.model])
+        cards.append(f'<article>{image(exhibit.poster, exhibit.title)}'
+                     f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
+                     f'<p>{escape(exhibit.summary)}</p></article>')
+    write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link)
+    write_comparison(output, [by_key[key] for key in catalog['comparison']])
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
     write_phone_checklist(output, exhibits)

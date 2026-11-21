@@ -14,3 +14,5 @@ The template supports a before and after range input, linked model controls, and
 The research navigation links to experiment history, observed defects, quality, supervisor review and release information.
 
 An integrated build links to the local AR page and the authenticated Control Center.
+
+The template loads the shared stylesheet and uses the short primary navigation. The grouped project tools remain reachable from every page.

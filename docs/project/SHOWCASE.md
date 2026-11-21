@@ -122,3 +122,29 @@ The phone can open the public showcase and the native Quick Look page from
 the same address. The key and generated site stay outside tracked files.
 Docker serves the preserved artifacts. Research inference still uses its
 pinned environment and weights.
+
+## Edit and preview
+
+The home page offers Results, iPhone AR, and Project tools. The research,
+presentation and development links are grouped under Project tools. Existing
+exhibit URLs and QR targets keep their addresses.
+
+| Change | Edit |
+|---|---|
+| Add a recorded reconstruction or revise its title and provenance | [Exhibit catalog](../../tools/project_control/showcase/exhibits.json) |
+| Change the styling | [Shared stylesheet](../../tools/project_control/showcase/showcase.css) |
+| Change the home and tool navigation | [Page layout](../../tools/project_control/showcase/showcase_layout.py) |
+
+After setting up the gallery dependencies, run this in the repository to
+preview a change locally. The preview uses a fresh output path.
+
+```bash
+MENUAR_ROOT=/home/win11/MenuAR-AI
+PYTHONPATH="$MENUAR_ROOT/.local/showcase-deps" MENUAR_PYTHON="$MENUAR_ROOT/.venv/bin/python" \
+  bash tools/project_control/showcase/preview_showcase.sh "$MENUAR_ROOT/.local"
+```
+
+Open the localhost address printed by the command. To publish a verified build
+to the Docker site, generate a fresh gallery with the actual presentation
+address and `--quick-look`. Point `MENUAR_GALLERY` to that directory, then
+rerun Compose. The previous gallery directory remains a usable snapshot.

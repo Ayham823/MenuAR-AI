@@ -8,7 +8,10 @@ from review_evidence import digest, matching_review
 
 
 def write_research(output, exhibits, reviews, document, image, link):
-    baseline, processed, pilot = exhibits
+    by_key = {exhibit.key: exhibit for exhibit in exhibits}
+    baseline, processed, pilot = (by_key[key] for key in ('triposr-cpu', 'triposr-preprocessed', 'faar-pilot'))
+    model_count = sum(exhibit.model is not None for exhibit in exhibits)
+    pilot_count = dict(pilot.metadata)['Measured training runs']
     panels = []
     for exhibit in exhibits:
         values = dict(exhibit.metadata)
@@ -65,8 +68,8 @@ def write_research(output, exhibits, reviews, document, image, link):
         '<p>There are no independently reviewed results registered for this build.</p>')
     document(output, 'supervisor.html', 'Supervisor Review',
              '<div class="hero"><h1>Supervisor Review</h1><p>Progress, reviewed results and open research decisions.</p></div>'
-             '<section><h2>Progress</h2><ul><li>Two TripoSR reconstructions with recorded artifacts.</li>'
-             '<li>One synthetic sampling pilot with nine measured runs.</li></ul></section>'
+             f'<section><h2>Progress</h2><ul><li>{model_count} TripoSR reconstructions with recorded artifacts.</li>'
+             f'<li>One synthetic sampling pilot with {escape(pilot_count)} measured runs.</li></ul></section>'
              '<section><h2>Independently reviewed results</h2>' + status + '<p>'
              + link('presentation.html', 'Open the review-filtered presentation') + '</p></section>'
              '<section><h2>Discussion notes</h2><ul><li>Confirm the licensed food sample and paired references.</li>'

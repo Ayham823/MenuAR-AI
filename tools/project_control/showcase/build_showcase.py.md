@@ -21,3 +21,5 @@ The phone checklist presents capture instructions for each exhibit without recor
 The builder creates the research, defect, quality and supervisor views plus a commit and file digest manifest. Pass --archive to retain the generated milestone.
 
 The --quick-look build reproduces the native USDZ diagnostic and integrates it into the same gallery.
+
+The exhibit catalog supplies reconstruction metadata, and the shared layout generates the home, results and project tools pages.
