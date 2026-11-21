@@ -130,5 +130,30 @@ class DemoTests(unittest.TestCase):
         self.assertIn('مكعب ثابت',html)
         self.assertIn('model-viewer',html)
 
+    def test_showcase_and_authenticated_upload_share_one_origin(self):
+        gallery = self.root / 'preview'
+        gallery.mkdir()
+        (gallery / 'index.html').write_text('<a href="/upload">Upload a dish photo</a>', encoding='utf-8')
+        (gallery / 'results.html').write_text('Recorded results', encoding='utf-8')
+        app = create_app(self.root / 'other-data', showcase_dir=gallery)
+        owner = app.state.store.create_owner('Preview')
+        with TestClient(app) as client:
+            self.assertIn('href="/upload"', client.get('/').text)
+            self.assertIn('Recorded results', client.get('/results.html').text)
+            self.assertIn('id="dishform"', client.get('/upload').text)
+            files = {'file': ('preview.png', self.png, 'image/png')}
+            self.assertEqual(client.post('/jobs', files=files).status_code, 401)
+            self.assertEqual(client.post('/auth/session', json={'token': owner['token']}).status_code, 200)
+            headers = {'X-MenuAR-Action': '1'}
+            dish = client.post('/dishes', json={'name': 'Preview dish'}, headers=headers).json()
+            response = client.post(f"/dishes/{dish['id']}/image", files=files, headers=headers)
+            self.assertEqual(response.status_code, 202)
+            process_one(app.state.store)
+            job = client.get('/jobs/' + response.json()['id']).json()
+            self.assertEqual(client.get(job['model_url']).content[:4], b'glTF')
+            self.assertEqual(client.get('/jobs.sqlite3').status_code, 404)
+        with self.assertRaises(ValueError):
+            create_app(gallery / 'private-data', showcase_dir=gallery)
+
 
 if __name__=='__main__': unittest.main()

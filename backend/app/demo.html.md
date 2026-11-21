@@ -34,3 +34,5 @@ reconstruction from the supplied image.
 The create and replacement upload forms can record the physical plate
 diameter in centimeters. The card displays the measurement attached to the
 current upload. Quick Look export uses it as a target width when enabled.
+The combined gallery preview exposes this interface at `/upload` on the
+same origin. The form's return link leads to the gallery home page.

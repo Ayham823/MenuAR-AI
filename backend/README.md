@@ -1,5 +1,21 @@
 # Local MenuAR prototype
 
+## Open the gallery and upload from one local site
+
+On the existing Ubuntu installation with the research and backend
+environments configured, run this from the unified-upload branch:
+
+```bash
+bash scripts/start_upload_preview.sh
+```
+
+Open `http://127.0.0.1:8010/` on the computer and choose **Upload a dish
+photo**. Use the owner key printed in the terminal on the first run. Upload
+a PNG or JPEG and enter the measured plate diameter if available. After the
+TripoSR worker finishes, review the GLB and publish to see the customer view.
+The preview is bound to the computer. Use the separately configured
+LAN demo for phone tests of the saved results.
+
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
 Published dishes appear on a public menu customers can open with a QR code.

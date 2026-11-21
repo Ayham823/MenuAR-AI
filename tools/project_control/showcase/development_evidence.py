@@ -20,12 +20,17 @@ ARTIFACTS = (
 )
 
 
-def write_development_evidence(output, has_ar, document, link):
+def write_development_evidence(output, has_ar, document, link, *, has_upload=False):
     mock_setup = f'{REPOSITORY}/blob/feat/mock-upload-pipeline/backend/README.md'
     worker_setup = f'{REPOSITORY}/blob/feat/triposr-worker/backend/README.md#run-with-triposr-on-cpu'
     ar_setup = (f'{REPOSITORY}/blob/feat/generated-quick-look/backend/README.md'
                 '#generate-an-iphone-quick-look-package')
     old_versions = f'{REPOSITORY}/blob/feat/project-showcase/docs/project/EXECUTION_ORDER.md#versions-and-evidence'
+    upload_action = (
+        f'<p>{link("/upload", "Upload a dish photo", "button")}</p>'
+        if has_upload else
+        '<p>Start the local upload preview to generate a new mesh on your computer.</p>'
+    )
     paths = (
         '<div class="split"><section><h2>Open a saved result</h2>'
         '<p>Use a result page or scan its QR on the phone. Rotate the saved model '
@@ -33,9 +38,8 @@ def write_development_evidence(output, has_ar, document, link):
         f'<div class="hero-actions">{link("results.html", "Browse saved results", "button")}'
         f'{link("phone-checks.html", "Phone checklist", "button secondary")}</div></section>'
         '<section><h2>Upload your own image</h2>'
-        '<p>Start the separate local app on your computer. Use the mock worker for a fixed cube '
-        'or the TripoSR CPU worker to reconstruct your image. Older app revisions can run in '
-        'their own worktree, port and database.</p>'
+        + upload_action + '<p>Use the mock worker for a fixed cube or the TripoSR CPU worker '
+        'to reconstruct your image. Older app revisions can run in their own worktree, port and database.</p>'
         '<ul class="tool-list">'
         f'<li>{link(mock_setup, "Run the mock upload prototype")}</li>'
         f'<li>{link(worker_setup, "Generate a new mesh with TripoSR")}</li>'

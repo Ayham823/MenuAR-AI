@@ -15,7 +15,7 @@ def navigation(has_ar, current):
     return ''.join(items)
 
 
-def write_entry_pages(output, cards, has_ar, original, document, image, link):
+def write_entry_pages(output, cards, has_ar, original, document, image, link, *, has_upload=False):
     hero_actions = link('results.html', 'Explore results', 'button')
     intro = 'Explore how a single food image becomes a 3D model.'
     ar_card = ''
@@ -25,6 +25,8 @@ def write_entry_pages(output, cards, has_ar, original, document, image, link):
         intro = 'Place a 3D food model on your table with iPhone AR.'
         ar_card = ('<article><h3>iPhone AR</h3><p>Open the burger in Quick Look from Safari.</p>'
                    f'{link("ar.html", "Open AR")}</article>')
+    if has_upload:
+        hero_actions += link('/upload', 'Upload a dish photo', 'button secondary')
     home = (
         '<div class="home-hero"><div><h1>MenuAR AI</h1>'
         f'<p>{intro}</p>'
@@ -64,7 +66,7 @@ def write_entry_pages(output, cards, has_ar, original, document, image, link):
         ]),
         ('Development', [
             ('development-evidence.html', 'Development evidence'),
-            *([('/control/', 'Control Center')] if has_ar else []),
+            *([('/control/', 'Control Center')] if has_ar and not has_upload else []),
             ('https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md',
              'Showcase development guide'),
             ('https://github.com/Ayham823/MenuAR-AI/issues/1', 'Team coordination'),

@@ -33,3 +33,6 @@ settings. The private download uses the format-level name `model.glb`.
 The shared upload function passes an optional measured plate diameter to the
 same transaction that queues the dish job. Standalone job uploads keep their
 existing behavior.
+The optional `MENUAR_SHOWCASE_DIR` mounts only the generated gallery after
+the application routes. In this mode the owner interface is at `/upload`
+and private app storage is separate from the static directory.

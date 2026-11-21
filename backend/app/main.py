@@ -8,6 +8,7 @@ import warnings
 
 from fastapi import FastAPI, HTTPException, UploadFile, Depends
 from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
 from backend.app.dish_store import DishStore as Store
@@ -19,8 +20,18 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 
 
-def create_app(data_dir: Path | None = None, *, public_origin: str | None = None):
-    store = Store(data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo')))
+def create_app(data_dir: Path | None = None, *, public_origin: str | None = None,
+               showcase_dir: Path | None = None):
+    data_root = data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo'))
+    if showcase_dir is None and os.environ.get('MENUAR_SHOWCASE_DIR'):
+        showcase_dir = Path(os.environ['MENUAR_SHOWCASE_DIR'])
+    if showcase_dir is not None:
+        showcase_dir = showcase_dir.resolve()
+        if data_root.resolve().is_relative_to(showcase_dir) or showcase_dir.is_relative_to(data_root.resolve()):
+            raise ValueError('keep the gallery and private app data in separate directories')
+        if not (showcase_dir / 'index.html').is_file():
+            raise ValueError('MENUAR_SHOWCASE_DIR must contain a built showcase')
+    store = Store(data_root)
     app = FastAPI(title='MenuAR local prototype', version='0.1')
     app.state.store = store
     require_owner = install_auth(app, store)
@@ -32,7 +43,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         row['model_url'] = f'/jobs/{job_id}/model' if row['status'] == 'succeeded' else None
         return row
 
-    @app.get('/', response_class=HTMLResponse)
+    @app.get('/upload' if showcase_dir is not None else '/', response_class=HTMLResponse)
     def home():
         return (Path(__file__).parent / 'demo.html').read_text(encoding='utf-8')
 
@@ -104,4 +115,6 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     if public_origin is None:
         public_origin = os.environ.get('MENUAR_PUBLIC_ORIGIN')
     install_menus(app, store, public_origin)
+    if showcase_dir is not None:
+        app.mount('/', StaticFiles(directory=showcase_dir, html=True), name='showcase')
     return app

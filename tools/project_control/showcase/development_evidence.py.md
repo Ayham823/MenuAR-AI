@@ -10,3 +10,5 @@ phone observation, a captured recording and independent review as separate
 facts. Keep historical app setup links separate from saved gallery results.
 Build the showcase with and without Quick Look and check the navigation and
 local links. Start the app separately to verify a new upload.
+The local upload preview links directly to the owner form on the same
+origin. The static Docker build retains the separate setup instructions.

@@ -322,7 +322,7 @@ def write_exhibit(output, exhibit, address, reviews):
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
 
 
-def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
+def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *, with_upload=False):
     parts = urlsplit(base_url)
     if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment or any(ch.isspace() or ch in '\\?#' for ch in base_url)):
@@ -356,8 +356,9 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
         cards.append(f'<article>{image(exhibit.poster, exhibit.title)}'
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
                      f'<p>{escape(exhibit.summary)}</p></article>')
-    write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link)
-    write_development_evidence(output, quick_look, document, link)
+    write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link,
+                      has_upload=with_upload)
+    write_development_evidence(output, quick_look, document, link, has_upload=with_upload)
     write_comparison(output, [by_key[key] for key in catalog['comparison']])
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
@@ -381,8 +382,10 @@ def main():
     parser.add_argument('--reviews', type=Path, help='Optional local JSON records of independent reviews')
     parser.add_argument('--archive', type=Path, help='Optional new ZIP path for the generated presentation')
     parser.add_argument('--quick-look', action='store_true', help='Export the burger USDZ and include iPhone AR navigation.')
+    parser.add_argument('--with-upload', action='store_true', help='Link to the local app upload route.')
     args = parser.parse_args()
-    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive, args.quick_look)
+    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive,
+          args.quick_look, with_upload=args.with_upload)
     print(args.output.resolve())
 
 
