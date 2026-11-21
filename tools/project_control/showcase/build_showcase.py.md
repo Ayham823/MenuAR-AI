@@ -28,3 +28,7 @@ The development evidence writer links testing instructions and verified artifact
 
 The iPhone page is generated with a direct QR to its own URL when Quick Look
 is enabled. It uses the same base address as the individual result QRs.
+
+The two recorded TripoSR previews use the same Z-up-to-Y-up rotation, initial
+orbit and soft shadow. The transform only affects display, so the manifest
+and downloaded GLBs still describe the original measured outputs.

@@ -95,6 +95,12 @@
       if (dish.provider === 'triposr') panel.prepend(element('p', 'مجسّم ولّده TripoSR من الصورة.'));
       byId('download').href = dish.model_url;
       viewer.alt = dish.name;
+      if (dish.provider === 'triposr') {
+        viewer.setAttribute('orientation', '0deg -90deg 0deg');
+        viewer.setAttribute('camera-orbit', '180deg 75deg auto');
+        viewer.setAttribute('shadow-intensity', '0.8');
+        viewer.setAttribute('shadow-softness', '0.8');
+      }
       if (dish.quick_look_url) viewer.setAttribute('ios-src', dish.quick_look_url);
       viewer.setAttribute('src', dish.model_url);
       panel.hidden = false;

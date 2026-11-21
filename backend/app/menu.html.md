@@ -13,3 +13,7 @@ When the public response includes `quick_look_url`, the viewer sets its
 `ios-src` to the server-generated USDZ. Inspect this attribute on a published
 job and verify native placement on an iPhone. Existing GLB controls remain
 available for every job.
+
+The TripoSR viewer rotates the recorded Z-up mesh to Y-up before loading it,
+starts from an elevated front view and adds a soft contact shadow. The
+display transform does not change the GLB bytes or the separate USDZ.

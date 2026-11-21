@@ -160,6 +160,8 @@ def pilot_exhibit(pilot_file, assets):
 
 def show_model(exhibit):
     return (f'<model-viewer camera-controls touch-action="pan-y" src="{exhibit.model}" '
+            'orientation="0deg -90deg 0deg" camera-orbit="180deg 75deg auto" '
+            'shadow-intensity="0.8" shadow-softness="0.8" '
             f'style="--result-poster: url({exhibit.poster})" '
             f'poster="{exhibit.poster}" alt="{escape(exhibit.title, quote=True)}"></model-viewer>'
             + '<p>' + link(exhibit.poster, 'Open rendered still') + ' · '

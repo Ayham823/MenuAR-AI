@@ -129,6 +129,8 @@ pinned environment and weights.
 The home page leads with iPhone AR when the build includes Quick Look. The AR
 page has its own QR code for scanning from another screen. Results,
 Development evidence and Project tools remain in the primary navigation.
+See the [AR quality plan](AR_QUALITY.md) for the viewer baseline, matched
+model comparisons and device acceptance criteria.
 Development evidence links recorded outputs, application setup for new uploads
 and older revisions, documented checks, and device tests still pending.
 To add or revise a capability and its evidence links, edit

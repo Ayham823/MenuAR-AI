@@ -64,6 +64,7 @@ class PublicMenuTests(unittest.TestCase):
         self.assertEqual(self.client.get(f'/view/dishes/{private}').status_code, 404)
         page = self.client.get(f'/view/dishes/{first}')
         self.assertIn('ar-modes="webxr scene-viewer quick-look"', page.text)
+        self.assertIn("viewer.setAttribute('orientation', '0deg -90deg 0deg')", page.text)
         self.assertIn('id="download"', page.text)
         detail = self.client.get(f'/public/dishes/{first}').json()
         self.assertEqual(detail['provider'], 'mock')
