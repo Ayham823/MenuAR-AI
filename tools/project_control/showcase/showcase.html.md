@@ -10,3 +10,5 @@ sequence. On narrow displays the panels stack in the same order. QR images
 appear in the details.
 
 The template supports a before and after range input, linked model controls, and print layout for the selected evidence deck.
+
+The research navigation links to experiment history, observed defects, quality, supervisor review and release information.

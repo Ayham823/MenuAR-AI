@@ -8,3 +8,7 @@ changes. Treat the output as private and keep it out of version control.
 
 Pass `--showcase-url` to add a navigation link from the internal dashboard
 to the separate presentation build.
+
+Evidence coverage checks indexed local file references and explicit links in
+issue descriptions. The next column resolves open prerequisites against the
+GitHub state of the corresponding issues. Filters match both columns.

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 from statistics import mean
+import subprocess
 import sys
 from urllib.parse import urlsplit
 
@@ -19,6 +20,7 @@ CONTROL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CONTROL))
 from render_evidence import chart, mesh_view
 from review_evidence import digest, load_reviews, matching_review
+from research_pages import write_release, write_research
 
 REPO = 'https://github.com/Ayham823/MenuAR-AI'
 RESEARCH = f'{REPO}/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f'
@@ -304,12 +306,16 @@ def write_exhibit(output, exhibit, address, reviews):
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
 
 
-def build(run_root, output, base_url, reviews):
+def build(run_root, output, base_url, reviews, archive=None):
     parts = urlsplit(base_url)
     if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment or any(ch.isspace() or ch in '\\?#' for ch in base_url)):
         raise ValueError('Use a clean HTTP(S) URL for the presentation directory')
     address = base_url.rstrip('/') + '/'
+    if archive is not None and archive.resolve().is_relative_to(output.resolve()):
+        raise ValueError('Keep the optional archive outside the showcase directory')
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=CONTROL,
+                                     encoding='utf-8', timeout=5).strip()
     assets = output / 'assets'
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir()
@@ -346,6 +352,7 @@ def build(run_root, output, base_url, reviews):
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
     write_phone_checklist(output, exhibits)
+    write_research(output, exhibits, reviews, document, image, link)
     (output / 'triposr-e2.html').write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta http-equiv="refresh" content="0; url=triposr-preprocessed.html">'
@@ -353,6 +360,7 @@ def build(run_root, output, base_url, reviews):
         '<a href="triposr-preprocessed.html">Open the processed image result</a></html>',
         encoding='utf-8',
     )
+    write_release(output, exhibits, commit, address, archive)
 
 
 def main():
@@ -361,8 +369,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True, help='A new directory for the static gallery')
     parser.add_argument('--base-url', required=True, help='The actual gallery URL encoded in result QR images')
     parser.add_argument('--reviews', type=Path, help='Optional local JSON records of independent reviews')
+    parser.add_argument('--archive', type=Path, help='Optional new ZIP path for the generated presentation')
     args = parser.parse_args()
-    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews))
+    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive)
     print(args.output.resolve())
 
 

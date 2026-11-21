@@ -81,3 +81,19 @@ screenshot per result or show the error. A screenshot can establish that a
 result displayed. A short recording or an explicit test observation is needed
 to document gestures or AR placement. Keep the device result distinct from the
 experiment's independent scientific review.
+
+## Academic review and milestone archive
+
+The Research Dashboard links the experiment history and measurements. Failure
+Analysis displays documented defects and changes tried. The Quality Score page
+identifies where measured values apply and where ground truth is missing.
+Supervisor Review shows results with independently recorded reviews and
+discussion topics. Record actual supervisor feedback in GitHub.
+
+Build from the intended Git commit with a fresh output directory. Add
+`--archive /path/to/new-showcase.zip` to store a portable milestone package.
+The included `release.json` records the commit, run digests, reproducibility
+metadata and all exported asset digests. The ZIP preserves the rendered evidence
+and the captured artifact bytes. Follow the linked run instructions to repeat
+the model execution. Retain the research runtime and original weights separately.
+Regenerate QR codes when moving the showcase to a new address.

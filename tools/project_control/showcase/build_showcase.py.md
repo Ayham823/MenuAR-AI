@@ -17,3 +17,5 @@ For both reconstruction runs the builder reproduces the runner RGB preprocessing
 The builder links the registry and presentation pages to experiment evidence and lists the reproducibility configuration. Optional review records match the run record digest.
 
 The phone checklist presents capture instructions for each exhibit without recording a phone result or altering review status.
+
+The builder creates the research, defect, quality and supervisor views plus a commit and file digest manifest. Pass --archive to retain the generated milestone.

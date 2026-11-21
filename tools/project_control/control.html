@@ -27,6 +27,7 @@ li { margin-bottom: 5px; }
 <header><h1>MenuAR AI</h1><p>Project Control Center</p><p>{{summary}}</p><small>GitHub snapshot • {{updated}}</small></header>
 <nav aria-label="Sections">
   <a href="#overview">Overview</a><a href="#roadmap">Roadmap</a><a href="#tasks">Tasks &amp; Team</a>
+  <a href="#coverage">Evidence and dependencies</a>
   <a href="#evidence">Research</a><a href="#documentation">Documentation</a><a href="#github">GitHub</a>
   {{showcase}}
 </nav>
@@ -54,10 +55,15 @@ li { margin-bottom: 5px; }
 <section id="tasks">
   <h2>Tasks &amp; Team</h2>
   <p><a href="#team">See team responsibilities</a>. The date column shows the GitHub milestone deadline when one is set.</p>
-  <label for="search">Filter by task, gate, role or status</label><br>
+  <label for="search">Filter by task, role, status, evidence or prerequisite</label><br>
   <input type="search" id="search" />
   <p id="visible" aria-live="polite"></p>
-  <div class="scroll"><table><thead><tr><th>Issue</th><th>Gate</th><th>Role</th><th>Priority</th><th>Status</th><th>Assignees</th><th>Milestone due (UTC)</th></tr></thead><tbody id="rows">{{tasks}}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Issue</th><th>Gate</th><th>Role</th><th>Priority</th><th>Status</th><th>Assignees</th><th>Milestone due (UTC)</th><th>Evidence coverage</th><th>Open prerequisites</th></tr></thead><tbody id="rows">{{tasks}}</tbody></table></div>
+</section>
+<section id="coverage"><h2>Evidence Coverage and Project Dependencies</h2><p>{{coverage}}</p>
+  <p>The coverage scan reads the task index and issue descriptions. It identifies references and links without
+    judging their sufficiency. Visuals apply where required by the task. Open prerequisites are drawn from the roadmap.</p>
+  <p><a href="#tasks">Inspect the evidence and prerequisite columns</a>. Search for <strong>Evidence reference missing</strong> or <strong>No visual link recorded</strong> to find gaps.</p>
 </section>
 <section id="documentation"><h2>Documentation</h2><ul>
   <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/CONTROL_CENTER.md">Operating the control center and reviewing evidence</a></li>

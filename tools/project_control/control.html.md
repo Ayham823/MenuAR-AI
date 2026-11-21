@@ -7,3 +7,6 @@ No browser requests, client-side API tokens, or public app routes are needed.
 The documentation section links to operation guides, technical decisions,
 the study guide, and GitHub. The optional showcase link points visitors
 from the internal dashboard to the separate presentation.
+
+The coverage section explains the scan and points to the evidence and
+prerequisite columns. GitHub issue comments and review judgments remain in GitHub.

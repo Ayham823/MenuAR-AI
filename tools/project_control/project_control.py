@@ -34,6 +34,10 @@ def figure(filename, caption):
 
 def task_rows(tasks, issues):
     rows = []
+    index = {task['task_id']: task for task in tasks}
+    evidence_count = 0
+    visual_count = 0
+    blocked_count = 0
     for task in tasks:
         issue = issues[int(task['issue_url'].rsplit('/', 1)[1])]
         states = [label['name'].removeprefix('status:') for label in issue['labels']
@@ -42,9 +46,33 @@ def task_rows(tasks, issues):
         owners = ', '.join(person['login'] for person in issue['assignees']) or 'Unassigned'
         due = (issue.get('milestone') or {}).get('dueOn') or '—'
         values = [task['gate'], task['execution_role'], task['priority'], status, owners, due]
+        reference = task['evidence']
+        local = (ROOT / reference).resolve() if reference else None
+        local_evidence = bool(local and local.is_relative_to(ROOT) and local.is_file())
+        body = issue.get('body') or ''
+        linked = bool(re.search(r'https://github\.com/Ayham823/MenuAR-AI/(?:pull/\d+|actions/runs/\d+|blob/[^\s)]*/evidence/)', body))
+        visual = (bool(local_evidence and local.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.mp4', '.webm'))
+                  or bool(re.search(r'!\[[^\]]*\]\(https://[^)]+\)|https://[^)\s]+\.(?:png|jpe?g|webp|mp4|webm)(?=[\s)]|$)', body)))
+        has_evidence = local_evidence or linked or visual
+        evidence_count += has_evidence
+        visual_count += visual
+        coverage = ('Evidence reference found' if has_evidence else 'Evidence reference missing')
+        if not visual:
+            coverage += ' · No visual link recorded'
+        dependencies = []
+        for item in re.findall(r'G[0-6]-\d{2}', task['dependencies']):
+            dependency = index[item]
+            dependency_number = int(dependency['issue_url'].rsplit('/', 1)[1])
+            if issues[dependency_number]['state'] != 'CLOSED':
+                dependencies.append(link(dependency['issue_url'], item))
+        blocked_count += bool(dependencies)
+        open_dependencies = ', '.join(dependencies) if dependencies else 'None open'
         rows.append(f'<tr><td>{link(task["issue_url"], task["task_id"] + " " + issue["title"].split("] ", 1)[-1])}</td>'
-                    + ''.join(f'<td>{escape(value)}</td>' for value in values) + '</tr>')
-    return ''.join(rows)
+                    + ''.join(f'<td>{escape(value)}</td>' for value in values)
+                    + f'<td>{escape(coverage)}</td><td>{open_dependencies}</td></tr>')
+    summary = (f'{evidence_count} tasks with an identified evidence reference · '
+               f'{visual_count} tasks with an explicit visual link · {blocked_count} tasks with open prerequisites')
+    return ''.join(rows), summary
 
 
 def pr_rows(pulls):
@@ -62,12 +90,14 @@ def render(tasks, issues, pulls, showcase_url=None):
     plan = (ROOT / 'docs/project/WORK_PLAN_AR.md').read_text(encoding='utf-8')
     phases = re.findall(r'^\d+\. .+$', plan, re.MULTILINE)
     closed = sum(issues[int(task['issue_url'].rsplit('/', 1)[1])]['state'] == 'CLOSED' for task in tasks)
+    rows, coverage = task_rows(tasks, issues)
     parts = {
         'updated': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
         'summary': f'{len(phases)} phases · {len({task["gate"] for task in tasks})} gates · '
                    f'{len(tasks)} tasks · {closed} closed · {len(pulls)} open pull requests',
         'roadmap': ''.join(f'<li>{escape(phase)}</li>' for phase in phases),
-        'tasks': task_rows(tasks, issues),
+        'tasks': rows,
+        'coverage': escape(coverage),
         'pulls': pr_rows(pulls),
         'showcase': link(showcase_url, 'Project Showcase') if showcase_url else '',
         'visuals': figure('triposr-cpu-views.png', 'Recorded TripoSR GLB: diagnostic orthographic views.')
@@ -89,7 +119,7 @@ def main():
     with (ROOT / 'docs/project/backlog.csv').open(encoding='utf-8', newline='') as source:
         tasks = list(csv.DictReader(source))
     issues = github('issue', 'list', '--state', 'all', '--limit', '300', '--json',
-                    'number,title,state,labels,assignees,milestone')
+                    'number,title,state,labels,assignees,milestone,body')
     pulls = github('pr', 'list', '--state', 'open', '--limit', '100', '--json',
                    'number,title,url,baseRefName,statusCheckRollup')
     content = render(tasks, {issue['number']: issue for issue in issues}, pulls, args.showcase_url)
