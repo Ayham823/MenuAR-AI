@@ -1,5 +1,7 @@
 # Project Control Center
 
+Use the [Project Showcase](SHOWCASE.md) to present recorded results, their original inputs and individual QR codes.
+
 The control center runs separately from the owner and customer app. Open the
 generated HTML locally. GitHub Issues, pull requests and Actions remain the
 authoritative records. The page reads current issue state, labels, assignees,

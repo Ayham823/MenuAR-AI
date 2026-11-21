@@ -126,6 +126,7 @@ def write_exhibit(output, exhibit, address):
                      for path, label in exhibit.inputs)
     if exhibit.model:
         result = (f'<model-viewer camera-controls touch-action="pan-y" src="{exhibit.model}" '
+                  f'style="--result-poster: url({exhibit.poster})" '
                   f'poster="{exhibit.poster}" alt="{escape(exhibit.title, quote=True)}"></model-viewer>'
                   + '<p>' + link(exhibit.poster, 'Open rendered still') + ' · '
                   + link(exhibit.model, 'Download GLB') + '</p>')
@@ -169,7 +170,8 @@ def build(run_root, output, base_url):
         filename = exhibit.key + '.html'
         cards.append(f'<article>{link(filename, exhibit.title, "card-title")}'
                      f'<p class="tag">{escape(exhibit.stage)}</p>{image(exhibit.poster, exhibit.title)}'
-                     f'<p>{escape(exhibit.summary)}</p><div class="card-actions">{link(filename, "View evidence", "button")}'
+                     f'<p>{escape(exhibit.summary)}</p><div class="card-actions">'
+                     f'{link(filename, "View evidence", "button")}'
                      f'{image("assets/" + exhibit.key + "-qr.png", "QR for " + exhibit.title)}</div></article>')
     body = ('<div class="hero"><p class="tag">Development evidence</p><h1>From input to result</h1>'
             '<p>Original images, reconstruction results and recorded experiments from MenuAR AI.</p></div>'
