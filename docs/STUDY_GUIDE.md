@@ -137,6 +137,18 @@ Read the [worker setup](https://github.com/Ayham823/MenuAR-AI/blob/feat/triposr-
 
 - [ ] I can explain why the worker reports inference failure instead of substituting a mock GLB, and distinguish vertex color from a baked texture.
 
+## 10. Visual evidence and project traceability
+
+Read the [Project Control Center guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/project-control/docs/project/CONTROL_CENTER.md). The dashboard joins versioned task IDs to GitHub state without introducing a second editable backlog.
+
+- A diagnostic mesh view explains an observed output. It needs calibrated paired reference views before it can support a reconstruction-quality claim.
+- A run ID, configuration, file hashes, metrics, original output and reviewer connect a figure to a reproducible experiment.
+- A gate criterion states how the team decides when to advance. Draft thresholds require review on representative authorized data.
+
+**Practice:** Generate the local dashboard, search for G4-12 and open the linked issue. Compare its issue state with the snapshot. Then trace the TripoSR contact sheet to the GLB hash in the CPU run evidence.
+
+- [ ] I can trace a visual to its input and run and explain its evidentiary limits.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
