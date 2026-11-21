@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MenuAR AI Project Control Center</title>
+<style>
+:root { font: 16px/1.55 system-ui,sans-serif; color: #163431; background: #f3f4ee; }
+body { max-width: 1120px; padding: 24px; margin: auto; }
+header { background: #163b36; color: #fff; margin: 0 0 20px; padding: 28px; border-radius: 18px; }
+h1 { font-size: clamp(2rem,5vw,3.7rem); line-height: 1.05; margin: 0 0 14px; }
+h2 { margin-top: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+a { color: #08594f; }
+section { border: 1px solid #d0dccf; border-radius: 14px; background: white; padding: 20px; margin-bottom: 18px; }
+.split { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+figure { margin: 0; }
+img { width: 100%; height: auto; border-radius: 10px; }
+input { padding: 8px; width: min(95%,340px); border: 1px solid #47685f; border-radius: 6px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+td,th { padding: 8px 10px; border-bottom: 1px solid #d0dccf; vertical-align: top; }
+li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<header><h1>MenuAR AI</h1><p>Project Control Center</p><p>{{summary}}</p><small>GitHub snapshot • {{updated}}</small></header>
+<nav aria-label="Sections">
+  <a href="#overview">Overview</a><a href="#roadmap">Roadmap</a><a href="#tasks">Tasks</a>
+  <a href="#evidence">Research and evidence</a><a href="#team">Team and delivery</a><a href="#github">GitHub</a>
+</nav>
+<section id="overview">
+  <h2>Overview</h2>
+  <p>The local pipeline runs pretrained TripoSR through upload, generation and desktop viewing. FAAR results are from a synthetic target.</p>
+  <p>Dependencies for the next research decision are a <a href="https://github.com/Ayham823/MenuAR-AI/issues/13">licensed food sample with calibrated views</a> and a <a href="https://github.com/Ayham823/MenuAR-AI/issues/65">bounded training and compute plan</a>.</p>
+</section>
+<div class="split">
+  <section id="roadmap"><h2>Roadmap</h2><details open><summary>Phases 0–25</summary><ul>{{roadmap}}</ul></details></section>
+  <section id="team"><h2>Team and final delivery</h2><ul>
+    <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/128">P1</a> · Data, preprocessing, training and FAAR</li>
+    <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/129">P2</a> · Platform, AR and independent evaluation</li>
+    <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/125">Submission deadline and requirements</a></li>
+    <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/docs/study-guide/docs/STUDY_GUIDE.md">Study guide</a></li>
+    <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/feat/project-control/docs/project/CONTROL_CENTER.md">Risks, decisions and proposed gate criteria</a></li>
+  </ul></section>
+</div>
+<section id="evidence"><h2>Research results and visual evidence</h2><div class="split">{{visuals}}</div>
+  <p><a href="https://github.com/Ayham823/MenuAR-AI/pull/137">CPU worker run</a> ·
+     <a href="https://github.com/Ayham823/MenuAR-AI/pull/135">FAAR pilot</a> ·
+     <a href="https://github.com/Ayham823/MenuAR-AI/issues/78">Android</a> ·
+     <a href="https://github.com/Ayham823/MenuAR-AI/issues/79">iPhone</a></p>
+</section>
+<section id="tasks">
+  <h2>Tasks</h2>
+  <label for="search">Filter by task, gate, role or status</label><br>
+  <input type="search" id="search" />
+  <p id="visible" aria-live="polite"></p>
+  <div class="scroll"><table><thead><tr><th>Issue</th><th>Gate</th><th>Role</th><th>Priority</th><th>Status</th><th>Assignees</th><th>Milestone due (UTC)</th></tr></thead><tbody id="rows">{{tasks}}</tbody></table></div>
+</section>
+<section id="github">
+  <h2>Open pull requests</h2>
+  <div class="scroll"><table><thead><tr><th>Pull request</th><th>Base</th><th>Latest reported checks</th></tr></thead><tbody>{{pulls}}</tbody></table></div>
+</section>
+<script>
+const query = document.getElementById('search');
+const rows = [...document.querySelectorAll('#rows tr')];
+function filterTasks() {
+  const keywords = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let count = 0;
+  for (const row of rows) {
+    const content = row.textContent.toLowerCase();
+    row.hidden = !keywords.every(keyword => content.includes(keyword));
+    if (!row.hidden) count += 1;
+  }
+  document.getElementById('visible').textContent = `${count} of ${rows.length} tasks`;
+}
+query.addEventListener('input', filterTasks);
+filterTasks();
+</script>
+</body>
+</html>

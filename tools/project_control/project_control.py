@@ -1,0 +1,95 @@
+"""Build a private, local HTML view of the live MenuAR GitHub backlog."""
+
+import argparse
+import base64
+import csv
+from datetime import datetime, timezone
+from html import escape
+import json
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+REPO = 'Ayham823/MenuAR-AI'
+GITHUB = f'https://github.com/{REPO}'
+
+
+def github(*arguments):
+    return json.loads(subprocess.check_output(
+        ['gh', *arguments, '--repo', REPO], encoding='utf-8', timeout=60))
+
+
+def link(url, label):
+    return f'<a href="{escape(url, quote=True)}">{escape(str(label))}</a>'
+
+
+def figure(filename, caption):
+    data = (ROOT / 'docs/evidence/visual' / filename).read_bytes()
+    payload = base64.b64encode(data).decode('ascii')
+    return (f'<figure><img alt="{escape(caption, quote=True)}" '
+            f'src="data:image/png;base64,{payload}"><figcaption>{escape(caption)}</figcaption></figure>')
+
+
+def task_rows(tasks, issues):
+    rows = []
+    for task in tasks:
+        issue = issues[int(task['issue_url'].rsplit('/', 1)[1])]
+        states = [label['name'].removeprefix('status:') for label in issue['labels']
+                  if label['name'].startswith('status:')]
+        status = ', '.join([issue['state'].lower(), *states])
+        owners = ', '.join(person['login'] for person in issue['assignees']) or 'Unassigned'
+        due = (issue.get('milestone') or {}).get('dueOn') or '—'
+        values = [task['gate'], task['execution_role'], task['priority'], status, owners, due]
+        rows.append(f'<tr><td>{link(task["issue_url"], task["task_id"] + " " + issue["title"].split("] ", 1)[-1])}</td>'
+                    + ''.join(f'<td>{escape(value)}</td>' for value in values) + '</tr>')
+    return ''.join(rows)
+
+
+def pr_rows(pulls):
+    rows = []
+    for item in pulls:
+        runs = item['statusCheckRollup'] or []
+        status = ', '.join(sorted({run.get('conclusion') or run.get('status')
+                                   or run.get('state') or 'Unknown' for run in runs})) or 'No check reported'
+        rows.append(f'<tr><td>{link(item["url"], "#" + str(item["number"]) + " " + item["title"])}</td>'
+                    f'<td>{escape(item["baseRefName"])}</td><td>{escape(status)}</td></tr>')
+    return ''.join(rows)
+
+
+def render(tasks, issues, pulls):
+    plan = (ROOT / 'docs/project/WORK_PLAN_AR.md').read_text(encoding='utf-8')
+    phases = re.findall(r'^\d+\. .+$', plan, re.MULTILINE)
+    closed = sum(issues[int(task['issue_url'].rsplit('/', 1)[1])]['state'] == 'CLOSED' for task in tasks)
+    parts = {
+        'updated': datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
+        'summary': f'{len(phases)} phases · {len({task["gate"] for task in tasks})} gates · '
+                   f'{len(tasks)} tasks · {closed} closed · {len(pulls)} open pull requests',
+        'roadmap': ''.join(f'<li>{escape(phase)}</li>' for phase in phases),
+        'tasks': task_rows(tasks, issues),
+        'pulls': pr_rows(pulls),
+        'visuals': figure('triposr-cpu-views.png', 'Recorded TripoSR GLB: diagnostic orthographic views.')
+                   + figure('faar-pilot-mse.png', 'Recorded FAAR pilot: validation MSE on synthetic points.'),
+    }
+    template = Path(__file__).with_name('control.html').read_text(encoding='utf-8')
+    return re.sub(r'\{\{(\w+)\}\}', lambda match: parts[match[1]], template)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', required=True, type=Path, help='Local HTML output; do not publish it.')
+    args = parser.parse_args()
+    with (ROOT / 'docs/project/backlog.csv').open(encoding='utf-8', newline='') as source:
+        tasks = list(csv.DictReader(source))
+    issues = github('issue', 'list', '--state', 'all', '--limit', '300', '--json',
+                    'number,title,state,labels,assignees,milestone')
+    pulls = github('pr', 'list', '--state', 'open', '--limit', '100', '--json',
+                   'number,title,url,baseRefName,statusCheckRollup')
+    content = render(tasks, {issue['number']: issue for issue in issues}, pulls)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(content, encoding='utf-8')
+    print(args.output.resolve())
+
+
+if __name__ == '__main__':
+    main()
