@@ -164,6 +164,18 @@ gallery and in the worker validation notes. Explain what the saved result can
 show and which steps need a fresh upload or a physical device test. See the
 [showcase guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md#edit-and-preview).
 
+### Quick Look for a new reconstruction
+
+One job can contain a GLB for interactive 3D and a USDZ for native Quick Look.
+The worker records the package digest in its result metadata. The customer
+URL identifies the published job so an old link cannot serve its replacement.
+
+**Practice:** Follow the [generated Quick Look guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/generated-quick-look/backend/README.md#generate-an-iphone-quick-look-package).
+Use the mock worker for a fast upload. Check that the package URL appears
+after publication, returns the expected MIME type with HEAD, and returns
+HTTP 404 after unpublishing. Try the AR action in Safari on a physical
+iPhone separately to confirm native placement.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
