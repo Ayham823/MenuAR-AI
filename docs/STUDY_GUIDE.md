@@ -151,6 +151,8 @@ Read the [Project Control Center guide](https://github.com/Ayham823/MenuAR-AI/bl
 
 Open the [Project Showcase guide](https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md). Compare the original and E2 inputs side by side, then scan each QR to confirm that the two result pages remain independently addressable. Rebuild with the new base URL when moving the presentation.
 
+**Practice:** Compare both GLBs with linked camera controls. Trace the shared pretrained checkpoint in the registry and compare it with a seed-specific pilot checkpoint. Open the presentation builder and check that an experiment stays pending until a review references its exact run digest.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
