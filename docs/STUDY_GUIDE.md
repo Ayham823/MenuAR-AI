@@ -157,6 +157,8 @@ Open the [Project Showcase guide](https://github.com/Ayham823/MenuAR-AI/blob/fea
 
 **Practice:** Start the unified site with Docker Compose. Open the same gallery address on the computer and iPhone, and trace the iPhone AR link to its USDZ package in the release manifest. Observe that the Control Center requires its own local credential.
 
+**Practice:** Change a reconstruction title in exhibits.json and start the [isolated preview](https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md#edit-and-preview). Confirm that the preview shows the edit while the live site continues to serve its current release. Compare the result URL and the QR destination in both builds.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
