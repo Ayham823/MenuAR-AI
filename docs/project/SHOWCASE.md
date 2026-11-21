@@ -74,7 +74,7 @@ recorded on GitHub. GitHub issues retain their authoritative status.
 
 ## Capture phone evidence
 
-Open Development evidence in the primary navigation, then open the Phone
+Open Development evidence under Project tools, then open the Phone
 checklist and test each
 result using its direct link or QR code. Record the device, operating system,
 browser, build or date and whether the expected interaction worked. Attach one
@@ -117,8 +117,8 @@ Compose configuration. Set `MENUAR_GALLERY`, `MENUAR_CONTROL`, and
 docker compose up -d --build --wait
 ```
 
-The home page links to the showcase, iPhone AR and the protected Control
-Center. Use the username `menuar` with your local key for the dashboard.
+The home page links to Results and Project tools. The protected Control
+Center is under Project management. Use the username `menuar` with your local key.
 The phone can open the public showcase and the native Quick Look page from
 the same address. The key and generated site stay outside tracked files.
 Docker serves the preserved artifacts. Research inference still uses its
@@ -126,9 +126,9 @@ pinned environment and weights.
 
 ## Edit and preview
 
-The home page leads with iPhone AR when the build includes Quick Look. The AR
-page has its own QR code for scanning from another screen. Results,
-Development evidence and Project tools remain in the primary navigation.
+Each AR-capable result links to its Quick Look section on the result page.
+Use the result QR when moving to iPhone. Earlier AR links redirect to the
+same result. Project tools groups experiments, evidence and project management.
 See the [AR quality plan](AR_QUALITY.md) for the viewer baseline, matched
 model comparisons and device acceptance criteria.
 Development evidence links recorded outputs, application setup for new uploads

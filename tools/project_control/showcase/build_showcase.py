@@ -58,9 +58,8 @@ def document(output, filename, title, body, *, viewer=False):
     template = Path(__file__).with_name('showcase.html').read_text(encoding='utf-8')
     script = ('<script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>'
               if viewer else '')
-    quicklook = (output / 'assets/burger.usdz').is_file()
     values = {'title': escape(title), 'body': body, 'viewer': script,
-              'site_navigation': navigation(quicklook, filename)}
+              'site_navigation': navigation(filename)}
     page = re.sub(r'\{\{(\w+)\}\}', lambda match: values[match[1]], template)
     (output / filename).write_text(page, encoding='utf-8')
 
@@ -275,28 +274,30 @@ def write_phone_checklist(output, exhibits):
 def write_quicklook(output, exhibit, address):
     qr_path = 'assets/iphone-ar-qr.png'
     qrcode.make(address + 'ar.html', box_size=7, border=4).save(output / qr_path)
-    body = ('<div class="hero"><h1>Burger in augmented reality</h1>'
-            '<p>In Safari on iPhone, tap the burger to open Quick Look.</p></div>'
-            '<div class="detail"><section><a class="quick-look" rel="ar" href="assets/burger.usdz">'
-            + image(exhibit.poster, 'Open the burger in augmented reality')
-            + '</a><p>' + link(exhibit.key + '.html', 'View the recorded model and original image')
-            + ' · ' + link('development-evidence.html', 'Test AR with a new upload') + '</p></section>'
-            '<section class="qr"><h2>Open on iPhone</h2>'
-            + image(qr_path, 'QR for the iPhone AR page')
-            + '<p>Scan from your iPhone camera, then open in Safari.</p><p>'
-            + link(f'{REPO}/issues/79', 'iPhone test evidence') + '</p></section></div>')
-    document(output, 'ar.html', 'iPhone AR', body)
+    target = exhibit.key + '.html#ar'
+    (output / 'ar.html').write_text(
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><title>View in AR</title>'
+        f'<meta http-equiv="refresh" content="0; url={target}">'
+        f'{link(target, "Open the AR section in Results")}</html>', encoding='utf-8',
+    )
 
 
-def write_exhibit(output, exhibit, address, reviews):
+def write_exhibit(output, exhibit, address, reviews, *, has_ar=False):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
     qrcode.make(address + filename, box_size=7, border=4).save(output / qr_path)
+    ar = ''
+    if has_ar:
+        ar = ('<section id="ar"><h2>View in AR</h2>'
+              '<p>In Safari on iPhone, tap the model image to open Quick Look.</p>'
+              '<a class="quick-look" rel="ar" href="assets/burger.usdz">'
+              + image(exhibit.poster, 'Open the burger in augmented reality')
+              + '</a><p>' + link('#result-qr', 'Open this result on your phone') + '</p></section>')
     if exhibit.model:
         original, processed = exhibit.inputs
         progression = (f'<div class="progression"><section><h2>Original</h2>{photo(*original)}</section>'
                        f'<section><h2>Processed</h2>{photo(*processed)}</section>'
-                       f'<section><h2>3D Result</h2>{show_model(exhibit)}</section></div>'
+                       f'<section><h2>3D Result</h2>{show_model(exhibit)}</section></div>{ar}'
                        '<section class="image-slider"><h2>Before / after</h2>'
                        f'<div class="slider-images">{image(*original)}'
                        f'<div class="after">{image(*processed)}</div></div>'
@@ -314,7 +315,7 @@ def write_exhibit(output, exhibit, address, reviews):
             f'<p>{escape(exhibit.summary)}</p></div>{progression}'
             f'<div class="detail"><section><h2>How we produced it</h2><ol>{steps}</ol>'
             f'<p>{escape(exhibit.finding)}</p><p>{sources}</p></section>'
-            f'<section class="qr"><h2>Open this result on a phone</h2>{image(qr_path, "QR for " + exhibit.title)}'
+            f'<section id="result-qr" class="qr"><h2>Open this result on a phone</h2>{image(qr_path, "QR for " + exhibit.title)}'
             f'<p>{link(address + filename, "Open this result")} · {link(qr_path, "Save the QR")}</p>'
             f'<h3>What to capture</h3>{phone_steps(exhibit)}</section></div>'
             f'<section><h2>Recorded run</h2><p>{status(exhibit, reviews)}</p>'
@@ -351,11 +352,13 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
         write_quicklook(output, baseline, address)
     cards = []
     for exhibit in exhibits:
-        write_exhibit(output, exhibit, address, reviews)
+        has_ar = quick_look and exhibit is baseline
+        write_exhibit(output, exhibit, address, reviews, has_ar=has_ar)
         filename = exhibit.key + '.html'
+        ar_action = f'<p>{link(filename + "#ar", "View in AR")}</p>' if has_ar else ''
         cards.append(f'<article>{image(exhibit.poster, exhibit.title)}'
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
-                     f'<p>{escape(exhibit.summary)}</p></article>')
+                     f'<p>{escape(exhibit.summary)}</p>{ar_action}</article>')
     write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link,
                       has_upload=with_upload)
     write_development_evidence(output, quick_look, document, link, has_upload=with_upload)

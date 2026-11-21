@@ -50,7 +50,7 @@ def write_development_evidence(output, has_ar, document, link, *, has_upload=Fal
     )
     phone_links = []
     if has_ar:
-        phone_links.append(('ar.html', 'Open iPhone AR'))
+        phone_links.append(('triposr-cpu.html#ar', 'Open the AR section in Results'))
     phone_links.extend((
         (f'{REPOSITORY}/blob/feat/generated-quick-look/docs/evidence/GENERATED_QUICK_LOOK.md',
          'Read the new-upload USDZ verification'),

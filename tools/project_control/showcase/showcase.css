@@ -25,6 +25,10 @@ h1 { font-size: clamp(2.5rem, 6vw, 4.2rem); line-height: 1.04; letter-spacing: -
 .home-section article a { margin-top: auto; font-weight: 650; }
 .tool-list { margin: 0; padding-inline-start: 20px; }
 .tool-list li { margin-block: 10px; }
+.project-tool-links { list-style: none; padding: 0; }
+.project-tool-links li { margin: 0; border-top: 1px solid #cedbcf; }
+.project-tool-links a { display: block; padding: 10px 0; }
+.project-tool-links li:first-child a { font-weight: 700; }
 @media (max-width: 620px) {
   nav { align-items: flex-start; flex-direction: column; gap: 6px; }
   nav ul { gap: 2px 18px; }

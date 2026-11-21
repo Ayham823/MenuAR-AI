@@ -1,8 +1,8 @@
 # Showcase entry pages
 
-The home page leads with native iPhone AR when built, then presents results and
-project tools. Results are listed on a dedicated page. The primary navigation,
-Results and Project tools link to the development evidence page. Advanced research,
+The home page opens Results and Project tools. Viewers launch AR from
+the supported result page. Development evidence is available from Project
+tools under Evidence and review. Advanced research,
 presentation and development links are grouped under Project tools. Direct
 result addresses and printable evidence QR codes are preserved.
 The local upload preview adds a home action to the existing owner form.

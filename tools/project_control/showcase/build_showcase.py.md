@@ -34,3 +34,5 @@ orbit and soft shadow. The transform only affects display, so the manifest
 and downloaded GLBs still describe the original measured outputs.
 Use `--with-upload` when serving the build with the app API. The builder
 adds links to the real owner upload route only in that preview.
+The AR-capable exhibit embeds its native Quick Look link. The previous
+iPhone AR URL and QR still lead to that exhibit's AR section.
