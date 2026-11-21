@@ -31,3 +31,6 @@ cube outputs, and job tests assert the active provider for the default worker.
 The unified preview regression serves a static gallery and the existing
 owner form at one origin. It exercises browser-session upload and processing,
 and checks that SQLite remains outside the gallery.
+The loopback preview test covers session creation, reuse of the existing
+preview owner, and rejection of cross-site bootstrap, remote clients and
+unexpected hostnames. Application writes still require the action header.

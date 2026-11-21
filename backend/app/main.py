@@ -6,13 +6,13 @@ import shutil
 from uuid import UUID, uuid4
 import warnings
 
-from fastapi import FastAPI, HTTPException, UploadFile, Depends
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request, UploadFile, Depends
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
 from backend.app.dish_store import DishStore as Store
-from backend.app.auth import install_auth
+from backend.app.auth import COOKIE, PREVIEW_COOKIE, install_auth, set_owner_session
 from backend.app.dishes import install_dishes
 from backend.app.menus import install_menus
 
@@ -21,10 +21,14 @@ MAX_PIXELS = 16_000_000
 
 
 def create_app(data_dir: Path | None = None, *, public_origin: str | None = None,
-               showcase_dir: Path | None = None):
+               showcase_dir: Path | None = None, local_preview: bool | None = None):
     data_root = data_dir or Path(os.environ.get('MENUAR_DEMO_DIR', '.local/menuar-demo'))
     if showcase_dir is None and os.environ.get('MENUAR_SHOWCASE_DIR'):
         showcase_dir = Path(os.environ['MENUAR_SHOWCASE_DIR'])
+    if local_preview is None:
+        local_preview = os.environ.get('MENUAR_LOCAL_PREVIEW') == '1'
+    if local_preview and showcase_dir is None:
+        raise ValueError('local preview sessions require a built showcase')
     if showcase_dir is not None:
         showcase_dir = showcase_dir.resolve()
         if data_root.resolve().is_relative_to(showcase_dir) or showcase_dir.is_relative_to(data_root.resolve()):
@@ -34,7 +38,18 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     store = Store(data_root)
     app = FastAPI(title='MenuAR local prototype', version='0.1')
     app.state.store = store
-    require_owner = install_auth(app, store)
+    session_cookie = PREVIEW_COOKIE if local_preview else COOKIE
+    require_owner = install_auth(app, store, cookie_name=session_cookie)
+    preview_owner_id = store.local_preview_owner_id() if local_preview else None
+
+    if local_preview:
+        @app.middleware('http')
+        async def restrict_preview_to_loopback(request: Request, call_next):
+            if (request.client is None or request.client.host != '127.0.0.1'
+                    or request.url.hostname != '127.0.0.1'):
+                return JSONResponse({'detail': 'this preview is available only on the local computer'},
+                                    status_code=403)
+            return await call_next(request)
 
     def job(job_id: UUID, owner):
         row = store.get(str(job_id))
@@ -44,8 +59,17 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         return row
 
     @app.get('/upload' if showcase_dir is not None else '/', response_class=HTMLResponse)
-    def home():
-        return (Path(__file__).parent / 'demo.html').read_text(encoding='utf-8')
+    def home(request: Request):
+        page = Path(__file__).with_name('demo.html').read_text(encoding='utf-8')
+        if preview_owner_id is None:
+            return HTMLResponse(page)
+        if request.headers.get('sec-fetch-site') == 'cross-site':
+            raise HTTPException(403, 'open the preview from its local home page')
+        response = HTMLResponse(page.replace('<html lang="ar"', '<html data-local-preview lang="ar"', 1))
+        owner = store.owner_for_session(request.cookies.get(session_cookie))
+        if owner is None or owner['id'] != preview_owner_id:
+            set_owner_session(store, preview_owner_id, request, response, cookie_name=session_cookie)
+        return response
 
     @app.get('/health')
     def health():

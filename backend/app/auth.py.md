@@ -22,3 +22,6 @@ Token output is sensitive and excluded from version control.
 ## Tracking verification and review
 P2 #129; G4-06/G4-11/G4-22 partial. Independently review transitions and ownership.
 See PR and docs/evidence/DISH_REVIEW_VALIDATION.md for verification results.
+The loopback upload preview uses a separate session cookie. The session
+helper applies the same HttpOnly, SameSite and expiration settings to both
+manual login and the preview session.

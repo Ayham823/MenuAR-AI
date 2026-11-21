@@ -10,8 +10,9 @@ bash scripts/start_upload_preview.sh
 ```
 
 Open `http://127.0.0.1:8010/` on the computer and choose **Upload a dish
-photo**. Use the owner key printed in the terminal on the first run. Upload
-a PNG or JPEG and enter the measured plate diameter if available. After the
+photo**. This loopback-only preview opens the upload form directly and starts
+a private browser session automatically. Upload a PNG or JPEG and enter the
+measured plate diameter if available. After the
 TripoSR worker finishes, review the GLB and publish to see the customer view.
 The preview is bound to the computer. Use the separately configured
 LAN demo for phone tests of the saved results.

@@ -1,24 +1,33 @@
 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MenuAR — مراجعة الأطباق</title>
 <style>body{font:17px system-ui;max-width:1000px;margin:35px auto;padding:20px;background:#f5f3ed;color:#20352f}section,article{background:white;padding:24px;border-radius:16px;margin:16px 0}input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:8px 0;border:1px solid #b5c5be;border-radius:8px}button{background:#17665c;color:white;border:0;padding:10px 18px;border-radius:7px;cursor:pointer;margin:5px}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap}model-viewer{width:100%;height:300px;background:#eef5f1}img{max-width:180px;max-height:130px}a{color:#17665c}.error{color:#a31c28}</style>
-<h1>أطباقي ومراجعة المجسّم</h1><p>راجع المجسّم قبل نشره. تعرض البطاقة مصدر المجسّم الناتج.</p>
+<style>[data-local-preview] #login,[data-local-preview] #logout,[data-local-preview] #dish-metadata{display:none}</style>
+<h1 id="page-title">أطباقي ومراجعة المجسّم</h1><p id="page-intro">راجع المجسّم قبل نشره. تعرض البطاقة مصدر المجسّم الناتج.</p>
 <p id="showcase-link" hidden><a href="/">العودة إلى معرض المشروع</a></p>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
-<section><h2>إضافة طبق</h2><form id="dishform"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
+<section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><div id="dish-metadata"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
 <button>إضافة ومعالجة</button></form></section>
 <div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
 const statusEl=document.querySelector('#status'),list=document.querySelector('#dishes');let logged=false,timer;
+const localPreview=document.documentElement.hasAttribute('data-local-preview');
 document.querySelector('#showcase-link').hidden=location.pathname!=='/upload';
+if(localPreview){
+ document.querySelector('#page-title').textContent='حوّل صورة طبق إلى مجسّم';
+ document.querySelector('#page-intro').textContent='اختر صورة، ثم افتح المجسّم هنا بعد انتهاء التوليد.';
+ document.querySelector('#form-title').textContent='رفع صورة';
+ document.querySelector('#dishform button').textContent='توليد المجسّم';
+ document.querySelector('#name').required=false;
+}
 const names={draft:'مسودة',processing:'قيد المعالجة',failed:'فشلت المعالجة',review:'جاهز للمراجعة',approved:'معتمد ولم يُنشر',rejected:'مرفوض',published:'منشور'};
 function say(message,error=false){statusEl.textContent=message;statusEl.className=error?'error':'';}
 async function api(path,options={}){
  const response=await fetch(path,{...options,headers:{'X-MenuAR-Action':'1',...options.headers}});
- if(response.status===401&&path!='/auth/session'){show(false);throw Error('انتهت جلسة الدخول؛ أدخل المفتاح مجددًا.');}
+ if(response.status===401&&path!='/auth/session'){show(false);throw Error(localPreview?'حدّث الصفحة لاستعادة المعاينة.':'انتهت جلسة الدخول؛ أدخل المفتاح مجددًا.');}
  if(!response.ok){const body=await response.json();throw Error(typeof body.detail==='string'?body.detail:'تحقق من المدخلات وحاول مجددًا.');}
  return response.status===204?null:response.json();
 }
@@ -63,10 +72,12 @@ document.querySelector('#loginform').onsubmit=async event=>{event.preventDefault
 document.querySelector('#logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'});show(false);say('تم الخروج.');}catch(e){say(e.message,true);}};
 document.querySelector('#refresh').onclick=refresh;
 document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
- try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.querySelector('#name').value,description:document.querySelector('#description').value})});await uploadDishImage(dish.id,event.target);event.target.reset();say('أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
+ const uploadFile=document.querySelector('#image').files[0];
+ const dishName=localPreview?(uploadFile.name.replace(/\.[^.]+$/,'').trim().slice(0,120)||'طبق تجريبي'):document.querySelector('#name').value;
+ try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:dishName,description:document.querySelector('#description').value})});await uploadDishImage(dish.id,event.target);event.target.reset();say(localPreview?'بدأ توليد المجسّم.':'أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
  catch(e){say(e.message+(dish?' — بقي الطبق مسودة ويمكن رفع صورته من API.':''),true);await refresh();}finally{button.disabled=false;}};
 function setMenuLink(owner){
   document.querySelector('#public-menu-link').href = `/menu/${encodeURIComponent(owner.id)}`;
 }
-api('/auth/me').then(owner=>{setMenuLink(owner);show(true);refresh();}).catch(()=>show(false));
+api('/auth/me').then(owner=>{setMenuLink(owner);show(true);refresh();}).catch(error=>{show(false);if(localPreview)say(error.message,true);});
 </script></html>

@@ -36,3 +36,6 @@ diameter in centimeters. The card displays the measurement attached to the
 current upload. Quick Look export uses it as a target width when enabled.
 The combined gallery preview exposes this interface at `/upload` on the
 same origin. The form's return link leads to the gallery home page.
+The loopback preview hides the owner login and starts with the photo upload.
+It generates a draft name from the visible filename. The usual owner
+interface still asks for credentials and explicit dish details.

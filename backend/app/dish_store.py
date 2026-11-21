@@ -12,6 +12,13 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def insert_owner(db, name):
+    owner_id, token = str(uuid4()), secrets.token_urlsafe(32)
+    db.execute('INSERT INTO owners(id,name,token_hash) VALUES (?,?,?)',
+               (owner_id, name, digest(token)))
+    return {'id': owner_id, 'name': name, 'token': token}
+
+
 class DishStore(Store):
     def __init__(self, root):
         super().__init__(root)
@@ -36,11 +43,17 @@ class DishStore(Store):
     def create_owner(self, name):
         if not isinstance(name, str) or not name.strip() or len(name) > 100:
             raise ValueError('owner name must contain 1–100 characters')
-        owner_id, token = str(uuid4()), secrets.token_urlsafe(32)
         with closing(self.connect()) as db, db:
-            db.execute('INSERT INTO owners(id,name,token_hash) VALUES (?,?,?)',
-                       (owner_id, name.strip(), digest(token)))
-        return {'id': owner_id, 'name': name.strip(), 'token': token}
+            return insert_owner(db, name.strip())
+
+    def local_preview_owner_id(self):
+        name = 'Local preview owner'
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            rows = db.execute('SELECT id FROM owners WHERE name=? AND active=1', (name,)).fetchall()
+            if len(rows) > 1:
+                raise ValueError('use a dedicated preview data directory with one local preview owner')
+            return rows[0]['id'] if rows else insert_owner(db, name)['id']
 
     def owner_for_token(self, token):
         if not token or len(token) > 256:

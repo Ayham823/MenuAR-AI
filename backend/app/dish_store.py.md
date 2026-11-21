@@ -27,3 +27,6 @@ See PR and docs/evidence/DISH_REVIEW_VALIDATION.md for verification results.
 Jobs store an optional plate diameter in centimeters. The API and worker
 share the nullable SQLite column. Older rows have no measurement after
 migration. Retrying a job keeps its measurement, and a replacement is a new job.
+The loopback preview reuses its dedicated owner across restarts. It resolves
+or creates that owner inside a SQLite write transaction and fails if the data
+directory has multiple active owners with the reserved preview name.

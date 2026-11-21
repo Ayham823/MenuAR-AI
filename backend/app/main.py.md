@@ -36,3 +36,7 @@ existing behavior.
 The optional `MENUAR_SHOWCASE_DIR` mounts only the generated gallery after
 the application routes. In this mode the owner interface is at `/upload`
 and private app storage is separate from the static directory.
+With `MENUAR_LOCAL_PREVIEW=1`, the upload form starts a dedicated owner
+session for a request to the IPv4 loopback origin from a loopback client.
+Cross-site bootstrap, non-loopback clients and other hostnames are rejected.
+Leave this mode off for the restaurant app and LAN deployments.

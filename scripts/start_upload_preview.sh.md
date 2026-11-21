@@ -4,8 +4,9 @@ Run this script in the existing MenuAR Ubuntu installation. It uses the
 backend Python environment for HTTP and the research Python environment for
 TripoSR and USDZ export. It builds a temporary gallery with an upload link,
 then runs the worker and one API on loopback. Local job data and accounts
-remain under the configured data directory. The first run provisions an
-owner and prints its private token in the operator's terminal.
+remain under the configured data directory. Opening the upload form creates
+a local browser session automatically. The launcher binds to IPv4 loopback
+and disables forwarded proxy headers. Use a dedicated preview data directory.
 
 The optional `MENUAR_ROOT`, `MENUAR_DEMO_DIR` and `MENUAR_UPLOAD_PORT`
 variables override the installed runtimes, data location and local port.

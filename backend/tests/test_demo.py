@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from PIL import Image
+from backend.app.auth import PREVIEW_COOKIE
 from backend.app.main import create_app, MAX_UPLOAD_BYTES
 from backend.app.store import Store
 from backend.app.worker import process_one
@@ -154,6 +155,34 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(client.get('/jobs.sqlite3').status_code, 404)
         with self.assertRaises(ValueError):
             create_app(gallery / 'private-data', showcase_dir=gallery)
+
+    def test_local_preview_opens_upload_without_an_owner_key(self):
+        gallery = self.root / 'local-gallery'
+        gallery.mkdir()
+        (gallery / 'index.html').write_text('Gallery', encoding='utf-8')
+        data = self.root / 'local-data'
+        previous = create_app(data).state.store.create_owner('Local preview owner')
+        app = create_app(data, showcase_dir=gallery, local_preview=True)
+        local_url = 'http://127.0.0.1:8010'
+        with TestClient(app, base_url=local_url, client=('127.0.0.1', 50001)) as client:
+            self.assertEqual(client.get('/auth/me').status_code, 401)
+            cross_site = client.get('/upload', headers={'Sec-Fetch-Site': 'cross-site'})
+            self.assertEqual(cross_site.status_code, 403)
+            self.assertNotIn('set-cookie', cross_site.headers)
+            upload = client.get('/upload', headers={'Sec-Fetch-Site': 'same-origin'})
+            self.assertIn('data-local-preview', upload.text)
+            self.assertIn(PREVIEW_COOKIE, client.cookies)
+            self.assertIn('HttpOnly', upload.headers['set-cookie'])
+            self.assertIn('SameSite=strict', upload.headers['set-cookie'])
+            self.assertEqual(client.get('/auth/me').json()['id'], previous['id'])
+            self.assertEqual(client.post('/dishes', json={'name': 'Test dish'}).status_code, 403)
+            headers = {'X-MenuAR-Action': '1', 'Origin': local_url}
+            self.assertEqual(client.post('/dishes', json={'name': 'Test dish'}, headers=headers).status_code, 201)
+            self.assertEqual(client.get('/upload', headers={'Host': 'example.com'}).status_code, 403)
+        with TestClient(app, base_url=local_url, client=('192.0.2.1', 50002)) as remote:
+            response = remote.get('/upload', headers={'X-Forwarded-For': '127.0.0.1'})
+            self.assertEqual(response.status_code, 403)
+            self.assertNotIn('set-cookie', response.headers)
 
 
 if __name__=='__main__': unittest.main()
