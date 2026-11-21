@@ -26,7 +26,7 @@ UPSTREAM = 'https://github.com/VAST-AI-Research/TripoSR'
 @dataclass
 class Exhibit:
     key: str
-    stage: str
+    label: str
     title: str
     summary: str
     inputs: list[tuple[str, str]]
@@ -70,9 +70,9 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
     inputs = [('assets/original.png', 'Original upstream image')]
     if normalized:
         shutil.copyfile(actual_input, assets / 'normalized.png')
-        inputs.append(('assets/normalized.png', 'Actual E2 input after preprocessing'))
+        inputs.append(('assets/normalized.png', 'Processed image used for reconstruction'))
     return Exhibit(
-        key=key, stage='Phase 17 · E2 preprocessing' if normalized else 'Phase 6 · CPU baseline',
+        key=key, label='Image preprocessing' if normalized else 'Original image reconstruction',
         title='Burger after image preprocessing' if normalized else 'Burger from one image',
         summary='Pretrained TripoSR reconstruction with vertex colors.',
         inputs=inputs, poster=poster, model=model_name,
@@ -98,10 +98,10 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
 
 def pilot_exhibit(pilot_file, assets):
     pilot = json.loads(pilot_file.read_text(encoding='utf-8'))
-    chart(pilot, assets / 'faar.png')
+    chart(pilot, assets / 'faar.png', labels=('Original', 'Uniform', 'Balanced', 'Adaptive'))
     config = pilot['config']
     return Exhibit(
-        key='faar-pilot', stage='Phase 15 · FAAR development pilot',
+        key='faar-pilot', label='Adaptive sampling experiment',
         title='Adaptive sampling on a synthetic target',
         summary='Measured validation point MSE for the original decoder and three training arms.',
         inputs=[('assets/original.png', 'Conditioning image used to build the shared latent')],
@@ -111,7 +111,7 @@ def pilot_exhibit(pilot_file, assets):
                   ('Measured training runs', str(len(pilot['arms'])))],
         steps=['Encoded the upstream fixture once and held the latent fixed.',
                'Used a synthetic sphere target with fixed train and validation point pools.',
-               'Compared uniform draws, FAAR, and FAAR with category balancing disabled.'],
+               'Compared uniform sampling, adaptive sampling with balancing, and adaptive sampling without balancing.'],
         finding='The plotted error measures the synthetic sphere task. Food reconstruction quality requires a separate calibrated food experiment.',
         sources=[('Experiment settings', f'{RESEARCH}/docs/research/EXPERIMENT_PROTOCOL.md'),
                  ('Measured pilot report', f'{RESEARCH}/docs/evidence/phase15/development-decoder-pilot.json')],
@@ -135,7 +135,7 @@ def write_exhibit(output, exhibit, address):
     rows = ''.join(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>' for key, value in exhibit.metadata)
     steps = ''.join(f'<li>{escape(step)}</li>' for step in exhibit.steps)
     sources = ' · '.join(link(url, label) for label, url in exhibit.sources)
-    body = (f'<div class="hero"><p class="tag">{escape(exhibit.stage)}</p><h1>{escape(exhibit.title)}</h1>'
+    body = (f'<div class="hero"><p class="tag">{escape(exhibit.label)}</p><h1>{escape(exhibit.title)}</h1>'
             f'<p>{escape(exhibit.summary)}</p></div><div class="split">'
             f'<section><h2>Input</h2><div class="inputs">{photos}</div></section>'
             f'<section><h2>Result</h2>{result}</section></div>'
@@ -160,7 +160,7 @@ def build(run_root, output, base_url):
     shutil.copyfile(original, assets / 'original.png')
     exhibits = [
         model_exhibit('triposr-cpu', run_root / 'phase11/hamburger-run', original, original, assets),
-        model_exhibit('triposr-e2', run_root / 'phase17-e2/normalized-run', original,
+        model_exhibit('triposr-preprocessed', run_root / 'phase17-e2/normalized-run', original,
                       run_root / 'phase17-e2/normalized.png', assets),
         pilot_exhibit(run_root / 'phase15-decoder-run-v1/report.json', assets),
     ]
@@ -169,7 +169,7 @@ def build(run_root, output, base_url):
         write_exhibit(output, exhibit, address)
         filename = exhibit.key + '.html'
         cards.append(f'<article>{link(filename, exhibit.title, "card-title")}'
-                     f'<p class="tag">{escape(exhibit.stage)}</p>{image(exhibit.poster, exhibit.title)}'
+                     f'<p class="tag">{escape(exhibit.label)}</p>{image(exhibit.poster, exhibit.title)}'
                      f'<p>{escape(exhibit.summary)}</p><div class="card-actions">'
                      f'{link(filename, "View evidence", "button")}'
                      f'{image("assets/" + exhibit.key + "-qr.png", "QR for " + exhibit.title)}</div></article>')
@@ -178,6 +178,13 @@ def build(run_root, output, base_url):
             '<div class="gallery">' + ''.join(cards) + '</div>'
             f'<p class="source">{link(f"{REPO}/pull/138", "Project tracking and acceptance criteria")}</p>')
     document(output, 'index.html', 'Project showcase', body)
+    (output / 'triposr-e2.html').write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta http-equiv="refresh" content="0; url=triposr-preprocessed.html">'
+        '<title>Burger after image preprocessing</title>'
+        '<a href="triposr-preprocessed.html">Open the processed image result</a></html>',
+        encoding='utf-8',
+    )
 
 
 def main():

@@ -55,23 +55,23 @@ def contact_sheet(source, processed, model, path):
     canvas.save(path)
 
 
-def chart(report, path):
+def chart(report, path, *, labels=('E0', 'E1', 'E1-F', 'E3')):
     canvas = Image.new('RGB', (780, 353), '#f8f9f4')
     draw = ImageDraw.Draw(canvas)
     heading(draw, 'FAAR development pilot', 'Synthetic sphere validation point MSE · lower is better')
     baseline = report['E0-development']['point_mean']
-    rows = [('E0', baseline)]
-    for arm in ('E1', 'E1-F', 'E3'):
+    rows = [(labels[0], baseline)]
+    for arm, label in zip(('E1', 'E1-F', 'E3'), labels[1:], strict=True):
         values = [row['validation']['point_mean'] for row in report['arms']
                   if row['arm'] == f'{arm}-development']
-        rows.append((arm, mean(values)))
+        rows.append((label, mean(values)))
     font = ImageFont.truetype(FONT, 16)
     for index, (label, value) in enumerate(rows):
         y = 106 + 48 * index
         draw.text((32, y), label, fill='#163b36', font=font)
         draw.rectangle((106, y, 106 + 510 * value / max(v for _, v in rows), y + 25), fill='#267f72')
         draw.text((635, y + 2), f'{value:.5f}', fill='#163b36', font=font)
-    draw.text((32, 310), 'E0 is a single reference. Trained arms show means across three seeds.', fill='#435a55', font=font)
+    draw.text((32, 310), f'{labels[0]} is a single reference. Trained arms show means across three seeds.', fill='#435a55', font=font)
     canvas.save(path)
 
 

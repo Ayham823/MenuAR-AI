@@ -1,8 +1,8 @@
 # MenuAR AI project showcase
 
 The presentation opens with three recorded exhibits: the original-image
-TripoSR result, the E2 preprocessed-input result and the synthetic FAAR pilot.
-Open any exhibit for its input, visual output, phase, method, metrics and
+TripoSR result, the preprocessed-input result and the synthetic adaptive
+sampling pilot. Open any exhibit for its input, visual output, development step, method, metrics and
 provenance. Each exhibit includes a QR code for that specific evidence page.
 The rendered mesh stills illustrate the output. The viewer lets the audience
 rotate a model when WebGL and the module host are available.
@@ -29,9 +29,9 @@ server, and regenerate if it changes. Serve only the generated directory.
 The exhibit pages contain the selected, reviewed development outputs. Keep
 the build output, raw datasets, private task data and credentials out of Git.
 
-The three input locations come from the recorded Phase 6, Phase 15 and E2
-experiments. Follow the [reproduction guide](https://github.com/Ayham823/MenuAR-AI/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f/docs/research/EXPERIMENT_PROTOCOL.md)
+The three input locations come from the recorded original-image reconstruction,
+preprocessing comparison and adaptive sampling pilot. Follow the [reproduction guide](https://github.com/Ayham823/MenuAR-AI/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f/docs/research/EXPERIMENT_PROTOCOL.md)
 and associated setup to obtain missing artifacts. The page cites the official
-TripoSR fixture. Its original capture provenance is undocumented. The E2
-display compares inputs and outcomes descriptively. The FAAR exhibit reports
+TripoSR fixture. Its original capture provenance is undocumented. The preprocessing
+display compares inputs and outcomes descriptively. The adaptive sampling exhibit reports
 a synthetic experiment without claiming food reconstruction quality.
