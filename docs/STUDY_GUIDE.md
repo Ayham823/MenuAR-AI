@@ -153,6 +153,8 @@ Open the [Project Showcase guide](https://github.com/Ayham823/MenuAR-AI/blob/fea
 
 **Practice:** Compare both GLBs with linked camera controls. Trace the shared pretrained checkpoint in the registry and compare it with a seed-specific pilot checkpoint. Open the presentation builder and check that an experiment stays pending until a review references its exact run digest.
 
+**Practice:** Select a tracked issue with no visual link and identify its open prerequisites. On the research showcase, compare an observed defect with the pending quality evaluation. Open the release manifest and match the archive file hashes and measured run records to the source revision.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
