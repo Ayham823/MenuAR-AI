@@ -5,7 +5,8 @@ def navigation(has_ar, current):
     entries = [('results.html', 'Results')]
     if has_ar:
         entries.append(('ar.html', 'iPhone AR'))
-    entries.append(('tools.html', 'Project tools'))
+    entries.extend((('development-evidence.html', 'Development evidence'),
+                    ('tools.html', 'Project tools')))
     items = []
     for path, label in entries:
         selected = ' aria-current="page"' if path == current else ''
@@ -35,7 +36,8 @@ def write_entry_pages(output, cards, has_ar, original, document, image, link):
     results = (
         '<div class="hero"><h1>Results</h1><p>Recorded inputs, methods, and measured results.</p>'
         f'<div class="hero-actions">{link("compare.html", "Compare 3D results", "button")}'
-        f'{link("phone-checks.html", "Phone checklist", "button secondary")}</div></div>'
+        f'{link("development-evidence.html", "See development evidence", "button secondary")}'
+        '</div></div>'
         '<div class="gallery">' + ''.join(cards) + '</div>'
     )
     document(output, 'results.html', 'Results', results)
@@ -55,6 +57,7 @@ def write_entry_pages(output, cards, has_ar, original, document, image, link):
             ('releases.html', 'Saved releases and reproducibility'),
         ]),
         ('Development', [
+            ('development-evidence.html', 'Development evidence'),
             *([('/control/', 'Control Center')] if has_ar else []),
             ('https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md',
              'Showcase development guide'),

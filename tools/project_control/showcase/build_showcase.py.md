@@ -23,3 +23,5 @@ The builder creates the research, defect, quality and supervisor views plus a co
 The --quick-look build reproduces the native USDZ diagnostic and integrates it into the same gallery.
 
 The exhibit catalog supplies reconstruction metadata, and the shared layout generates the home, results and project tools pages.
+
+The development evidence writer links testing instructions and verified artifacts from the same site template.

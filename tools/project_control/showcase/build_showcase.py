@@ -20,6 +20,7 @@ CONTROL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CONTROL))
 from render_evidence import chart, mesh_view
 from review_evidence import digest, load_reviews, matching_review
+from development_evidence import write_development_evidence
 from research_pages import write_release, write_research
 from exhibit_catalog import load_catalog
 from showcase_layout import navigation, write_entry_pages
@@ -348,6 +349,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
                      f'<p>{escape(exhibit.summary)}</p></article>')
     write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link)
+    write_development_evidence(output, quick_look, document, link)
     write_comparison(output, [by_key[key] for key in catalog['comparison']])
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)

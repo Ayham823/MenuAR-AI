@@ -74,7 +74,8 @@ recorded on GitHub. GitHub issues retain their authoritative status.
 
 ## Capture phone evidence
 
-Open the Phone evidence checklist from the showcase home page and test each
+Open Development evidence in the primary navigation, then open the Phone
+checklist and test each
 result using its direct link or QR code. Record the device, operating system,
 browser, build or date and whether the expected interaction worked. Attach one
 screenshot per result or show the error. A screenshot can establish that a
@@ -125,7 +126,12 @@ pinned environment and weights.
 
 ## Edit and preview
 
-The home page offers Results, iPhone AR, and Project tools. The research,
+The home page offers Results, iPhone AR, Development evidence and Project tools.
+Development evidence links recorded outputs, application setup for new uploads
+and older revisions, documented checks, and device tests still pending.
+To add or revise a capability and its evidence links, edit
+[`development_evidence.py`](../../tools/project_control/showcase/development_evidence.py).
+The research,
 presentation and development links are grouped under Project tools. Existing
 exhibit URLs and QR targets keep their addresses.
 
