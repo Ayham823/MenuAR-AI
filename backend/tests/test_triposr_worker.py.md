@@ -7,3 +7,7 @@ structural fixture. The tests cover artifact promotion and provenance,
 timeouts, nonzero exit, malformed output, retry and missing dependencies.
 They also check truncated files, external image references and the size cap.
 The real CPU inference and HTTP flow are verified separately.
+
+The optional Quick Look tests replace only the export subprocess or simulate
+a missing exporter interpreter. They check the package digest, GLB fallback,
+and cleanup of any stale package from an incomplete job attempt.

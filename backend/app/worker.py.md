@@ -34,3 +34,8 @@ Generation takes place in a temporary path under the job. Both files are
 promoted after the GLB check, before marking the database job successful.
 A failed job has a generic API error and the attempted provider name. The
 worker logs the detail and never substitutes mock output for failed inference.
+
+`--quick-look-python` optionally runs the shared USDZ exporter in an isolated
+Python environment with a 45-second timeout. It records the package digest or
+the failure in `result.json`. The verified GLB still reaches review when the
+export fails. A retry clears any USDZ left from a previous incomplete attempt.

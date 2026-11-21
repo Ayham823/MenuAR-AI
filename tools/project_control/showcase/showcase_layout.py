@@ -2,10 +2,11 @@
 
 
 def navigation(has_ar, current):
-    entries = [('results.html', 'Results')]
+    entries = []
     if has_ar:
         entries.append(('ar.html', 'iPhone AR'))
-    entries.extend((('development-evidence.html', 'Development evidence'),
+    entries.extend((('results.html', 'Results'),
+                    ('development-evidence.html', 'Development evidence'),
                     ('tools.html', 'Project tools')))
     items = []
     for path, label in entries:
@@ -16,19 +17,24 @@ def navigation(has_ar, current):
 
 def write_entry_pages(output, cards, has_ar, original, document, image, link):
     hero_actions = link('results.html', 'Explore results', 'button')
+    intro = 'Explore how a single food image becomes a 3D model.'
+    ar_card = ''
     if has_ar:
-        hero_actions += link('ar.html', 'Try iPhone AR', 'button secondary')
+        hero_actions = link('ar.html', 'Try iPhone AR', 'button')
+        hero_actions += link('results.html', 'Explore results', 'button secondary')
+        intro = 'Place a 3D food model on your table with iPhone AR.'
+        ar_card = ('<article><h3>iPhone AR</h3><p>Open the burger in Quick Look from Safari.</p>'
+                   f'{link("ar.html", "Open AR")}</article>')
     home = (
         '<div class="home-hero"><div><h1>MenuAR AI</h1>'
-        '<p>Explore how a single food image becomes a 3D model.</p>'
+        f'<p>{intro}</p>'
         f'<div class="hero-actions">{hero_actions}</div></div>'
         f'<figure>{image(original, "Burger source image")}<figcaption>Original input from the recorded run</figcaption></figure></div>'
         '<section class="home-section"><h2>Explore the project</h2><div class="gallery">'
+        f'{ar_card}'
         '<article><h3>Results</h3><p>Open the original image, processing steps, 3D result and its QR.</p>'
         f'{link("results.html", "View experiments")}</article>'
-        + ('<article><h3>iPhone AR</h3><p>Open the burger in Quick Look from Safari.</p>'
-           f'{link("ar.html", "Open AR")}</article>' if has_ar else '')
-        + '<article><h3>Project tools</h3><p>Compare models, find research evidence and manage the project.</p>'
+        '<article><h3>Project tools</h3><p>Compare models, find research evidence and manage the project.</p>'
         f'{link("tools.html", "Open project tools")}</article></div></section>'
     )
     document(output, 'index.html', 'Home', home)

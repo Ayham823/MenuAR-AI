@@ -67,7 +67,41 @@ class PublicMenuTests(unittest.TestCase):
         self.assertIn('id="download"', page.text)
         detail = self.client.get(f'/public/dishes/{first}').json()
         self.assertEqual(detail['provider'], 'mock')
+        self.assertNotIn('quick_look_url', detail)
         self.assertEqual(self.client.get(detail['model_url']).content[:4], b'glTF')
+
+    def test_quick_look_uses_only_the_current_published_job(self):
+        dish, job = self.ready_dish(self.first, 'Quick Look dish')
+        package = self.store.root / job / 'model.usdz'
+        package.write_bytes(b'fixture for HTTP delivery')
+        detail_url = f'/public/dishes/{dish}'
+        package_url = f'{detail_url}/ar/{job}/model.usdz'
+        self.assertEqual(self.client.get(package_url).status_code, 404)
+        self.publish(self.first, dish)
+        self.assertEqual(self.client.get(detail_url).json()['quick_look_url'], package_url)
+        self.assertIn("setAttribute('ios-src', dish.quick_look_url)",
+                      self.client.get(f'/view/dishes/{dish}').text)
+        headers = self.client.head(package_url)
+        self.assertEqual(headers.status_code, 200)
+        self.assertEqual(headers.headers['content-type'], 'model/vnd.usdz+zip')
+        self.assertEqual(headers.headers['cache-control'], 'no-store')
+        self.assertEqual(headers.content, b'')
+        partial = self.client.get(package_url, headers={'Range': 'bytes=0-6'})
+        self.assertEqual(partial.status_code, 206)
+        self.assertEqual(partial.content, b'fixture')
+        self.assertEqual(self.client.get(package_url.replace(job, str(uuid4()))).status_code, 404)
+
+        self.action(self.first, dish, 'unpublish')
+        self.assertEqual(self.client.head(package_url).status_code, 404)
+        self.action(self.first, dish, 'publish')
+        owner = {'Authorization': f"Bearer {self.first['token']}"}
+        replaced = self.client.post(f'/dishes/{dish}/image', headers=owner,
+                                    files={'file': ('new-image.png', self.image, 'image/png')})
+        self.assertEqual(replaced.status_code, 202)
+        process_one(self.store)
+        self.publish(self.first, dish)
+        self.assertNotIn('quick_look_url', self.client.get(detail_url).json())
+        self.assertEqual(self.client.get(package_url).status_code, 404)
 
     def test_unpublish_or_missing_asset_removes_menu_entry_and_dish_page(self):
         dish, job = self.ready_dish(self.first, 'Changing visibility')

@@ -23,6 +23,8 @@ ARTIFACTS = (
 def write_development_evidence(output, has_ar, document, link):
     mock_setup = f'{REPOSITORY}/blob/feat/mock-upload-pipeline/backend/README.md'
     worker_setup = f'{REPOSITORY}/blob/feat/triposr-worker/backend/README.md#run-with-triposr-on-cpu'
+    ar_setup = (f'{REPOSITORY}/blob/feat/generated-quick-look/backend/README.md'
+                '#generate-an-iphone-quick-look-package')
     old_versions = f'{REPOSITORY}/blob/feat/project-showcase/docs/project/EXECUTION_ORDER.md#versions-and-evidence'
     paths = (
         '<div class="split"><section><h2>Open a saved result</h2>'
@@ -37,6 +39,7 @@ def write_development_evidence(output, has_ar, document, link):
         '<ul class="tool-list">'
         f'<li>{link(mock_setup, "Run the mock upload prototype")}</li>'
         f'<li>{link(worker_setup, "Generate a new mesh with TripoSR")}</li>'
+        f'<li>{link(ar_setup, "Prepare a new upload for iPhone AR")}</li>'
         f'<li>{link(old_versions, "Run a previous app revision")}</li></ul>'
         '<p>A phone upload needs an accessible app server and a tested mobile upload flow.</p>'
         '</section></div>'
@@ -45,6 +48,8 @@ def write_development_evidence(output, has_ar, document, link):
     if has_ar:
         phone_links.append(('ar.html', 'Open iPhone AR'))
     phone_links.extend((
+        (f'{REPOSITORY}/blob/feat/generated-quick-look/docs/evidence/GENERATED_QUICK_LOOK.md',
+         'Read the new-upload USDZ verification'),
         (f'{REPOSITORY}/issues/79', 'Track iPhone testing'),
         (f'{REPOSITORY}/issues/78', 'Track Android testing'),
     ))
@@ -52,7 +57,8 @@ def write_development_evidence(output, has_ar, document, link):
         'Phone and AR',
         'iPhone observation reported',
         'The saved burger opened in iPhone Quick Look. A phone capture is pending. '
-        'Android AR and the full phone upload flow still need separate tests.',
+        'The app now exports USDZ for new uploads in the local test. Physical placement '
+        'of newly generated models and Android AR still need separate tests.',
         phone_links,
     )
     cards = []

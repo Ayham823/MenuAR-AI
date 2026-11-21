@@ -126,7 +126,9 @@ pinned environment and weights.
 
 ## Edit and preview
 
-The home page offers Results, iPhone AR, Development evidence and Project tools.
+The home page leads with iPhone AR when the build includes Quick Look. The AR
+page has its own QR code for scanning from another screen. Results,
+Development evidence and Project tools remain in the primary navigation.
 Development evidence links recorded outputs, application setup for new uploads
 and older revisions, documented checks, and device tests still pending.
 To add or revise a capability and its evidence links, edit

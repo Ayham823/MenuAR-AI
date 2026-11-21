@@ -1,9 +1,11 @@
 """Run the provider in a separate process from HTTP requests."""
 import argparse
+from hashlib import sha256
 import json
 import logging
 import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import time
 
@@ -13,13 +15,37 @@ from backend.app.glb import validate_glb
 from backend.app.triposr_provider import TripoSRProvider
 
 
-def process_one(store: Store, provider: Provider | None = None):
+QUICK_LOOK_EXPORTER = (Path(__file__).resolve().parents[2]
+                       / 'tools/project_control/showcase/export_quicklook.py')
+
+
+def export_job_quick_look(python: Path, model: Path, folder: Path):
+    package = model.with_name('model.usdz')
+    try:
+        subprocess.run(
+            [str(python.absolute()), str(QUICK_LOOK_EXPORTER), str(model.resolve()),
+             str(package.resolve()), '--source-sha256', sha256(model.read_bytes()).hexdigest()],
+            check=True, timeout=45, stdout=subprocess.DEVNULL,
+        )
+        if not 0 < package.stat().st_size <= 64 * 1024 * 1024:
+            raise ValueError('Quick Look package size is outside supported limits')
+        package_digest = sha256(package.read_bytes()).hexdigest()
+        package.replace(folder / package.name)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        logging.warning('Quick Look export failed for job %s; preserving the GLB', folder.name,
+                        exc_info=True)
+        return {'status': 'failed'}
+    return {'status': 'succeeded', 'model_path': package.name, 'sha256': package_digest}
+
+
+def process_one(store: Store, provider: Provider | None = None, *, quick_look_python: Path | None = None):
     job_id = store.claim()
     if job_id is None:
         return None
     folder = store.root / job_id
     active_provider = provider if provider is not None else MockProvider()
     try:
+        (folder / 'model.usdz').unlink(missing_ok=True)
         with TemporaryDirectory(prefix='.generation-', dir=folder) as temp:
             staging = Path(temp)
             result = active_provider.generate(folder / 'input.png', staging)
@@ -27,7 +53,12 @@ def process_one(store: Store, provider: Provider | None = None):
                 raise ValueError('provider violated output contract')
             model = staging / 'model.glb'
             validate_glb(model)
-            (staging / 'result.json').replace(folder / 'result.json')
+            metadata_file = staging / 'result.json'
+            if quick_look_python is not None:
+                metadata = json.loads(metadata_file.read_text(encoding='utf-8'))
+                metadata['quick_look'] = export_job_quick_look(quick_look_python, model, folder)
+                metadata_file.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+            metadata_file.replace(folder / 'result.json')
             model.replace(folder / 'model.glb')
     except Exception:
         logging.exception('Generation failed for job %s', job_id)
@@ -47,7 +78,12 @@ def main():
     parser.add_argument('--triposr-runtime', type=Path)
     parser.add_argument('--triposr-assets', type=Path)
     parser.add_argument('--triposr-timeout', type=int, default=300, metavar='SECONDS')
+    parser.add_argument('--quick-look-python', type=Path,
+                        help='Opt in to USDZ export with a Python environment containing usd-core and trimesh')
     args = parser.parse_args()
+    if args.quick_look_python is not None and (
+            not args.quick_look_python.is_file() or not os.access(args.quick_look_python, os.X_OK)):
+        parser.error('--quick-look-python requires an executable Python')
     provider = MockProvider()
     if args.provider == 'triposr':
         if not all((args.triposr_python, args.triposr_runtime, args.triposr_assets)):
@@ -59,7 +95,7 @@ def main():
             parser.error(str(exc))
     store = Store(args.data_dir)
     while True:
-        result = process_one(store, provider)
+        result = process_one(store, provider, quick_look_python=args.quick_look_python)
         if args.once:
             print(json.dumps(result))
             return

@@ -270,13 +270,19 @@ def write_phone_checklist(output, exhibits):
     document(output, 'phone-checks.html', 'Phone evidence checklist', body)
 
 
-def write_quicklook(output, exhibit):
+def write_quicklook(output, exhibit, address):
+    qr_path = 'assets/iphone-ar-qr.png'
+    qrcode.make(address + 'ar.html', box_size=7, border=4).save(output / qr_path)
     body = ('<div class="hero"><h1>Burger in augmented reality</h1>'
             '<p>In Safari on iPhone, tap the burger to open Quick Look.</p></div>'
-            '<section><a class="quick-look" rel="ar" href="assets/burger.usdz">'
+            '<div class="detail"><section><a class="quick-look" rel="ar" href="assets/burger.usdz">'
             + image(exhibit.poster, 'Open the burger in augmented reality')
             + '</a><p>' + link(exhibit.key + '.html', 'View the recorded model and original image')
-            + ' · ' + link(f'{REPO}/issues/79', 'iPhone test evidence') + '</p></section>')
+            + ' · ' + link('development-evidence.html', 'Test AR with a new upload') + '</p></section>'
+            '<section class="qr"><h2>Open on iPhone</h2>'
+            + image(qr_path, 'QR for the iPhone AR page')
+            + '<p>Scan from your iPhone camera, then open in Safari.</p><p>'
+            + link(f'{REPO}/issues/79', 'iPhone test evidence') + '</p></section></div>')
     document(output, 'ar.html', 'iPhone AR', body)
 
 
@@ -340,7 +346,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
         from export_quicklook import export_quicklook
         export_quicklook(output / baseline.model, assets / 'burger.usdz',
                          dict(baseline.metadata)['Output SHA-256'])
-        write_quicklook(output, baseline)
+        write_quicklook(output, baseline, address)
     cards = []
     for exhibit in exhibits:
         write_exhibit(output, exhibit, address, reviews)

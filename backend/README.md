@@ -159,6 +159,37 @@ operator may set `--triposr-timeout` in seconds for slower hardware. Failed jobs
 enter the existing retry flow and retain the attempted provider in their status.
 Check the worker terminal for details.
 
+## Generate an iPhone Quick Look package
+
+The worker can export USDZ from each newly generated GLB. Install OpenUSD and
+Trimesh in the separate research Python environment. If the packages already
+live in a separate dependency directory, add that directory to the worker's
+`PYTHONPATH`. Keep the API environment unchanged.
+
+```bash
+"$MENUAR_ROOT/.venv/bin/python" -m pip install usd-core==26.5 trimesh
+```
+
+Add `--quick-look-python "$MENUAR_ROOT/.venv/bin/python"` to the worker command.
+You can also add the option to the mock worker to test the publication flow
+with its fixed cube. Start with a new upload. Jobs from prior versions keep
+their existing GLBs and will have no server-generated package until rerun.
+
+After approval and publication, the customer page passes the job-specific
+USDZ into the existing viewer for Quick Look. The package can only be fetched
+for the currently published job. Unpublishing or replacing the input
+invalidates the old URL. If export fails, the GLB stays available and the
+worker records the failure in `result.json`.
+
+For physical device testing, serve the app at an origin reachable from the
+iPhone and configure `MENUAR_PUBLIC_ORIGIN` to match before generating the
+menu QR. Use an HTTPS origin before entering owner credentials on a phone.
+Upload and publish on the computer, scan the menu QR in Safari, open the dish,
+then try the AR action and place the model. Record device, iOS version, job
+ID, build and the placement result. Also verify inline 3D and GLB download.
+The published URL and package can be checked automatically. Record native
+placement only after testing it on the physical phone.
+
 ## Tests
 
 ```bash

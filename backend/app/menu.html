@@ -95,6 +95,7 @@
       if (dish.provider === 'triposr') panel.prepend(element('p', 'مجسّم ولّده TripoSR من الصورة.'));
       byId('download').href = dish.model_url;
       viewer.alt = dish.name;
+      if (dish.quick_look_url) viewer.setAttribute('ios-src', dish.quick_look_url);
       viewer.setAttribute('src', dish.model_url);
       panel.hidden = false;
       function showFallback(message) {

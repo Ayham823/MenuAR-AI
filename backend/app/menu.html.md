@@ -8,3 +8,8 @@ Use the local workflow described in `backend/README.md`. Verify a published dish
 
 The customer viewer identifies a TripoSR reconstruction or the fixed mock
 output using the published dish metadata.
+
+When the public response includes `quick_look_url`, the viewer sets its
+`ios-src` to the server-generated USDZ. Inspect this attribute on a published
+job and verify native placement on an iPhone. Existing GLB controls remain
+available for every job.

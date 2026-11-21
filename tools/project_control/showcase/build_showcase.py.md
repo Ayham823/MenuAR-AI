@@ -25,3 +25,6 @@ The --quick-look build reproduces the native USDZ diagnostic and integrates it i
 The exhibit catalog supplies reconstruction metadata, and the shared layout generates the home, results and project tools pages.
 
 The development evidence writer links testing instructions and verified artifacts from the same site template.
+
+The iPhone page is generated with a direct QR to its own URL when Quick Look
+is enabled. It uses the same base address as the individual result QRs.

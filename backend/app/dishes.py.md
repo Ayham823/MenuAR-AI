@@ -25,3 +25,8 @@ See PR and docs/evidence/DISH_REVIEW_VALIDATION.md for verification results.
 
 The owner dish response exposes provider provenance from the completed job.
 Queued and running requests have no final provider provenance on the dish.
+
+Public metadata includes `quick_look_url` when the current job has both model
+files. GET and HEAD for the USDZ require that exact job to remain published.
+Replacement and revocation therefore block the old package URL. Existing
+published GLB-only jobs continue to work.

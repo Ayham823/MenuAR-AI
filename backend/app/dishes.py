@@ -75,8 +75,12 @@ def install_dishes(app, store, require_owner, save_upload):
     @app.get('/public/dishes/{dish_id}')
     def public_detail(dish_id: UUID):
         dish = published(dish_id)
-        return {key: dish[key] for key in ('id', 'name', 'description', 'provider')} | {
+        detail = {key: dish[key] for key in ('id', 'name', 'description', 'provider')} | {
             'model_url': f'/public/dishes/{dish_id}/model'}
+        folder = store.root / dish['job_id']
+        if (folder / 'model.glb').is_file() and (folder / 'model.usdz').is_file():
+            detail['quick_look_url'] = f"/public/dishes/{dish_id}/ar/{dish['job_id']}/model.usdz"
+        return detail
 
     @app.get('/public/dishes/{dish_id}/model')
     def public_model(dish_id: UUID):
@@ -85,4 +89,15 @@ def install_dishes(app, store, require_owner, save_upload):
         if not path.is_file():
             raise HTTPException(404, 'model file missing')
         return FileResponse(path, media_type='model/gltf-binary',
+                            headers={'Cache-Control': 'no-store'})
+
+    @app.api_route('/public/dishes/{dish_id}/ar/{job_id}/model.usdz', methods=['GET', 'HEAD'])
+    def public_quick_look(dish_id: UUID, job_id: UUID):
+        dish = published(dish_id)
+        folder = store.root / dish['job_id']
+        package = folder / 'model.usdz'
+        if (dish['job_id'] != str(job_id) or not (folder / 'model.glb').is_file()
+                or not package.is_file()):
+            raise HTTPException(404, 'Quick Look package not available')
+        return FileResponse(package, media_type='model/vnd.usdz+zip',
                             headers={'Cache-Control': 'no-store'})
