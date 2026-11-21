@@ -2,7 +2,6 @@
 
 import argparse
 from dataclasses import dataclass
-from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -19,6 +18,7 @@ from PIL import Image
 CONTROL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CONTROL))
 from render_evidence import chart, mesh_view
+from review_evidence import digest, load_reviews, matching_review
 
 REPO = 'https://github.com/Ayham823/MenuAR-AI'
 RESEARCH = f'{REPO}/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f'
@@ -37,6 +37,8 @@ class Exhibit:
     steps: list[str]
     finding: str
     sources: list[tuple[str, str]]
+    run_sha256: str
+    model_version: str
     model: str | None = None
 
 
@@ -59,10 +61,11 @@ def document(output, filename, title, body, *, viewer=False):
 
 
 def model_exhibit(key, run_dir, original, actual_input, assets):
-    run = json.loads((run_dir / 'result.json').read_text(encoding='utf-8'))
+    record = run_dir / 'result.json'
+    run = json.loads(record.read_text(encoding='utf-8'))
     model = run_dir / 'model.glb'
     for path, field in ((model, 'mesh_sha256'), (actual_input, 'input_sha256')):
-        if sha256(path.read_bytes()).hexdigest() != run[field]:
+        if digest(path) != run[field]:
             raise ValueError(f'{key}: digest mismatch for {path.name}')
     model_name = f'assets/{key}.glb'
     shutil.copyfile(model, assets.parent / model_name)
@@ -80,12 +83,17 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
         key=key, label='Image preprocessing' if normalized else 'Original image reconstruction',
         title='Burger after image preprocessing' if normalized else 'Burger from one image',
         summary='Pretrained TripoSR reconstruction with vertex colors.',
-        inputs=inputs, poster=poster, model=model_name,
+        inputs=inputs, poster=poster, model=model_name, run_sha256=digest(record),
+        model_version=run['weights_sha256'],
         metadata=[
             ('Provider', run['provider']), ('Compute', f'{run["device"].upper()} · {run["threads"]} threads'),
             ('PyTorch', run['torch']), ('Mesh', f'{run["vertices"]:,} vertices · {run["faces"]:,} triangles'),
             ('GLB', f'{model.stat().st_size:,} bytes'), ('Runner time', f'{run["elapsed_seconds"]:.2f} s'),
             ('Peak memory', f'{run["peak_rss_mib"]:,.1f} MiB'),
+            ('Source commit', run['source_commit']), ('Runner commit', RESEARCH.rsplit('/', 1)[1]),
+            ('Data version', f'TripoSR official examples at {run["source_commit"]}'),
+            ('Seed', 'No seed recorded for this inference run'),
+            ('Mesh resolution', str(run['resolution'])), ('Model configuration SHA-256', run['config_sha256']),
             ('Checkpoint SHA-256', run['weights_sha256']), ('Input SHA-256', run['input_sha256']),
             ('Output SHA-256', run['mesh_sha256']),
         ],
@@ -116,8 +124,14 @@ def pilot_exhibit(pilot_file, assets):
         title='Adaptive sampling on a synthetic target',
         summary='Measured validation point MSE for the original decoder and three training arms.',
         inputs=[('assets/original.png', 'Conditioning image used to build the shared latent')],
-        poster='assets/faar.png',
+        poster='assets/faar.png', run_sha256=digest(pilot_file),
+        model_version=pilot['input_sha256']['upstream_weights'],
         metadata=[('Target', pilot['supervision']), ('Runtime', pilot['torch']),
+                  ('Source commit', pilot['source_commit']), ('Runner commit', RESEARCH.rsplit('/', 1)[1]),
+                  ('Data version', 'Analytic sphere from the recorded development configuration'),
+                  ('Data seed', str(config['data_seed'])),
+                  ('Pilot configuration SHA-256', pilot['input_sha256']['pilot_config']),
+                  ('Latent SHA-256', pilot['input_sha256']['latent']),
                   ('Seeds', ', '.join(map(str, config['seeds']))), ('Steps per run', str(config['steps'])),
                   ('Measured training runs', str(len(pilot['arms']))),
                   ('Training points', f'{config["train_points"]:,}'),
@@ -151,14 +165,84 @@ def write_comparison(output, exhibits):
         summary = ' · '.join(measurements[name] for name in ('Mesh', 'GLB', 'Runner time'))
         panels.append(f'<section><h2>{escape(exhibit.label)}</h2>{show_model(exhibit)}'
                       f'<p>{escape(summary)}</p><p>{link(exhibit.key + ".html", "Open recorded run")}</p></section>')
+    keys = ('Mesh', 'GLB', 'Runner time', 'Peak memory')
+    comparison = ''.join(f'<tr><th scope="row">{escape(key)}</th>'
+                         + ''.join(f'<td>{escape(dict(run.metadata)[key])}</td>' for run in exhibits)
+                         + '</tr>' for key in keys)
     body = ('<div class="hero"><h1>Compare reconstructions</h1><p>The same upstream image and '
             'pretrained checkpoint, with two input treatments.</p></div>'
-            '<div class="split">' + ''.join(panels) + '</div><p>Geometry, size and time describe '
-            'the recorded runs. Estimating reconstruction quality requires a calibrated reference.</p>')
+            '<label class="control"><input type="checkbox" id="sync-cameras" checked> '
+            'Link rotation and zoom</label><div class="split camera-comparison">'
+            + ''.join(panels) + '</div><section><h2>Measured comparison</h2><table>'
+            '<thead><tr><th scope="col">Measure</th><th scope="col">Original input</th>'
+            '<th scope="col">Processed input</th></tr></thead><tbody>' + comparison
+            + '</tbody></table><p>Geometry, size and time describe the recorded runs. Estimating '
+            'reconstruction quality requires a calibrated reference.</p></section>')
     document(output, 'compare.html', 'Compare reconstructions', body, viewer=True)
 
 
-def write_exhibit(output, exhibit, address):
+def status(exhibit, reviews):
+    review = matching_review(exhibit.key, exhibit.run_sha256, reviews)
+    if review:
+        return 'Reviewed · ' + link(review['review_url'], review['reviewer'])
+    return 'Review pending'
+
+
+def write_registry(output, exhibits, reviews, pilot_file):
+    rows = []
+    for exhibit in exhibits:
+        version = escape(exhibit.model_version)
+        result = dict(exhibit.metadata).get('Mesh') or dict(exhibit.metadata)['Adaptive + balanced point MSE'] + ' synthetic point MSE'
+        rows.append(f'<tr><th scope="row">{link(exhibit.key + ".html", exhibit.title)}</th>'
+                    f'<td><code title="{version}">{version[:12]}</code></td>'
+                    f'<td>{escape(result)}</td><td>{status(exhibit, reviews)}</td></tr>')
+    pilot = json.loads(pilot_file.read_text(encoding='utf-8'))
+    names = {'E1-development': 'Uniform sampling', 'E1-F-development': 'Adaptive + balanced',
+             'E3-development': 'Adaptive only'}
+    runs = ''.join(f'<tr><th scope="row">{names[run["arm"]]}</th><td>{run["seed"]}</td>'
+                   f'<td><code title="{escape(run["checkpoint_sha256"])}">{escape(run["checkpoint_sha256"][:12])}</code></td>'
+                   f'<td>{run["validation"]["point_mean"]:.5f}</td></tr>' for run in pilot['arms'])
+    body = ('<div class="hero"><h1>AI Model Registry</h1><p>Track the pretrained checkpoint and observed '
+            'outputs. The two reconstructions share one checkpoint with different inputs.</p></div>'
+            '<section><table><thead><tr><th>Experiment</th><th>Starting checkpoint</th>'
+            '<th>Recorded result</th><th>Evidence review</th></tr></thead><tbody>'
+            + ''.join(rows) + '</tbody></table></section><section><h2>Recorded decoder pilot checkpoints</h2>'
+            '<p>Development checkpoints on the synthetic sphere. '
+            + link('faar-pilot.html', 'Open the full experiment record') + '</p><table><thead><tr>'
+            '<th>Sampling</th><th>Seed</th><th>Checkpoint</th><th>Synthetic point MSE</th>'
+            '</tr></thead><tbody>' + runs + '</tbody></table></section>')
+    document(output, 'registry.html', 'AI Model Registry', body)
+
+
+def write_deck(output, exhibits, reviews):
+    toggles, slides = [], []
+    for exhibit in exhibits:
+        reviewed = bool(matching_review(exhibit.key, exhibit.run_sha256, reviews))
+        state = 'yes' if reviewed else 'no'
+        hidden = '' if reviewed else ' hidden'
+        target = f'slide-{exhibit.key}'
+        toggles.append(f'<label{hidden}><input type="checkbox" checked data-slide="{target}" '
+                       f'data-reviewed="{state}"> {escape(exhibit.title)}</label>')
+        originals = ''.join(photo(*item) for item in exhibit.inputs)
+        deck_metrics = [(key, value) for key, value in exhibit.metadata
+                        if key in ('Mesh', 'GLB', 'Runner time', 'Peak memory', 'Seeds') or key.endswith('point MSE')]
+        slides.append(f'<article class="slide" id="{target}"{hidden}><h2>{escape(exhibit.title)}</h2>'
+                      f'<p>{status(exhibit, reviews)}</p><div class="split"><div>{originals}</div><div>'
+                      f'{image(exhibit.poster, exhibit.title)}<p>'
+                      + ' · '.join(f'{escape(key)}: {escape(value)}' for key, value in deck_metrics)
+                      + f'</p></div></div><p>{link(exhibit.key + ".html", "Experiment and evidence")}</p></article>')
+    empty = ' hidden' if any(matching_review(e.key, e.run_sha256, reviews) for e in exhibits) else ''
+    body = ('<div class="hero"><h1>Final Presentation Builder</h1>'
+            '<p>Select reviewed evidence to print a presentation or save it as PDF.</p></div>'
+            '<div class="deck"><section class="deck-controls">'
+            '<label><input id="include-drafts" type="checkbox"> Include results pending review in a draft</label>'
+            + ''.join(toggles) + '<button type="button" class="button" id="print-deck">Print / save PDF</button>'
+            + f'<p id="deck-empty"{empty}>No selected results with the current review filter.</p></section>'
+            + ''.join(slides) + '</div>')
+    document(output, 'presentation.html', 'Final Presentation Builder', body)
+
+
+def write_exhibit(output, exhibit, address, reviews):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
     qrcode.make(address + filename, box_size=7, border=4).save(output / qr_path)
@@ -167,6 +251,10 @@ def write_exhibit(output, exhibit, address):
         progression = (f'<div class="progression"><section><h2>Original</h2>{photo(*original)}</section>'
                        f'<section><h2>Processed</h2>{photo(*processed)}</section>'
                        f'<section><h2>3D Result</h2>{show_model(exhibit)}</section></div>'
+                       '<section class="image-slider"><h2>Before / after</h2>'
+                       f'<div class="slider-images">{image(*original)}'
+                       f'<div class="after">{image(*processed)}</div></div>'
+                       '<label>Reveal processed image <input type="range" min="0" max="100" value="50"></label></section>'
                        f'<p>{link("compare.html", "Compare both reconstructions")}</p>')
     else:
         photos = ''.join(photo(*item) for item in exhibit.inputs)
@@ -182,11 +270,12 @@ def write_exhibit(output, exhibit, address):
             f'<p>{escape(exhibit.finding)}</p><p>{sources}</p></section>'
             f'<section class="qr"><h2>Open this result on a phone</h2>{image(qr_path, "QR for " + exhibit.title)}'
             f'<p>{link(address + filename, "Open this result")} · {link(qr_path, "Save the QR")}</p></section></div>'
-            f'<section><h2>Recorded run</h2><dl>{rows}</dl></section>')
+            f'<section><h2>Recorded run</h2><p>{status(exhibit, reviews)}</p>'
+            f'<dl>{rows}<dt>Run record SHA-256</dt><dd>{exhibit.run_sha256}</dd></dl></section>')
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
 
 
-def build(run_root, output, base_url):
+def build(run_root, output, base_url, reviews):
     parts = urlsplit(base_url)
     if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment or any(ch.isspace() or ch in '\\?#' for ch in base_url)):
@@ -195,17 +284,19 @@ def build(run_root, output, base_url):
     assets = output / 'assets'
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir()
+    shutil.copyfile(Path(__file__).with_name('showcase.js'), assets / 'showcase.js')
     original = run_root / 'phase11/TripoSR/examples/hamburger.png'
     shutil.copyfile(original, assets / 'original.png')
+    pilot_file = run_root / 'phase15-decoder-run-v1/report.json'
     exhibits = [
         model_exhibit('triposr-cpu', run_root / 'phase11/hamburger-run', original, original, assets),
         model_exhibit('triposr-preprocessed', run_root / 'phase17-e2/normalized-run', original,
                       run_root / 'phase17-e2/normalized.png', assets),
-        pilot_exhibit(run_root / 'phase15-decoder-run-v1/report.json', assets),
+        pilot_exhibit(pilot_file, assets),
     ]
     cards = []
     for exhibit in exhibits:
-        write_exhibit(output, exhibit, address)
+        write_exhibit(output, exhibit, address, reviews)
         filename = exhibit.key + '.html'
         cards.append(f'<article>{link(filename, exhibit.title, "card-title")}'
                      f'<p class="tag">{escape(exhibit.label)}</p>{image(exhibit.poster, exhibit.title)}'
@@ -222,6 +313,8 @@ def build(run_root, output, base_url):
             f'</section><p class="source">{link(f"{REPO}/pull/138", "Project tracking and evidence criteria")}</p>')
     document(output, 'index.html', 'Project showcase', body)
     write_comparison(output, [exhibit for exhibit in exhibits if exhibit.model])
+    write_registry(output, exhibits, reviews, pilot_file)
+    write_deck(output, exhibits, reviews)
     (output / 'triposr-e2.html').write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta http-equiv="refresh" content="0; url=triposr-preprocessed.html">'
@@ -236,8 +329,9 @@ def main():
     parser.add_argument('--run-root', type=Path, required=True, help='MenuAR .local development artifact directory')
     parser.add_argument('--output', type=Path, required=True, help='A new directory for the static gallery')
     parser.add_argument('--base-url', required=True, help='The actual gallery URL encoded in result QR images')
+    parser.add_argument('--reviews', type=Path, help='Optional local JSON records of independent reviews')
     args = parser.parse_args()
-    build(args.run_root, args.output, args.base_url)
+    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews))
     print(args.output.resolve())
 
 

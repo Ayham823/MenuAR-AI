@@ -44,3 +44,30 @@ device tests. Add an actual recording after a phone run and link its device,
 software version, date and observation to the matching GitHub issue. An
 experiment is ready to close after its measured outputs, image or applicable
 recording, configuration and independent review are attached to the issue.
+
+## Comparison, registry and presentation
+
+Use the Before / After slider in a reconstruction detail to reveal the processed
+input. The comparison view shows aligned controls and a table of geometry,
+time, size and memory. It reports the two recorded runs. A matched reference
+would be needed for a reconstruction quality claim.
+
+The registry lists the starting checkpoint and evidence status per result, and
+the measured seeds, checkpoint hashes and synthetic point errors for the
+decoder pilot. Individual pages give dataset version, source and runner
+commits, seed where recorded, input and artifact hashes, and settings links.
+
+The presentation builder opens with reviewed results only. Select the desired
+results and use the browser dialog to print or save a PDF. Draft preview may
+explicitly include pending evidence, which stays labeled on the slides.
+
+## Record an independent review
+
+After a teammate reviews the measured run and links their review in a GitHub
+issue comment, add the approved record to a local JSON file and pass
+`--reviews /path/to/reviews.json` when building. Each exhibit key maps to an
+object with `reviewer` (GitHub login), `review_url` (the project issue-comment
+permalink) and `run_sha256` (the full digest on the exhibit page). The builder
+accepts a review only for a matching run. Pending or mismatched records stay
+out of the default presentation. This local record attests to a review already
+recorded on GitHub. GitHub issues retain their authoritative status.

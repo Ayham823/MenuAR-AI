@@ -13,3 +13,5 @@ directory and leaves the original files untouched.
 The presentation uses descriptive names. A redirect preserves QR links saved before the processed-image page was renamed.
 
 For both reconstruction runs the builder reproduces the runner RGB preprocessing and labels the derivative as reproduced. The comparison page shows the recorded models side by side.
+
+The builder links the registry and presentation pages to experiment evidence and lists the reproducibility configuration. Optional review records match the run record digest.
