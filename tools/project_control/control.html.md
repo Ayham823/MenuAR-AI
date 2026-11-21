@@ -10,3 +10,6 @@ from the internal dashboard to the separate presentation.
 
 The coverage section explains the scan and points to the evidence and
 prerequisite columns. GitHub issue comments and review judgments remain in GitHub.
+
+The overview links to the existing priority issues and the work index for the
+review sequence.

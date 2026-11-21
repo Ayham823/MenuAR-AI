@@ -1,5 +1,7 @@
 # Project Control Center
 
+Start with the [work index](EXECUTION_ORDER.md) for priorities, review order and recorded versions.
+
 Use the [Project Showcase](SHOWCASE.md) to present recorded results, their original inputs and individual QR codes.
 
 The control center runs separately from the owner and customer app. Open the
