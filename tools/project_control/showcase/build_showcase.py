@@ -36,6 +36,7 @@ class Exhibit:
     metadata: list[tuple[str, str]]
     steps: list[str]
     finding: str
+    phone_checks: tuple[str, ...]
     sources: list[tuple[str, str]]
     run_sha256: str
     model_version: str
@@ -103,6 +104,13 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
                  f'Extracted the mesh at resolution {run["resolution"]} and exported GLB with vertex colors.'],
         finding=('This changed the mesh relative to the baseline. A paired calibrated reference would be needed to compare quality.'
                  if normalized else 'The model reconstructed the form from one view. The mesh includes coarse surfaces and plate geometry.'),
+        phone_checks=(
+            'Confirm the original and processed images load. Swipe the Before / After slider in both directions.',
+            'Swipe across the 3D model and pinch to zoom. Capture the model with the 3D Result label visible.',
+        ) if normalized else (
+            'Open the original image and check that it displays.',
+            'Rotate the 3D result until the burger is visible from the side. Capture the model and its 3D Result label.',
+        ),
         sources=[('Official input', f'{UPSTREAM}/blob/{run["source_commit"]}/examples/hamburger.png'),
                  ('Runner code', f'{RESEARCH}/ai/triposr_cpu.py'),
                  ('Run record', f'{RESEARCH}/docs/evidence/phase15/e2-preprocessing.json' if normalized else
@@ -140,6 +148,10 @@ def pilot_exhibit(pilot_file, assets):
                'Used a synthetic sphere target with fixed train and validation point pools.',
                'Compared uniform sampling, adaptive sampling with balancing, and adaptive sampling without balancing.'],
         finding='The plotted error measures the synthetic sphere task. Food reconstruction quality requires a separate calibrated food experiment.',
+        phone_checks=(
+            'Confirm the full measured chart loads and all four bar labels are visible.',
+            'Capture the chart with the synthetic target caption and the reported values visible.',
+        ),
         sources=[('Experiment settings', f'{RESEARCH}/docs/research/EXPERIMENT_PROTOCOL.md'),
                  ('Measured pilot report', f'{RESEARCH}/docs/evidence/phase15/development-decoder-pilot.json'),
                  ('GitHub work item', f'{REPO}/issues/57')],
@@ -242,6 +254,22 @@ def write_deck(output, exhibits, reviews):
     document(output, 'presentation.html', 'Final Presentation Builder', body)
 
 
+def phone_steps(exhibit):
+    return '<ol>' + ''.join(f'<li>{escape(step)}</li>' for step in exhibit.phone_checks) + '</ol>'
+
+
+def write_phone_checklist(output, exhibits):
+    checks = ''.join(f'<section><h2>{link(exhibit.key + ".html", exhibit.title)}</h2>'
+                     f'{phone_steps(exhibit)}</section>' for exhibit in exhibits)
+    body = ('<div class="hero"><h1>Check the evidence on a phone</h1>'
+            '<p>Open each result on the phone, or scan its QR from a computer display. '
+            'Capture one screenshot per result and send it with the result name, device and browser version.</p></div>'
+            + checks + '<section><h2>Record a problem where it appears</h2>'
+            '<p>Capture the screen showing any blank panel, missing control or error. '
+            'Desktop verification and phone observations are recorded separately.</p></section>')
+    document(output, 'phone-checks.html', 'Phone evidence checklist', body)
+
+
 def write_exhibit(output, exhibit, address, reviews):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
@@ -269,7 +297,8 @@ def write_exhibit(output, exhibit, address, reviews):
             f'<div class="detail"><section><h2>How we produced it</h2><ol>{steps}</ol>'
             f'<p>{escape(exhibit.finding)}</p><p>{sources}</p></section>'
             f'<section class="qr"><h2>Open this result on a phone</h2>{image(qr_path, "QR for " + exhibit.title)}'
-            f'<p>{link(address + filename, "Open this result")} · {link(qr_path, "Save the QR")}</p></section></div>'
+            f'<p>{link(address + filename, "Open this result")} · {link(qr_path, "Save the QR")}</p>'
+            f'<h3>What to capture</h3>{phone_steps(exhibit)}</section></div>'
             f'<section><h2>Recorded run</h2><p>{status(exhibit, reviews)}</p>'
             f'<dl>{rows}<dt>Run record SHA-256</dt><dd>{exhibit.run_sha256}</dd></dl></section>')
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
@@ -303,7 +332,8 @@ def build(run_root, output, base_url, reviews):
                      f'<p>{escape(exhibit.summary)}</p><div class="card-actions">'
                      f'{link(filename, "View evidence", "button")}</div></article>')
     body = ('<div class="hero"><p class="tag">Development evidence</p><h1>From input to result</h1>'
-            '<p>Original images, reconstruction results and recorded experiments from MenuAR AI.</p></div>'
+            '<p>Original images, reconstruction results and recorded experiments from MenuAR AI.</p>'
+            f'<p>{link("phone-checks.html", "Phone evidence checklist", "button")}</p></div>'
             '<div class="gallery">' + ''.join(cards) + '</div>'
             f'<section><h2>Compare results</h2><p>{link("compare.html", "Open both reconstructions side by side")}'
             '</p></section><section><h2>QR and AR device evidence</h2>'
@@ -315,6 +345,7 @@ def build(run_root, output, base_url, reviews):
     write_comparison(output, [exhibit for exhibit in exhibits if exhibit.model])
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
+    write_phone_checklist(output, exhibits)
     (output / 'triposr-e2.html').write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta http-equiv="refresh" content="0; url=triposr-preprocessed.html">'

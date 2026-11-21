@@ -71,3 +71,13 @@ permalink) and `run_sha256` (the full digest on the exhibit page). The builder
 accepts a review only for a matching run. Pending or mismatched records stay
 out of the default presentation. This local record attests to a review already
 recorded on GitHub. GitHub issues retain their authoritative status.
+
+## Capture phone evidence
+
+Open the Phone evidence checklist from the showcase home page and test each
+result using its direct link or QR code. Record the device, operating system,
+browser, build or date and whether the expected interaction worked. Attach one
+screenshot per result or show the error. A screenshot can establish that a
+result displayed. A short recording or an explicit test observation is needed
+to document gestures or AR placement. Keep the device result distinct from the
+experiment's independent scientific review.
