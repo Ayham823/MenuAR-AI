@@ -33,6 +33,59 @@ assets. Private project planning stays in the protected Control Center.
    initialization, trainable parts, splits and training budgets. Report null
    or negative results as observed.
 
+## Research and acceptance workstreams
+
+### Learned Next-Best-View Agent
+
+Build this on the multi-view capture protocol. Given the images collected so
+far, rank reachable candidate angles and recommend the next photo. Begin with
+recorded image sequences and compare against fixed-angle, random and simple
+coverage-based policies. Hold the starter image, candidate angles,
+reconstruction model and number of captures constant. Measure improvement in
+held-out appearance or geometry as a function of capture count.
+Train only on authorized training objects. Any reference-based target used
+to train the agent stays off the test-device input path. Log the selected
+angle, compute time and reconstruction gain for each step. Evaluate on
+different food objects before testing live capture guidance.
+
+### AR Accuracy Testing
+
+Use a measured plate and a marked tabletop as references. On each phone,
+record absolute diameter error in centimeters and percent, placement offset
+relative to the marked target, orientation error in degrees where observable,
+and drift after a fixed walk-around and return. Keep starting position,
+lighting, path and elapsed time consistent and record failed placements.
+For defensible position or angle errors, document how the physical reference
+was calibrated and how the projected asset was measured. If only a screen
+recording is available, label these observations as visual checks.
+Report device and operating system, model/job ID, browser and AR mode,
+repeats, time to first placement, and whether the 3D fallback works.
+
+### Controlled Ablation
+
+Change one component at a time with matched objects and seeds. For FAAR,
+compare uniform sampling, difficulty weighting alone, and difficulty
+weighting with category balancing under the same update budget. Use a
+balancing-only arm if estimating its interaction with difficulty weighting.
+For view selection, hold the reconstruction model and capture budget fixed.
+For geometry refinement or PBR, compare the same shape and display settings
+where applicable. Separate presentation improvements from reconstruction
+improvements and retain examples where a change made the outcome worse.
+
+### Statistical Evaluation
+
+Freeze the object-disjoint split, primary metric, practical effect threshold
+and failure handling before assessing the held-out set. Treat the physical
+food object as the independent unit and pair methods on the same objects.
+Aggregate views and repetitions within objects or use a prespecified
+hierarchical analysis. Report paired effect sizes and 95% confidence
+intervals, per-object results, and failures. Resample whole object pairs for
+a paired bootstrap when appropriate. Track run seeds without counting them,
+views or repeated placements as independent objects. Mark secondary
+comparisons as exploratory unless the analysis has controlled multiplicity.
+Use authorized development data to estimate variance and plan the final
+sample size.
+
 ## Input modes
 
 | Mode | Inputs | Current status |
