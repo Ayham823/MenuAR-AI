@@ -30,3 +30,6 @@ The app factory also installs public menu, QR and dish viewer routes. Set `MENUA
 
 The health endpoint reports the local API mode independently of worker
 settings. The private download uses the format-level name `model.glb`.
+The shared upload function passes an optional measured plate diameter to the
+same transaction that queues the dish job. Standalone job uploads keep their
+existing behavior.

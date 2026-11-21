@@ -19,14 +19,14 @@ QUICK_LOOK_EXPORTER = (Path(__file__).resolve().parents[2]
                        / 'tools/project_control/showcase/export_quicklook.py')
 
 
-def export_job_quick_look(python: Path, model: Path, folder: Path):
+def export_job_quick_look(python: Path, model: Path, folder: Path, plate_diameter_cm: float | None):
     package = model.with_name('model.usdz')
+    command = [str(python.absolute()), str(QUICK_LOOK_EXPORTER), str(model.resolve()), str(package.resolve())]
+    if plate_diameter_cm is not None:
+        command.extend(('--width-cm', str(plate_diameter_cm)))
     try:
-        subprocess.run(
-            [str(python.absolute()), str(QUICK_LOOK_EXPORTER), str(model.resolve()),
-             str(package.resolve()), '--source-sha256', sha256(model.read_bytes()).hexdigest()],
-            check=True, timeout=45, stdout=subprocess.DEVNULL,
-        )
+        command.extend(('--source-sha256', sha256(model.read_bytes()).hexdigest()))
+        subprocess.run(command, check=True, timeout=45, stdout=subprocess.DEVNULL)
         if not 0 < package.stat().st_size <= 64 * 1024 * 1024:
             raise ValueError('Quick Look package size is outside supported limits')
         package_digest = sha256(package.read_bytes()).hexdigest()
@@ -35,7 +35,10 @@ def export_job_quick_look(python: Path, model: Path, folder: Path):
         logging.warning('Quick Look export failed for job %s; preserving the GLB', folder.name,
                         exc_info=True)
         return {'status': 'failed'}
-    return {'status': 'succeeded', 'model_path': package.name, 'sha256': package_digest}
+    package_metadata = {'status': 'succeeded', 'model_path': package.name, 'sha256': package_digest}
+    if plate_diameter_cm is not None:
+        package_metadata['plate_diameter_cm'] = plate_diameter_cm
+    return package_metadata
 
 
 def process_one(store: Store, provider: Provider | None = None, *, quick_look_python: Path | None = None):
@@ -56,7 +59,8 @@ def process_one(store: Store, provider: Provider | None = None, *, quick_look_py
             metadata_file = staging / 'result.json'
             if quick_look_python is not None:
                 metadata = json.loads(metadata_file.read_text(encoding='utf-8'))
-                metadata['quick_look'] = export_job_quick_look(quick_look_python, model, folder)
+                plate_diameter_cm = store.get(job_id)['plate_diameter_cm']
+                metadata['quick_look'] = export_job_quick_look(quick_look_python, model, folder, plate_diameter_cm)
                 metadata_file.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
             metadata_file.replace(folder / 'result.json')
             model.replace(folder / 'model.glb')

@@ -5,7 +5,9 @@
 <p id="status" role="status" aria-live="polite"></p>
 <section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
-<section><h2>إضافة طبق</h2><form id="dishform"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" accept="image/png,image/jpeg" required><button>إضافة ومعالجة</button></form></section>
+<section><h2>إضافة طبق</h2><form id="dishform"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
+<label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
+<button>إضافة ومعالجة</button></form></section>
 <div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
@@ -20,11 +22,17 @@ async function api(path,options={}){
 }
 function show(active){logged=active;document.querySelector('#login').hidden=active;document.querySelector('#dashboard').hidden=!active;if(!active){clearTimeout(timer);list.replaceChildren();}}
 function text(tag,value){const el=document.createElement(tag);el.textContent=value;return el;}
+function uploadDishImage(dishId, form){
+ const data=new FormData(form);
+ if(!data.get('plate_diameter_cm'))data.delete('plate_diameter_cm');
+ return api(`/dishes/${dishId}/image`,{method:'POST',body:data});
+}
 async function refresh(){
  if(!logged)return;clearTimeout(timer);
  try{const dishes=await api('/dishes');list.replaceChildren();
   for(const dish of dishes){
    const card=document.createElement('article');card.append(text('h2',dish.name),text('p',dish.description),text('p',names[dish.asset_status]||dish.asset_status));
+   if(dish.plate_diameter_cm!=null)card.append(text('p',`قطر الطبق المسجّل: ${dish.plate_diameter_cm} سم`));
    if(dish.image_url){const img=document.createElement('img');img.src=dish.image_url;img.alt=dish.name;card.append(img);}
    if(dish.model_url){
     if(dish.provider==='mock')card.append(text('p','مكعب ثابت للتجربة.'));
@@ -36,9 +44,12 @@ async function refresh(){
    if(dish.asset_status==='failed'){const b=text('button','إعادة محاولة المعالجة');b.onclick=async()=>{try{await api(`/jobs/${dish.job_id}/retry`,{method:'POST'});await refresh();}catch(e){say(e.message,true);}};actions.append(b);}
    if(dish.public_url){const a=text('a','عرض صفحة الزبون');a.href=`/view/dishes/${encodeURIComponent(dish.id)}`;a.target='_blank';a.rel='noopener';actions.append(a);}
    if(dish.asset_status!=='processing'){
-    const upload=document.createElement('form'),file=document.createElement('input'),button=text('button','رفع صورة جديدة');file.type='file';file.accept='image/png,image/jpeg';file.required=true;
-    upload.append(text('p','رفع صورة جديدة يلغي الاعتماد والنشر السابقين.'),file,button);
-    upload.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{const data=new FormData();data.append('file',file.files[0]);await api(`/dishes/${dish.id}/image`,{method:'POST',body:data});say('بدأت معالجة الصورة الجديدة.');await refresh();}catch(e){say(e.message,true);button.disabled=false;}};card.append(upload);
+    const upload=document.createElement('form'),file=document.createElement('input'),button=text('button','رفع صورة جديدة');file.type='file';file.name='file';file.accept='image/png,image/jpeg';file.required=true;
+    const sizeLabel=text('label','قطر الطبق في الصورة الجديدة بالسنتيمتر (اختياري)');
+    const diameter=document.createElement('input');diameter.type='number';diameter.name='plate_diameter_cm';diameter.min='0';diameter.step='any';
+    sizeLabel.append(diameter);
+    upload.append(text('p','رفع صورة جديدة يلغي الاعتماد والنشر السابقين.'),file,sizeLabel,button);
+    upload.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{await uploadDishImage(dish.id,upload);say('بدأت معالجة الصورة الجديدة.');await refresh();}catch(e){say(e.message,true);button.disabled=false;}};card.append(upload);
    }
    card.append(actions);list.append(card);
   }
@@ -50,7 +61,7 @@ document.querySelector('#loginform').onsubmit=async event=>{event.preventDefault
 document.querySelector('#logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'});show(false);say('تم الخروج.');}catch(e){say(e.message,true);}};
 document.querySelector('#refresh').onclick=refresh;
 document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
- try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.querySelector('#name').value,description:document.querySelector('#description').value})});const form=new FormData();form.append('file',document.querySelector('#image').files[0]);await api(`/dishes/${dish.id}/image`,{method:'POST',body:form});event.target.reset();say('أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
+ try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.querySelector('#name').value,description:document.querySelector('#description').value})});await uploadDishImage(dish.id,event.target);event.target.reset();say('أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
  catch(e){say(e.message+(dish?' — بقي الطبق مسودة ويمكن رفع صورته من API.':''),true);await refresh();}finally{button.disabled=false;}};
 function setMenuLink(owner){
   document.querySelector('#public-menu-link').href = `/menu/${encodeURIComponent(owner.id)}`;

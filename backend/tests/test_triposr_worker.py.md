@@ -11,3 +11,5 @@ The real CPU inference and HTTP flow are verified separately.
 The optional Quick Look tests replace only the export subprocess or simulate
 a missing exporter interpreter. They check the package digest, GLB fallback,
 and cleanup of any stale package from an incomplete job attempt.
+The package success test checks that the measured diameter reaches the exporter
+argument list and is recorded in the successful job result.

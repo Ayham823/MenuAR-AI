@@ -31,3 +31,6 @@ Owner login now adds the public menu and QR link to the dashboard. Published dis
 The dashboard labels completed models from their recorded provider. Mock
 outputs remain explicitly marked, while a TripoSR model is identified as a
 reconstruction from the supplied image.
+The create and replacement upload forms can record the physical plate
+diameter in centimeters. The card displays the measurement attached to the
+current upload. Quick Look export uses it as a target width when enabled.

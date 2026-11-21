@@ -5,6 +5,34 @@ publication, QR scan and placement on the customer's table. Keep a browser
 3D fallback. The public showcase demonstrates that path using recorded
 assets. Private project planning stays in the protected Control Center.
 
+## Core delivery scope
+
+Deliver the complete upload-to-table flow for food and answer one main research
+question: does FAAR improve food reconstruction under matched training
+conditions? The customer enters from the menu QR and stays in the restaurant
+flow. The showcase remains a place to review evidence.
+
+Preserve existing evidence and keep Learned Next-Best-View and cross-food
+meta-learning as optional extensions. Defer non-food scenes, commerce,
+additional administration pages, and framework or database migrations.
+Keep the current frontend and SQLite for the local prototype. Compare
+eligible pretrained 3D models before considering training other large models.
+
+## Physical AR evidence for every AI milestone
+
+For each new AI milestone that changes a food model shown to users, record
+the milestone's actual output on a physical device. This applies to new
+models, input processing, learned weights, geometry and texturing changes.
+Keep before and after runs tied to the same reference dish and capture
+conditions when possible.
+
+Use the [physical AR evidence record](../templates/AI_AR_EVIDENCE.md) and
+attach it to the existing GitHub task and Development evidence links. Record
+the iPhone and Android outcomes separately and retain the prior release's
+evidence. Keep an AR milestone pending for any required device evidence
+that is still missing. Separate scientific measurements, automated export
+checks, and physical placement in the project status.
+
 ## Implementation order
 
 1. Show both existing burger meshes upright. Compare the two inputs at the
@@ -16,16 +44,19 @@ assets. Private project planning stays in the protected Control Center.
    device, operating system, entry URL, job/build IDs and the observed result.
    Test Safari/Quick Look on iPhone and Scene Viewer or an available AR mode
    on Android. Exercise the browser 3D fallback separately.
-3. Record plate diameter from the physical reference, elapsed time to
-   placement, initial size, rescaling, rotation, and drift during a repeatable
-   walk-around. The existing USDZ uses a display width of about 24 cm.
-   An actual size claim requires measured plate dimensions. Compare material
-   appearance under two documented lighting conditions.
+3. Measure the physical plate and record the diameter with the upload. The
+   exporter scales the USDZ's longest horizontal span to the supplied value.
+   This approximation requires the plate rim to be present and correctly
+   reconstructed. The saved burger uses an illustrative width of 24 cm.
+   Measure the apparent size, placement time, rotation and drift on a real
+   device. Compare the GLB and USDZ shape, scale, color and material appearance
+   under the same defined views and lighting. Test Android size separately.
 4. Compare stronger single-image baselines on the same authorized images.
    Measure shape, texture, artifact sizes and generation/transfer times.
    Compare with matched references where available. Document failures and
    report the original image, prepared input, model, run and configuration.
-5. Build the multi-view pipeline on owned or licensed captures. Keep each
+5. Compare a genuine multi-image reconstruction or photogrammetry baseline
+   on owned or licensed captures. Keep each
    physical object in a single split. Compare single-view and multi-view on
    the same objects and held-out reference views.
 6. Run matched food fine-tuning and FAAR only after the data and training
@@ -35,7 +66,10 @@ assets. Private project planning stays in the protected Control Center.
 
 ## Research and acceptance workstreams
 
-### Learned Next-Best-View Agent
+### Learned Next-Best-View Agent (optional)
+
+Start this extension after the fixed capture and multi-view baseline are
+repeatable, the data are authorized, and the main FAAR work is on track.
 
 Build this on the multi-view capture protocol. Given the images collected so
 far, rank reachable candidate angles and recommend the next photo. Begin with
@@ -83,10 +117,15 @@ intervals, per-object results, and failures. Resample whole object pairs for
 a paired bootstrap when appropriate. Track run seeds without counting them,
 views or repeated placements as independent objects. Mark secondary
 comparisons as exploratory unless the analysis has controlled multiplicity.
-Use authorized development data to estimate variance and plan the final
-sample size.
+Use authorized development data to estimate paired variance and choose the
+final sample size based on the target effect or confidence-interval
+precision. A 12-dish pilot can check feasibility and inform this calculation.
+Reserve an independent confirmatory set for the planned final analysis.
 
 ## Input modes
+
+These labels describe development targets. Surface a mode in the customer
+or owner UI after its generation and device checks pass.
 
 | Mode | Inputs | Current status |
 |---|---|---|

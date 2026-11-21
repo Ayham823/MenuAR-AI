@@ -1,7 +1,7 @@
 """Owner-only dish management and explicit approval before public access."""
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import Depends, HTTPException, UploadFile
+from fastapi import Depends, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -23,6 +23,7 @@ def install_dishes(app, store, require_owner, save_upload):
             raise HTTPException(404, 'dish not found')
         job = store.get(dish['job_id']) if dish['job_id'] else None
         dish['job_status'] = job['status'] if job else None
+        dish['plate_diameter_cm'] = job['plate_diameter_cm'] if job else None
         dish['provider'] = job['provider'] if job and job['status'] in ('succeeded', 'failed') else None
         dish['model_url'] = f"/jobs/{dish['job_id']}/model" if dish['job_status'] == 'succeeded' else None
         dish['image_url'] = f"/dishes/{dish_id}/image" if dish['job_id'] else None
@@ -42,9 +43,11 @@ def install_dishes(app, store, require_owner, save_upload):
         return owned(dish_id, owner)
 
     @app.post('/dishes/{dish_id}/image', status_code=202)
-    async def upload(dish_id: UUID, file: UploadFile, owner: dict = Depends(require_owner)):
+    async def upload(dish_id: UUID, file: UploadFile,
+                     plate_diameter_cm: Annotated[float | None, Form(gt=0, allow_inf_nan=False)] = None,
+                     owner: dict = Depends(require_owner)):
         owned(dish_id, owner)
-        return await save_upload(file, owner, str(dish_id))
+        return await save_upload(file, owner, str(dish_id), plate_diameter_cm=plate_diameter_cm)
 
     @app.get('/dishes/{dish_id}/image')
     def image(dish_id: UUID, owner: dict = Depends(require_owner)):

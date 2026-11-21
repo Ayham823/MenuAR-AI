@@ -69,14 +69,14 @@ class TripoSRWorkerTests(unittest.TestCase):
         self.store = DishStore(self.root / 'data')
         self.owner = self.store.create_owner('Demo owner')['id']
 
-    def queue(self, mode):
+    def queue(self, mode, *, plate_diameter_cm=None):
         (self.weights / 'mode').write_text(mode, encoding='utf-8')
         dish = self.store.create_dish(self.owner, 'Test dish', '')
         job_id = str(uuid4())
         folder = self.store.root / job_id
         folder.mkdir()
         (folder / 'input.png').write_bytes(b'input fixture')
-        self.store.create(job_id, self.owner, dish['id'])
+        self.store.create(job_id, self.owner, dish['id'], plate_diameter_cm=plate_diameter_cm)
         return job_id, dish['id'], folder
 
     def provider(self, timeout=10):
@@ -106,12 +106,13 @@ class TripoSRWorkerTests(unittest.TestCase):
                 self.assertEqual(process_one(self.store, self.provider())['status'], 'succeeded')
 
     def test_quick_look_records_package_digest_without_replacing_the_glb(self):
-        _, _, folder = self.queue('success')
+        _, _, folder = self.queue('success', plate_diameter_cm=27.5)
         package = b'fixture package'
 
         def exporter(command, *, check, timeout, stdout):
             self.assertEqual(Path(command[2]).read_bytes(), self.glb)
             self.assertEqual(command[-1], sha256(self.glb).hexdigest())
+            self.assertEqual(command[4:6], ['--width-cm', '27.5'])
             self.assertTrue(check)
             self.assertEqual(timeout, 45)
             Path(command[3]).write_bytes(package)
@@ -124,6 +125,7 @@ class TripoSRWorkerTests(unittest.TestCase):
         result = json.loads((folder / 'result.json').read_text())
         self.assertEqual(result['quick_look'], {
             'status': 'succeeded', 'model_path': 'model.usdz', 'sha256': sha256(package).hexdigest(),
+            'plate_diameter_cm': 27.5,
         })
 
     def test_quick_look_failure_preserves_glb_and_clears_stale_package(self):

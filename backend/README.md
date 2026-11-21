@@ -175,6 +175,15 @@ You can also add the option to the mock worker to test the publication flow
 with its fixed cube. Start with a new upload. Jobs from prior versions keep
 their existing GLBs and will have no server-generated package until rerun.
 
+Measure the physical plate edge to edge and enter its diameter in centimeters
+in the owner upload form. API callers can pass an optional
+`plate_diameter_cm` form field on `POST /dishes/{dish_id}/image`. Each upload has
+its own measurement. The USDZ exporter matches that value to the longest
+horizontal span of the mesh. Check that the reconstruction includes the whole
+plate and verify apparent size on the iPhone. Uploads without a measurement
+use the existing 24 cm demo width. The original GLB retains its geometry and
+scale, so confirm Android scale separately.
+
 After approval and publication, the customer page passes the job-specific
 USDZ into the existing viewer for Quick Look. The package can only be fetched
 for the currently published job. Unpublishing or replacing the input
@@ -189,6 +198,8 @@ then try the AR action and place the model. Record device, iOS version, job
 ID, build and the placement result. Also verify inline 3D and GLB download.
 The published URL and package can be checked automatically. Record native
 placement only after testing it on the physical phone.
+Use the [milestone evidence record](../docs/templates/AI_AR_EVIDENCE.md) for
+each new AI output that changes the delivered AR model.
 
 ## Tests
 

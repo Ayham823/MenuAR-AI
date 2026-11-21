@@ -22,3 +22,6 @@ Token output is sensitive and excluded from version control.
 ## Tracking verification and review
 P2 #129; G4-06/G4-11/G4-22 partial. Independently review transitions and ownership.
 See PR and docs/evidence/DISH_REVIEW_VALIDATION.md for verification results.
+Diameter coverage checks valid and invalid entries, confirms invalid
+replacements preserve published content, and verifies that measurements
+belong to individual jobs and are nullable for legacy jobs.

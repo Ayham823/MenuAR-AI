@@ -30,3 +30,7 @@ Public metadata includes `quick_look_url` when the current job has both model
 files. GET and HEAD for the USDZ require that exact job to remain published.
 Replacement and revocation therefore block the old package URL. Existing
 published GLB-only jobs continue to work.
+The dish image upload accepts a finite positive `plate_diameter_cm` as an
+optional multipart field. The value is linked to that specific job and shown
+in the owner's response. The public response continues to expose only
+customer-facing fields.

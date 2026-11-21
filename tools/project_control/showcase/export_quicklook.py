@@ -2,6 +2,7 @@
 
 import argparse
 from hashlib import sha256
+from math import isclose, isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,7 +10,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
 import trimesh
 
 
-def export_mesh(source, layer):
+def export_mesh(source, layer, target_width_m):
     mesh = trimesh.load_mesh(source, process=False)
     points = mesh.vertices[:, (0, 2, 1)].copy()
     points[:, 2] *= -1
@@ -19,7 +20,7 @@ def export_mesh(source, layer):
     width = max(span[0], span[2])
     if not 0 < width < float('inf'):
         raise ValueError('the mesh must have a finite horizontal span')
-    points *= 0.24 / width
+    points *= target_width_m / width
 
     stage = Usd.Stage.CreateNew(str(layer))
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
@@ -53,12 +54,15 @@ def export_mesh(source, layer):
     return len(mesh.vertices), len(mesh.faces)
 
 
-def export_quicklook(source, destination, source_sha256):
+def export_quicklook(source, destination, source_sha256, *, width_cm=24.0):
+    target_width_m = width_cm / 100
+    if not isfinite(target_width_m) or target_width_m <= 0:
+        raise ValueError('the display width must be finite and positive')
     if sha256(source.read_bytes()).hexdigest() != source_sha256:
         raise ValueError('The source GLB does not match the recorded model')
     with TemporaryDirectory() as staging:
         layer = Path(staging) / 'model.usdc'
-        vertices, faces = export_mesh(source, layer)
+        vertices, faces = export_mesh(source, layer, target_width_m)
         if not UsdUtils.CreateNewARKitUsdzPackage(Sdf.AssetPath(str(layer)), str(destination.resolve())):
             raise RuntimeError('ARKit package export failed')
     stage = Usd.Stage.Open(str(destination.resolve()))
@@ -66,6 +70,10 @@ def export_quicklook(source, destination, source_sha256):
     counts = shape.GetFaceVertexCountsAttr().Get()
     if len(shape.GetPointsAttr().Get()) != vertices or len(counts) != faces or any(count != 3 for count in counts):
         raise RuntimeError('the packaged USDZ does not match the source triangle mesh')
+    bounds = shape.GetExtentAttr().Get()
+    span = bounds[1] - bounds[0]
+    if not isclose(max(span[0], span[2]) * UsdGeom.GetStageMetersPerUnit(stage), target_width_m, rel_tol=1e-5):
+        raise RuntimeError('the packaged USDZ width does not match the target width')
     print(f'Validated USDZ with {vertices} vertices and {faces} triangles')
 
 
@@ -74,8 +82,10 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('--source-sha256', required=True)
+    parser.add_argument('--width-cm', type=float, default=24.0,
+                        help='Target horizontal width in centimeters (default: 24 cm for demos)')
     args = parser.parse_args()
-    export_quicklook(args.source, args.destination, args.source_sha256)
+    export_quicklook(args.source, args.destination, args.source_sha256, width_cm=args.width_cm)
 
 
 if __name__ == '__main__':

@@ -24,3 +24,6 @@ P2 #129; G4-06/G4-11/G4-22 partial. Independently review transitions and ownersh
 See PR and docs/evidence/DISH_REVIEW_VALIDATION.md for verification results.
 
 `public_menu` reads one active owner and its published successful jobs, omits missing GLBs, and projects each public dish to only ID, name and description.
+Jobs store an optional plate diameter in centimeters. The API and worker
+share the nullable SQLite column. Older rows have no measurement after
+migration. Retrying a job keeps its measurement, and a replacement is a new job.

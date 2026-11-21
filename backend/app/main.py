@@ -40,7 +40,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     def health():
         return {'status': 'ok', 'mode': 'local'}
 
-    async def save_upload(file: UploadFile, owner: dict, dish_id=None):
+    async def save_upload(file: UploadFile, owner: dict, dish_id=None, *, plate_diameter_cm=None):
         try:
             raw = await file.read(MAX_UPLOAD_BYTES+1)
             if not raw or len(raw) > MAX_UPLOAD_BYTES:
@@ -65,7 +65,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             folder.mkdir()
             try:
                 canonical.save(folder/'input.png', format='PNG')
-                store.create(str(job_id), owner['id'], dish_id)
+                store.create(str(job_id), owner['id'], dish_id, plate_diameter_cm=plate_diameter_cm)
             except (LookupError, ValueError) as exc:
                 shutil.rmtree(folder)
                 raise HTTPException(404 if isinstance(exc, LookupError) else 409, str(exc))

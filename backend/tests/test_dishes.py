@@ -103,6 +103,27 @@ class DishTests(unittest.TestCase):
         self.assertEqual(response.status_code,415)
         self.assertEqual(self.anon.get('/public/dishes/'+dish['id']).status_code,200)
 
+    def test_plate_diameter_belongs_to_one_upload(self):
+        dish_id = self.dish()['id']
+        url = f'/dishes/{dish_id}'
+        image = {'file': ('input.png', self.image, 'image/png')}
+        uploaded = self.a.post(url + '/image', files=image, data={'plate_diameter_cm': '27.5'})
+        self.assertEqual(uploaded.status_code, 202)
+        self.assertEqual(uploaded.json()['plate_diameter_cm'], 27.5)
+        self.assertEqual(self.a.get(url).json()['plate_diameter_cm'], 27.5)
+        process_one(self.store)
+        self.action({'id': dish_id}, 'approve')
+        self.action({'id': dish_id}, 'publish')
+        for value in ('0', '-1', 'NaN', 'Infinity', 'larger'):
+            with self.subTest(value=value):
+                rejected = self.a.post(url + '/image', files=image, data={'plate_diameter_cm': value})
+                self.assertEqual(rejected.status_code, 422)
+                self.assertEqual(self.anon.get('/public' + url).status_code, 200)
+        replacement = self.a.post(url + '/image', files=image)
+        self.assertEqual(replacement.status_code, 202)
+        self.assertIsNone(replacement.json()['plate_diameter_cm'])
+        self.assertEqual(self.store.get(uploaded.json()['id'])['plate_diameter_cm'], 27.5)
+
     def test_missing_artifact_prevents_approval_and_public_download(self):
         dish,job=self.ready();(self.root/job['id']/'model.glb').unlink()
         self.action(dish,'approve',409)
@@ -157,6 +178,7 @@ class DishTests(unittest.TestCase):
             with TestClient(app) as client:
                 self.assertEqual(client.get('/jobs/'+job_id,headers={'Authorization':'Bearer '+owner['token']}).status_code,404)
             self.assertEqual(app.state.store.get(job_id)['status'],'queued')
+            self.assertIsNone(app.state.store.get(job_id)['plate_diameter_cm'])
 
     def test_metadata_validation_and_text_is_not_html(self):
         self.assertEqual(self.a.post('/dishes',json={'name':'  '}).status_code,422)

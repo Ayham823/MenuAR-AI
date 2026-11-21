@@ -39,3 +39,6 @@ worker logs the detail and never substitutes mock output for failed inference.
 Python environment with a 45-second timeout. It records the package digest or
 the failure in `result.json`. The verified GLB still reaches review when the
 export fails. A retry clears any USDZ left from a previous incomplete attempt.
+The worker passes the current job's measured plate diameter to the USDZ
+exporter and records it with a successful package. Jobs without a measurement
+continue to use the exporter's demo width.
