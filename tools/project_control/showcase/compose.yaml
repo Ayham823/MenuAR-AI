@@ -1,0 +1,25 @@
+services:
+  showcase:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "${MENUAR_BIND:-127.0.0.1}:${MENUAR_PORT:-8472}:8472"
+    volumes:
+      - type: bind
+        source: "${MENUAR_GALLERY:?Set MENUAR_GALLERY to the generated gallery directory}"
+        target: /gallery
+        read_only: true
+      - type: bind
+        source: "${MENUAR_CONTROL:?Set MENUAR_CONTROL to the generated dashboard directory}"
+        target: /control
+        read_only: true
+      - type: bind
+        source: "${MENUAR_CONTROL_KEY:?Set MENUAR_CONTROL_KEY to the local key file}"
+        target: /secrets/control-key
+        read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8472/', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 5

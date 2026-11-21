@@ -58,7 +58,10 @@ def document(output, filename, title, body, *, viewer=False):
     template = Path(__file__).with_name('showcase.html').read_text(encoding='utf-8')
     script = ('<script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>'
               if viewer else '')
-    values = {'title': escape(title), 'body': body, 'viewer': script}
+    quicklook = (output / 'assets/burger.usdz').is_file()
+    navigation = ('<li><a href="ar.html">iPhone AR</a></li>'
+                  '<li><a href="/control/">Control Center</a></li>') if quicklook else ''
+    values = {'title': escape(title), 'body': body, 'viewer': script, 'site_navigation': navigation}
     page = re.sub(r'\{\{(\w+)\}\}', lambda match: values[match[1]], template)
     (output / filename).write_text(page, encoding='utf-8')
 
@@ -272,6 +275,16 @@ def write_phone_checklist(output, exhibits):
     document(output, 'phone-checks.html', 'Phone evidence checklist', body)
 
 
+def write_quicklook(output, exhibit):
+    body = ('<div class="hero"><h1>Burger in augmented reality</h1>'
+            '<p>In Safari on iPhone, tap the burger to open Quick Look.</p></div>'
+            '<section><a class="quick-look" rel="ar" href="assets/burger.usdz">'
+            + image(exhibit.poster, 'Open the burger in augmented reality')
+            + '</a><p>' + link(exhibit.key + '.html', 'View the recorded model and original image')
+            + '</p></section>')
+    document(output, 'ar.html', 'iPhone AR', body)
+
+
 def write_exhibit(output, exhibit, address, reviews):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
@@ -306,7 +319,7 @@ def write_exhibit(output, exhibit, address, reviews):
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
 
 
-def build(run_root, output, base_url, reviews, archive=None):
+def build(run_root, output, base_url, reviews, archive=None, quick_look=False):
     parts = urlsplit(base_url)
     if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment or any(ch.isspace() or ch in '\\?#' for ch in base_url)):
@@ -329,6 +342,13 @@ def build(run_root, output, base_url, reviews, archive=None):
                       run_root / 'phase17-e2/normalized.png', assets),
         pilot_exhibit(pilot_file, assets),
     ]
+    if quick_look:
+        from export_quicklook import export_quicklook
+        baseline = exhibits[0]
+        export_quicklook(output / baseline.model, assets / 'burger.usdz',
+                         dict(baseline.metadata)['Output SHA-256'])
+        write_quicklook(output, baseline)
+    ar_link = ' · ' + link('ar.html', 'Open iPhone AR') if quick_look else ''
     cards = []
     for exhibit in exhibits:
         write_exhibit(output, exhibit, address, reviews)
@@ -345,7 +365,8 @@ def build(run_root, output, base_url, reviews, archive=None):
             '</p></section><section><h2>QR and AR device evidence</h2>'
             '<p>Desktop menu and QR verification are recorded. Device AR videos are awaiting physical device tests.</p>'
             f'<p>{link(f"{REPO}/pull/136", "Desktop menu and QR evidence")} · '
-            f'{link(f"{REPO}/issues/79", "iPhone test record")} · {link(f"{REPO}/issues/78", "Android test record")}</p>'
+            f'{link(f"{REPO}/issues/79", "iPhone test record")} · {link(f"{REPO}/issues/78", "Android test record")}'
+            f'{ar_link}</p>'
             f'</section><p class="source">{link(f"{REPO}/pull/138", "Project tracking and evidence criteria")}</p>')
     document(output, 'index.html', 'Project showcase', body)
     write_comparison(output, [exhibit for exhibit in exhibits if exhibit.model])
@@ -370,8 +391,9 @@ def main():
     parser.add_argument('--base-url', required=True, help='The actual gallery URL encoded in result QR images')
     parser.add_argument('--reviews', type=Path, help='Optional local JSON records of independent reviews')
     parser.add_argument('--archive', type=Path, help='Optional new ZIP path for the generated presentation')
+    parser.add_argument('--quick-look', action='store_true', help='Export the burger USDZ and include iPhone AR navigation.')
     args = parser.parse_args()
-    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive)
+    build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive, args.quick_look)
     print(args.output.resolve())
 
 

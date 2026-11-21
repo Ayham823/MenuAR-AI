@@ -97,3 +97,28 @@ metadata and all exported asset digests. The ZIP preserves the rendered evidence
 and the captured artifact bytes. Follow the linked run instructions to repeat
 the model execution. Retain the research runtime and original weights separately.
 Regenerate QR codes when moving the showcase to a new address.
+
+## Run the unified website with Docker
+
+Build the gallery with `--quick-look` to include the verified burger USDZ.
+Install `usd-core==26.5` alongside the existing gallery build dependencies in
+the research environment or in the local dependency directory. Supply the
+actual website origin to `--base-url`. Generate a separate Control Center
+snapshot. Keep its directory and a random ASCII key file separate from the
+gallery. See [the dashboard guide](CONTROL_CENTER.md).
+
+Run Docker Compose from the directory containing the showcase Dockerfile and
+Compose configuration. Set `MENUAR_GALLERY`, `MENUAR_CONTROL`, and
+`MENUAR_CONTROL_KEY` to the corresponding absolute host paths. Set
+`MENUAR_BIND` to the LAN address for phone testing, or use the loopback default.
+
+```bash
+docker compose up -d --build --wait
+```
+
+The home page links to the showcase, iPhone AR and the protected Control
+Center. Use the username `menuar` with your local key for the dashboard.
+The phone can open the public showcase and the native Quick Look page from
+the same address. The key and generated site stay outside tracked files.
+Docker serves the preserved artifacts. Research inference still uses its
+pinned environment and weights.

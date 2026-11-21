@@ -12,3 +12,5 @@ appear in the details.
 The template supports a before and after range input, linked model controls, and print layout for the selected evidence deck.
 
 The research navigation links to experiment history, observed defects, quality, supervisor review and release information.
+
+An integrated build links to the local AR page and the authenticated Control Center.
