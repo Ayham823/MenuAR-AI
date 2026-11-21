@@ -155,6 +155,8 @@ Open the [Project Showcase guide](https://github.com/Ayham823/MenuAR-AI/blob/fea
 
 **Practice:** Select a tracked issue with no visual link and identify its open prerequisites. On the research showcase, compare an observed defect with the pending quality evaluation. Open the release manifest and match the archive file hashes and measured run records to the source revision.
 
+**Practice:** Start the unified site with Docker Compose. Open the same gallery address on the computer and iPhone, and trace the iPhone AR link to its USDZ package in the release manifest. Observe that the Control Center requires its own local credential.
+
 ## Topics to add when implemented
 
 - [ ] Real food data access, verified licenses and calibrated reference views.
