@@ -1,0 +1,37 @@
+# MenuAR AI project showcase
+
+The presentation opens with three recorded exhibits: the original-image
+TripoSR result, the E2 preprocessed-input result and the synthetic FAAR pilot.
+Open any exhibit for its input, visual output, phase, method, metrics and
+provenance. Each exhibit includes a QR code for that specific evidence page.
+The rendered mesh stills illustrate the output. The viewer lets the audience
+rotate a model when WebGL and the module host are available.
+
+## Build and serve
+
+From the showcase checkout in Ubuntu, use the existing research environment
+with Pillow, NumPy and Trimesh. Add the same QR package used by the backend
+to a local dependency directory when needed:
+
+```bash
+MENUAR_ROOT=/home/win11/MenuAR-AI
+"$MENUAR_ROOT/.venv/bin/python" -m pip install --target "$MENUAR_ROOT/.local/showcase-deps" qrcode==8.2
+PYTHONPATH="$MENUAR_ROOT/.local/showcase-deps" "$MENUAR_ROOT/.venv/bin/python" \
+  tools/project_control/showcase/build_showcase.py \
+  --run-root "$MENUAR_ROOT/.local" --output /tmp/menuar-showcase \
+  --base-url http://127.0.0.1:8472/
+python3 -m http.server 8472 --bind 127.0.0.1 --directory /tmp/menuar-showcase
+```
+
+Use a new output directory. For phone QR scans use the actual directory URL
+reachable from the phone. Match the URL to the address bound by the host
+server, and regenerate if it changes. Serve only the generated directory.
+The exhibit pages contain the selected, reviewed development outputs. Keep
+the build output, raw datasets, private task data and credentials out of Git.
+
+The three input locations come from the recorded Phase 6, Phase 15 and E2
+experiments. Follow the [reproduction guide](https://github.com/Ayham823/MenuAR-AI/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f/docs/research/EXPERIMENT_PROTOCOL.md)
+and associated setup to obtain missing artifacts. The page cites the official
+TripoSR fixture. Its original capture provenance is undocumented. The E2
+display compares inputs and outcomes descriptively. The FAAR exhibit reports
+a synthetic experiment without claiming food reconstruction quality.

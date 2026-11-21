@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} | MenuAR AI</title>
+<style>
+:root { font: 16px/1.55 system-ui, sans-serif; color: #173f37; background: #f2f3ea; }
+body { margin: auto; padding: 24px max(5vw, 18px) 48px; max-width: 1260px; }
+nav { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 19px; border-bottom: 1px solid #bbcabe; }
+nav a { font-size: 1.25rem; font-weight: 750; color: inherit; text-decoration: none; }
+nav span, .tag, .source { color: #475e54; }
+.hero { padding: clamp(30px, 7vw, 76px) 0 24px; max-width: 790px; }
+h1 { font-size: clamp(2.6rem, 7vw, 5rem); line-height: .99; letter-spacing: -.06em; margin: 0; }
+.hero p { font-size: 1.14rem; color: #425e54; }
+.tag { font-weight: 700; }
+.gallery, .split { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+section, article { padding: 20px; border-radius: 18px; background: #fff; border: 1px solid #cedbcf; margin-bottom: 16px; min-width: 0; }
+article > img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #edf2e9; }
+section img { max-width: 100%; }
+img, model-viewer { border-radius: 10px; }
+model-viewer { width: 100%; height: clamp(280px,44vh,480px); background: #e4eeea; }
+model-viewer:not(:defined) { display: block; background: #e4eeea center / contain no-repeat; }
+figure { margin: 0 0 12px; }
+figure img { min-width: 0; background: #e4eeea; display: block; width: 100%; height: clamp(160px,27vh,300px); object-fit: contain; }
+figcaption { color: #476159; margin-top: 6px; }
+.inputs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+h2 { line-height: 1.1; margin: 0 0 16px; }
+a { color: #126257; }
+.card-title { display: block; color: #173f37; font-size: 1.36rem; line-height: 1.25; font-weight: 750; }
+.card-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card-actions img { width: 106px; height: auto; }
+.button { display: inline-block; padding: 9px 14px; background: #165e52; color: white; border-radius: 7px; font-weight: 650; text-decoration: none; }
+.qr img { width: min(100%,230px); image-rendering: pixelated; }
+dl { display: grid; grid-template-columns: minmax(120px,1fr) minmax(140px,3fr); gap: 8px 18px; }
+dt { font-weight: 700; }
+dd { margin: 0; overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #a9502b; outline-offset: 3px; }
+</style>
+{{viewer}}
+</head>
+<body>
+<nav aria-label="Showcase"><a href="index.html">MenuAR AI</a><span>Project showcase</span></nav>
+<main>{{body}}</main>
+</body>
+</html>

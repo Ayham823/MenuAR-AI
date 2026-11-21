@@ -1,0 +1,11 @@
+# Project showcase builder
+
+The builder reads the existing development run outputs, checks the input and
+GLB digests against the recorded results, and writes an independent HTML
+bundle. It reuses the evidence plotting and mesh view functions. The original
+input and the actual E2 input are captioned separately. The FAAR panel shows
+measured synthetic point error and uses the source photo as conditioning context.
+
+A QR image is generated from the explicitly provided gallery URL and the result
+page path. Regenerate the bundle if the address changes. The build uses a new
+directory and leaves the original files untouched.
