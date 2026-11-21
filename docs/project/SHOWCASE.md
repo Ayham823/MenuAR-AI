@@ -2,8 +2,11 @@
 
 The presentation opens with three recorded exhibits: the original-image
 TripoSR result, the preprocessed-input result and the synthetic adaptive
-sampling pilot. Open any exhibit for its input, visual output, development step, method, metrics and
-provenance. Each exhibit includes a QR code for that specific evidence page.
+sampling pilot. Open any exhibit for its input, visual output, development step,
+method, metrics and provenance. Reconstruction pages show the original image,
+reproduced RGB preprocessing and the recorded GLB in that order. The comparison
+page places both recorded GLBs side by side. Each exhibit detail includes a QR
+code for that specific evidence page.
 The rendered mesh stills illustrate the output. The viewer lets the audience
 rotate a model when WebGL and the module host are available.
 
@@ -35,3 +38,9 @@ and associated setup to obtain missing artifacts. The page cites the official
 TripoSR fixture. Its original capture provenance is undocumented. The preprocessing
 display compares inputs and outcomes descriptively. The adaptive sampling exhibit reports
 a synthetic experiment without claiming food reconstruction quality.
+
+The device section links to the recorded desktop QR checks and the open physical
+device tests. Add an actual recording after a phone run and link its device,
+software version, date and observation to the matching GitHub issue. An
+experiment is ready to close after its measured outputs, image or applicable
+recording, configuration and independent review are attached to the issue.

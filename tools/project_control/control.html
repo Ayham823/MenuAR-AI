@@ -26,37 +26,46 @@ li { margin-bottom: 5px; }
 <body>
 <header><h1>MenuAR AI</h1><p>Project Control Center</p><p>{{summary}}</p><small>GitHub snapshot • {{updated}}</small></header>
 <nav aria-label="Sections">
-  <a href="#overview">Overview</a><a href="#roadmap">Roadmap</a><a href="#tasks">Tasks</a>
-  <a href="#evidence">Research and evidence</a><a href="#team">Team and delivery</a><a href="#github">GitHub</a>
+  <a href="#overview">Overview</a><a href="#roadmap">Roadmap</a><a href="#tasks">Tasks &amp; Team</a>
+  <a href="#evidence">Research</a><a href="#documentation">Documentation</a><a href="#github">GitHub</a>
+  {{showcase}}
 </nav>
 <section id="overview">
   <h2>Overview</h2>
   <p>The local pipeline runs pretrained TripoSR through upload, generation and desktop viewing. FAAR results are from a synthetic target.</p>
   <p>Dependencies for the next research decision are a <a href="https://github.com/Ayham823/MenuAR-AI/issues/13">licensed food sample with calibrated views</a> and a <a href="https://github.com/Ayham823/MenuAR-AI/issues/65">bounded training and compute plan</a>.</p>
+  <p>Experiment completion requires a run record, measured results, relevant images or recordings, and reviewer evidence on the GitHub issue.</p>
 </section>
 <div class="split">
-  <section id="roadmap"><h2>Roadmap</h2><details open><summary>Phases 0–25</summary><ul>{{roadmap}}</ul></details></section>
-  <section id="team"><h2>Team and final delivery</h2><ul>
+  <section id="roadmap"><h2>Roadmap</h2><p><a href="#tasks">Open the 125 tracked tasks and their current status</a></p>
+    <details open><summary>26 development steps</summary><ul>{{roadmap}}</ul></details></section>
+  <section id="team"><h2>Team and delivery</h2><ul>
     <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/128">P1</a> · Data, preprocessing, training and FAAR</li>
     <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/129">P2</a> · Platform, AR and independent evaluation</li>
     <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/125">Submission deadline and requirements</a></li>
-    <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/docs/study-guide/docs/STUDY_GUIDE.md">Study guide</a></li>
-    <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/feat/project-control/docs/project/CONTROL_CENTER.md">Risks, decisions and proposed gate criteria</a></li>
   </ul></section>
 </div>
-<section id="evidence"><h2>Research results and visual evidence</h2><div class="split">{{visuals}}</div>
+<section id="evidence"><h2>Research</h2><div class="split">{{visuals}}</div>
   <p><a href="https://github.com/Ayham823/MenuAR-AI/pull/137">CPU worker run</a> ·
      <a href="https://github.com/Ayham823/MenuAR-AI/pull/135">FAAR pilot</a> ·
      <a href="https://github.com/Ayham823/MenuAR-AI/issues/78">Android</a> ·
      <a href="https://github.com/Ayham823/MenuAR-AI/issues/79">iPhone</a></p>
 </section>
 <section id="tasks">
-  <h2>Tasks</h2>
+  <h2>Tasks &amp; Team</h2>
+  <p><a href="#team">See team responsibilities</a>. The date column shows the GitHub milestone deadline when one is set.</p>
   <label for="search">Filter by task, gate, role or status</label><br>
   <input type="search" id="search" />
   <p id="visible" aria-live="polite"></p>
   <div class="scroll"><table><thead><tr><th>Issue</th><th>Gate</th><th>Role</th><th>Priority</th><th>Status</th><th>Assignees</th><th>Milestone due (UTC)</th></tr></thead><tbody id="rows">{{tasks}}</tbody></table></div>
 </section>
+<section id="documentation"><h2>Documentation</h2><ul>
+  <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/CONTROL_CENTER.md">Operating the control center and reviewing evidence</a></li>
+  <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/feat/project-showcase/docs/project/SHOWCASE.md">Running the presentation showcase</a></li>
+  <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/chore/g0-foundation/docs/decisions/README.md">Technical decisions</a></li>
+  <li><a href="https://github.com/Ayham823/MenuAR-AI/blob/docs/study-guide/docs/STUDY_GUIDE.md">Study guide</a></li>
+  <li><a href="https://github.com/Ayham823/MenuAR-AI/issues/1">GitHub team coordination</a></li>
+</ul></section>
 <section id="github">
   <h2>Open pull requests</h2>
   <div class="scroll"><table><thead><tr><th>Pull request</th><th>Base</th><th>Latest reported checks</th></tr></thead><tbody>{{pulls}}</tbody></table></div>

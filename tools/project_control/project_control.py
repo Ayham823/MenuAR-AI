@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = 'Ayham823/MenuAR-AI'
@@ -57,7 +58,7 @@ def pr_rows(pulls):
     return ''.join(rows)
 
 
-def render(tasks, issues, pulls):
+def render(tasks, issues, pulls, showcase_url=None):
     plan = (ROOT / 'docs/project/WORK_PLAN_AR.md').read_text(encoding='utf-8')
     phases = re.findall(r'^\d+\. .+$', plan, re.MULTILINE)
     closed = sum(issues[int(task['issue_url'].rsplit('/', 1)[1])]['state'] == 'CLOSED' for task in tasks)
@@ -68,6 +69,7 @@ def render(tasks, issues, pulls):
         'roadmap': ''.join(f'<li>{escape(phase)}</li>' for phase in phases),
         'tasks': task_rows(tasks, issues),
         'pulls': pr_rows(pulls),
+        'showcase': link(showcase_url, 'Project Showcase') if showcase_url else '',
         'visuals': figure('triposr-cpu-views.png', 'Recorded TripoSR GLB: diagnostic orthographic views.')
                    + figure('faar-pilot-mse.png', 'Recorded FAAR pilot: validation MSE on synthetic points.'),
     }
@@ -78,14 +80,19 @@ def render(tasks, issues, pulls):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path, help='Local HTML output; do not publish it.')
+    parser.add_argument('--showcase-url', help='Optional HTTP(S) address of the presentation gallery.')
     args = parser.parse_args()
+    if args.showcase_url:
+        url = urlsplit(args.showcase_url)
+        if url.scheme not in ('http', 'https') or not url.hostname or url.username is not None:
+            parser.error('--showcase-url must be an HTTP(S) URL without credentials')
     with (ROOT / 'docs/project/backlog.csv').open(encoding='utf-8', newline='') as source:
         tasks = list(csv.DictReader(source))
     issues = github('issue', 'list', '--state', 'all', '--limit', '300', '--json',
                     'number,title,state,labels,assignees,milestone')
     pulls = github('pr', 'list', '--state', 'open', '--limit', '100', '--json',
                    'number,title,url,baseRefName,statusCheckRollup')
-    content = render(tasks, {issue['number']: issue for issue in issues}, pulls)
+    content = render(tasks, {issue['number']: issue for issue in issues}, pulls, args.showcase_url)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(content, encoding='utf-8')
     print(args.output.resolve())

@@ -8,11 +8,13 @@ import json
 from pathlib import Path
 import re
 import shutil
+from statistics import mean
 import sys
 from urllib.parse import urlsplit
 
 import qrcode
 import trimesh
+from PIL import Image
 
 CONTROL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CONTROL))
@@ -67,10 +69,13 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
     poster = f'assets/{key}.png'
     mesh_view(trimesh.load_mesh(model, process=False), (0, 2, 1)).save(assets.parent / poster)
     normalized = actual_input != original
-    inputs = [('assets/original.png', 'Original upstream image')]
-    if normalized:
-        shutil.copyfile(actual_input, assets / 'normalized.png')
-        inputs.append(('assets/normalized.png', 'Processed image used for reconstruction'))
+    processed = f'assets/{key}-input.png'
+    with Image.open(actual_input) as source:
+        rgba = source.convert('RGBA')
+        background = Image.new('RGBA', rgba.size, (128, 128, 128, 255))
+        Image.alpha_composite(background, rgba).convert('RGB').save(assets.parent / processed)
+    inputs = [('assets/original.png', 'Original upstream image'),
+              (processed, 'RGB input reproduced from the recorded preprocessing')]
     return Exhibit(
         key=key, label='Image preprocessing' if normalized else 'Original image reconstruction',
         title='Burger after image preprocessing' if normalized else 'Burger from one image',
@@ -80,6 +85,7 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
             ('Provider', run['provider']), ('Compute', f'{run["device"].upper()} · {run["threads"]} threads'),
             ('PyTorch', run['torch']), ('Mesh', f'{run["vertices"]:,} vertices · {run["faces"]:,} triangles'),
             ('GLB', f'{model.stat().st_size:,} bytes'), ('Runner time', f'{run["elapsed_seconds"]:.2f} s'),
+            ('Peak memory', f'{run["peak_rss_mib"]:,.1f} MiB'),
             ('Checkpoint SHA-256', run['weights_sha256']), ('Input SHA-256', run['input_sha256']),
             ('Output SHA-256', run['mesh_sha256']),
         ],
@@ -92,7 +98,8 @@ def model_exhibit(key, run_dir, original, actual_input, assets):
         sources=[('Official input', f'{UPSTREAM}/blob/{run["source_commit"]}/examples/hamburger.png'),
                  ('Runner code', f'{RESEARCH}/ai/triposr_cpu.py'),
                  ('Run record', f'{RESEARCH}/docs/evidence/phase15/e2-preprocessing.json' if normalized else
-                  f'{RESEARCH}/docs/evidence/phase11/triposr-inference.json')],
+                  f'{RESEARCH}/docs/evidence/phase11/triposr-inference.json'),
+                 ('GitHub work item', f'{REPO}/issues/{83 if normalized else 74}')],
     )
 
 
@@ -100,6 +107,10 @@ def pilot_exhibit(pilot_file, assets):
     pilot = json.loads(pilot_file.read_text(encoding='utf-8'))
     chart(pilot, assets / 'faar.png', labels=('Original', 'Uniform', 'Balanced', 'Adaptive'))
     config = pilot['config']
+    metrics = [('Original point MSE', f'{pilot["E0-development"]["point_mean"]:.5f}')]
+    for arm, name in (('E1', 'Uniform'), ('E1-F', 'Adaptive + balanced'), ('E3', 'Adaptive only')):
+        values = [row['validation']['point_mean'] for row in pilot['arms'] if row['arm'] == f'{arm}-development']
+        metrics.append((f'{name} point MSE', f'{mean(values):.5f}'))
     return Exhibit(
         key='faar-pilot', label='Adaptive sampling experiment',
         title='Adaptive sampling on a synthetic target',
@@ -108,38 +119,66 @@ def pilot_exhibit(pilot_file, assets):
         poster='assets/faar.png',
         metadata=[('Target', pilot['supervision']), ('Runtime', pilot['torch']),
                   ('Seeds', ', '.join(map(str, config['seeds']))), ('Steps per run', str(config['steps'])),
-                  ('Measured training runs', str(len(pilot['arms'])))],
+                  ('Measured training runs', str(len(pilot['arms']))),
+                  ('Training points', f'{config["train_points"]:,}'),
+                  ('Validation points', f'{config["validation_points"]:,}'), *metrics],
         steps=['Encoded the upstream fixture once and held the latent fixed.',
                'Used a synthetic sphere target with fixed train and validation point pools.',
                'Compared uniform sampling, adaptive sampling with balancing, and adaptive sampling without balancing.'],
         finding='The plotted error measures the synthetic sphere task. Food reconstruction quality requires a separate calibrated food experiment.',
         sources=[('Experiment settings', f'{RESEARCH}/docs/research/EXPERIMENT_PROTOCOL.md'),
-                 ('Measured pilot report', f'{RESEARCH}/docs/evidence/phase15/development-decoder-pilot.json')],
+                 ('Measured pilot report', f'{RESEARCH}/docs/evidence/phase15/development-decoder-pilot.json'),
+                 ('GitHub work item', f'{REPO}/issues/57')],
     )
+
+
+def show_model(exhibit):
+    return (f'<model-viewer camera-controls touch-action="pan-y" src="{exhibit.model}" '
+            f'style="--result-poster: url({exhibit.poster})" '
+            f'poster="{exhibit.poster}" alt="{escape(exhibit.title, quote=True)}"></model-viewer>'
+            + '<p>' + link(exhibit.poster, 'Open rendered still') + ' · '
+            + link(exhibit.model, 'Download GLB') + '</p>')
+
+
+def photo(path, label):
+    return '<figure>' + image(path, label) + f'<figcaption>{escape(label)}</figcaption></figure>'
+
+
+def write_comparison(output, exhibits):
+    panels = []
+    for exhibit in exhibits:
+        measurements = dict(exhibit.metadata)
+        summary = ' · '.join(measurements[name] for name in ('Mesh', 'GLB', 'Runner time'))
+        panels.append(f'<section><h2>{escape(exhibit.label)}</h2>{show_model(exhibit)}'
+                      f'<p>{escape(summary)}</p><p>{link(exhibit.key + ".html", "Open recorded run")}</p></section>')
+    body = ('<div class="hero"><h1>Compare reconstructions</h1><p>The same upstream image and '
+            'pretrained checkpoint, with two input treatments.</p></div>'
+            '<div class="split">' + ''.join(panels) + '</div><p>Geometry, size and time describe '
+            'the recorded runs. Estimating reconstruction quality requires a calibrated reference.</p>')
+    document(output, 'compare.html', 'Compare reconstructions', body, viewer=True)
 
 
 def write_exhibit(output, exhibit, address):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
     qrcode.make(address + filename, box_size=7, border=4).save(output / qr_path)
-    photos = ''.join('<figure>' + image(path, label) + f'<figcaption>{escape(label)}</figcaption></figure>'
-                     for path, label in exhibit.inputs)
     if exhibit.model:
-        result = (f'<model-viewer camera-controls touch-action="pan-y" src="{exhibit.model}" '
-                  f'style="--result-poster: url({exhibit.poster})" '
-                  f'poster="{exhibit.poster}" alt="{escape(exhibit.title, quote=True)}"></model-viewer>'
-                  + '<p>' + link(exhibit.poster, 'Open rendered still') + ' · '
-                  + link(exhibit.model, 'Download GLB') + '</p>')
+        original, processed = exhibit.inputs
+        progression = (f'<div class="progression"><section><h2>Original</h2>{photo(*original)}</section>'
+                       f'<section><h2>Processed</h2>{photo(*processed)}</section>'
+                       f'<section><h2>3D Result</h2>{show_model(exhibit)}</section></div>'
+                       f'<p>{link("compare.html", "Compare both reconstructions")}</p>')
     else:
+        photos = ''.join(photo(*item) for item in exhibit.inputs)
         result = image(exhibit.poster, 'Synthetic validation point MSE chart')
+        progression = (f'<div class="split"><section><h2>Conditioning image</h2>{photos}</section>'
+                       f'<section><h2>Measured result</h2>{result}</section></div>')
     rows = ''.join(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>' for key, value in exhibit.metadata)
     steps = ''.join(f'<li>{escape(step)}</li>' for step in exhibit.steps)
     sources = ' · '.join(link(url, label) for label, url in exhibit.sources)
     body = (f'<div class="hero"><p class="tag">{escape(exhibit.label)}</p><h1>{escape(exhibit.title)}</h1>'
-            f'<p>{escape(exhibit.summary)}</p></div><div class="split">'
-            f'<section><h2>Input</h2><div class="inputs">{photos}</div></section>'
-            f'<section><h2>Result</h2>{result}</section></div>'
-            f'<div class="split"><section><h2>How we produced it</h2><ol>{steps}</ol>'
+            f'<p>{escape(exhibit.summary)}</p></div>{progression}'
+            f'<div class="detail"><section><h2>How we produced it</h2><ol>{steps}</ol>'
             f'<p>{escape(exhibit.finding)}</p><p>{sources}</p></section>'
             f'<section class="qr"><h2>Open this result on a phone</h2>{image(qr_path, "QR for " + exhibit.title)}'
             f'<p>{link(address + filename, "Open this result")} · {link(qr_path, "Save the QR")}</p></section></div>'
@@ -171,13 +210,18 @@ def build(run_root, output, base_url):
         cards.append(f'<article>{link(filename, exhibit.title, "card-title")}'
                      f'<p class="tag">{escape(exhibit.label)}</p>{image(exhibit.poster, exhibit.title)}'
                      f'<p>{escape(exhibit.summary)}</p><div class="card-actions">'
-                     f'{link(filename, "View evidence", "button")}'
-                     f'{image("assets/" + exhibit.key + "-qr.png", "QR for " + exhibit.title)}</div></article>')
+                     f'{link(filename, "View evidence", "button")}</div></article>')
     body = ('<div class="hero"><p class="tag">Development evidence</p><h1>From input to result</h1>'
             '<p>Original images, reconstruction results and recorded experiments from MenuAR AI.</p></div>'
             '<div class="gallery">' + ''.join(cards) + '</div>'
-            f'<p class="source">{link(f"{REPO}/pull/138", "Project tracking and acceptance criteria")}</p>')
+            f'<section><h2>Compare results</h2><p>{link("compare.html", "Open both reconstructions side by side")}'
+            '</p></section><section><h2>QR and AR device evidence</h2>'
+            '<p>Desktop menu and QR verification are recorded. Device AR videos are awaiting physical device tests.</p>'
+            f'<p>{link(f"{REPO}/pull/136", "Desktop menu and QR evidence")} · '
+            f'{link(f"{REPO}/issues/79", "iPhone test record")} · {link(f"{REPO}/issues/78", "Android test record")}</p>'
+            f'</section><p class="source">{link(f"{REPO}/pull/138", "Project tracking and evidence criteria")}</p>')
     document(output, 'index.html', 'Project showcase', body)
+    write_comparison(output, [exhibit for exhibit in exhibits if exhibit.model])
     (output / 'triposr-e2.html').write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta http-equiv="refresh" content="0; url=triposr-preprocessed.html">'

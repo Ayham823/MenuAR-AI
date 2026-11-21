@@ -13,6 +13,7 @@ approval requires the evidence and reviewer recorded in GitHub.
 ```bash
 gh auth status
 python3 tools/project_control/project_control.py --output /tmp/menuar-control/index.html
+# Add --showcase-url with the actual presentation address to include its navigation link.
 ```
 
 Run from the feature checkout with read access to the private repository.
