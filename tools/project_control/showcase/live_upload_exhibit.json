@@ -1,0 +1,14 @@
+{
+  "key": "burger-from-upload",
+  "title": "Burger generated from a website upload",
+  "label": "Upload to publication",
+  "data_version": "Official TripoSR burger fixture, uploaded through MenuAR",
+  "run_dir": "showcase-live-upload-369c61a2",
+  "original": "phase11/TripoSR/examples/hamburger.png",
+  "input": "showcase-live-upload-369c61a2/input.png",
+  "source_url": "https://github.com/VAST-AI-Research/TripoSR/blob/107cefdc244c39106fa830359024f6a2f1c78871/examples/hamburger.png",
+  "record_url": "https://github.com/Ayham823/MenuAR-AI/blob/feat/unified-upload-preview/docs/evidence/LIVE_UPLOAD_TO_AR.md",
+  "work_item": 121,
+  "input_step": "Uploaded the reference photo through the local website. The API saved a normalized RGB PNG.",
+  "finding": "The new model was ready in 115.79 seconds after upload. The 27.5 cm export width was a test value. Physical phone placement is pending."
+}

@@ -145,6 +145,12 @@ exhibit URLs and QR targets keep their addresses.
 | Change the styling | [Shared stylesheet](../../tools/project_control/showcase/showcase.css) |
 | Change the home and tool navigation | [Page layout](../../tools/project_control/showcase/showcase_layout.py) |
 
+Pass `--extra-exhibit path/to/record.json` to add one approved public run
+using the same fields as a reconstruction in the exhibit catalog. Store the
+approved input and assets under the run root. With Quick Look enabled, the
+extra run must include the original `model.usdz` and matching checksum in
+its result record. The builder links it from Results with its own QR.
+
 After setting up the gallery dependencies, run this in the repository to
 preview a change locally. The preview uses a fresh output path.
 

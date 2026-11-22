@@ -282,15 +282,15 @@ def write_quicklook(output, exhibit, address):
     )
 
 
-def write_exhibit(output, exhibit, address, reviews, *, has_ar=False):
+def write_exhibit(output, exhibit, address, reviews, *, ar_asset=None):
     filename = exhibit.key + '.html'
     qr_path = f'assets/{exhibit.key}-qr.png'
     qrcode.make(address + filename, box_size=7, border=4).save(output / qr_path)
     ar = ''
-    if has_ar:
+    if ar_asset:
         ar = ('<section id="ar"><h2>View in AR</h2>'
               '<p>In Safari on iPhone, tap the model image to open Quick Look.</p>'
-              '<a class="quick-look" rel="ar" href="assets/burger.usdz">'
+              f'<a class="quick-look" rel="ar" href="{ar_asset}">'
               + image(exhibit.poster, 'Open the burger in augmented reality')
               + '</a><p>' + link('#result-qr', 'Open this result on your phone') + '</p></section>')
     if exhibit.model:
@@ -323,7 +323,8 @@ def write_exhibit(output, exhibit, address, reviews, *, has_ar=False):
     document(output, filename, exhibit.title, body, viewer=bool(exhibit.model))
 
 
-def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *, with_upload=False):
+def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *,
+          with_upload=False, extra_exhibit=None):
     parts = urlsplit(base_url)
     if (parts.scheme not in ('http', 'https') or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment or any(ch.isspace() or ch in '\\?#' for ch in base_url)):
@@ -333,7 +334,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
         raise ValueError('Keep the optional archive outside the showcase directory')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=CONTROL,
                                      encoding='utf-8', timeout=5).strip()
-    catalog = load_catalog(run_root, Path(__file__).with_name('exhibits.json'))
+    catalog = load_catalog(run_root, Path(__file__).with_name('exhibits.json'), extra_exhibit=extra_exhibit)
     assets = output / 'assets'
     output.mkdir(parents=True, exist_ok=False)
     assets.mkdir()
@@ -345,17 +346,30 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
     shutil.copyfile(output / baseline.inputs[0][0], assets / 'original.png')
     pilot_file = catalog['sampling_report']
     exhibits.append(pilot_exhibit(pilot_file, assets))
+    ar_assets = {}
     if quick_look:
         from export_quicklook import export_quicklook
         export_quicklook(output / baseline.model, assets / 'burger.usdz',
                          dict(baseline.metadata)['Output SHA-256'])
         write_quicklook(output, baseline, address)
+        ar_assets[baseline.key] = 'assets/burger.usdz'
+        if extra_exhibit is not None:
+            run = catalog['reconstructions'][-1]
+            package = (run['run_dir'] / 'model.usdz').resolve()
+            record = json.loads((run['run_dir'] / 'result.json').read_text(encoding='utf-8'))
+            quick_look_record = record.get('quick_look', {})
+            if (not package.is_relative_to(run['run_dir']) or quick_look_record.get('status') != 'succeeded'
+                    or digest(package) != quick_look_record.get('sha256')):
+                raise ValueError('The extra exhibit must match a verified Quick Look package')
+            ar_asset = f'assets/{run["key"]}.usdz'
+            shutil.copyfile(package, output / ar_asset)
+            ar_assets[run['key']] = ar_asset
     cards = []
     for exhibit in exhibits:
-        has_ar = quick_look and exhibit is baseline
-        write_exhibit(output, exhibit, address, reviews, has_ar=has_ar)
+        ar_asset = ar_assets.get(exhibit.key)
+        write_exhibit(output, exhibit, address, reviews, ar_asset=ar_asset)
         filename = exhibit.key + '.html'
-        ar_action = f'<p>{link(filename + "#ar", "View in AR")}</p>' if has_ar else ''
+        ar_action = f'<p>{link(filename + "#ar", "View in AR")}</p>' if ar_asset else ''
         cards.append(f'<article>{image(exhibit.poster, exhibit.title)}'
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
                      f'<p>{escape(exhibit.summary)}</p>{ar_action}</article>')
@@ -386,9 +400,10 @@ def main():
     parser.add_argument('--archive', type=Path, help='Optional new ZIP path for the generated presentation')
     parser.add_argument('--quick-look', action='store_true', help='Export the burger USDZ and include iPhone AR navigation.')
     parser.add_argument('--with-upload', action='store_true', help='Link to the local app upload route.')
+    parser.add_argument('--extra-exhibit', type=Path, help='An approved public run to add to Results.')
     args = parser.parse_args()
     build(args.run_root, args.output, args.base_url, load_reviews(args.reviews), args.archive,
-          args.quick_look, with_upload=args.with_upload)
+          args.quick_look, with_upload=args.with_upload, extra_exhibit=args.extra_exhibit)
     print(args.output.resolve())
 
 

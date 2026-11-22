@@ -36,3 +36,5 @@ Use `--with-upload` when serving the build with the app API. The builder
 adds links to the real owner upload route only in that preview.
 The AR-capable exhibit embeds its native Quick Look link. The previous
 iPhone AR URL and QR still lead to that exhibit's AR section.
+The optional extra exhibit uses the normal result page and QR. With Quick
+Look enabled, the builder copies the verified USDZ from the same run.

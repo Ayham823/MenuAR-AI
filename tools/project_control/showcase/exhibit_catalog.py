@@ -18,8 +18,10 @@ def run_path(root, value):
     return path
 
 
-def load_catalog(root, path):
+def load_catalog(root, path, *, extra_exhibit=None):
     catalog = json.loads(path.read_text(encoding='utf-8'))
+    if extra_exhibit is not None:
+        catalog['reconstructions'].append(json.loads(extra_exhibit.read_text(encoding='utf-8')))
     seen = set()
     for row in catalog['reconstructions']:
         key = row['key']
