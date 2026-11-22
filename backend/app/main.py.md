@@ -40,3 +40,6 @@ With `MENUAR_LOCAL_PREVIEW=1`, the upload form starts a dedicated owner
 session for a request to the IPv4 loopback origin from a loopback client.
 Cross-site bootstrap, non-loopback clients and other hostnames are rejected.
 Leave this mode off for the restaurant app and LAN deployments.
+The owner-only job history exposes image, GLB and USDZ availability for each
+upload. Image delivery prefers the validated original bytes and falls back
+to the saved input PNG for older uploads.

@@ -365,15 +365,17 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
             shutil.copyfile(package, output / ar_asset)
             ar_assets[run['key']] = ar_asset
     cards = []
+    research_cards = []
     for exhibit in exhibits:
         ar_asset = ar_assets.get(exhibit.key)
         write_exhibit(output, exhibit, address, reviews, ar_asset=ar_asset)
         filename = exhibit.key + '.html'
         ar_action = f'<p>{link(filename + "#ar", "View in AR")}</p>' if ar_asset else ''
-        cards.append(f'<article>{image(exhibit.poster, exhibit.title)}'
+        group = cards if exhibit.model else research_cards
+        group.append(f'<article>{image(exhibit.poster, exhibit.title)}'
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
                      f'<p>{escape(exhibit.summary)}</p>{ar_action}</article>')
-    write_entry_pages(output, cards, quick_look, baseline.inputs[0][0], document, image, link,
+    write_entry_pages(output, cards, research_cards, quick_look, baseline.inputs[0][0], document, image, link,
                       has_upload=with_upload)
     write_development_evidence(output, quick_look, document, link, has_upload=with_upload)
     write_comparison(output, [by_key[key] for key in catalog['comparison']])

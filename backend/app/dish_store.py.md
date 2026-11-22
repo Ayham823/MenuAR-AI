@@ -30,3 +30,5 @@ migration. Retrying a job keeps its measurement, and a replacement is a new job.
 The loopback preview reuses its dedicated owner across restarts. It resolves
 or creates that owner inside a SQLite write transaction and fails if the data
 directory has multiple active owners with the reserved preview name.
+`list_jobs` queries the owner's history directly instead of reading only
+each dish's current job.

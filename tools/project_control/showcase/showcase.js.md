@@ -5,3 +5,5 @@ The range input clips the processed image to reveal the original. The linked
 ignoring changes caused by programmatic updates. The deck starts with
 independently reviewed entries only and lets presenters explicitly preview
 pending exhibits. Printing follows the current selection.
+The local Results page loads the authenticated upload history and labels
+original photos, historical processed inputs, and available outputs.

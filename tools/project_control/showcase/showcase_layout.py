@@ -14,7 +14,7 @@ def navigation(current):
     return ''.join(items)
 
 
-def write_entry_pages(output, cards, has_ar, original, document, image, link, *, has_upload=False):
+def write_entry_pages(output, cards, research_cards, has_ar, original, document, image, link, *, has_upload=False):
     hero_actions = link('results.html', 'Explore results', 'button')
     intro = ('Explore food in 3D and try supported results in AR.'
              if has_ar else 'Explore how a single food image becomes a 3D model.')
@@ -34,12 +34,23 @@ def write_entry_pages(output, cards, has_ar, original, document, image, link, *,
     )
     document(output, 'index.html', 'Home', home)
 
+    upload_history = ''
+    if has_upload:
+        upload_history = (
+            '<section><h2>Quick AI — My uploads</h2>'
+            '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
+            '<div id="upload-history" class="gallery"></div></section>'
+        )
     results = (
         '<div class="hero"><h1>Results</h1><p>Recorded inputs, methods, and measured results.</p>'
         f'<div class="hero-actions">{link("compare.html", "Compare 3D results", "button")}</div></div>'
-        '<div class="gallery">' + ''.join(cards) + '</div>'
+        + upload_history + '<h2>Quick AI — Saved examples</h2><div class="gallery">'
+        + ''.join(cards) + '</div>'
+        '<div class="gallery"><section><h2>High Quality</h2><p>Multi-view results are pending.</p></section>'
+        '<section><h2>Studio Quality</h2><p>Controlled capture results are pending.</p></section></div>'
+        '<h2>Research experiments</h2><div class="gallery">' + ''.join(research_cards) + '</div>'
     )
-    document(output, 'results.html', 'Results', results)
+    document(output, 'results.html', 'Results', results, viewer=has_upload)
 
     groups = [
         ('Experiments and models', [

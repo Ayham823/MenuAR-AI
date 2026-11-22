@@ -7,3 +7,5 @@ presentation and development links are grouped under Project tools. Direct
 result addresses and printable evidence QR codes are preserved.
 The local upload preview adds a home action to the existing owner form.
 Read-only gallery builds retain their original navigation.
+Results group one-image generations separately from the two planned quality
+modes and research experiments. The upload preview also includes private history.

@@ -76,6 +76,23 @@ class DemoTests(unittest.TestCase):
         reopened.headers['Authorization']='Bearer '+self.owner['token']
         self.assertEqual(reopened.get('/jobs/'+job['id']).json()['status'],'queued')
 
+    def test_private_history_keeps_every_upload_and_the_exact_source(self):
+        first = self.upload().json()['id']
+        second = self.upload().json()['id']
+        rows = self.client.get('/jobs').json()
+        self.assertEqual([row['id'] for row in rows], [second, first])
+        self.assertTrue(rows[-1]['has_original'])
+        self.assertEqual(self.client.get(f'/jobs/{first}/image').content, self.png)
+        (self.root / first / 'original.png').unlink()
+        rows = self.client.get('/jobs').json()
+        self.assertFalse(rows[-1]['has_original'])
+        self.assertTrue(rows[-1]['has_image'])
+        stranger = self.app.state.store.create_owner('Another owner')
+        headers = {'Authorization': 'Bearer ' + stranger['token']}
+        self.assertEqual(self.client.get('/jobs', headers=headers).json(), [])
+        self.assertEqual(self.client.get(f'/jobs/{first}/image', headers=headers).status_code, 404)
+        self.assertEqual(self.client.get(f'/jobs/{first}/ar', headers=headers).status_code, 404)
+
     def test_atomic_claim_and_no_duplicate_processing(self):
         job=self.upload().json()
         def claim(_): return Store(self.root).claim()

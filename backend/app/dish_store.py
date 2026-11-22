@@ -101,6 +101,14 @@ class DishStore(Store):
         with closing(self.connect()) as db:
             return [dict(r) for r in db.execute('SELECT * FROM dishes WHERE owner_id=? ORDER BY rowid DESC', (owner_id,))]
 
+    def list_jobs(self, owner_id):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(
+                '''SELECT j.id, j.status, j.provider, j.created_at, d.name
+                   FROM jobs j LEFT JOIN dishes d ON d.id=j.dish_id AND d.owner_id=j.owner_id
+                   WHERE j.owner_id=? ORDER BY j.rowid DESC''', (owner_id,),
+            )]
+
     def create(self, job_id, owner_id=None, dish_id=None, *, plate_diameter_cm=None):
         if owner_id is None:
             raise ValueError('new jobs require an owner')

@@ -63,13 +63,21 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         page = Path(__file__).with_name('demo.html').read_text(encoding='utf-8')
         if preview_owner_id is None:
             return HTMLResponse(page)
+        response = HTMLResponse(page.replace('<html lang="ar"', '<html data-local-preview lang="ar"', 1))
+        return local_session(request, response)
+
+    def local_session(request, response):
         if request.headers.get('sec-fetch-site') == 'cross-site':
             raise HTTPException(403, 'open the preview from its local home page')
-        response = HTMLResponse(page.replace('<html lang="ar"', '<html data-local-preview lang="ar"', 1))
         owner = store.owner_for_session(request.cookies.get(session_cookie))
         if owner is None or owner['id'] != preview_owner_id:
             set_owner_session(store, preview_owner_id, request, response, cookie_name=session_cookie)
         return response
+
+    if local_preview:
+        @app.get('/results.html', include_in_schema=False)
+        def preview_results(request: Request):
+            return local_session(request, FileResponse(showcase_dir / 'results.html', media_type='text/html'))
 
     @app.get('/health')
     def health():
@@ -99,6 +107,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             folder = store.root / str(job_id)
             folder.mkdir()
             try:
+                original_name = 'original.png' if expected == 'image/png' else 'original.jpg'
+                (folder / original_name).write_bytes(raw)
                 canonical.save(folder/'input.png', format='PNG')
                 store.create(str(job_id), owner['id'], dish_id, plate_diameter_cm=plate_diameter_cm)
             except (LookupError, ValueError) as exc:
@@ -114,6 +124,36 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     @app.post('/jobs', status_code=202)
     async def upload(file: UploadFile, owner: dict = Depends(require_owner)):
         return await save_upload(file, owner)
+
+    @app.get('/jobs')
+    def history(owner: dict = Depends(require_owner)):
+        rows = store.list_jobs(owner['id'])
+        for row in rows:
+            job_id = row['id']
+            folder = store.root / job_id
+            row['has_original'] = any((folder / name).is_file() for name in ('original.png', 'original.jpg'))
+            row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
+            row['has_model'] = row['status'] == 'succeeded' and (folder / 'model.glb').is_file()
+            row['has_ar'] = row['has_model'] and (folder / 'model.usdz').is_file()
+        return rows
+
+    @app.get('/jobs/{job_id}/image')
+    def job_image(job_id: UUID, owner: dict = Depends(require_owner)):
+        job(job_id, owner)
+        folder = store.root / str(job_id)
+        for filename, mime in (('original.png', 'image/png'), ('original.jpg', 'image/jpeg'), ('input.png', 'image/png')):
+            if (folder / filename).is_file():
+                return FileResponse(folder / filename, media_type=mime)
+        raise HTTPException(404, 'job image missing')
+
+    @app.api_route('/jobs/{job_id}/ar', methods=['GET', 'HEAD'])
+    def job_ar(job_id: UUID, owner: dict = Depends(require_owner)):
+        if job(job_id, owner)['status'] != 'succeeded':
+            raise HTTPException(409, 'model is not ready')
+        path = store.root / str(job_id) / 'model.usdz'
+        if not path.is_file():
+            raise HTTPException(404, 'AR package not available')
+        return FileResponse(path, media_type='model/vnd.usdz+zip')
 
     @app.get('/jobs/{job_id}')
     def status(job_id: UUID, owner: dict = Depends(require_owner)):

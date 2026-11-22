@@ -22,6 +22,12 @@ phone with a separate loopback preview over trusted local Wi-Fi. Keep its
 job data separate from your regular desktop preview and use the short-lived
 pairing URL directly on the phone.
 
+The private Results page lists every upload in the preview data directory,
+including earlier jobs after a dish image is replaced. Use the same
+`MENUAR_DEMO_DIR` for desktop and phone previews to share one job history.
+New uploads preserve the original bytes alongside the processed input. Older
+uploads show the saved processed input when the original is unavailable.
+
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
 Published dishes appear on a public menu customers can open with a QR code.
