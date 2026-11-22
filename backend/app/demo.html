@@ -1,13 +1,15 @@
 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MenuAR — مراجعة الأطباق</title>
 <style>body{font:17px system-ui;max-width:1000px;margin:35px auto;padding:20px;background:#f5f3ed;color:#20352f}section,article{background:white;padding:24px;border-radius:16px;margin:16px 0}input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:8px 0;border:1px solid #b5c5be;border-radius:8px}button{background:#17665c;color:white;border:0;padding:10px 18px;border-radius:7px;cursor:pointer;margin:5px}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap}model-viewer{width:100%;height:300px;background:#eef5f1}img{max-width:180px;max-height:130px}a{color:#17665c}.error{color:#a31c28}</style>
-<style>[data-local-preview] #login,[data-local-preview] #logout,[data-local-preview] #dish-metadata{display:none}</style>
+<style>[data-local-preview] #login,[data-local-preview] #logout,[data-local-preview] #dish-description{display:none}
+.actions{gap:12px;align-items:center}</style>
 <h1 id="page-title">أطباقي ومراجعة المجسّم</h1><p id="page-intro">راجع المجسّم قبل نشره. تعرض البطاقة مصدر المجسّم الناتج.</p>
-<p id="showcase-link" hidden><a href="/">العودة إلى معرض المشروع</a></p>
+<p id="showcase-link" hidden><a href="/">Home</a> · <a href="/ai-levels.html">AI Levels</a> · <a href="/my-generations.html">My Generations</a> · <a href="/compare.html">Compare &amp; AR</a> · <a href="/tools.html">Project Tools</a></p>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
-<section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><div id="dish-metadata"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
+<section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><label for="name" id="name-label">اسم الطبق</label><input id="name" maxlength="120" required><div id="dish-description"><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
+<p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — TripoSR</option><option value="preprocessing">Level 2 — Preprocessing</option></select></p>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
 <p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بمستوى TripoSR للمقارنة</label></p>
 <button>إضافة ومعالجة</button></form></section>
@@ -18,18 +20,25 @@ const statusEl=document.querySelector('#status'),list=document.querySelector('#d
 const localPreview=document.documentElement.hasAttribute('data-local-preview');
 const generationLevel=document.documentElement.dataset.generationLevel || 'triposr';
 const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing'};
+const version=document.querySelector('#ai-version');
+const uuidName=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const focusedDish=new URLSearchParams(location.search).get('dish');
 document.querySelector('#showcase-link').hidden=!localPreview;
 if(localPreview){
- document.querySelector('#page-title').textContent='حوّل صورة طبق إلى مجسّم';
- document.querySelector('#page-title').append(' — '+levelNames[generationLevel]);
- document.querySelector('#page-intro').textContent='اختر صورة، ثم افتح المجسّم هنا بعد انتهاء التوليد.';
+ document.querySelector('#page-title').textContent='Generate Your Food in 3D';
+ document.querySelector('#page-intro').textContent='اختر الصورة ومستوى التوليد. تُحفظ النتيجة تلقائيًا في My Generations.';
  if(generationLevel==='preprocessing'){
   document.querySelector('#page-intro').textContent='تُقصّ المناطق الشفافة وتُجهّز الصورة على مساحة 512 بكسل قبل تشغيل TripoSR.';
  }
  document.querySelector('#form-title').textContent='رفع صورة';
  document.querySelector('#dishform button').textContent='توليد المجسّم';
  document.querySelector('#name').required=false;
- document.querySelector('#compare-levels').hidden=generationLevel!=='preprocessing';
+ document.querySelector('#name-label').textContent='اسم الطبق (اختياري)';
+ document.querySelector('#version-field').hidden=false;
+ version.value=generationLevel;
+ const updateComparison=()=>{document.querySelector('#compare-levels').hidden=version.value!=='preprocessing';};
+ version.addEventListener('change',updateComparison);
+ updateComparison();
 }
 const names={draft:'مسودة',processing:'قيد المعالجة',failed:'فشلت المعالجة',review:'جاهز للمراجعة',approved:'معتمد ولم يُنشر',rejected:'مرفوض',published:'منشور'};
 function say(message,error=false){statusEl.textContent=message;statusEl.className=error?'error':'';}
@@ -50,14 +59,18 @@ function uploadDishImage(dishId, form, level){
 async function refresh(){
  if(!logged)return;clearTimeout(timer);
  try{const allDishes=await api('/dishes');
-  const dishes=location.pathname.startsWith('/ai/')
-   ?allDishes.filter(dish=>dish.generation_level===generationLevel):allDishes;
+  const dishes=focusedDish ? allDishes.filter(dish=>dish.id===focusedDish)
+   : localPreview ? allDishes.filter(dish=>dish.job_id).slice(0,1) : allDishes;
   list.replaceChildren();
   for(const dish of dishes){
-   const card=document.createElement('article');card.append(text('h2',dish.name),text('p',dish.description),text('p',names[dish.asset_status]||dish.asset_status));
+   const card=document.createElement('article');
+   const name=uuidName.test(dish.name)?'طبق مرفوع':dish.name;
+   const state={queued:'Queued · في الانتظار',running:'Processing · قيد التوليد',failed:'Failed · فشل التوليد'};
+   card.append(text('h2',name),text('p',[state[dish.job_status]||names[dish.asset_status],dish.job_created_at].filter(Boolean).join(' · ')));
+   if(dish.description)card.append(text('p',dish.description));
    if(dish.generation_level)card.append(text('p',levelNames[dish.generation_level]||dish.generation_level));
    if(dish.plate_diameter_cm!=null)card.append(text('p',`قطر الطبق المسجّل: ${dish.plate_diameter_cm} سم`));
-   if(dish.image_url){const img=document.createElement('img');img.src=dish.image_url;img.alt=dish.name;card.append(img);}
+   if(dish.image_url){const img=document.createElement('img');img.src=dish.image_url;img.alt=name;card.append(img);}
    if(dish.model_url){
     if(dish.provider==='mock')card.append(text('p','مكعب ثابت للتجربة.'));
     if(dish.provider==='triposr')card.append(text('p','مجسّم ولّده TripoSR من الصورة.'));
@@ -86,16 +99,17 @@ document.querySelector('#loginform').onsubmit=async event=>{event.preventDefault
 document.querySelector('#logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'});show(false);say('تم الخروج.');}catch(e){say(e.message,true);}};
 document.querySelector('#refresh').onclick=refresh;
 document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
- const uploadFile=document.querySelector('#image').files[0];
- const dishName=localPreview?(uploadFile.name.replace(/\.[^.]+$/,'').trim().slice(0,120)||'طبق تجريبي'):document.querySelector('#name').value;
- const compare=localPreview&&generationLevel==='preprocessing'&&document.querySelector('#compare-with-baseline').checked;
- const levels=compare?['preprocessing','triposr']:[generationLevel];
+ const dishName=document.querySelector('#name').value.trim()||'طبق مرفوع';
+ const selected=localPreview?version.value:generationLevel;
+ const compare=localPreview&&selected==='preprocessing'&&document.querySelector('#compare-with-baseline').checked;
+ const levels=compare?['preprocessing','triposr']:[selected];
  try{
   for(const level of levels){
    dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:dishName,description:document.querySelector('#description').value})});
    await uploadDishImage(dish.id,event.target,level);
   }
-  event.target.reset();say(compare?'أُضيفت نتيجتان إلى قائمة التوليد.':'بدأ توليد المجسّم.');await refresh();
+  event.target.reset();version.value=selected;version.dispatchEvent(new Event('change'));
+  say(compare?'أُضيفت نتيجتان إلى قائمة التوليد.':'بدأ توليد المجسّم.');await refresh();
  }
  catch(e){say(e.message+(dish?' — بقي الطبق مسودة ويمكن رفع صورته من API.':''),true);await refresh();}finally{button.disabled=false;}};
 function setMenuLink(owner){

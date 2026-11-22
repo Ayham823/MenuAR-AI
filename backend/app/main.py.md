@@ -43,3 +43,5 @@ Leave this mode off for the restaurant app and LAN deployments.
 The owner-only job history exposes image, GLB and USDZ availability for each
 upload. Image delivery prefers the validated original bytes and falls back
 to the saved input PNG for older uploads.
+Upload normalization applies the EXIF orientation before writing the RGB
+working PNG. Original bytes remain in the private job folder.

@@ -126,6 +126,10 @@ pinned environment and weights.
 
 ## Edit and preview
 
+Use **AI Levels** to choose a model version, **My Generations** to inspect
+private uploads, **Compare & AR** to compare outputs, and **Project Tools**
+for archived examples, research, and project maintenance.
+
 Each AR-capable result links to its Quick Look section on the result page.
 Use the result QR when moving to iPhone. Earlier AR links redirect to the
 same result. Project tools groups experiments, evidence and project management.

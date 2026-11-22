@@ -49,9 +49,9 @@ if (deck) {
   updateDeck();
 }
 const uploadHistory = document.getElementById('upload-history');
-if (uploadHistory) {
+const uploadComparison = document.getElementById('upload-comparison');
+if (uploadHistory || uploadComparison) {
   const status = document.getElementById('upload-history-status');
-  const compare = document.getElementById('upload-comparison');
   const selectors = {
     triposr: document.getElementById('compare-triposr'),
     preprocessing: document.getElementById('compare-preprocessing'),
@@ -71,9 +71,19 @@ if (uploadHistory) {
   fetch('/jobs').then(async response => {
     if (!response.ok) throw new Error('Could not load the private upload history.');
     const runs = await response.json();
-    for (const select of Object.values(selectors)) {
+    if (uploadComparison) {
+      for (const run of runs.filter(run => run.has_model && run.provider !== 'mock')) {
+        const select = selectors[run.generation_level];
+        if (!select) continue;
+        const option = document.createElement('option');
+        option.value = run.id;
+        option.textContent = (run.name || 'Dish upload') + ' · ' + run.created_at;
+        select.append(option);
+      }
+      status.textContent = 'Choose one generated model from each level.';
+      for (const select of Object.values(selectors)) {
       select.addEventListener('change', () => {
-        compare.replaceChildren();
+        uploadComparison.replaceChildren();
         for (const input of Object.values(selectors)) {
           const run = runs.find(item => item.id === input.value && item.has_model);
           if (!run) continue;
@@ -84,9 +94,11 @@ if (uploadHistory) {
           const viewer = setupViewer(run, prefix);
           viewer.setAttribute('src', prefix + '/model');
           panel.append(title, viewer);
-          compare.append(panel);
+          uploadComparison.append(panel);
         }
       });
+      }
+      return;
     }
     status.textContent = runs.length ? '' : 'Your uploads will appear here after you submit a photo.';
     for (const run of runs) {
@@ -97,7 +109,7 @@ if (uploadHistory) {
       card.append(heading);
       const meta = document.createElement('p');
       const label = {succeeded: 'Ready', queued: 'Queued', running: 'Generating', failed: 'Failed'};
-      meta.textContent = [label[run.status] || run.status, run.created_at, run.id.slice(0, 8)].join(' · ');
+      meta.textContent = [label[run.status] || run.status, run.created_at].join(' · ');
       card.append(meta);
 
       if (run.has_image) {
@@ -109,6 +121,17 @@ if (uploadHistory) {
         const caption = document.createElement('figcaption');
         caption.textContent = run.has_original ? 'Original photo' : 'Saved processed input';
         figure.append(input, caption);
+        if (!run.has_original) {
+          const rotate = document.createElement('button');
+          rotate.type = 'button';
+          rotate.textContent = 'Rotate preview';
+          let quarterTurns = 0;
+          rotate.addEventListener('click', () => {
+            quarterTurns = (quarterTurns + 1) % 4;
+            input.style.rotate = (quarterTurns * 90) + 'deg';
+          });
+          figure.append(rotate);
+        }
         card.append(figure);
       }
       if (run.has_preprocessed) {
@@ -123,13 +146,6 @@ if (uploadHistory) {
         card.append(figure);
       }
       if (run.has_model) {
-        const select = selectors[run.generation_level];
-        if (select && run.provider !== 'mock') {
-          const option = document.createElement('option');
-          option.value = run.id;
-          option.textContent = heading.textContent + ' · ' + run.id.slice(0, 8);
-          select.append(option);
-        }
         const details = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = run.provider === 'mock' ? 'Open test model' : 'Open 3D result';
@@ -150,6 +166,19 @@ if (uploadHistory) {
         action.textContent = 'Download USDZ for AR';
         card.append(action);
       }
+      if (run.review_url) {
+        const action = document.createElement('a');
+        action.href = run.review_url;
+        action.textContent = 'Open review and publishing';
+        card.append(action);
+      }
+      const info = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Run details';
+      const id = document.createElement('code');
+      id.textContent = run.id;
+      info.append(summary, id);
+      card.append(info);
       const target = run.generation_level === 'preprocessing'
         ? document.getElementById('preprocessing-history') : uploadHistory;
       target.append(card);

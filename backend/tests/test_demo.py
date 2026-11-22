@@ -101,6 +101,21 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(results.count(job['id']),1)
         self.assertEqual(results.count(None),1)
 
+    def test_upload_respects_exif_rotation_and_keeps_original(self):
+        photo = io.BytesIO()
+        image = Image.new('RGB', (5, 3), 'blue')
+        exif = image.getexif()
+        exif[274] = 6
+        image.save(photo, 'JPEG', exif=exif)
+        payload = photo.getvalue()
+        uploaded = self.client.post('/jobs', files={'file': ('rotate.jpg', payload, 'image/jpeg')})
+        self.assertEqual(uploaded.status_code, 202)
+        job = uploaded.json()['id']
+        with Image.open(self.root / job / 'input.png') as normalized:
+            self.assertEqual(normalized.size, (3, 5))
+            self.assertIsNone(normalized.getexif().get(274))
+        self.assertEqual((self.root / job / 'original.jpg').read_bytes(), payload)
+
     def test_failure_retry_cap_and_no_error_path_leak(self):
         job=self.upload().json();url='/jobs/'+job['id']
         for attempt in range(1,4):

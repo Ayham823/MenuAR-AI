@@ -25,6 +25,7 @@ def install_dishes(app, store, require_owner, save_upload):
         dish['job_status'] = job['status'] if job else None
         dish['plate_diameter_cm'] = job['plate_diameter_cm'] if job else None
         dish['generation_level'] = job['generation_level'] if job else None
+        dish['job_created_at'] = job['created_at'] if job else None
         dish['provider'] = job['provider'] if job and job['status'] in ('succeeded', 'failed') else None
         dish['model_url'] = f"/jobs/{dish['job_id']}/model" if dish['job_status'] == 'succeeded' else None
         dish['image_url'] = f"/dishes/{dish_id}/image" if dish['job_id'] else None

@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 
 RESERVED = {'index', 'results', 'tools', 'ar', 'compare', 'registry', 'presentation',
             'phone-checks', 'research', 'failure-analysis', 'quality', 'supervisor',
-            'releases', 'faar-pilot', 'triposr-e2', 'development-evidence'}
+            'releases', 'faar-pilot', 'triposr-e2', 'development-evidence',
+            'ai-levels', 'my-generations', 'research-results'}
 
 
 def run_path(root, value):

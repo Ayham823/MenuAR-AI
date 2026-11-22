@@ -106,7 +106,8 @@ class DishStore(Store):
     def list_jobs(self, owner_id):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                '''SELECT j.id, j.status, j.provider, j.created_at, j.generation_level, d.name
+                '''SELECT j.id, j.status, j.provider, j.created_at, j.generation_level, d.name,
+                          CASE WHEN d.job_id=j.id THEN d.id END AS review_dish_id
                    FROM jobs j LEFT JOIN dishes d ON d.id=j.dish_id AND d.owner_id=j.owner_id
                    WHERE j.owner_id=? ORDER BY j.rowid DESC''', (owner_id,),
             )]

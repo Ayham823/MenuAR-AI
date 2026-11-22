@@ -1,73 +1,86 @@
 """Build navigation and entry pages for the MenuAR site."""
 
 
+LEVELS = (
+    ('triposr', 'TripoSR', 'Single-image reconstruction with the pinned CPU model.'),
+    ('preprocessing', 'Preprocessing', 'Crop transparent borders, resize, and pad before running TripoSR.'),
+    ('pbr', 'Realistic Materials', 'Surface color, roughness, and reflections.'),
+    ('multi-view', 'Multi-View', 'Reconstruction from several views of the same dish.'),
+    ('advanced', 'Advanced AI', 'Compare trained or higher-detail reconstruction models.'),
+    ('photorealistic', 'Photorealistic AR', 'A measured, high-fidelity result on a real table.'),
+)
+
+
 def navigation(current):
-    entries = [('results.html', 'Results'), ('tools.html', 'Project tools')]
-    if current.startswith('triposr-') or current == 'faar-pilot.html':
-        current = 'results.html'
-    elif current == 'development-evidence.html':
-        current = 'tools.html'
-    items = []
-    for path, label in entries:
-        selected = ' aria-current="page"' if path == current else ''
-        items.append(f'<li><a href="{path}"{selected}>{label}</a></li>')
-    return ''.join(items)
+    entries = [('index.html', 'Home'), ('ai-levels.html', 'AI Levels'),
+               ('my-generations.html', 'My Generations'), ('compare.html', 'Compare &amp; AR'),
+               ('tools.html', 'Project Tools')]
+    return ''.join(
+        f'<li><a href="{path}"' + (' aria-current="page"' if path == current else '') + f'>{label}</a></li>'
+        for path, label in entries
+    )
+
+
+def upload_comparison():
+    return (
+        '<section><h2>Compare your generations</h2>'
+        '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
+        '<div class="split"><label>Level 1 <select id="compare-triposr">'
+        '<option value="">Choose a result</option></select></label>'
+        '<label>Level 2 <select id="compare-preprocessing">'
+        '<option value="">Choose a result</option></select></label></div>'
+        '<div id="upload-comparison" class="split"></div></section>'
+    )
 
 
 def write_entry_pages(output, cards, research_cards, has_ar, original, document, image, link, *, has_upload=False):
-    hero_actions = link('results.html', 'Explore results', 'button')
-    intro = ('Explore food in 3D and try supported results in AR.'
-             if has_ar else 'Explore how a single food image becomes a 3D model.')
-    if has_upload:
-        hero_actions += link('/upload', 'Upload a dish photo', 'button secondary')
+    latest = link('/upload', 'Generate with Latest AI', 'button') if has_upload else link(
+        'ai-levels.html', 'Explore AI Levels', 'button')
     home = (
         '<div class="home-hero"><div><h1>MenuAR AI</h1>'
-        f'<p>{intro}</p>'
-        f'<div class="hero-actions">{hero_actions}</div></div>'
-        f'<figure>{image(original, "Burger source image")}<figcaption>Original input from the recorded run</figcaption></figure></div>'
-        '<section class="home-section"><h2>Explore the project</h2><div class="gallery">'
-        '<article><h3>Results</h3><p>See the original images and interactive 3D results.'
-        + (' Open supported models in AR.' if has_ar else '')
-        + f'</p>{link("results.html", "View results")}</article>'
-        '<article><h3>Project tools</h3><p>Compare models, find research evidence and manage the project.</p>'
-        f'{link("tools.html", "Open project tools")}</article></div></section>'
+        '<p>Turn a dish photo into a 3D model and try it on your table in AR.</p>'
+        f'<div class="hero-actions">{latest}</div></div>'
+        f'<figure>{image(original, "Burger source image")}</figure></div>'
     )
     document(output, 'index.html', 'Home', home)
 
-    upload_history = ''
-    if has_upload:
-        upload_history = (
-            '<section><h2>AI Evolution — My uploads</h2>'
-            f'<p>{link("/upload", "Generate with Latest AI", "button")}</p>'
-            f'<p>{link("/ai/triposr", "Level 1 — TripoSR")} · '
-            f'{link("/ai/preprocessing", "Level 2 — Preprocessing")}</p>'
-            '<details><summary>Compare two saved uploads</summary>'
-            '<div class="split"><label>Level 1 <select id="compare-triposr">'
-            '<option value="">Choose a result</option></select></label>'
-            '<label>Level 2 <select id="compare-preprocessing">'
-            '<option value="">Choose a result</option></select></label></div>'
-            '<div id="upload-comparison" class="split"></div></details>'
-            '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
-            '<h3>Level 1 — TripoSR</h3><div id="upload-history" class="gallery"></div>'
-            '<h3>Level 2 — Preprocessing</h3><div id="preprocessing-history" class="gallery"></div>'
-            '<details><summary>Planned levels</summary>'
-            '<ol start="3"><li>PBR materials</li><li>Multi-View</li>'
-            '<li>Advanced AI</li><li>Photorealistic AR</li></ol></details></section>'
-        )
-    results = (
-        '<div class="hero"><h1>Results</h1><p>Recorded inputs, methods, and measured results.</p>'
-        f'<div class="hero-actions">{link("compare.html", "Compare 3D results", "button")}</div></div>'
-        + upload_history + '<h2>Quick AI — Saved examples</h2><div class="gallery">'
-        + ''.join(cards) + '</div>'
-        '<div class="gallery"><section><h2>High Quality</h2><p>Multi-view results are pending.</p></section>'
-        '<section><h2>Studio Quality</h2><p>Controlled capture results are pending.</p></section></div>'
-        '<h2>Research experiments</h2><div class="gallery">' + ''.join(research_cards) + '</div>'
+    levels = []
+    for number, (key, name, description) in enumerate(LEVELS, 1):
+        available = number <= 2
+        status = ('Generation available' if has_upload else 'Saved example') if available else 'Planned'
+        actions = ''
+        preview = ''
+        if available:
+            result = 'triposr-cpu.html' if number == 1 else 'triposr-preprocessed.html'
+            preview = image(f'assets/{result[:-5]}.png', f'Actual {name} result')
+            generate = link('/ai/' + key, 'Generate', 'button') if has_upload else ''
+            actions = (f'<div class="hero-actions">{generate}'
+                       f'{link(result, "Saved example", "button secondary")}'
+                       f'{link(f"assets/level-{number}-qr.png", "Level QR", "button secondary")}</div>')
+        levels.append(f'<article>{preview}<h2>Level {number} — {name}</h2>'
+                      f'<p class="tag">{status}</p><p>{description}</p>{actions}</article>')
+    document(output, 'ai-levels.html', 'AI Levels',
+             '<div class="hero"><h1>AI Levels</h1><p>Choose a version to generate or inspect.</p></div>'
+             '<div class="gallery">' + ''.join(levels) + '</div>')
+
+    private = (
+        '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
+        '<h2>Level 1 — TripoSR</h2><div id="upload-history" class="gallery"></div>'
+        '<h2>Level 2 — Preprocessing</h2><div id="preprocessing-history" class="gallery"></div>'
+        if has_upload else '<p>Open the private upload preview to see your generated models.</p>'
     )
-    document(output, 'results.html', 'Results', results, viewer=has_upload)
+    document(output, 'my-generations.html', 'My Generations',
+             '<div class="hero"><h1>My Generations</h1></div>' + private, viewer=has_upload)
+    document(output, 'results.html', 'Saved Examples',
+             '<div class="hero"><h1>Saved Examples</h1></div><div class="gallery">' + ''.join(cards) + '</div>')
+    document(output, 'research-results.html', 'Research Results',
+             '<div class="hero"><h1>Research Results</h1></div><div class="gallery">'
+             + ''.join(research_cards) + '</div>')
 
     groups = [
         ('Experiments and models', [
-            ('compare.html', 'Compare models side by side'),
+            ('results.html', 'Saved examples'),
+            ('research-results.html', 'Research results'),
             ('research.html', 'View experiments and metrics'),
             ('registry.html', 'Model registry'),
             ('quality.html', 'Quality and measurements'),

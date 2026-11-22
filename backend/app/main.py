@@ -2,6 +2,7 @@
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 from typing import Literal
 from uuid import UUID, uuid4
@@ -10,7 +11,7 @@ import warnings
 from fastapi import FastAPI, HTTPException, Request, UploadFile, Depends
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from backend.app.dish_store import DishStore as Store
 from backend.app.auth import COOKIE, PREVIEW_COOKIE, install_auth, set_owner_session
@@ -85,9 +86,13 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         def level_page(level: Literal['triposr', 'preprocessing'], request: Request):
             return upload_page(request, level)
 
-        @app.get('/results.html', include_in_schema=False)
+        @app.get('/my-generations.html', include_in_schema=False)
+        @app.get('/compare.html', include_in_schema=False)
         def preview_results(request: Request):
-            return local_session(request, FileResponse(showcase_dir / 'results.html', media_type='text/html'))
+            page = showcase_dir / request.url.path.rsplit('/', 1)[-1]
+            if not page.is_file():
+                raise HTTPException(404)
+            return local_session(request, FileResponse(page, media_type='text/html'))
 
     @app.get('/health')
     def health():
@@ -111,7 +116,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
                         if source.width * source.height > MAX_PIXELS:
                             raise ValueError('image dimensions exceed limit')
                         source.load()
-                        canonical = source.convert('RGB')
+                        canonical = ImageOps.exif_transpose(source).convert('RGB')
             except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
                 raise HTTPException(415, 'invalid or unsupported image')
             job_id = uuid4()
@@ -148,6 +153,10 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
             row['has_model'] = row['status'] == 'succeeded' and (folder / 'model.glb').is_file()
             row['has_ar'] = row['has_model'] and (folder / 'model.usdz').is_file()
+            if row['name'] and re.fullmatch(r'[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}', row['name'], re.I):
+                row['name'] = 'Dish upload'
+            review_id = row.pop('review_dish_id')
+            row['review_url'] = f'/upload?dish={review_id}' if review_id and local_preview else None
         return rows
 
     @app.get('/jobs/{job_id}/image')

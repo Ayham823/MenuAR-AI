@@ -28,7 +28,7 @@ including earlier jobs after a dish image is replaced. Use the same
 New uploads preserve the original bytes alongside the processed input. Older
 uploads show the saved processed input when the original is unavailable.
 
-In Results, **AI Evolution** links to separate upload pages for **Level 1 —
+**AI Levels** links to separate upload pages for **Level 1 —
 TripoSR** and **Level 2 — Preprocessing**. Level 2 reuses the archived
 512-pixel alpha crop and padding routine and the same pinned TripoSR
 runner and weights. Enable its comparison checkbox to queue both levels

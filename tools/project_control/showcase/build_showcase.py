@@ -23,7 +23,7 @@ from review_evidence import digest, load_reviews, matching_review
 from development_evidence import write_development_evidence
 from research_pages import write_release, write_research
 from exhibit_catalog import load_catalog
-from showcase_layout import navigation, write_entry_pages
+from showcase_layout import navigation, upload_comparison, write_entry_pages
 
 REPO = 'https://github.com/Ayham823/MenuAR-AI'
 RESEARCH = f'{REPO}/blob/13bf5d2f3c913c866a25279f2d2cc9e5cb27b90f'
@@ -171,7 +171,7 @@ def photo(path, label):
     return '<figure>' + image(path, label) + f'<figcaption>{escape(label)}</figcaption></figure>'
 
 
-def write_comparison(output, exhibits):
+def write_comparison(output, exhibits, *, has_upload=False):
     panels = []
     for exhibit in exhibits:
         measurements = dict(exhibit.metadata)
@@ -191,7 +191,9 @@ def write_comparison(output, exhibits):
             '<thead><tr><th scope="col">Measure</th>' + compare_headers + '</tr></thead><tbody>' + comparison
             + '</tbody></table><p>Geometry, size and time describe the recorded runs. Estimating '
             'reconstruction quality requires a calibrated reference.</p></section>')
-    document(output, 'compare.html', 'Compare reconstructions', body, viewer=True)
+    private = upload_comparison() if has_upload else ''
+    ar_link = link('triposr-cpu.html#ar', 'Try the saved burger in AR') if (output / 'assets/burger.usdz').is_file() else ''
+    document(output, 'compare.html', 'Compare & AR', private + body + f'<p>{ar_link}</p>', viewer=True)
 
 
 def status(exhibit, reviews):
@@ -340,6 +342,10 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
     assets.mkdir()
     for name in ('showcase.js', 'showcase.css'):
         shutil.copyfile(Path(__file__).with_name(name), assets / name)
+    for number, target in enumerate(
+        ('ai/triposr', 'ai/preprocessing') if with_upload else ('triposr-cpu.html', 'triposr-preprocessed.html'), 1
+    ):
+        qrcode.make(address + target, box_size=7, border=4).save(assets / f'level-{number}-qr.png')
     exhibits = [model_exhibit(spec, assets) for spec in catalog['reconstructions']]
     by_key = {exhibit.key: exhibit for exhibit in exhibits}
     baseline = by_key['triposr-cpu']
@@ -378,7 +384,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
     write_entry_pages(output, cards, research_cards, quick_look, baseline.inputs[0][0], document, image, link,
                       has_upload=with_upload)
     write_development_evidence(output, quick_look, document, link, has_upload=with_upload)
-    write_comparison(output, [by_key[key] for key in catalog['comparison']])
+    write_comparison(output, [by_key[key] for key in catalog['comparison']], has_upload=with_upload)
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
     write_phone_checklist(output, exhibits)
