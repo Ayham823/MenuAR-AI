@@ -37,9 +37,22 @@ def write_entry_pages(output, cards, research_cards, has_ar, original, document,
     upload_history = ''
     if has_upload:
         upload_history = (
-            '<section><h2>Quick AI — My uploads</h2>'
+            '<section><h2>AI Evolution — My uploads</h2>'
+            f'<p>{link("/upload", "Generate with Latest AI", "button")}</p>'
+            f'<p>{link("/ai/triposr", "Level 1 — TripoSR")} · '
+            f'{link("/ai/preprocessing", "Level 2 — Preprocessing")}</p>'
+            '<details><summary>Compare two saved uploads</summary>'
+            '<div class="split"><label>Level 1 <select id="compare-triposr">'
+            '<option value="">Choose a result</option></select></label>'
+            '<label>Level 2 <select id="compare-preprocessing">'
+            '<option value="">Choose a result</option></select></label></div>'
+            '<div id="upload-comparison" class="split"></div></details>'
             '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
-            '<div id="upload-history" class="gallery"></div></section>'
+            '<h3>Level 1 — TripoSR</h3><div id="upload-history" class="gallery"></div>'
+            '<h3>Level 2 — Preprocessing</h3><div id="preprocessing-history" class="gallery"></div>'
+            '<details><summary>Planned levels</summary>'
+            '<ol start="3"><li>PBR materials</li><li>Multi-View</li>'
+            '<li>Advanced AI</li><li>Photorealistic AR</li></ol></details></section>'
         )
     results = (
         '<div class="hero"><h1>Results</h1><p>Recorded inputs, methods, and measured results.</p>'

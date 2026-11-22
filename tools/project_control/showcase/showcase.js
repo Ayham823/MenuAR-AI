@@ -51,9 +51,43 @@ if (deck) {
 const uploadHistory = document.getElementById('upload-history');
 if (uploadHistory) {
   const status = document.getElementById('upload-history-status');
+  const compare = document.getElementById('upload-comparison');
+  const selectors = {
+    triposr: document.getElementById('compare-triposr'),
+    preprocessing: document.getElementById('compare-preprocessing'),
+  };
+  function setupViewer(run, prefix) {
+    const viewer = document.createElement('model-viewer');
+    viewer.setAttribute('camera-controls', '');
+    viewer.setAttribute('alt', '3D result for ' + (run.name || 'Dish upload'));
+    if (run.provider === 'triposr') viewer.setAttribute('orientation', '0deg -90deg 0deg');
+    if (run.has_ar) {
+      viewer.setAttribute('ar', '');
+      viewer.setAttribute('ar-modes', 'quick-look');
+      viewer.setAttribute('ios-src', prefix + '/ar');
+    }
+    return viewer;
+  }
   fetch('/jobs').then(async response => {
     if (!response.ok) throw new Error('Could not load the private upload history.');
     const runs = await response.json();
+    for (const select of Object.values(selectors)) {
+      select.addEventListener('change', () => {
+        compare.replaceChildren();
+        for (const input of Object.values(selectors)) {
+          const run = runs.find(item => item.id === input.value && item.has_model);
+          if (!run) continue;
+          const panel = document.createElement('section');
+          const title = document.createElement('h3');
+          title.textContent = input === selectors.triposr ? 'Level 1 — TripoSR' : 'Level 2 — Preprocessing';
+          const prefix = '/jobs/' + encodeURIComponent(run.id);
+          const viewer = setupViewer(run, prefix);
+          viewer.setAttribute('src', prefix + '/model');
+          panel.append(title, viewer);
+          compare.append(panel);
+        }
+      });
+    }
     status.textContent = runs.length ? '' : 'Your uploads will appear here after you submit a photo.';
     for (const run of runs) {
       const card = document.createElement('article');
@@ -77,20 +111,30 @@ if (uploadHistory) {
         figure.append(input, caption);
         card.append(figure);
       }
+      if (run.has_preprocessed) {
+        const figure = document.createElement('figure');
+        const input = document.createElement('img');
+        input.src = prefix + '/preprocessed';
+        input.loading = 'lazy';
+        input.alt = 'Preprocessed input for ' + heading.textContent;
+        const caption = document.createElement('figcaption');
+        caption.textContent = 'Preprocessed input';
+        figure.append(input, caption);
+        card.append(figure);
+      }
       if (run.has_model) {
+        const select = selectors[run.generation_level];
+        if (select && run.provider !== 'mock') {
+          const option = document.createElement('option');
+          option.value = run.id;
+          option.textContent = heading.textContent + ' · ' + run.id.slice(0, 8);
+          select.append(option);
+        }
         const details = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = run.provider === 'mock' ? 'Open test model' : 'Open 3D result';
         details.append(summary);
-        const viewer = document.createElement('model-viewer');
-        viewer.setAttribute('camera-controls', '');
-        viewer.setAttribute('alt', '3D result for ' + heading.textContent);
-        if (run.provider === 'triposr') viewer.setAttribute('orientation', '0deg -90deg 0deg');
-        if (run.has_ar) {
-          viewer.setAttribute('ar', '');
-          viewer.setAttribute('ar-modes', 'quick-look');
-          viewer.setAttribute('ios-src', prefix + '/ar');
-        }
+        const viewer = setupViewer(run, prefix);
         details.addEventListener('toggle', () => {
           if (details.open && !viewer.hasAttribute('src')) {
             viewer.setAttribute('src', prefix + '/model');
@@ -106,7 +150,9 @@ if (uploadHistory) {
         action.textContent = 'Download USDZ for AR';
         card.append(action);
       }
-      uploadHistory.append(card);
+      const target = run.generation_level === 'preprocessing'
+        ? document.getElementById('preprocessing-history') : uploadHistory;
+      target.append(card);
     }
   }).catch(error => { status.textContent = error.message; });
 }

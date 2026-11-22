@@ -63,9 +63,18 @@ def install_menus(app, store, public_origin=None):
         url = f'{qr_origin(request)}/menu/{owner_id}'
         return Response(qr_png(url), media_type='image/png', headers={'Cache-Control': 'no-store'})
 
-    @app.get('/view/dishes/{dish_id}', response_class=HTMLResponse)
-    def dish_page(dish_id: UUID):
+    def require_published_model(dish_id):
         dish = store.public_dish(str(dish_id))
         if not dish or not (store.root / dish['job_id'] / 'model.glb').is_file():
             raise HTTPException(404, 'published dish not found')
+
+    @app.get('/view/dishes/{dish_id}', response_class=HTMLResponse)
+    def dish_page(dish_id: UUID):
+        require_published_model(dish_id)
         return page
+
+    @app.get('/view/dishes/{dish_id}/qr.png', response_class=Response)
+    def dish_qr(dish_id: UUID, request: Request):
+        require_published_model(dish_id)
+        url = f'{qr_origin(request)}/view/dishes/{dish_id}'
+        return Response(qr_png(url), media_type='image/png', headers={'Cache-Control': 'no-store'})

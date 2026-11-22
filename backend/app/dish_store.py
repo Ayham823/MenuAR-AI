@@ -31,6 +31,8 @@ class DishStore(Store):
                     db.execute(f'ALTER TABLE jobs ADD COLUMN {name} TEXT')
             if 'plate_diameter_cm' not in columns:
                 db.execute('ALTER TABLE jobs ADD COLUMN plate_diameter_cm REAL')
+            if 'generation_level' not in columns:
+                db.execute("ALTER TABLE jobs ADD COLUMN generation_level TEXT NOT NULL DEFAULT 'triposr'")
             db.execute('''CREATE TABLE IF NOT EXISTS owners (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,
                 active INTEGER NOT NULL DEFAULT 1)''')
@@ -104,12 +106,12 @@ class DishStore(Store):
     def list_jobs(self, owner_id):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                '''SELECT j.id, j.status, j.provider, j.created_at, d.name
+                '''SELECT j.id, j.status, j.provider, j.created_at, j.generation_level, d.name
                    FROM jobs j LEFT JOIN dishes d ON d.id=j.dish_id AND d.owner_id=j.owner_id
                    WHERE j.owner_id=? ORDER BY j.rowid DESC''', (owner_id,),
             )]
 
-    def create(self, job_id, owner_id=None, dish_id=None, *, plate_diameter_cm=None):
+    def create(self, job_id, owner_id=None, dish_id=None, *, plate_diameter_cm=None, generation_level='triposr'):
         if owner_id is None:
             raise ValueError('new jobs require an owner')
         with closing(self.connect()) as db, db:
@@ -121,8 +123,8 @@ class DishStore(Store):
                 existing = db.execute('SELECT status FROM jobs WHERE id=?', (dish['job_id'],)).fetchone()
                 if existing and existing['status'] in ('queued', 'running'):
                     raise ValueError('dish already has an active job')
-            db.execute('INSERT INTO jobs(id,status,owner_id,dish_id,plate_diameter_cm) VALUES (?,?,?,?,?)',
-                       (job_id, 'queued', owner_id, dish_id, plate_diameter_cm))
+            db.execute('INSERT INTO jobs(id,status,owner_id,dish_id,plate_diameter_cm,generation_level) VALUES (?,?,?,?,?,?)',
+                       (job_id, 'queued', owner_id, dish_id, plate_diameter_cm, generation_level))
             if dish_id:
                 db.execute("UPDATE dishes SET job_id=?,asset_status='processing' WHERE id=?", (job_id, dish_id))
 

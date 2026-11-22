@@ -24,6 +24,7 @@ def install_dishes(app, store, require_owner, save_upload):
         job = store.get(dish['job_id']) if dish['job_id'] else None
         dish['job_status'] = job['status'] if job else None
         dish['plate_diameter_cm'] = job['plate_diameter_cm'] if job else None
+        dish['generation_level'] = job['generation_level'] if job else None
         dish['provider'] = job['provider'] if job and job['status'] in ('succeeded', 'failed') else None
         dish['model_url'] = f"/jobs/{dish['job_id']}/model" if dish['job_status'] == 'succeeded' else None
         dish['image_url'] = f"/dishes/{dish_id}/image" if dish['job_id'] else None
@@ -45,9 +46,11 @@ def install_dishes(app, store, require_owner, save_upload):
     @app.post('/dishes/{dish_id}/image', status_code=202)
     async def upload(dish_id: UUID, file: UploadFile,
                      plate_diameter_cm: Annotated[float | None, Form(gt=0, allow_inf_nan=False)] = None,
+                     generation_level: Annotated[Literal['triposr', 'preprocessing'], Form()] = 'triposr',
                      owner: dict = Depends(require_owner)):
         owned(dish_id, owner)
-        return await save_upload(file, owner, str(dish_id), plate_diameter_cm=plate_diameter_cm)
+        return await save_upload(file, owner, str(dish_id), plate_diameter_cm=plate_diameter_cm,
+                                 generation_level=generation_level)
 
     @app.get('/dishes/{dish_id}/image')
     def image(dish_id: UUID, owner: dict = Depends(require_owner)):

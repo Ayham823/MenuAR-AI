@@ -3,6 +3,7 @@ import io
 import os
 from pathlib import Path
 import shutil
+from typing import Literal
 from uuid import UUID, uuid4
 import warnings
 
@@ -60,10 +61,15 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
 
     @app.get('/upload' if showcase_dir is not None else '/', response_class=HTMLResponse)
     def home(request: Request):
+        return upload_page(request, 'triposr')
+
+    def upload_page(request: Request, level):
         page = Path(__file__).with_name('demo.html').read_text(encoding='utf-8')
         if preview_owner_id is None:
             return HTMLResponse(page)
-        response = HTMLResponse(page.replace('<html lang="ar"', '<html data-local-preview lang="ar"', 1))
+        response = HTMLResponse(page.replace(
+            '<html lang="ar"', f'<html data-local-preview data-generation-level="{level}" lang="ar"', 1,
+        ))
         return local_session(request, response)
 
     def local_session(request, response):
@@ -75,6 +81,10 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         return response
 
     if local_preview:
+        @app.get('/ai/{level}', response_class=HTMLResponse)
+        def level_page(level: Literal['triposr', 'preprocessing'], request: Request):
+            return upload_page(request, level)
+
         @app.get('/results.html', include_in_schema=False)
         def preview_results(request: Request):
             return local_session(request, FileResponse(showcase_dir / 'results.html', media_type='text/html'))
@@ -83,7 +93,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     def health():
         return {'status': 'ok', 'mode': 'local'}
 
-    async def save_upload(file: UploadFile, owner: dict, dish_id=None, *, plate_diameter_cm=None):
+    async def save_upload(file: UploadFile, owner: dict, dish_id=None, *, plate_diameter_cm=None,
+                          generation_level='triposr'):
         try:
             raw = await file.read(MAX_UPLOAD_BYTES+1)
             if not raw or len(raw) > MAX_UPLOAD_BYTES:
@@ -110,7 +121,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
                 original_name = 'original.png' if expected == 'image/png' else 'original.jpg'
                 (folder / original_name).write_bytes(raw)
                 canonical.save(folder/'input.png', format='PNG')
-                store.create(str(job_id), owner['id'], dish_id, plate_diameter_cm=plate_diameter_cm)
+                store.create(str(job_id), owner['id'], dish_id, plate_diameter_cm=plate_diameter_cm,
+                             generation_level=generation_level)
             except (LookupError, ValueError) as exc:
                 shutil.rmtree(folder)
                 raise HTTPException(404 if isinstance(exc, LookupError) else 409, str(exc))
@@ -133,6 +145,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             folder = store.root / job_id
             row['has_original'] = any((folder / name).is_file() for name in ('original.png', 'original.jpg'))
             row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
+            row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
             row['has_model'] = row['status'] == 'succeeded' and (folder / 'model.glb').is_file()
             row['has_ar'] = row['has_model'] and (folder / 'model.usdz').is_file()
         return rows
@@ -154,6 +167,14 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         if not path.is_file():
             raise HTTPException(404, 'AR package not available')
         return FileResponse(path, media_type='model/vnd.usdz+zip')
+
+    @app.get('/jobs/{job_id}/preprocessed')
+    def job_preprocessed(job_id: UUID, owner: dict = Depends(require_owner)):
+        job(job_id, owner)
+        path = store.root / str(job_id) / 'preprocessed.png'
+        if not path.is_file():
+            raise HTTPException(404, 'preprocessed image missing')
+        return FileResponse(path, media_type='image/png')
 
     @app.get('/jobs/{job_id}')
     def status(job_id: UUID, owner: dict = Depends(require_owner)):

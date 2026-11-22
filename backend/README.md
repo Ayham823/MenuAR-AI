@@ -28,6 +28,14 @@ including earlier jobs after a dish image is replaced. Use the same
 New uploads preserve the original bytes alongside the processed input. Older
 uploads show the saved processed input when the original is unavailable.
 
+In Results, **AI Evolution** links to separate upload pages for **Level 1 —
+TripoSR** and **Level 2 — Preprocessing**. Level 2 reuses the archived
+512-pixel alpha crop and padding routine and the same pinned TripoSR
+runner and weights. Enable its comparison checkbox to queue both levels
+from one photo. Each job keeps its selected level, input and results.
+The primary Generate with Latest AI action stays on the validated baseline
+while additional levels undergo device verification.
+
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
 Published dishes appear on a public menu customers can open with a QR code.

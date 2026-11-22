@@ -42,3 +42,5 @@ export fails. A retry clears any USDZ left from a previous incomplete attempt.
 The worker passes the current job's measured plate diameter to the USDZ
 exporter and records it with a successful package. Jobs without a measurement
 continue to use the exporter's demo width.
+Each job retains its selected generation level in the result metadata. The
+preprocessing level retains the exact derived input with the generated asset.

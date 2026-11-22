@@ -9,19 +9,27 @@
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
 <section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><div id="dish-metadata"><label for="name">اسم الطبق</label><input id="name" maxlength="120" required><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
+<p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بمستوى TripoSR للمقارنة</label></p>
 <button>إضافة ومعالجة</button></form></section>
 <div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
 const statusEl=document.querySelector('#status'),list=document.querySelector('#dishes');let logged=false,timer;
 const localPreview=document.documentElement.hasAttribute('data-local-preview');
-document.querySelector('#showcase-link').hidden=location.pathname!=='/upload';
+const generationLevel=document.documentElement.dataset.generationLevel || 'triposr';
+const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing'};
+document.querySelector('#showcase-link').hidden=!localPreview;
 if(localPreview){
  document.querySelector('#page-title').textContent='حوّل صورة طبق إلى مجسّم';
+ document.querySelector('#page-title').append(' — '+levelNames[generationLevel]);
  document.querySelector('#page-intro').textContent='اختر صورة، ثم افتح المجسّم هنا بعد انتهاء التوليد.';
+ if(generationLevel==='preprocessing'){
+  document.querySelector('#page-intro').textContent='تُقصّ المناطق الشفافة وتُجهّز الصورة على مساحة 512 بكسل قبل تشغيل TripoSR.';
+ }
  document.querySelector('#form-title').textContent='رفع صورة';
  document.querySelector('#dishform button').textContent='توليد المجسّم';
  document.querySelector('#name').required=false;
+ document.querySelector('#compare-levels').hidden=generationLevel!=='preprocessing';
 }
 const names={draft:'مسودة',processing:'قيد المعالجة',failed:'فشلت المعالجة',review:'جاهز للمراجعة',approved:'معتمد ولم يُنشر',rejected:'مرفوض',published:'منشور'};
 function say(message,error=false){statusEl.textContent=message;statusEl.className=error?'error':'';}
@@ -33,16 +41,21 @@ async function api(path,options={}){
 }
 function show(active){logged=active;document.querySelector('#login').hidden=active;document.querySelector('#dashboard').hidden=!active;if(!active){clearTimeout(timer);list.replaceChildren();}}
 function text(tag,value){const el=document.createElement(tag);el.textContent=value;return el;}
-function uploadDishImage(dishId, form){
+function uploadDishImage(dishId, form, level){
  const data=new FormData(form);
  if(!data.get('plate_diameter_cm'))data.delete('plate_diameter_cm');
+ data.set('generation_level',level);
  return api(`/dishes/${dishId}/image`,{method:'POST',body:data});
 }
 async function refresh(){
  if(!logged)return;clearTimeout(timer);
- try{const dishes=await api('/dishes');list.replaceChildren();
+ try{const allDishes=await api('/dishes');
+  const dishes=location.pathname.startsWith('/ai/')
+   ?allDishes.filter(dish=>dish.generation_level===generationLevel):allDishes;
+  list.replaceChildren();
   for(const dish of dishes){
    const card=document.createElement('article');card.append(text('h2',dish.name),text('p',dish.description),text('p',names[dish.asset_status]||dish.asset_status));
+   if(dish.generation_level)card.append(text('p',levelNames[dish.generation_level]||dish.generation_level));
    if(dish.plate_diameter_cm!=null)card.append(text('p',`قطر الطبق المسجّل: ${dish.plate_diameter_cm} سم`));
    if(dish.image_url){const img=document.createElement('img');img.src=dish.image_url;img.alt=dish.name;card.append(img);}
    if(dish.model_url){
@@ -54,13 +67,14 @@ async function refresh(){
    for(const [action,label] of allowed[dish.asset_status]||[]){const b=text('button',label);b.onclick=async()=>{b.disabled=true;try{await api(`/dishes/${dish.id}/${action}`,{method:'POST'});say('تم تحديث حالة الطبق.');await refresh();}catch(e){say(e.message,true);b.disabled=false;}};actions.append(b);}
    if(dish.asset_status==='failed'){const b=text('button','إعادة محاولة المعالجة');b.onclick=async()=>{try{await api(`/jobs/${dish.job_id}/retry`,{method:'POST'});await refresh();}catch(e){say(e.message,true);}};actions.append(b);}
    if(dish.public_url){const a=text('a','عرض صفحة الزبون');a.href=`/view/dishes/${encodeURIComponent(dish.id)}`;a.target='_blank';a.rel='noopener';actions.append(a);}
+   if(dish.public_url){const qr=text('a','فتح QR لهذا المجسّم');qr.href=`/view/dishes/${encodeURIComponent(dish.id)}/qr.png`;qr.target='_blank';qr.rel='noopener';actions.append(qr);}
    if(dish.asset_status!=='processing'){
     const upload=document.createElement('form'),file=document.createElement('input'),button=text('button','رفع صورة جديدة');file.type='file';file.name='file';file.accept='image/png,image/jpeg';file.required=true;
     const sizeLabel=text('label','قطر الطبق في الصورة الجديدة بالسنتيمتر (اختياري)');
     const diameter=document.createElement('input');diameter.type='number';diameter.name='plate_diameter_cm';diameter.min='0';diameter.step='any';
     sizeLabel.append(diameter);
     upload.append(text('p','رفع صورة جديدة يلغي الاعتماد والنشر السابقين.'),file,sizeLabel,button);
-    upload.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{await uploadDishImage(dish.id,upload);say('بدأت معالجة الصورة الجديدة.');await refresh();}catch(e){say(e.message,true);button.disabled=false;}};card.append(upload);
+    upload.onsubmit=async event=>{event.preventDefault();button.disabled=true;try{await uploadDishImage(dish.id,upload,dish.generation_level||'triposr');say('بدأت معالجة الصورة الجديدة.');await refresh();}catch(e){say(e.message,true);button.disabled=false;}};card.append(upload);
    }
    card.append(actions);list.append(card);
   }
@@ -74,7 +88,15 @@ document.querySelector('#refresh').onclick=refresh;
 document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
  const uploadFile=document.querySelector('#image').files[0];
  const dishName=localPreview?(uploadFile.name.replace(/\.[^.]+$/,'').trim().slice(0,120)||'طبق تجريبي'):document.querySelector('#name').value;
- try{dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:dishName,description:document.querySelector('#description').value})});await uploadDishImage(dish.id,event.target);event.target.reset();say(localPreview?'بدأ توليد المجسّم.':'أُضيف الطبق؛ المعالجة تحتاج الـWorker.');await refresh();}
+ const compare=localPreview&&generationLevel==='preprocessing'&&document.querySelector('#compare-with-baseline').checked;
+ const levels=compare?['preprocessing','triposr']:[generationLevel];
+ try{
+  for(const level of levels){
+   dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:dishName,description:document.querySelector('#description').value})});
+   await uploadDishImage(dish.id,event.target,level);
+  }
+  event.target.reset();say(compare?'أُضيفت نتيجتان إلى قائمة التوليد.':'بدأ توليد المجسّم.');await refresh();
+ }
  catch(e){say(e.message+(dish?' — بقي الطبق مسودة ويمكن رفع صورته من API.':''),true);await refresh();}finally{button.disabled=false;}};
 function setMenuLink(owner){
   document.querySelector('#public-menu-link').href = `/menu/${encodeURIComponent(owner.id)}`;

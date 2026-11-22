@@ -51,17 +51,27 @@ def process_one(store: Store, provider: Provider | None = None, *, quick_look_py
         (folder / 'model.usdz').unlink(missing_ok=True)
         with TemporaryDirectory(prefix='.generation-', dir=folder) as temp:
             staging = Path(temp)
-            result = active_provider.generate(folder / 'input.png', staging)
+            row = store.get(job_id)
+            image = folder / 'input.png'
+            if row['generation_level'] == 'preprocessing':
+                source = next((folder / name for name in ('original.png', 'original.jpg')
+                               if (folder / name).is_file()), image)
+                image = staging / 'preprocessed.png'
+                active_provider.prepare_preprocessed_input(source, image)
+            result = active_provider.generate(image, staging)
             if result.get('status') != 'succeeded' or result.get('model_path') != 'model.glb':
                 raise ValueError('provider violated output contract')
             model = staging / 'model.glb'
             validate_glb(model)
             metadata_file = staging / 'result.json'
+            metadata = json.loads(metadata_file.read_text(encoding='utf-8'))
+            metadata['generation_level'] = row['generation_level']
             if quick_look_python is not None:
-                metadata = json.loads(metadata_file.read_text(encoding='utf-8'))
-                plate_diameter_cm = store.get(job_id)['plate_diameter_cm']
+                plate_diameter_cm = row['plate_diameter_cm']
                 metadata['quick_look'] = export_job_quick_look(quick_look_python, model, folder, plate_diameter_cm)
-                metadata_file.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+            metadata_file.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+            if image.parent == staging:
+                image.replace(folder / 'preprocessed.png')
             metadata_file.replace(folder / 'result.json')
             model.replace(folder / 'model.glb')
     except Exception:

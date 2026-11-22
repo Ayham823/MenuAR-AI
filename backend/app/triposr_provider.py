@@ -57,3 +57,11 @@ class TripoSRProvider:
             (output / 'model.glb').replace(output_dir / 'model.glb')
             metadata.replace(output_dir / 'result.json')
             return result
+
+    def prepare_preprocessed_input(self, source: Path, destination: Path):
+        subprocess.run([
+            str(self.python), '-E', '-c',
+            'from ai.data_prepare import normalize_image; from pathlib import Path; '
+            'import sys; normalize_image(Path(sys.argv[1]), Path(sys.argv[2]), 512)',
+            str(source.resolve(strict=True)), str(destination.resolve()),
+        ], cwd=self.runtime, timeout=30, check=True)

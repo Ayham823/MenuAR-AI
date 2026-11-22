@@ -5,3 +5,5 @@
 The QR response uses the pinned `qrcode` library and Pillow. `MENUAR_PUBLIC_ORIGIN` specifies the external HTTP(S) origin without a path, credentials, fragment or query. In local development the origin may come from a loopback request only. Other request hosts cannot select the QR destination. The feature stays local unless deliberately configured on a reachable service.
 
 See `backend/README.md` for routes and operating instructions. `backend/tests/test_public_menu.py` checks public visibility, owner separation, QR origin and publication changes. Physical phone scanning and AR device acceptance are follow-up checks.
+The per-dish QR points to the published viewer and follows the same
+availability and configured-origin rules as the menu QR.

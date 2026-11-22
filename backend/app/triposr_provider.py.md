@@ -12,3 +12,5 @@ the successful job state. A timeout, nonzero exit or invalid result leaves the
 job failed. The subprocess does not inherit a Python import path override.
 
 Use the [worker setup](../README.md#run-with-triposr-on-cpu) to select this provider.
+The preprocessing level calls the pinned runner's existing image normalization
+routine before using the same weights and reconstruction settings.

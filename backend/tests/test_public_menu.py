@@ -62,7 +62,10 @@ class PublicMenuTests(unittest.TestCase):
             {'id': first, 'name': 'Published first', 'description': 'Sample'}]})
         self.assertEqual(response.headers['cache-control'], 'no-store')
         self.assertEqual(self.client.get(f'/view/dishes/{private}').status_code, 404)
+        self.assertEqual(self.client.get(f'/view/dishes/{private}/qr.png').status_code, 404)
         page = self.client.get(f'/view/dishes/{first}')
+        self.assertEqual(self.client.get(f'/view/dishes/{first}/qr.png').content,
+                         qr_png(f'http://localhost:8010/view/dishes/{first}'))
         self.assertIn('ar-modes="webxr scene-viewer quick-look"', page.text)
         self.assertIn("viewer.setAttribute('orientation', '0deg -90deg 0deg')", page.text)
         self.assertIn('id="download"', page.text)

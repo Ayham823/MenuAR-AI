@@ -34,3 +34,5 @@ The dish image upload accepts a finite positive `plate_diameter_cm` as an
 optional multipart field. The value is linked to that specific job and shown
 in the owner's response. The public response continues to expose only
 customer-facing fields.
+The optional multipart generation level selects the pinned baseline or the
+preprocessing variant and belongs to that upload job.
