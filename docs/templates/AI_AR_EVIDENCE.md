@@ -1,10 +1,20 @@
 # Physical AR evidence for an AI milestone
 
+Present these three items together on the result page for each new output.
+Use the same record for historical outputs. Mark any unavailable evidence.
+
+| Evidence | Attach |
+|---|---|
+| Original image | The exact source photo, with the processed input beside it when applicable |
+| 3D result | The generated GLB, an interactive view, and stills from consistent angles |
+| Physical AR | A recording from the phone showing the same model opened and placed on a real surface, or the observed failure |
+
 ## Trace the version
 
 | Field | Value |
 |---|---|
 | AI change and comparison baseline | |
+| Previous result and its evidence page | |
 | GitHub issue and reviewed commit | |
 | Run ID, model and configuration | |
 | Input and processed image | |

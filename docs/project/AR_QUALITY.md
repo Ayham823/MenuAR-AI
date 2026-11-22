@@ -26,6 +26,11 @@ models, input processing, learned weights, geometry and texturing changes.
 Keep before and after runs tied to the same reference dish and capture
 conditions when possible.
 
+Present the original image, the interactive 3D result and the physical AR
+recording together on the corresponding result page. Link to the earlier
+result for comparison. Historical evidence that could not be captured
+remains labeled as unavailable unless the exact archived asset is retested.
+
 Use the [physical AR evidence record](../templates/AI_AR_EVIDENCE.md) and
 attach it to the existing GitHub task and Development evidence links. Record
 the iPhone and Android outcomes separately and retain the prior release's
