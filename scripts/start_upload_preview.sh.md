@@ -10,5 +10,7 @@ and disables forwarded proxy headers. Use a dedicated preview data directory.
 
 The optional `MENUAR_ROOT`, `MENUAR_DEMO_DIR` and `MENUAR_UPLOAD_PORT`
 variables override the installed runtimes, data location and local port.
+Set `MENUAR_PUBLIC_ORIGIN` when an authenticated LAN gateway supplies
+the externally reachable address for menu and gallery QR codes.
 Stop the preview with Ctrl+C. Serve the published customer app at a
 reachable origin for separate physical-phone testing.

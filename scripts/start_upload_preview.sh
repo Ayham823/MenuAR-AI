@@ -8,7 +8,7 @@ research_python="$menuar_root/.venv/bin/python"
 port="${MENUAR_UPLOAD_PORT:-8010}"
 origin="http://127.0.0.1:$port"
 export MENUAR_DEMO_DIR="${MENUAR_DEMO_DIR:-$menuar_root/.local/upload-preview-data}"
-export MENUAR_PUBLIC_ORIGIN="$origin"
+export MENUAR_PUBLIC_ORIGIN="${MENUAR_PUBLIC_ORIGIN:-$origin}"
 export MENUAR_LOCAL_PREVIEW=1
 
 preview="$(mktemp -d)"
@@ -28,11 +28,11 @@ export MENUAR_SHOWCASE_DIR="$preview/gallery"
 export PYTHONPATH="$menuar_root/.local/showcase-deps:$menuar_root/.local/quicklook-deps${PYTHONPATH:+:$PYTHONPATH}"
 "$research_python" tools/project_control/showcase/build_showcase.py \
     --run-root "$menuar_root/.local" --output "$MENUAR_SHOWCASE_DIR" \
-    --base-url "$origin/" --quick-look --with-upload
+    --base-url "${MENUAR_PUBLIC_ORIGIN%/}/" --quick-look --with-upload
 
 setsid "$backend_python" -m backend.app.worker --provider triposr \
     --triposr-python "$research_python" --triposr-runtime "$menuar_root/.local/phase15-research" \
     --triposr-assets "$menuar_root/.local/phase11" --quick-look-python "$research_python" &
 worker_pid=$!
 printf 'MenuAR upload preview: %s/\n' "$origin"
-"$backend_python" -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port "$port" --no-proxy-headers
+"$backend_python" -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port "$port" --no-proxy-headers --no-access-log

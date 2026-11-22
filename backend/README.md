@@ -17,6 +17,11 @@ TripoSR worker finishes, review the GLB and publish to see the customer view.
 The preview is bound to the computer. Use the separately configured
 LAN demo for phone tests of the saved results.
 
+The optional [phone gateway](../scripts/phone_upload_gateway.py.md) pairs a
+phone with a separate loopback preview over trusted local Wi-Fi. Keep its
+job data separate from your regular desktop preview and use the short-lived
+pairing URL directly on the phone.
+
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
 Published dishes appear on a public menu customers can open with a QR code.
