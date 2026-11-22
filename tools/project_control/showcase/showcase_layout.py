@@ -4,10 +4,16 @@
 LEVELS = (
     ('triposr', 'TripoSR', 'Single-image reconstruction with the pinned CPU model.'),
     ('preprocessing', 'Preprocessing', 'Crop transparent borders, resize, and pad before running TripoSR.'),
-    ('pbr', 'Realistic Materials', 'Surface color, roughness, and reflections.'),
-    ('multi-view', 'Multi-View', 'Reconstruction from several views of the same dish.'),
-    ('advanced', 'Advanced AI', 'Compare trained or higher-detail reconstruction models.'),
-    ('photorealistic', 'Photorealistic AR', 'A measured, high-fidelity result on a real table.'),
+    ('segmentation', 'Food Segmentation', 'Separate the dish from its background with an existing segmentation tool.'),
+    ('advanced', 'Advanced Image-to-3D', 'Compare stronger single-image models using pretrained weights.'),
+    ('geometry', 'Geometry Refinement', 'Improve mesh shape, surface defects, and fine detail.'),
+    ('pbr', 'PBR Texturing', 'Add physically based color, roughness, and reflectance.'),
+    ('multi-view', 'Multi-View Reconstruction', 'Reconstruct one dish from several photographs.'),
+    ('studio', 'Studio 3D Reconstruction', 'Use a controlled capture setup with overlapping views.'),
+    ('fine-tuning', 'Food-Specific Fine-Tuning', 'Adapt a selected model using licensed food data.'),
+    ('faar', 'FAAR Adaptive Training', 'Compare adaptive training with a matched conventional training run.'),
+    ('view-selection', 'Intelligent View Selection', 'Suggest the next capture angle and compare a learned agent against a fixed capture sequence.'),
+    ('photorealistic', 'Photorealistic Food AR', 'Combine the best validated reconstruction, materials, and AR settings.'),
 )
 
 

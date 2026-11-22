@@ -11,3 +11,7 @@ Results group one-image generations separately from the two planned quality
 modes and research experiments. The upload preview also includes private history.
 The primary navigation contains Home, AI Levels, My Generations, Compare & AR,
 and Project Tools. Saved Examples and Research Results are separate pages.
+
+AI Levels lists the twelve roadmap entries in development order. The first
+two expose their existing generation, saved example and QR links. Planned
+entries display their scope and status until their pipelines are available.

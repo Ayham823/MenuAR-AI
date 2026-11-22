@@ -130,6 +130,31 @@ Use **AI Levels** to choose a model version, **My Generations** to inspect
 private uploads, **Compare & AR** to compare outputs, and **Project Tools**
 for archived examples, research, and project maintenance.
 
+### AI quality roadmap
+
+| Level | Scope | Project training |
+|---|---|---|
+| 1 | TripoSR baseline from one photograph | None |
+| 2 | Image preprocessing with the same TripoSR weights | None |
+| 3 | Food segmentation using an existing tool | None |
+| 4 | Advanced image-to-3D with pretrained weights | None for the pretrained comparison |
+| 5 | Geometry refinement | Optional |
+| 6 | PBR texturing | Optional |
+| 7 | Multi-view reconstruction | Depends on method |
+| 8 | Studio 3D reconstruction with controlled capture | Depends on method |
+| 9 | Food-specific fine-tuning | Required |
+| 10 | FAAR adaptive training | Required |
+| 11 | Intelligent view selection | Required for the learned agent |
+| 12 | Photorealistic food AR using the best validated components | Depends on the selected components |
+
+Levels 1 and 2 support generation today. Levels 3–12 are planned. The order
+can evolve with the experiments. Keep existing generation routes and saved
+runs available and record the model version, settings, and input for each run.
+For each new AI level, preserve original and processed images, an inspectable
+3D result, and a physical-device AR capture tied to the same run. Record the
+device, placement outcome, and any defects. Track AR verification separately
+from successful model generation or file export.
+
 Each AR-capable result links to its Quick Look section on the result page.
 Use the result QR when moving to iPhone. Earlier AR links redirect to the
 same result. Project tools groups experiments, evidence and project management.
