@@ -1,0 +1,24 @@
+{
+  "schema": "planar-reference-v1",
+  "captures": [{
+    "capture_id": "synthetic-frontoparallel",
+    "data_kind": "synthetic",
+    "views": [{
+      "image_size_px": [640, 480],
+      "plane": "horizontal",
+      "coplanar_confirmed": true,
+      "pixel_tolerance": 0.5,
+      "reference": {
+        "size_cm": [10.0, 5.0],
+        "tolerance_cm": 0.01,
+        "corners_px": [[50, 50], [250, 50], [250, 150], [50, 150]]
+      },
+      "endpoints_px": {
+        "width": [[100, 200], [400, 200]],
+        "depth": [[100, 210], [100, 370]],
+        "plate_diameter": [[80, 200], [480, 200]]
+      }
+    }],
+    "ground_truth_cm": {"width": 15.0, "depth": 8.0, "height": 4.0, "plate_diameter": 20.0}
+  }]
+}

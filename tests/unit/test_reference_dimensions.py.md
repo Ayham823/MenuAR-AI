@@ -1,0 +1,3 @@
+# Calibrated dimension tests
+
+Run `python -m unittest discover -s tests/unit -p test_reference_dimensions.py -v` in the research environment with NumPy installed. The fixtures contain synthetic coordinates and independently specified lengths. Cases exercise a tilted projective view, horizontal and vertical landmarks, seed reproducibility, sensitivity to localization error, degeneracy, out-of-image annotations, abstention coverage, and separation of ground truth from prediction. They establish geometric behavior under the stated assumptions. Food accuracy and device AR scale still require measured captures.
