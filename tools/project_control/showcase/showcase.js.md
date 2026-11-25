@@ -9,3 +9,5 @@ The local Results page loads the authenticated upload history and labels
 original photos, historical processed inputs, and available outputs.
 
 A paired segmentation pilot attached to a private job appears under Level 3 with its mask review, two interactive meshes and report.
+
+Level 3 is selectable in comparisons. All three segmentation pilot variants appear with their own source-bound links.

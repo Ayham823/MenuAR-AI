@@ -34,12 +34,15 @@ def upload_comparison():
         '<div class="split"><label>Level 1 <select id="compare-triposr">'
         '<option value="">Choose a result</option></select></label>'
         '<label>Level 2 <select id="compare-preprocessing">'
+        '<option value="">Choose a result</option></select></label>'
+        '<label>Level 3 <select id="compare-segmentation">'
         '<option value="">Choose a result</option></select></label></div>'
         '<div id="upload-comparison" class="split"></div></section>'
     )
 
 
-def write_entry_pages(output, cards, research_cards, has_ar, original, document, image, link, *, has_upload=False):
+def write_entry_pages(output, cards, research_cards, has_ar, original, document, image, link, *,
+                      has_upload=False, segmentation_enabled=False):
     latest = link('/upload', 'Generate with Latest AI', 'button') if has_upload else link(
         'ai-levels.html', 'Explore AI Levels', 'button')
     home = (
@@ -67,6 +70,10 @@ def write_entry_pages(output, cards, research_cards, has_ar, original, document,
             status = 'Research pilot · AR test pending'
             if has_upload:
                 actions = link('my-generations.html#segmentation-pilots', 'View private pilot results', 'button secondary')
+                if segmentation_enabled:
+                    status = 'Experimental generation · AR test pending'
+                    actions = ('<div class="hero-actions">' + link('/ai/segmentation', 'Generate', 'button')
+                               + actions + link('assets/level-3-qr.png', 'Level QR', 'button secondary') + '</div>')
         levels.append(f'<article>{preview}<h2>Level {number} — {name}</h2>'
                       f'<p class="tag">{status}</p><p>{description}</p>{actions}</article>')
     document(output, 'ai-levels.html', 'AI Levels',
@@ -78,6 +85,7 @@ def write_entry_pages(output, cards, research_cards, has_ar, original, document,
         '<h2>Level 1 — TripoSR</h2><div id="upload-history" class="gallery"></div>'
         '<h2>Level 2 — Preprocessing</h2><div id="preprocessing-history" class="gallery"></div>'
         '<h2 id="segmentation-pilots">Level 3 — Food Segmentation</h2>'
+        '<div id="segmentation-generations" class="gallery"></div>'
         '<div id="segmentation-history" class="gallery"><p>No private pilot results in this history.</p></div>'
         if has_upload else '<p>Open the private upload preview to see your generated models.</p>'
     )

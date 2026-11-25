@@ -18,3 +18,5 @@ When another process already runs a worker for that shared queue, start the
 second preview with `MENUAR_ENABLE_WORKER=0`.
 Stop the preview with Ctrl+C. Serve the published customer app at a
 reachable origin for separate physical-phone testing.
+
+The launcher enables Level 3 after verifying the local U²-Net checkpoint digest.

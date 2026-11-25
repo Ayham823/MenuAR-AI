@@ -66,6 +66,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
 
     def upload_page(request: Request, level):
         page = Path(__file__).with_name('demo.html').read_text(encoding='utf-8')
+        if os.environ.get('MENUAR_U2NETP_WEIGHTS'):
+            page = page.replace('<!-- segmentation-option -->', '<option value="segmentation">Level 3 — Food Segmentation</option>')
         if preview_owner_id is None:
             return HTMLResponse(page)
         response = HTMLResponse(page.replace(
@@ -83,7 +85,9 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
 
     if local_preview:
         @app.get('/ai/{level}', response_class=HTMLResponse)
-        def level_page(level: Literal['triposr', 'preprocessing'], request: Request):
+        def level_page(level: Literal['triposr', 'preprocessing', 'segmentation'], request: Request):
+            if level == 'segmentation' and not os.environ.get('MENUAR_U2NETP_WEIGHTS'):
+                raise HTTPException(503, 'Segmentation checkpoint unavailable')
             return upload_page(request, level)
 
         @app.get('/my-generations.html', include_in_schema=False)
@@ -101,6 +105,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
     async def save_upload(file: UploadFile, owner: dict, dish_id=None, *, plate_diameter_cm=None,
                           generation_level='triposr'):
         try:
+            if generation_level == 'segmentation' and not os.environ.get('MENUAR_U2NETP_WEIGHTS'):
+                raise HTTPException(503, 'Segmentation checkpoint unavailable')
             raw = await file.read(MAX_UPLOAD_BYTES+1)
             if not raw or len(raw) > MAX_UPLOAD_BYTES:
                 raise HTTPException(413, 'image must be between 1 byte and 5 MiB')
@@ -148,7 +154,11 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         for row in rows:
             job_id = row['id']
             folder = store.root / job_id
-            row['has_segmentation_pilot'] = (folder / 'segmentation-pilot' / 'comparison.json').is_file()
+            row['segmentation_pilots'] = [
+                variant for variant in ('segmentation-pilot', 'segmentation-u2netp', 'segmentation-reviewed-plate')
+                if (folder / variant / 'comparison.json').is_file()
+            ]
+            row['has_segmentation_pilot'] = 'segmentation-pilot' in row['segmentation_pilots']
             row['has_original'] = any((folder / name).is_file() for name in ('original.png', 'original.jpg'))
             row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
             row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
@@ -160,12 +170,13 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             row['review_url'] = f'/upload?dish={review_id}' if review_id and local_preview else None
         return rows
 
-    @app.api_route('/jobs/{job_id}/segmentation-pilot/{asset}', methods=['GET', 'HEAD'])
-    def segmentation_pilot(job_id: UUID, asset: Literal['mask.png', 'mask-review.jpg', 'comparison.json',
+    @app.api_route('/jobs/{job_id}/{variant}/{asset}', methods=['GET', 'HEAD'])
+    def segmentation_pilot(job_id: UUID, variant: Literal['segmentation-pilot', 'segmentation-u2netp',
+                           'segmentation-reviewed-plate'], asset: Literal['mask.png', 'mask-review.jpg', 'comparison.json',
                            'level-2.glb', 'level-3.glb', 'level-2.usdz', 'level-3.usdz'],
                            owner: dict = Depends(require_owner)):
         job(job_id, owner)
-        path = store.root / str(job_id) / 'segmentation-pilot' / asset
+        path = store.root / str(job_id) / variant / asset
         if not path.is_file():
             raise HTTPException(404, 'pilot artifact unavailable')
         media = {'.glb': 'model/gltf-binary', '.usdz': 'model/vnd.usdz+zip'}

@@ -40,3 +40,5 @@ The optional extra exhibit uses the normal result page and QR. With Quick
 Look enabled, the builder copies the verified USDZ from the same run.
 Level QR codes open the level's generation form in an upload build and its
 recorded example in a static showcase build.
+
+A configured private Level 3 worker adds a level-specific QR to the gallery build.

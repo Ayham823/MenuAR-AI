@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass
 from html import escape
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -346,6 +347,9 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
         ('ai/triposr', 'ai/preprocessing') if with_upload else ('triposr-cpu.html', 'triposr-preprocessed.html'), 1
     ):
         qrcode.make(address + target, box_size=7, border=4).save(assets / f'level-{number}-qr.png')
+    segmentation_enabled = bool(with_upload and os.environ.get('MENUAR_U2NETP_WEIGHTS'))
+    if segmentation_enabled:
+        qrcode.make(address + 'ai/segmentation', box_size=7, border=4).save(assets / 'level-3-qr.png')
     exhibits = [model_exhibit(spec, assets) for spec in catalog['reconstructions']]
     by_key = {exhibit.key: exhibit for exhibit in exhibits}
     baseline = by_key['triposr-cpu']
@@ -382,7 +386,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
                      f'<h2>{link(filename, exhibit.title, "card-title")}</h2>'
                      f'<p>{escape(exhibit.summary)}</p>{ar_action}</article>')
     write_entry_pages(output, cards, research_cards, quick_look, baseline.inputs[0][0], document, image, link,
-                      has_upload=with_upload)
+                      has_upload=with_upload, segmentation_enabled=segmentation_enabled)
     write_development_evidence(output, quick_look, document, link, has_upload=with_upload)
     write_comparison(output, [by_key[key] for key in catalog['comparison']], has_upload=with_upload)
     write_registry(output, exhibits, reviews, pilot_file)

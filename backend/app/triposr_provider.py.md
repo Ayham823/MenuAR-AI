@@ -14,3 +14,5 @@ job failed. The subprocess does not inherit a Python import path override.
 Use the [worker setup](../README.md#run-with-triposr-on-cpu) to select this provider.
 The preprocessing level calls the pinned runner's existing image normalization
 routine before using the same weights and reconstruction settings.
+
+Level 3 prepares the CPU U²-Net mask in the research environment and reuses Level 2 normalization.

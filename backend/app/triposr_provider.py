@@ -65,3 +65,11 @@ class TripoSRProvider:
             'import sys; normalize_image(Path(sys.argv[1]), Path(sys.argv[2]), 512)',
             str(source.resolve(strict=True)), str(destination.resolve()),
         ], cwd=self.runtime, timeout=30, check=True)
+
+    def prepare_segmented_input(self, source: Path, destination: Path):
+        subprocess.run([
+            str(self.python), '-E', '-c',
+            'from pathlib import Path; import sys; from ai.food_segmentation_pilot import prepare_upload; '
+            'prepare_upload(*map(Path, sys.argv[1:]))', str(source.resolve(strict=True)),
+            str(destination.resolve()), os.environ['MENUAR_U2NETP_WEIGHTS'], str(self.runtime),
+        ], cwd=Path(__file__).resolve().parents[2], timeout=90, check=True)

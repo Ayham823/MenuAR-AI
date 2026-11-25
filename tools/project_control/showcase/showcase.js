@@ -55,6 +55,7 @@ if (uploadHistory || uploadComparison) {
   const selectors = {
     triposr: document.getElementById('compare-triposr'),
     preprocessing: document.getElementById('compare-preprocessing'),
+    segmentation: document.getElementById('compare-segmentation'),
   };
   function setupViewer(run, prefix) {
     const viewer = document.createElement('model-viewer');
@@ -89,7 +90,7 @@ if (uploadHistory || uploadComparison) {
           if (!run) continue;
           const panel = document.createElement('section');
           const title = document.createElement('h3');
-          title.textContent = input === selectors.triposr ? 'Level 1 — TripoSR' : 'Level 2 — Preprocessing';
+          title.textContent = input.closest('label').firstChild.textContent.trim();
           const prefix = '/jobs/' + encodeURIComponent(run.id);
           const viewer = setupViewer(run, prefix);
           viewer.setAttribute('src', prefix + '/model');
@@ -102,13 +103,18 @@ if (uploadHistory || uploadComparison) {
     }
     status.textContent = runs.length ? '' : 'Your uploads will appear here after you submit a photo.';
     for (const run of runs) {
-      if (run.has_segmentation_pilot) {
+      const pilotLabels = {
+        'segmentation-pilot': 'Center-seeded mask',
+        'segmentation-u2netp': 'U²-Net · automatic food mask',
+        'segmentation-reviewed-plate': 'U²-Net · manually outlined plate',
+      };
+      for (const variant of run.segmentation_pilots || (run.has_segmentation_pilot ? ['segmentation-pilot'] : [])) {
         const list = document.getElementById('segmentation-history');
         list.querySelector(':scope > p')?.remove();
         const entry = document.createElement('article');
         const title = document.createElement('h3');
-        title.textContent = (run.name || 'Dish upload') + ' · Paired segmentation pilot';
-        const base = '/jobs/' + encodeURIComponent(run.id) + '/segmentation-pilot/';
+        title.textContent = (run.name || 'Dish upload') + ' · ' + pilotLabels[variant];
+        const base = '/jobs/' + encodeURIComponent(run.id) + '/' + encodeURIComponent(variant) + '/';
         const preview = document.createElement('img');
         preview.src = base + 'mask-review.jpg';
         preview.alt = 'Saved input, predicted mask and retained foreground';
@@ -210,8 +216,8 @@ if (uploadHistory || uploadComparison) {
       id.textContent = run.id;
       info.append(summary, id);
       card.append(info);
-      const target = run.generation_level === 'preprocessing'
-        ? document.getElementById('preprocessing-history') : uploadHistory;
+      const sections = {preprocessing: 'preprocessing-history', segmentation: 'segmentation-generations'};
+      const target = document.getElementById(sections[run.generation_level]) || uploadHistory;
       target.append(card);
     }
   }).catch(error => { status.textContent = error.message; });

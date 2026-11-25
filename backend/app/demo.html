@@ -9,9 +9,9 @@
 <section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
 <section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><label for="name" id="name-label">اسم الطبق</label><input id="name" maxlength="120" required><div id="dish-description"><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
-<p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — TripoSR</option><option value="preprocessing">Level 2 — Preprocessing</option></select></p>
+<p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — TripoSR</option><option value="preprocessing">Level 2 — Preprocessing</option><!-- segmentation-option --></select></p>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
-<p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بمستوى TripoSR للمقارنة</label></p>
+<p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بالمستوى السابق للمقارنة</label></p>
 <button>إضافة ومعالجة</button></form></section>
 <div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
@@ -19,7 +19,7 @@
 const statusEl=document.querySelector('#status'),list=document.querySelector('#dishes');let logged=false,timer;
 const localPreview=document.documentElement.hasAttribute('data-local-preview');
 const generationLevel=document.documentElement.dataset.generationLevel || 'triposr';
-const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing'};
+const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing',segmentation:'U²-Net Food Segmentation'};
 const version=document.querySelector('#ai-version');
 const uuidName=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const focusedDish=new URLSearchParams(location.search).get('dish');
@@ -36,7 +36,7 @@ if(localPreview){
  document.querySelector('#name-label').textContent='اسم الطبق (اختياري)';
  document.querySelector('#version-field').hidden=false;
  version.value=generationLevel;
- const updateComparison=()=>{document.querySelector('#compare-levels').hidden=version.value!=='preprocessing';};
+ const updateComparison=()=>{document.querySelector('#compare-levels').hidden=version.value==='triposr';};
  version.addEventListener('change',updateComparison);
  updateComparison();
 }
@@ -101,8 +101,8 @@ document.querySelector('#refresh').onclick=refresh;
 document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
  const dishName=document.querySelector('#name').value.trim()||'طبق مرفوع';
  const selected=localPreview?version.value:generationLevel;
- const compare=localPreview&&selected==='preprocessing'&&document.querySelector('#compare-with-baseline').checked;
- const levels=compare?['preprocessing','triposr']:[selected];
+ const compare=localPreview&&selected!=='triposr'&&document.querySelector('#compare-with-baseline').checked;
+ const levels=compare?[selected,selected==='segmentation'?'preprocessing':'triposr']:[selected];
  try{
   for(const level of levels){
    dish=await api('/dishes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:dishName,description:document.querySelector('#description').value})});

@@ -193,3 +193,5 @@ Open the localhost address printed by the command. To publish a verified build
 to the Docker site, generate a fresh gallery with the actual presentation
 address and `--quick-look`. Point `MENUAR_GALLERY` to that directory, then
 rerun Compose. The previous gallery directory remains a usable snapshot.
+
+The local preview enables experimental Level 3 uploads after verifying the segmentation checkpoint. Compare & AR supports selecting Level 3 generations. The private pilot history distinguishes center seeds, automatic U²-Net and manually assisted plate inclusion.

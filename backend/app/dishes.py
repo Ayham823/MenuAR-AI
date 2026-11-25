@@ -47,7 +47,7 @@ def install_dishes(app, store, require_owner, save_upload):
     @app.post('/dishes/{dish_id}/image', status_code=202)
     async def upload(dish_id: UUID, file: UploadFile,
                      plate_diameter_cm: Annotated[float | None, Form(gt=0, allow_inf_nan=False)] = None,
-                     generation_level: Annotated[Literal['triposr', 'preprocessing'], Form()] = 'triposr',
+                     generation_level: Annotated[Literal['triposr', 'preprocessing', 'segmentation'], Form()] = 'triposr',
                      owner: dict = Depends(require_owner)):
         owned(dish_id, owner)
         return await save_upload(file, owner, str(dish_id), plate_diameter_cm=plate_diameter_cm,

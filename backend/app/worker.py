@@ -53,11 +53,14 @@ def process_one(store: Store, provider: Provider | None = None, *, quick_look_py
             staging = Path(temp)
             row = store.get(job_id)
             image = folder / 'input.png'
-            if row['generation_level'] == 'preprocessing':
+            if row['generation_level'] in ('preprocessing', 'segmentation'):
                 source = next((folder / name for name in ('original.png', 'original.jpg')
                                if (folder / name).is_file()), image)
                 image = staging / 'preprocessed.png'
-                active_provider.prepare_preprocessed_input(source, image)
+                if row['generation_level'] == 'segmentation':
+                    active_provider.prepare_segmented_input(source, image)
+                else:
+                    active_provider.prepare_preprocessed_input(source, image)
             result = active_provider.generate(image, staging)
             if result.get('status') != 'succeeded' or result.get('model_path') != 'model.glb':
                 raise ValueError('provider violated output contract')
@@ -66,6 +69,10 @@ def process_one(store: Store, provider: Provider | None = None, *, quick_look_py
             metadata_file = staging / 'result.json'
             metadata = json.loads(metadata_file.read_text(encoding='utf-8'))
             metadata['generation_level'] = row['generation_level']
+            if row['generation_level'] == 'segmentation':
+                metadata['segmentation'] = 'u2netp'
+                metadata['mask_sha256'] = sha256((staging / 'mask.png').read_bytes()).hexdigest()
+                (staging / 'mask.png').replace(folder / 'mask.png')
             if quick_look_python is not None:
                 plate_diameter_cm = row['plate_diameter_cm']
                 metadata['quick_look'] = export_job_quick_look(quick_look_python, model, folder, plate_diameter_cm)

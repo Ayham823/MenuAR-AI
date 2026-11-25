@@ -13,6 +13,10 @@ fi
 export MENUAR_DEMO_DIR="${MENUAR_DEMO_DIR:-$menuar_root/.local/upload-preview-data}"
 export MENUAR_PUBLIC_ORIGIN="${MENUAR_PUBLIC_ORIGIN:-$origin}"
 export MENUAR_LOCAL_PREVIEW=1
+weights="$menuar_root/.local/segmentation-weights/u2netp.onnx"
+if [ -f "$weights" ] && [ "$(sha256sum "$weights" | cut -d' ' -f1)" = 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8 ]; then
+    export MENUAR_U2NETP_WEIGHTS="$weights"
+fi
 
 preview="$(mktemp -d)"
 worker_pid=

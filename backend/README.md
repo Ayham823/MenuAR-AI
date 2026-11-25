@@ -258,3 +258,5 @@ transactional with SQLite, so failed/crashed operations may require cleanup.
 Review/publication records owner approval. This development run uses pretrained
 TripoSR with vertex colors. Dataset-backed quality, physical phone AR and peer
 review remain open.
+
+When the pinned U²-Net checkpoint is installed, the private preview offers experimental Level 3 generation at /ai/segmentation. Upload a dish and optionally generate the Level 2 reference from the same photo. My Generations retains the working input, model, and available Quick Look export. The manually traced plate is a distinct paired research experiment. See [segmentation setup](../ai/food_segmentation_pilot.py.md).
