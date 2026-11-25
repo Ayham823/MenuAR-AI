@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -47,6 +48,27 @@ class DishTests(unittest.TestCase):
         self.assertEqual(self.anon.get('/dishes').status_code,401)
         self.assertEqual(self.anon.post('/jobs',files={'file':('x',self.image,'image/png')}).status_code,401)
         self.assertEqual(self.anon.post('/dishes',json={'name':'x'}).status_code,401)
+
+    def test_segmentation_availability_and_private_evidence(self):
+        path = f"/dishes/{self.dish()['id']}/image"
+        form = {'generation_level': 'segmentation'}
+        files = {'file': ('input.png', self.image, 'image/png')}
+        with patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS=''):
+            self.assertEqual(self.a.post(path, data=form, files=files).status_code, 503)
+        with patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS='/configured/weights'):
+            response = self.a.post(path, data=form, files=files)
+        self.assertEqual(response.status_code, 202)
+        job = response.json()
+        self.assertEqual(job['generation_level'], 'segmentation')
+        variants = ['segmentation-pilot', 'segmentation-u2netp', 'segmentation-reviewed-plate']
+        for variant in variants:
+            folder = self.root / job['id'] / variant
+            folder.mkdir()
+            (folder / 'comparison.json').write_text('{}')
+            report = f"/jobs/{job['id']}/{variant}/comparison.json"
+            self.assertEqual(self.a.get(report).status_code, 200)
+            self.assertEqual(self.b.get(report).status_code, 404)
+        self.assertEqual(self.a.get('/jobs').json()[0]['segmentation_pilots'], variants)
 
     def test_owner_isolation_for_dish_job_image_and_model(self):
         dish,job=self.ready()
