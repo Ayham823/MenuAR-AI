@@ -35,7 +35,9 @@ def upload_comparison():
         '<option value="">Choose a result</option></select></label>'
         '<label>Level 2 <select id="compare-preprocessing">'
         '<option value="">Choose a result</option></select></label>'
-        '<label>Level 3 <select id="compare-segmentation">'
+        '<label>Level 3 · automatic <select id="compare-segmentation">'
+        '<option value="">Choose a result</option></select></label>'
+        '<label>Level 3 · reviewed plate <select id="compare-reviewed">'
         '<option value="">Choose a result</option></select></label></div>'
         '<div id="upload-comparison" class="split"></div></section>'
     )

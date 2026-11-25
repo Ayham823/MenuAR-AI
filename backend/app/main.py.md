@@ -49,3 +49,5 @@ working PNG. Original bytes remain in the private job folder.
 Private segmentation pilot assets are scoped to their source job and owner. The artifact route accepts the recorded mask, comparison, GLB and USDZ filenames.
 
 Each private pilot is keyed by its reviewed variant. Uploads to Level 3 require a configured segmentation checkpoint.
+
+The upload API validates the polygon on the oriented photo before creating the job and exposes its method in the owner history.

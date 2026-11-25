@@ -23,3 +23,5 @@ The automatic variant runs the small pretrained U²-Net checkpoint in CPU ONNX R
 For the paired CLI experiment add `--u2netp-weights PATH`. To include the visible part of the plate, add `--plate-outline outline.json` with an ordered array of normalized [x, y] vertices traced on the EXIF-oriented source. The assisted variant unions the polygon with the automatic mask and records the outline in the private report. The original, automatic and assisted runs have separate evidence folders.
 
 On the saved phone image the automatic mask recovered more bun and cheese but omitted the plate. The manual outline retained the visible ceramic rim. In a separate check on the upstream RGBA hamburger composited over RGB (88, 111, 135), foreground IoU against alpha >= 128 was 0.361 for the center-seeded mask and 0.665 for U²-Net. This is a single synthetic-background mask comparison. Physical-device placement and generalization remain open.
+
+The upload path also accepts the reviewed outline from the private web form and uses the same polygon union as the paired CLI experiment.

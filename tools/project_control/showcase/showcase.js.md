@@ -11,3 +11,5 @@ original photos, historical processed inputs, and available outputs.
 A paired segmentation pilot attached to a private job appears under Level 3 with its mask review, two interactive meshes and report.
 
 Level 3 is selectable in comparisons. All three segmentation pilot variants appear with their own source-bound links.
+
+Automatic and outline-assisted Level 3 jobs can be selected independently in Compare & AR.

@@ -260,3 +260,5 @@ TripoSR with vertex colors. Dataset-backed quality, physical phone AR and peer
 review remain open.
 
 When the pinned U²-Net checkpoint is installed, the private preview offers experimental Level 3 generation at /ai/segmentation. Upload a dish and optionally generate the Level 2 reference from the same photo. My Generations retains the working input, model, and available Quick Look export. The manually traced plate is a distinct paired research experiment. See [segmentation setup](../ai/food_segmentation_pilot.py.md).
+
+On the Level 3 upload page, select a photo and enable the reviewed plate option to trace its visible rim. Tap at least three points in order and undo the last point if needed. My Generations labels the method and Compare & AR has independent selectors for the automatic and reviewed results. The worker keeps the annotated polygon with the private job for repeatable processing.

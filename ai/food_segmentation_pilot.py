@@ -3,7 +3,6 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
-import math
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -12,34 +11,21 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 from skimage import __version__ as skimage_version
 from skimage.segmentation import random_walker
+from ai.plate_outline import include_plate
 
 
 U2NETP_SHA256 = '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8'
 
 
-def include_plate(mask, outline):
-    """Include a reviewed plate polygon in normalized, oriented photo coordinates."""
-    if not isinstance(outline, list) or len(outline) < 3:
-        raise ValueError('The plate outline needs at least three points')
-    points = []
-    for x, y in outline:
-        if not all(math.isfinite(v) and 0 <= v <= 1 for v in (x, y)):
-            raise ValueError('Plate outline coordinates must be in [0, 1]')
-        points.append((round(x * (mask.width - 1)), round(y * (mask.height - 1))))
-    if abs(sum(x * points[i-1][1] - y * points[i-1][0] for i, (x,y) in enumerate(points))) < 1:
-        raise ValueError('Plate outline has zero area')
-    combined = mask.copy()
-    ImageDraw.Draw(combined).polygon(points, fill=255)
-    return combined
-
-
-def prepare_upload(source, destination, weights, runtime):
+def prepare_upload(source, destination, weights, runtime, outline_path=None):
     """Prepare a new Level 3 upload with the same normalizer as Level 2."""
     sys.path.insert(0, str(runtime))
     from ai.data_prepare import normalize_image
 
     with Image.open(source) as image:
         mask = pretrained_mask(ImageOps.exif_transpose(image).convert('RGB'), weights)
+    if outline_path is not None:
+        mask = include_plate(mask, json.loads(outline_path.read_text()))
     mask_path = destination.with_name('mask.png')
     mask.save(mask_path)
     normalize_image(source, destination, 512, mask_path=mask_path)

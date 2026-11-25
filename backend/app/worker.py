@@ -71,6 +71,10 @@ def process_one(store: Store, provider: Provider | None = None, *, quick_look_py
             metadata['generation_level'] = row['generation_level']
             if row['generation_level'] == 'segmentation':
                 metadata['segmentation'] = 'u2netp'
+                outline = folder / 'plate-outline.json'
+                if outline.is_file():
+                    metadata.update(segmentation='u2netp_with_plate',
+                                    reviewed_plate_outline=json.loads(outline.read_text()))
                 metadata['mask_sha256'] = sha256((staging / 'mask.png').read_bytes()).hexdigest()
                 (staging / 'mask.png').replace(folder / 'mask.png')
             if quick_look_python is not None:

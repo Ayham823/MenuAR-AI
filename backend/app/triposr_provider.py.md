@@ -16,3 +16,5 @@ The preprocessing level calls the pinned runner's existing image normalization
 routine before using the same weights and reconstruction settings.
 
 Level 3 prepares the CPU U²-Net mask in the research environment and reuses Level 2 normalization.
+
+When a job contains a reviewed outline, its path is passed to the research subprocess alongside the original image.

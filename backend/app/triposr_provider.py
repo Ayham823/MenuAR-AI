@@ -67,9 +67,11 @@ class TripoSRProvider:
         ], cwd=self.runtime, timeout=30, check=True)
 
     def prepare_segmented_input(self, source: Path, destination: Path):
+        outline = source.parent / 'plate-outline.json'
         subprocess.run([
             str(self.python), '-E', '-c',
             'from pathlib import Path; import sys; from ai.food_segmentation_pilot import prepare_upload; '
             'prepare_upload(*map(Path, sys.argv[1:]))', str(source.resolve(strict=True)),
             str(destination.resolve()), os.environ['MENUAR_U2NETP_WEIGHTS'], str(self.runtime),
+            *([str(outline.resolve())] if outline.is_file() else []),
         ], cwd=Path(__file__).resolve().parents[2], timeout=90, check=True)

@@ -1,5 +1,6 @@
 """Local development API for uploads, durable job status and generated artifacts."""
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile, Depends
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
+from ai.plate_outline import pixel_polygon
 
 from backend.app.dish_store import DishStore as Store
 from backend.app.auth import COOKIE, PREVIEW_COOKIE, install_auth, set_owner_session
@@ -103,7 +105,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         return {'status': 'ok', 'mode': 'local'}
 
     async def save_upload(file: UploadFile, owner: dict, dish_id=None, *, plate_diameter_cm=None,
-                          generation_level='triposr'):
+                          generation_level='triposr', plate_outline=None):
         try:
             if generation_level == 'segmentation' and not os.environ.get('MENUAR_U2NETP_WEIGHTS'):
                 raise HTTPException(503, 'Segmentation checkpoint unavailable')
@@ -125,6 +127,14 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
                         canonical = ImageOps.exif_transpose(source).convert('RGB')
             except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
                 raise HTTPException(415, 'invalid or unsupported image')
+            if plate_outline is not None:
+                if generation_level != 'segmentation':
+                    raise HTTPException(422, 'A plate outline requires Level 3')
+                try:
+                    outline = json.loads(plate_outline)
+                    pixel_polygon(outline, canonical.size)
+                except (ValueError, RecursionError) as exc:
+                    raise HTTPException(422, 'Invalid plate outline') from exc
             job_id = uuid4()
             folder = store.root / str(job_id)
             folder.mkdir()
@@ -132,6 +142,8 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
                 original_name = 'original.png' if expected == 'image/png' else 'original.jpg'
                 (folder / original_name).write_bytes(raw)
                 canonical.save(folder/'input.png', format='PNG')
+                if plate_outline is not None:
+                    (folder / 'plate-outline.json').write_text(json.dumps(outline))
                 store.create(str(job_id), owner['id'], dish_id, plate_diameter_cm=plate_diameter_cm,
                              generation_level=generation_level)
             except (LookupError, ValueError) as exc:
@@ -160,6 +172,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             ]
             row['has_segmentation_pilot'] = 'segmentation-pilot' in row['segmentation_pilots']
             row['has_original'] = any((folder / name).is_file() for name in ('original.png', 'original.jpg'))
+            row['reviewed_plate'] = (folder / 'plate-outline.json').is_file()
             row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
             row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
             row['has_model'] = row['status'] == 'succeeded' and (folder / 'model.glb').is_file()

@@ -70,6 +70,23 @@ class DishTests(unittest.TestCase):
             self.assertEqual(self.b.get(report).status_code, 404)
         self.assertEqual(self.a.get('/jobs').json()[0]['segmentation_pilots'], variants)
 
+    @patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS='/configured/weights')
+    def test_plate_outline_is_validated_and_bound_to_its_job(self):
+        dish = self.dish()
+        path = f"/dishes/{dish['id']}/image"
+        files = {'file': ('plate.png', self.image, 'image/png')}
+        polygon = [[0, 0], [1, 0], [1, 1]]
+        for level, value in [('preprocessing', polygon), ('segmentation', [[0, 0]] * 3),
+                             ('segmentation', [[2, 0], [1, 0], [1, 1]])]:
+            bad = self.a.post(path, data={'generation_level': level, 'plate_outline': json.dumps(value)}, files=files)
+            self.assertEqual(bad.status_code, 422)
+        self.assertEqual(self.a.get('/jobs').json(), [])
+        result = self.a.post(path, data={'generation_level': 'segmentation', 'plate_outline': json.dumps(polygon)}, files=files)
+        self.assertEqual(result.status_code, 202)
+        saved = self.root / result.json()['id'] / 'plate-outline.json'
+        self.assertEqual(json.loads(saved.read_text()), polygon)
+        self.assertTrue(self.a.get('/jobs').json()[0]['reviewed_plate'])
+
     def test_owner_isolation_for_dish_job_image_and_model(self):
         dish,job=self.ready()
         self.assertEqual(self.b.get('/dishes').json(),[])

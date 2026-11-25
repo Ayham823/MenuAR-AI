@@ -19,3 +19,5 @@ entries display their scope and status until their pipelines are available.
 Level 3 links to private paired research runs in My Generations. Physical-device placement is pending.
 
 Configured builds link to the experimental Level 3 upload and show its personal generation history.
+
+Compare & AR includes a separate reviewed plate selector for within-level comparisons.

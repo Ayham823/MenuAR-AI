@@ -38,3 +38,5 @@ The optional multipart generation level selects the pinned baseline or the
 preprocessing variant and belongs to that upload job.
 
 The image endpoint accepts segmentation for the experimental third level.
+
+The optional plate_outline form field contains normalized vertices for a Level 3 upload.

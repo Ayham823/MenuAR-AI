@@ -46,3 +46,5 @@ Each job retains its selected generation level in the result metadata. The
 preprocessing level retains the exact derived input with the generated asset.
 
 Segmentation jobs retain the binary mask and record its digest before publishing the generated model.
+
+Reviewed jobs record the polygon and the union mask digest in result.json.

@@ -56,6 +56,7 @@ if (uploadHistory || uploadComparison) {
     triposr: document.getElementById('compare-triposr'),
     preprocessing: document.getElementById('compare-preprocessing'),
     segmentation: document.getElementById('compare-segmentation'),
+    reviewed: document.getElementById('compare-reviewed'),
   };
   function setupViewer(run, prefix) {
     const viewer = document.createElement('model-viewer');
@@ -74,7 +75,7 @@ if (uploadHistory || uploadComparison) {
     const runs = await response.json();
     if (uploadComparison) {
       for (const run of runs.filter(run => run.has_model && run.provider !== 'mock')) {
-        const select = selectors[run.generation_level];
+        const select = selectors[run.reviewed_plate ? 'reviewed' : run.generation_level];
         if (!select) continue;
         const option = document.createElement('option');
         option.value = run.id;
@@ -146,7 +147,8 @@ if (uploadHistory || uploadComparison) {
       card.append(heading);
       const meta = document.createElement('p');
       const label = {succeeded: 'Ready', queued: 'Queued', running: 'Generating', failed: 'Failed'};
-      meta.textContent = [label[run.status] || run.status, run.created_at].join(' · ');
+      const method = run.generation_level === 'segmentation' ? (run.reviewed_plate ? 'Reviewed plate' : 'Automatic mask') : '';
+      meta.textContent = [label[run.status] || run.status, method, run.created_at].filter(Boolean).join(' · ');
       card.append(meta);
 
       if (run.has_image) {

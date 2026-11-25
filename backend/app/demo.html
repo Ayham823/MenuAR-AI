@@ -12,7 +12,13 @@
 <p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — TripoSR</option><option value="preprocessing">Level 2 — Preprocessing</option><!-- segmentation-option --></select></p>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
 <p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بالمستوى السابق للمقارنة</label></p>
-<button>إضافة ومعالجة</button></form></section>
+<fieldset id="plate-editor" hidden><legend>حدود الطبق</legend>
+<label><input type="checkbox" id="trace-plate" style="width:auto"> تضمين الطبق بتحديد حافته يدويًا</label>
+<div id="trace-controls" hidden><p>اختر الصورة ثم المس نقاطًا متتالية حول الحافة المرئية للطبق. تُغلق الحدود تلقائيًا عند التوليد.</p>
+<canvas id="trace-preview" hidden style="max-width:100%;height:auto;cursor:crosshair" aria-label="صورة الطبق لتحديد الحافة"></canvas>
+<p><button id="undo-point" type="button">تراجع عن آخر نقطة</button> <span id="point-count" aria-live="polite"></span></p>
+</div></fieldset>
+<button type="submit">إضافة ومعالجة</button></form></section>
 <div id="dishes"></div></div>
 <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
@@ -21,6 +27,58 @@ const localPreview=document.documentElement.hasAttribute('data-local-preview');
 const generationLevel=document.documentElement.dataset.generationLevel || 'triposr';
 const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing',segmentation:'U²-Net Food Segmentation'};
 const version=document.querySelector('#ai-version');
+const imageFile=document.querySelector('#image');
+const trace=document.querySelector('#trace-plate');
+const canvas=document.querySelector('#trace-preview');
+const undo=document.querySelector('#undo-point');
+let points=[], photo=null, photoURL='';
+function drawOutline(){
+ canvas.hidden=!photo;
+ undo.disabled=!points.length;
+ document.querySelector('#point-count').textContent=points.length+' / 128';
+ if(!photo)return;
+ const ctx=canvas.getContext('2d');
+ ctx.drawImage(photo,0,0,canvas.width,canvas.height);
+ ctx.beginPath();
+ for(const [x,y] of points)ctx.lineTo(x*canvas.width,y*canvas.height);
+ ctx.closePath();ctx.fillStyle='rgba(0,150,130,.25)';ctx.fill();
+ ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#00695c';
+ for(const [x,y] of points){ctx.beginPath();ctx.arc(x*canvas.width,y*canvas.height,4,0,Math.PI*2);ctx.fill();ctx.stroke();}
+}
+function loadOutlinePhoto(){
+ points=[];photo=null;
+ if(photoURL)URL.revokeObjectURL(photoURL);
+ photoURL='';drawOutline();
+ if(!trace.checked||!imageFile.files.length)return;
+ const img=new Image(), url=URL.createObjectURL(imageFile.files[0]);
+ photoURL=url;
+ img.onload=()=>{
+  if(photoURL!==url)return;
+  const scale=Math.min(1,640/img.naturalWidth,520/img.naturalHeight);
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  photo=img;drawOutline();
+ };
+ img.src=url;
+}
+function updateTrace(){
+ const active=localPreview&&version.value==='segmentation';
+ document.querySelector('#plate-editor').hidden=!active;
+ if(!active)trace.checked=false;
+ document.querySelector('#trace-controls').hidden=!trace.checked;
+ loadOutlinePhoto();
+}
+canvas.onclick=event=>{
+ if(!photo||points.length>=128)return;
+ const bounds=canvas.getBoundingClientRect();
+ points.push([(event.clientX-bounds.left)/bounds.width,(event.clientY-bounds.top)/bounds.height]);
+ drawOutline();
+};
+undo.onclick=()=>{points.pop();drawOutline();};
+imageFile.onchange=loadOutlinePhoto;
+trace.onchange=updateTrace;
+version.addEventListener('change',updateTrace);
 const uuidName=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const focusedDish=new URLSearchParams(location.search).get('dish');
 document.querySelector('#showcase-link').hidden=!localPreview;
@@ -31,11 +89,12 @@ if(localPreview){
   document.querySelector('#page-intro').textContent='تُقصّ المناطق الشفافة وتُجهّز الصورة على مساحة 512 بكسل قبل تشغيل TripoSR.';
  }
  document.querySelector('#form-title').textContent='رفع صورة';
- document.querySelector('#dishform button').textContent='توليد المجسّم';
+ document.querySelector('#dishform button[type=submit]').textContent='توليد المجسّم';
  document.querySelector('#name').required=false;
  document.querySelector('#name-label').textContent='اسم الطبق (اختياري)';
  document.querySelector('#version-field').hidden=false;
  version.value=generationLevel;
+ updateTrace();
  const updateComparison=()=>{document.querySelector('#compare-levels').hidden=version.value==='triposr';};
  version.addEventListener('change',updateComparison);
  updateComparison();
@@ -54,6 +113,7 @@ function uploadDishImage(dishId, form, level){
  const data=new FormData(form);
  if(!data.get('plate_diameter_cm'))data.delete('plate_diameter_cm');
  data.set('generation_level',level);
+ if(level==='segmentation'&&form.id==='dishform'&&trace.checked)data.set('plate_outline',JSON.stringify(points));
  return api(`/dishes/${dishId}/image`,{method:'POST',body:data});
 }
 async function refresh(){
@@ -98,7 +158,9 @@ async function refresh(){
 document.querySelector('#loginform').onsubmit=async event=>{event.preventDefault();try{const owner=await api('/auth/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:document.querySelector('#token').value})});setMenuLink(owner);document.querySelector('#token').value='';show(true);say('تم الدخول.');await refresh();}catch(e){say(e.message,true);}};
 document.querySelector('#logout').onclick=async()=>{try{await api('/auth/logout',{method:'POST'});show(false);say('تم الخروج.');}catch(e){say(e.message,true);}};
 document.querySelector('#refresh').onclick=refresh;
-document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;let dish;
+document.querySelector('#dishform').onsubmit=async event=>{event.preventDefault();
+ if(trace.checked&&points.length<3){say('حدّد ثلاث نقاط على الأقل حول الطبق.',true);return;}
+ const button=event.target.querySelector('button[type=submit]');button.disabled=true;let dish;
  const dishName=document.querySelector('#name').value.trim()||'طبق مرفوع';
  const selected=localPreview?version.value:generationLevel;
  const compare=localPreview&&selected!=='triposr'&&document.querySelector('#compare-with-baseline').checked;

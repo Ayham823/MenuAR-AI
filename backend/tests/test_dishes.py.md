@@ -27,3 +27,5 @@ replacements preserve published content, and verifies that measurements
 belong to individual jobs and are nullable for legacy jobs.
 
 The Level 3 regression checks checkpoint availability and owner-scoped history for all three segmentation variants.
+
+The outline regression covers wrong levels, invalid coordinates, empty area, persistence and owner history.
