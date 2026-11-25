@@ -70,6 +70,18 @@ if (uploadHistory || uploadComparison) {
     }
     return viewer;
   }
+  function openInAR(url, thumbnail) {
+    const launch = document.createElement('a');
+    launch.href = url;
+    launch.rel = 'ar';
+    launch.className = 'native-ar';
+    launch.setAttribute('aria-label', 'Open in AR');
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = thumbnail;
+    launch.append(image);
+    return launch;
+  }
   fetch('/jobs').then(async response => {
     if (!response.ok) throw new Error('Could not load the private upload history.');
     const runs = await response.json();
@@ -96,6 +108,7 @@ if (uploadHistory || uploadComparison) {
           const viewer = setupViewer(run, prefix);
           viewer.setAttribute('src', prefix + '/model');
           panel.append(title, viewer);
+          if (run.has_ar) panel.append(openInAR(prefix + '/ar', prefix + '/image'));
           uploadComparison.append(panel);
         }
       });
@@ -132,6 +145,7 @@ if (uploadHistory || uploadComparison) {
             if (details.open) viewer.setAttribute('src', base + level + '.glb');
           });
           details.append(summary, viewer);
+          details.append(openInAR(base + level + '.usdz', base + 'mask-review.jpg'));
           entry.append(details);
         }
         const report = document.createElement('a');
@@ -199,6 +213,7 @@ if (uploadHistory || uploadComparison) {
         card.append(details);
       }
       if (run.has_ar) {
+        card.append(openInAR(prefix + '/ar', prefix + '/image'));
         const action = document.createElement('a');
         action.href = prefix + '/ar';
         action.download = 'model.usdz';

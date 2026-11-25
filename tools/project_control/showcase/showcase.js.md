@@ -13,3 +13,5 @@ A paired segmentation pilot attached to a private job appears under Level 3 with
 Level 3 is selectable in comparisons. All three segmentation pilot variants appear with their own source-bound links.
 
 Automatic and outline-assisted Level 3 jobs can be selected independently in Compare & AR.
+
+Open in AR uses an image-backed native Quick Look link for each available USDZ, independently of the interactive viewer.

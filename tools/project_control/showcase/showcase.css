@@ -84,3 +84,5 @@ th,td { padding: 8px; border-bottom: 1px solid #cedbcf; overflow-wrap: anywhere;
   .slide img { max-height: 150px; }
 }
 :focus-visible { outline: 3px solid #a9502b; outline-offset: 3px; }
+
+.native-ar{display:inline-flex;align-items:center;gap:.5rem;background:#17665c;color:white;padding:.5rem .9rem;border-radius:.5rem;font-weight:700;text-decoration:none}.native-ar img{width:32px;height:32px;object-fit:cover;border-radius:4px}.native-ar::after{content:attr(aria-label)}

@@ -2,7 +2,9 @@
 <title>MenuAR — مراجعة الأطباق</title>
 <style>body{font:17px system-ui;max-width:1000px;margin:35px auto;padding:20px;background:#f5f3ed;color:#20352f}section,article{background:white;padding:24px;border-radius:16px;margin:16px 0}input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:8px 0;border:1px solid #b5c5be;border-radius:8px}button{background:#17665c;color:white;border:0;padding:10px 18px;border-radius:7px;cursor:pointer;margin:5px}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap}model-viewer{width:100%;height:300px;background:#eef5f1}img{max-width:180px;max-height:130px}a{color:#17665c}.error{color:#a31c28}</style>
 <style>[data-local-preview] #login,[data-local-preview] #logout,[data-local-preview] #dish-description{display:none}
-.actions{gap:12px;align-items:center}</style>
+.actions{gap:12px;align-items:center}
+.open-ar{display:inline-flex;align-items:center;gap:8px;background:#17665c;color:white;padding:8px 14px;border-radius:8px;font-weight:bold;text-decoration:none}
+.open-ar img{width:32px;height:32px;border-radius:4px;object-fit:cover}.open-ar::after{content:attr(aria-label)}</style>
 <h1 id="page-title">أطباقي ومراجعة المجسّم</h1><p id="page-intro">راجع المجسّم قبل نشره. تعرض البطاقة مصدر المجسّم الناتج.</p>
 <p id="showcase-link" hidden><a href="/">Home</a> · <a href="/ai-levels.html">AI Levels</a> · <a href="/my-generations.html">My Generations</a> · <a href="/compare.html">Compare &amp; AR</a> · <a href="/tools.html">Project Tools</a></p>
 <p id="status" role="status" aria-live="polite"></p>
@@ -134,7 +136,13 @@ async function refresh(){
    if(dish.model_url){
     if(dish.provider==='mock')card.append(text('p','مكعب ثابت للتجربة.'));
     if(dish.provider==='triposr')card.append(text('p','مجسّم ولّده TripoSR من الصورة.'));
-    const viewer=document.createElement('model-viewer');viewer.src=dish.model_url;viewer.setAttribute('camera-controls','');viewer.setAttribute('alt',dish.name);card.append(viewer);const a=text('a','تنزيل المجسّم');a.href=dish.model_url;card.append(a);}
+    const viewer=document.createElement('model-viewer');viewer.src=dish.model_url;viewer.setAttribute('camera-controls','');viewer.setAttribute('alt',dish.name);
+    const arUrl='/jobs/'+encodeURIComponent(dish.job_id)+'/ar';
+    if((await fetch(arUrl,{method:'HEAD'})).ok){
+     const launch=document.createElement('a');launch.href=arUrl;launch.rel='ar';launch.className='open-ar';launch.setAttribute('aria-label','افتح في الواقع المعزّز (AR)');
+     const thumb=document.createElement('img');thumb.src=dish.image_url;thumb.alt='';launch.append(thumb);card.append(launch);
+    }
+    card.append(viewer);const a=text('a','تنزيل المجسّم');a.href=dish.model_url;card.append(a);}
    const actions=document.createElement('div');actions.className='actions';
    const allowed={review:[['approve','اعتماد'],['reject','رفض']],approved:[['publish','نشر'],['reject','رفض']],published:[['unpublish','إلغاء النشر'],['reject','رفض وإزالة النشر']],rejected:[['reopen','إعادة للمراجعة']]};
    for(const [action,label] of allowed[dish.asset_status]||[]){const b=text('button',label);b.onclick=async()=>{b.disabled=true;try{await api(`/dishes/${dish.id}/${action}`,{method:'POST'});say('تم تحديث حالة الطبق.');await refresh();}catch(e){say(e.message,true);b.disabled=false;}};actions.append(b);}
