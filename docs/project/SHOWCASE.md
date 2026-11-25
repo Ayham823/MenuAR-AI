@@ -117,7 +117,7 @@ Compose configuration. Set `MENUAR_GALLERY`, `MENUAR_CONTROL`, and
 docker compose up -d --build --wait
 ```
 
-The home page links to Results and Project tools. The protected Control
+Home links to the levels, recorded results and comparisons. The protected Control
 Center is under Project management. Use the username `menuar` with your local key.
 The phone can open the public showcase and the native Quick Look page from
 the same address. The key and generated site stay outside tracked files.
@@ -126,9 +126,7 @@ pinned environment and weights.
 
 ## Edit and preview
 
-Use **AI Levels** to choose a model version, **My Generations** to inspect
-private uploads, **Compare & AR** to compare outputs, and **Project Tools**
-for archived examples, research, and project maintenance.
+Home opens the latest verified generation recipe. **AI Levels** links each version to its saved examples, settings, permanent QR and owner-only upload history. **Compare & AR** pairs the source, working input, model and measurements of selected runs. Earlier My Generations and Project Tools bookmarks remain available. GitHub hosts the team's tasks, branches and roadmap.
 
 ### AI quality roadmap
 
@@ -144,10 +142,11 @@ for archived examples, research, and project maintenance.
 | 8 | Studio 3D reconstruction with controlled capture | Depends on method |
 | 9 | Food-specific fine-tuning | Required |
 | 10 | FAAR adaptive training | Required |
-| 11 | Intelligent view selection | Required for the learned agent |
-| 12 | Photorealistic food AR using the best validated components | Depends on the selected components |
+| 11 | Learned Next-Best-View | Optional extension with a trained agent |
+| 12 | Cross-Food Meta-Learning | Optional training extension |
+| 13 | Photorealistic Food AR using the best validated components | Depends on the selected components |
 
-Levels 1 and 2 support generation today. Level 3 has a CPU segmentation pilot for centered dishes. Inspect the estimated mask and both meshes under My Generations. Physical-device evidence is pending. Levels 4–12 are planned. The order
+Levels 1 and 2 support fresh generation. Level 3 supports a pinned CPU segmentation model when installed. Its private page contains the mask, saved generations and historical paired segmentation pilots. Physical-device evidence is pending. Levels 4–13 remain under development, including the synthetic FAAR pilot. The order
 can evolve with the experiments. Keep existing generation routes and saved
 runs available and record the model version, settings, and input for each run.
 For each new AI level, preserve original and processed images, an inspectable

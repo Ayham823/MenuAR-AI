@@ -39,3 +39,5 @@ same origin. The form's return link leads to the gallery home page.
 The loopback preview hides the owner login and starts with the photo upload.
 It generates a draft name from the visible filename. The usual owner
 interface still asks for credentials and explicit dish details.
+
+The upload page links back to the selected level's saved runs. Level 3 supports automatic foreground and an optional traced plate, or a reviewed outline for food only, food and plate, or the complete meal. Selecting an explicit target enables tracing. The earlier comparison level receives the same source file without segmentation-only form fields.

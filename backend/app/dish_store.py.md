@@ -32,3 +32,4 @@ or creates that owner inside a SQLite write transaction and fails if the data
 directory has multiple active owners with the reserved preview name.
 `list_jobs` queries the owner's history directly instead of reading only
 each dish's current job.
+The result includes a published dish ID only for the current, explicitly published generation. Older jobs retain private history and per-run QR access.

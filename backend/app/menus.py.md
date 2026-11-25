@@ -7,3 +7,4 @@ The QR response uses the pinned `qrcode` library and Pillow. `MENUAR_PUBLIC_ORIG
 See `backend/README.md` for routes and operating instructions. `backend/tests/test_public_menu.py` checks public visibility, owner separation, QR origin and publication changes. Physical phone scanning and AR device acceptance are follow-up checks.
 The per-dish QR points to the published viewer and follows the same
 availability and configured-origin rules as the menu QR.
+The local preview also generates an owner-authenticated per-job QR. It contains the stable level URL and run ID. It carries no session token; an unpaired device cannot read a private upload from this link.

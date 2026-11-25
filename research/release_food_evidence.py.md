@@ -1,0 +1,3 @@
+# Releasing licensed development evidence
+
+Run `python -m research.release_food_evidence data/examples/commons_food_development/manifest.json INDEX.json /path/to/commons-cohort`. Supply completed benchmark stores explicitly. It checks each job against the recorded per-sample permission, input, mesh and package digests and emits a small public metadata allowlist. Keep original datasets, owner SQLite databases and checkpoints outside Git. Include failed attempts, whose records may have no generated artifacts. The release index is reviewed in the same PR as the evidence report. The site uses it to decide exactly which available local artifacts may be copied into the public comparison.

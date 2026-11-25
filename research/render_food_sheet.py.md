@@ -1,0 +1,3 @@
+# Matched multi-dish review sheet
+
+Pass the public release index, run root, a destination PNG and the desired object IDs to this CLI. It checks the asset hash before opening every original, mask or mesh. Columns use one fixed orthographic axis convention and the same software renderer. Each mesh is framed independently. A smaller contour indicates a different reconstruction, not necessarily a change in physical size. Empty cells represent missing results. The photographs remain attributed under the linked sources in the index. These are desktop mesh projections; the operator must capture physical AR separately.

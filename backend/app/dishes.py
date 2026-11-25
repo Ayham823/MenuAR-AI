@@ -49,10 +49,12 @@ def install_dishes(app, store, require_owner, save_upload):
                      plate_diameter_cm: Annotated[float | None, Form(gt=0, allow_inf_nan=False)] = None,
                      generation_level: Annotated[Literal['triposr', 'preprocessing', 'segmentation'], Form()] = 'triposr',
                      plate_outline: Annotated[str | None, Form(max_length=8192)] = None,
+                     segmentation_target: Annotated[Literal['auto', 'food_only', 'food_and_plate', 'complete_meal'], Form()] = 'auto',
                      owner: dict = Depends(require_owner)):
         owned(dish_id, owner)
         return await save_upload(file, owner, str(dish_id), plate_diameter_cm=plate_diameter_cm,
-                                 generation_level=generation_level, plate_outline=plate_outline)
+                                 generation_level=generation_level, plate_outline=plate_outline,
+                                 segmentation_target=segmentation_target)
 
     @app.get('/dishes/{dish_id}/image')
     def image(dish_id: UUID, owner: dict = Depends(require_owner)):

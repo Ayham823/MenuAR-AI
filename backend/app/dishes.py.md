@@ -40,3 +40,5 @@ preprocessing variant and belongs to that upload job.
 The image endpoint accepts segmentation for the experimental third level.
 
 The optional plate_outline form field contains normalized vertices for a Level 3 upload.
+
+The optional segmentation_target field defaults to auto. The reviewed values food_only, food_and_plate and complete_meal require a normalized single polygon or a list of disconnected regions in plate_outline. Other levels reject reviewed targets before queueing the job.

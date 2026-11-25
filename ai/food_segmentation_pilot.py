@@ -11,10 +11,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 from skimage import __version__ as skimage_version
 from skimage.segmentation import random_walker
-from ai.plate_outline import include_plate
-
-
-U2NETP_SHA256 = '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8'
+from ai.plate_outline import REVIEW_TARGETS, include_plate, reviewed_mask
+from ai.level_registry import U2NETP_SHA256
 
 
 def prepare_upload(source, destination, weights, runtime, outline_path=None):
@@ -24,7 +22,15 @@ def prepare_upload(source, destination, weights, runtime, outline_path=None):
 
     with Image.open(source) as image:
         mask = pretrained_mask(ImageOps.exif_transpose(image).convert('RGB'), weights)
-    if outline_path is not None:
+    target_path = source.parent / 'segmentation-target.json'
+    if target_path.is_file():
+        target = json.loads(target_path.read_text())
+        if target['target'] not in REVIEW_TARGETS or target['method'] != 'reviewed_polygon':
+            raise ValueError('Unsupported segmentation target or method')
+        mask.save(destination.with_name('automatic-mask.png'))
+        mask = reviewed_mask(mask.size, target['outline'])
+    elif outline_path is not None:
+        mask.save(destination.with_name('automatic-mask.png'))
         mask = include_plate(mask, json.loads(outline_path.read_text()))
     mask_path = destination.with_name('mask.png')
     mask.save(mask_path)

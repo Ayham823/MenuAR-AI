@@ -8,10 +8,8 @@ for (const slider of document.querySelectorAll('.image-slider')) {
   update();
 }
 
-const comparison = document.querySelector('.camera-comparison');
-if (comparison) {
-  const viewers = [...comparison.querySelectorAll('model-viewer')];
-  const enabled = document.getElementById('sync-cameras');
+function linkCameras(comparison, enabled) {
+  const viewers = comparison.querySelectorAll('model-viewer');
   for (const source of viewers) {
     source.addEventListener('camera-change', event => {
       if (!enabled.checked || event.detail.source !== 'user-interaction') return;
@@ -25,6 +23,18 @@ if (comparison) {
       }
     });
   }
+}
+const comparison = document.querySelector('.camera-comparison');
+if (comparison) linkCameras(comparison, document.getElementById('sync-cameras'));
+
+const latest = document.getElementById('latest-generation');
+if (latest) {
+  fetch('/ai/latest/status').then(response => {
+    if (!response.ok) throw Error();
+    return response.json();
+  }).then(level => {
+    latest.textContent = 'Latest verified generation · Level ' + level.number + ' — ' + level.name;
+  }).catch(() => { latest.textContent = 'Generation availability could not be checked.'; });
 }
 
 const deck = document.querySelector('.deck');
@@ -52,23 +62,50 @@ const uploadHistory = document.getElementById('upload-history');
 const uploadComparison = document.getElementById('upload-comparison');
 if (uploadHistory || uploadComparison) {
   const status = document.getElementById('upload-history-status');
-  const selectors = {
-    triposr: document.getElementById('compare-triposr'),
-    preprocessing: document.getElementById('compare-preprocessing'),
-    segmentation: document.getElementById('compare-segmentation'),
-    reviewed: document.getElementById('compare-reviewed'),
-  };
+  const historyLevel = uploadHistory?.dataset.level;
+  const requestedRun = historyLevel && new URLSearchParams(location.search).get('run');
+  function segmentationMethod(run) {
+    const targets = {food_only: 'Food only', food_and_plate: 'Food and plate', complete_meal: 'Complete meal'};
+    return run.generation_level === 'segmentation'
+      ? (targets[run.segmentation_target] || (run.reviewed_plate ? 'Reviewed plate' : 'Automatic mask')) : '';
+  }
+  function runLabel(run) {
+    return [run.level_number && 'L' + run.level_number, run.name || 'Dish upload', segmentationMethod(run), run.created_at]
+      .filter(Boolean).join(' · ');
+  }
   function setupViewer(run, prefix) {
     const viewer = document.createElement('model-viewer');
     viewer.setAttribute('camera-controls', '');
+    viewer.setAttribute('disable-pan', '');
+    viewer.setAttribute('camera-orbit', '180deg 75deg auto');
+    viewer.setAttribute('shadow-intensity', '0.8');
+    viewer.setAttribute('shadow-softness', '0.8');
+    viewer.setAttribute('ar', '');
+    viewer.setAttribute('ar-modes', 'webxr');
     viewer.setAttribute('alt', '3D result for ' + (run.name || 'Dish upload'));
     if (run.provider === 'triposr') viewer.setAttribute('orientation', '0deg -90deg 0deg');
     if (run.has_ar) {
-      viewer.setAttribute('ar', '');
-      viewer.setAttribute('ar-modes', 'quick-look');
+      viewer.setAttribute('ar-modes', 'webxr quick-look');
       viewer.setAttribute('ios-src', prefix + '/ar');
     }
     return viewer;
+  }
+  function photoFigure(url, caption) {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = caption;
+    img.loading = 'lazy';
+    const label = document.createElement('figcaption');
+    label.textContent = caption;
+    figure.append(img, label);
+    return figure;
+  }
+  function resultLink(href, label) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    return link;
   }
   function openInAR(url, thumbnail) {
     const launch = document.createElement('a');
@@ -82,40 +119,67 @@ if (uploadHistory || uploadComparison) {
     launch.append(image);
     return launch;
   }
-  fetch('/jobs').then(async response => {
+  fetch(historyLevel ? '/jobs?level=' + encodeURIComponent(historyLevel) : '/jobs').then(async response => {
     if (!response.ok) throw new Error('Could not load the private upload history.');
     const runs = await response.json();
     if (uploadComparison) {
-      for (const run of runs.filter(run => run.has_model && run.provider !== 'mock')) {
-        const select = selectors[run.reviewed_plate ? 'reviewed' : run.generation_level];
-        if (!select) continue;
+      const select = document.getElementById('compare-runs');
+      const completed = runs.filter(run => run.has_model && run.provider !== 'mock');
+      for (const run of completed) {
         const option = document.createElement('option');
         option.value = run.id;
-        option.textContent = (run.name || 'Dish upload') + ' · ' + run.created_at;
+        option.textContent = runLabel(run);
         select.append(option);
       }
-      status.textContent = 'Choose one generated model from each level.';
-      for (const select of Object.values(selectors)) {
-      select.addEventListener('change', () => {
+      const hint = completed.length ? 'Select two or more runs. You can compare runs from the same level.'
+                                    : 'Your completed AI generations will appear here.';
+      status.textContent = hint;
+      let revision = 0;
+      select.addEventListener('change', async () => {
+        const current = ++revision;
         uploadComparison.replaceChildren();
-        for (const input of Object.values(selectors)) {
-          const run = runs.find(item => item.id === input.value && item.has_model);
-          if (!run) continue;
+        const selected = [...select.selectedOptions].map(option => completed.find(run => run.id === option.value));
+        const readings = [];
+        status.textContent = selected.length < 2 ? hint : 'Checking source images…';
+        for (const run of selected) {
           const panel = document.createElement('section');
           const title = document.createElement('h3');
-          title.textContent = input.closest('label').firstChild.textContent.trim();
+          title.textContent = runLabel(run);
           const prefix = '/jobs/' + encodeURIComponent(run.id);
           const viewer = setupViewer(run, prefix);
           viewer.setAttribute('src', prefix + '/model');
-          panel.append(title, viewer);
+          panel.append(title);
+          if (run.has_original) panel.append(photoFigure(prefix + '/image', 'Original photo'));
+          if (run.has_model_input) panel.append(photoFigure(prefix + '/model-input', 'Saved model input'));
+          panel.append(viewer);
           if (run.has_ar) panel.append(openInAR(prefix + '/ar', prefix + '/image'));
+          const metrics = document.createElement('p');
+          panel.append(metrics, resultLink(prefix + '/qr.png', 'Private result QR'));
+          if (run.published_qr) panel.append(resultLink(run.published_qr, 'Published dish QR'));
+          readings.push(fetch(prefix + '/measurements').then(async response => {
+            if (!response.ok) throw Error();
+            const record = await response.json();
+            const fields = {vertices: 'vertices', faces: 'triangles', resolution: 'mesh grid resolution',
+                            glb_bytes: 'GLB bytes', elapsed_seconds: 'runner seconds', peak_rss_mib: 'MiB peak RSS'};
+            metrics.textContent = Object.entries(fields).filter(([key]) => record[key] != null)
+              .map(([key, unit]) => record[key].toLocaleString() + ' ' + unit).join(' · ') || 'Measurements unavailable.';
+            return record.original_sha256;
+          }).catch(() => { metrics.textContent = 'Measurements unavailable.'; return null; }));
           uploadComparison.append(panel);
         }
+        linkCameras(uploadComparison, document.getElementById('sync-private'));
+        const hashes = await Promise.all(readings);
+        if (current !== revision || hashes.length < 2) return;
+        status.textContent = hashes.includes(null) ? 'The original image is unavailable for at least one selected run.'
+          : new Set(hashes).size === 1 ? 'The selected runs share identical original image bytes.'
+          : 'The original files differ. Compare their inputs before interpreting differences.';
       });
-      }
       return;
     }
-    status.textContent = runs.length ? '' : 'Your uploads will appear here after you submit a photo.';
+    const visible = runs.filter(run => (!historyLevel || run.generation_level === historyLevel)
+                                    && (!requestedRun || run.id === requestedRun));
+    status.textContent = visible.length ? '' : (requestedRun ? 'This result is unavailable in this history.'
+                                     : 'Your uploads will appear here after you submit a photo.');
     for (const run of runs) {
       const pilotLabels = {
         'segmentation-pilot': 'Center-seeded mask',
@@ -124,6 +188,7 @@ if (uploadHistory || uploadComparison) {
       };
       for (const variant of run.segmentation_pilots || (run.has_segmentation_pilot ? ['segmentation-pilot'] : [])) {
         const list = document.getElementById('segmentation-history');
+        if (!list || (requestedRun && requestedRun !== run.id)) continue;
         list.querySelector(':scope > p')?.remove();
         const entry = document.createElement('article');
         const title = document.createElement('h3');
@@ -154,6 +219,7 @@ if (uploadHistory || uploadComparison) {
         entry.append(report);
         list.append(entry);
       }
+      if ((historyLevel && historyLevel !== run.generation_level) || (requestedRun && requestedRun !== run.id)) continue;
       const card = document.createElement('article');
       const heading = document.createElement('h3');
       const prefix = '/jobs/' + encodeURIComponent(run.id);
@@ -161,8 +227,7 @@ if (uploadHistory || uploadComparison) {
       card.append(heading);
       const meta = document.createElement('p');
       const label = {succeeded: 'Ready', queued: 'Queued', running: 'Generating', failed: 'Failed'};
-      const method = run.generation_level === 'segmentation' ? (run.reviewed_plate ? 'Reviewed plate' : 'Automatic mask') : '';
-      meta.textContent = [label[run.status] || run.status, method, run.created_at].filter(Boolean).join(' · ');
+      meta.textContent = [label[run.status] || run.status, segmentationMethod(run), run.created_at].filter(Boolean).join(' · ');
       card.append(meta);
 
       if (run.has_image) {
@@ -212,6 +277,9 @@ if (uploadHistory || uploadComparison) {
         });
         card.append(details);
       }
+      if (run.has_mask) card.append(photoFigure(prefix + '/mask', 'Segmentation mask'));
+      card.append(resultLink(prefix + '/qr.png', 'Private result QR'));
+      if (run.published_qr) card.append(resultLink(run.published_qr, 'Published dish QR'));
       if (run.has_ar) {
         card.append(openInAR(prefix + '/ar', prefix + '/image'));
         const action = document.createElement('a');

@@ -55,7 +55,7 @@ class DishTests(unittest.TestCase):
         files = {'file': ('input.png', self.image, 'image/png')}
         with patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS=''):
             self.assertEqual(self.a.post(path, data=form, files=files).status_code, 503)
-        with patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS='/configured/weights'):
+        with patch('backend.app.main.segmentation_configured', return_value=True):
             response = self.a.post(path, data=form, files=files)
         self.assertEqual(response.status_code, 202)
         job = response.json()
@@ -70,7 +70,7 @@ class DishTests(unittest.TestCase):
             self.assertEqual(self.b.get(report).status_code, 404)
         self.assertEqual(self.a.get('/jobs').json()[0]['segmentation_pilots'], variants)
 
-    @patch.dict('os.environ', MENUAR_U2NETP_WEIGHTS='/configured/weights')
+    @patch('backend.app.main.segmentation_configured', new=lambda: True)
     def test_plate_outline_is_validated_and_bound_to_its_job(self):
         dish = self.dish()
         path = f"/dishes/{dish['id']}/image"

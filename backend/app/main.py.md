@@ -9,6 +9,8 @@ pins the isolated Python environment. Jobs and artifacts stay under MENUAR_DEMO_
 Provider input is a canonical local PNG; output is model.glb and result.json.
 
 ## Verification
+The local preview issues its existing scoped session on permanent level pages. The API history accepts a stable level key. Run measurements, masks and model inputs require ownership. Latest defaults to the archived, validated Level 2 recipe and selects automatic Level 3 only with a compatible installed checkpoint, a successful private TripoSR generation, and matching saved input, mask, and mesh digests. This status represents inference readiness.
+
 `python -m unittest discover -s backend/tests -p 'test_*.py' -v`
 and the source documentation check. Tests include explicit negative cases.
 Tracking: P2 #129; G2-13/14 and G4-02/03/04 (partial prototype).

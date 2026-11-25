@@ -1,0 +1,3 @@
+# Licensed food comparison pages
+
+The build consumes only the reviewed CC0 digest allowlist in `docs/evidence/food-benchmark.json`. An absent local run is displayed as metadata. A mismatched artifact aborts the build. Reduced display copies use EXIF orientation and link to the original licensed source. Run pages keep the UUID stable, have independent QR codes and expose GLB/Quick Look only for verified files. Each poster is rendered from that run’s mesh under the same orthographic axes. Physical AR is pending until recorded on a device. Owner stores, models not in the allowlist and training checkpoints are excluded.

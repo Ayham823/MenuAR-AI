@@ -6,17 +6,19 @@
 .open-ar{display:inline-flex;align-items:center;gap:8px;background:#17665c;color:white;padding:8px 14px;border-radius:8px;font-weight:bold;text-decoration:none}
 .open-ar img{width:32px;height:32px;border-radius:4px;object-fit:cover}.open-ar::after{content:attr(aria-label)}</style>
 <h1 id="page-title">أطباقي ومراجعة المجسّم</h1><p id="page-intro">راجع المجسّم قبل نشره. تعرض البطاقة مصدر المجسّم الناتج.</p>
-<p id="showcase-link" hidden><a href="/">Home</a> · <a href="/ai-levels.html">AI Levels</a> · <a href="/my-generations.html">My Generations</a> · <a href="/compare.html">Compare &amp; AR</a> · <a href="/tools.html">Project Tools</a></p>
+<p id="showcase-link" hidden><a href="/">Home</a> · <a href="/ai-levels.html">AI Levels</a> · <a href="/compare.html">Compare &amp; AR</a></p>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="login"><h2>دخول المالك</h2><p>استخدم مفتاح الدخول الذي أنشأته في الطرفية؛ لا تحفظه في GitHub.</p><form id="loginform"><label for="token">مفتاح الدخول</label><input id="token" type="password" autocomplete="off" required><button>دخول</button></form><p>طريقة إنشاء المفتاح موجودة في دليل تشغيل Backend.</p></section>
 <div id="dashboard" hidden><button id="logout">خروج</button><button id="refresh">تحديث الأطباق</button> <a id="public-menu-link" target="_blank" rel="noopener">فتح قائمتي ورمز QR</a>
 <section><h2 id="form-title">إضافة طبق</h2><form id="dishform"><label for="name" id="name-label">اسم الطبق</label><input id="name" maxlength="120" required><div id="dish-description"><label for="description">الوصف</label><textarea id="description" maxlength="2000"></textarea></div><label for="image">صورة PNG أو JPEG حتى 5 MiB</label><input id="image" type="file" name="file" accept="image/png,image/jpeg" required>
-<p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — TripoSR</option><option value="preprocessing">Level 2 — Preprocessing</option><!-- segmentation-option --></select></p>
+<p id="version-field" hidden><label for="ai-version">AI Version</label> <select id="ai-version"><option value="triposr">Level 1 — Basic TripoSR</option><option value="preprocessing">Level 2 — Image Preprocessing</option><!-- segmentation-option --></select> · <a id="level-history">سجل هذا المستوى</a></p>
 <label for="plate-diameter">قطر الطبق المقاس بالسنتيمتر (اختياري لعرض الآيفون)</label><input id="plate-diameter" type="number" name="plate_diameter_cm" min="0" step="any">
 <p id="compare-levels" hidden><label><input type="checkbox" id="compare-with-baseline" style="width:auto"> ولّد من الصورة نفسها بالمستوى السابق للمقارنة</label></p>
-<fieldset id="plate-editor" hidden><legend>حدود الطبق</legend>
+<fieldset id="plate-editor" hidden><legend>الجزء المراد توليده</legend>
+<label for="segmentation-target">هدف الفصل</label>
+<select name="segmentation_target" id="segmentation-target"><option value="auto">المقدمة تلقائيًا</option><option value="food_only">الطعام فقط</option><option value="food_and_plate">الطعام والطبق</option><option value="complete_meal">الوجبة الكاملة مع الإضافات</option></select>
 <label><input type="checkbox" id="trace-plate" style="width:auto"> تضمين الطبق بتحديد حافته يدويًا</label>
-<div id="trace-controls" hidden><p>اختر الصورة ثم المس نقاطًا متتالية حول الحافة المرئية للطبق. تُغلق الحدود تلقائيًا عند التوليد.</p>
+<div id="trace-controls" hidden><p>اختر الصورة ثم المس نقاطًا متتالية حول حدود الجزء المطلوب. للوجبة الكاملة ضمّن الإضافات. تُغلق الحدود تلقائيًا عند التوليد.</p>
 <canvas id="trace-preview" hidden style="max-width:100%;height:auto;cursor:crosshair" aria-label="صورة الطبق لتحديد الحافة"></canvas>
 <p><button id="undo-point" type="button">تراجع عن آخر نقطة</button> <span id="point-count" aria-live="polite"></span></p>
 </div></fieldset>
@@ -31,6 +33,7 @@ const levelNames={triposr:'TripoSR',preprocessing:'Preprocessing',segmentation:'
 const version=document.querySelector('#ai-version');
 const imageFile=document.querySelector('#image');
 const trace=document.querySelector('#trace-plate');
+const target=document.querySelector('#segmentation-target');
 const canvas=document.querySelector('#trace-preview');
 const undo=document.querySelector('#undo-point');
 let points=[], photo=null, photoURL='';
@@ -67,6 +70,11 @@ function loadOutlinePhoto(){
 function updateTrace(){
  const active=localPreview&&version.value==='segmentation';
  document.querySelector('#plate-editor').hidden=!active;
+ target.disabled=!active;
+ const requiresOutline=active&&target.value!=='auto';
+ trace.disabled=requiresOutline;
+ trace.parentElement.hidden=requiresOutline;
+ if(requiresOutline)trace.checked=true;
  if(!active)trace.checked=false;
  document.querySelector('#trace-controls').hidden=!trace.checked;
  loadOutlinePhoto();
@@ -80,13 +88,14 @@ canvas.onclick=event=>{
 undo.onclick=()=>{points.pop();drawOutline();};
 imageFile.onchange=loadOutlinePhoto;
 trace.onchange=updateTrace;
+target.onchange=()=>{trace.checked=false;updateTrace();};
 version.addEventListener('change',updateTrace);
 const uuidName=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const focusedDish=new URLSearchParams(location.search).get('dish');
 document.querySelector('#showcase-link').hidden=!localPreview;
 if(localPreview){
  document.querySelector('#page-title').textContent='Generate Your Food in 3D';
- document.querySelector('#page-intro').textContent='اختر الصورة ومستوى التوليد. تُحفظ النتيجة تلقائيًا في My Generations.';
+ document.querySelector('#page-intro').textContent='اختر الصورة ومستوى التوليد. ستجد الصورة والمجسّم في سجل المستوى.';
  if(generationLevel==='preprocessing'){
   document.querySelector('#page-intro').textContent='تُقصّ المناطق الشفافة وتُجهّز الصورة على مساحة 512 بكسل قبل تشغيل TripoSR.';
  }
@@ -97,7 +106,10 @@ if(localPreview){
  document.querySelector('#version-field').hidden=false;
  version.value=generationLevel;
  updateTrace();
- const updateComparison=()=>{document.querySelector('#compare-levels').hidden=version.value==='triposr';};
+ const updateComparison=()=>{
+  document.querySelector('#compare-levels').hidden=version.value==='triposr';
+  document.querySelector('#level-history').href='/level-'+version.value+'.html';
+ };
  version.addEventListener('change',updateComparison);
  updateComparison();
 }
@@ -115,6 +127,7 @@ function uploadDishImage(dishId, form, level){
  const data=new FormData(form);
  if(!data.get('plate_diameter_cm'))data.delete('plate_diameter_cm');
  data.set('generation_level',level);
+ if(level!=='segmentation')data.delete('segmentation_target');
  if(level==='segmentation'&&form.id==='dishform'&&trace.checked)data.set('plate_outline',JSON.stringify(points));
  return api(`/dishes/${dishId}/image`,{method:'POST',body:data});
 }

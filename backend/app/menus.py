@@ -5,10 +5,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 import qrcode
 from qrcode.image.pil import PilImage
+from ai.level_registry import LEVEL_BY_KEY
 
 
 def parse_origin(value):
@@ -31,7 +32,7 @@ def qr_png(url):
     return buffer.getvalue()
 
 
-def install_menus(app, store, public_origin=None):
+def install_menus(app, store, public_origin=None, *, preview_owner=None):
     origin = parse_origin(public_origin) if public_origin is not None else None
     page = Path(__file__).with_name('menu.html').read_text(encoding='utf-8')
 
@@ -47,6 +48,15 @@ def install_menus(app, store, public_origin=None):
         if request.url.hostname not in ('localhost', '127.0.0.1', '::1'):
             raise HTTPException(503, 'set MENUAR_PUBLIC_ORIGIN to generate a shareable QR code')
         return parse_origin(str(request.base_url))
+
+    if preview_owner is not None:
+        @app.get('/jobs/{job_id}/qr.png', response_class=Response)
+        def private_result_qr(job_id: UUID, request: Request, owner: dict = Depends(preview_owner)):
+            row = store.get(str(job_id))
+            if not row or row['owner_id'] != owner['id'] or row['generation_level'] not in LEVEL_BY_KEY:
+                raise HTTPException(404, 'job not found')
+            url = f'{qr_origin(request)}/level-{row["generation_level"]}.html?run={job_id}'
+            return Response(qr_png(url), media_type='image/png', headers={'Cache-Control': 'no-store'})
 
     @app.get('/menu/{owner_id}', response_class=HTMLResponse)
     def menu_page(owner_id: UUID):

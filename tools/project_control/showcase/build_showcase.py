@@ -4,7 +4,6 @@ import argparse
 from dataclasses import dataclass
 from html import escape
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -19,11 +18,14 @@ from PIL import Image
 
 CONTROL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CONTROL))
+sys.path.insert(0, str(CONTROL.parents[1]))
+from ai.level_registry import LEVELS, segmentation_configured
 from render_evidence import chart, mesh_view
 from review_evidence import digest, load_reviews, matching_review
 from development_evidence import write_development_evidence
 from research_pages import write_release, write_research
 from exhibit_catalog import load_catalog
+from food_benchmark import write_food_benchmark
 from showcase_layout import navigation, upload_comparison, write_entry_pages
 
 REPO = 'https://github.com/Ayham823/MenuAR-AI'
@@ -159,7 +161,7 @@ def pilot_exhibit(pilot_file, assets):
 
 
 def show_model(exhibit):
-    return (f'<model-viewer camera-controls touch-action="pan-y" src="{exhibit.model}" '
+    return (f'<model-viewer camera-controls disable-pan touch-action="pan-y" src="{exhibit.model}" '
             'orientation="0deg -90deg 0deg" camera-orbit="180deg 75deg auto" '
             'shadow-intensity="0.8" shadow-softness="0.8" '
             f'style="--result-poster: url({exhibit.poster})" '
@@ -177,16 +179,18 @@ def write_comparison(output, exhibits, *, has_upload=False):
     for exhibit in exhibits:
         measurements = dict(exhibit.metadata)
         summary = ' · '.join(measurements[name] for name in ('Mesh', 'GLB', 'Runner time'))
-        panels.append(f'<section><h2>{escape(exhibit.label)}</h2>{show_model(exhibit)}'
-                      f'<p>{escape(summary)}</p><p>{link(exhibit.key + ".html", "Open recorded run")}</p></section>')
+        photos = ''.join(photo(path, label) for path, label in exhibit.inputs)
+        result = exhibit.key + '.html'
+        ar = link(result + '#ar', 'View in AR') if exhibit.key == 'triposr-cpu' and (output / 'assets/burger.usdz').is_file() else ''
+        panels.append(f'<section><h2>{escape(exhibit.label)}</h2>{photos}{show_model(exhibit)}'
+                      f'<p>{escape(summary)}</p><p>{link(result, "Open recorded run")} · '
+                      + link(result + '#result-qr', 'Result QR') + f'</p>{ar}</section>')
     keys = ('Mesh', 'GLB', 'Runner time', 'Peak memory')
     comparison = ''.join(f'<tr><th scope="row">{escape(key)}</th>'
                          + ''.join(f'<td>{escape(dict(run.metadata)[key])}</td>' for run in exhibits)
                          + '</tr>' for key in keys)
     compare_headers = ''.join(f'<th scope="col">{escape(run.label)}</th>' for run in exhibits)
-    body = ('<div class="hero"><h1>Compare reconstructions</h1><p>Interactive models and measured outputs from '
-            'the two selected runs.</p></div>'
-            '<label class="control"><input type="checkbox" id="sync-cameras" checked> '
+    body = ('<h2>Recorded reference runs</h2><label class="control"><input type="checkbox" id="sync-cameras" checked> '
             'Link rotation and zoom</label><div class="split camera-comparison">'
             + ''.join(panels) + '</div><section><h2>Measured comparison</h2><table>'
             '<thead><tr><th scope="col">Measure</th>' + compare_headers + '</tr></thead><tbody>' + comparison
@@ -194,7 +198,11 @@ def write_comparison(output, exhibits, *, has_upload=False):
             'reconstruction quality requires a calibrated reference.</p></section>')
     private = upload_comparison() if has_upload else ''
     ar_link = link('triposr-cpu.html#ar', 'Try the saved burger in AR') if (output / 'assets/burger.usdz').is_file() else ''
-    document(output, 'compare.html', 'Compare & AR', private + body + f'<p>{ar_link}</p>', viewer=True)
+    document(output, 'compare.html', 'Compare & AR', '<div class="hero"><h1>Compare &amp; AR</h1></div>'
+             + private + body + f'<p>{ar_link}</p><p>' + link('quality.html', 'Quality measurements') + ' · '
+             + link('food-benchmark.html', 'Food benchmark') + ' · '
+             + link('failure-analysis.html', 'Failure analysis') + ' · ' + link('phone-checks.html', 'Device checks')
+             + '</p>', viewer=True)
 
 
 def status(exhibit, reviews):
@@ -347,9 +355,11 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
         ('ai/triposr', 'ai/preprocessing') if with_upload else ('triposr-cpu.html', 'triposr-preprocessed.html'), 1
     ):
         qrcode.make(address + target, box_size=7, border=4).save(assets / f'level-{number}-qr.png')
-    segmentation_enabled = bool(with_upload and os.environ.get('MENUAR_U2NETP_WEIGHTS'))
+    segmentation_enabled = with_upload and segmentation_configured()
     if segmentation_enabled:
         qrcode.make(address + 'ai/segmentation', box_size=7, border=4).save(assets / 'level-3-qr.png')
+    for key, _, _ in LEVELS:
+        qrcode.make(f'{address}level-{key}.html', box_size=7, border=4).save(assets / f'level-{key}-qr.png')
     exhibits = [model_exhibit(spec, assets) for spec in catalog['reconstructions']]
     by_key = {exhibit.key: exhibit for exhibit in exhibits}
     baseline = by_key['triposr-cpu']
@@ -389,6 +399,7 @@ def build(run_root, output, base_url, reviews, archive=None, quick_look=False, *
                       has_upload=with_upload, segmentation_enabled=segmentation_enabled)
     write_development_evidence(output, quick_look, document, link, has_upload=with_upload)
     write_comparison(output, [by_key[key] for key in catalog['comparison']], has_upload=with_upload)
+    write_food_benchmark(output, run_root, address, document)
     write_registry(output, exhibits, reviews, pilot_file)
     write_deck(output, exhibits, reviews)
     write_phone_checklist(output, exhibits)

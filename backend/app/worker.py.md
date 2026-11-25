@@ -48,3 +48,5 @@ preprocessing level retains the exact derived input with the generated asset.
 Segmentation jobs retain the binary mask and record its digest before publishing the generated model.
 
 Reviewed jobs record the polygon and the union mask digest in result.json.
+
+The explicit reviewed-target path records the selected target, polygon and applied mask digest. It also keeps automatic-mask.png and its hash when available. Earlier unlabelled outlines retain their additive plate semantics.

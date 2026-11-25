@@ -41,4 +41,4 @@ Look enabled, the builder copies the verified USDZ from the same run.
 Level QR codes open the level's generation form in an upload build and its
 recorded example in a static showcase build.
 
-A configured private Level 3 worker adds a level-specific QR to the gallery build.
+The renderer also emits a canonical QR for each of the thirteen permanent level detail URLs. Earlier numeric QR paths and their historical destinations remain supported. A verified U²-Net pin enables the experimental Level 3 generator link. The public reference comparison includes both recorded image stages, matched viewers, measurements and individual result QR links.

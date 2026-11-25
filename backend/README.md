@@ -22,7 +22,7 @@ phone with a separate loopback preview over trusted local Wi-Fi. Keep its
 job data separate from your regular desktop preview and use the short-lived
 pairing URL directly on the phone.
 
-The private Results page lists every upload in the preview data directory,
+The level detail pages list each owner's uploads for that level,
 including earlier jobs after a dish image is replaced. Use the same
 `MENUAR_DEMO_DIR` for desktop and phone previews to share one job history.
 New uploads preserve the original bytes alongside the processed input. Older
@@ -33,8 +33,7 @@ TripoSR** and **Level 2 — Preprocessing**. Level 2 reuses the archived
 512-pixel alpha crop and padding routine and the same pinned TripoSR
 runner and weights. Enable its comparison checkbox to queue both levels
 from one photo. Each job keeps its selected level, input and results.
-The primary Generate with Latest AI action stays on the validated baseline
-while additional levels undergo device verification.
+The primary Generate with Latest AI action opens the verified preprocessing recipe or automatic segmentation when the configured checkpoint and a successful, digest-matched Level 3 generation are present. The selector measures generation readiness. The Home ranking waits for matched food and device evaluation.
 
 This local development app uploads images, queues mock generation, associates
 outputs with named dishes and requires owner approval before publication.
@@ -259,6 +258,6 @@ Review/publication records owner approval. This development run uses pretrained
 TripoSR with vertex colors. Dataset-backed quality, physical phone AR and peer
 review remain open.
 
-When the pinned U²-Net checkpoint is installed, the private preview offers experimental Level 3 generation at /ai/segmentation. Upload a dish and optionally generate the Level 2 reference from the same photo. My Generations retains the working input, model, and available Quick Look export. The manually traced plate is a distinct paired research experiment. See [segmentation setup](../ai/food_segmentation_pilot.py.md).
+When the pinned U²-Net checkpoint is installed, the private preview offers experimental Level 3 generation at `/ai/segmentation`. Upload a dish and optionally generate the Level 2 reference from the same photo. The segmentation level retains the working input, mask, model, and available Quick Look export. See [segmentation setup](../ai/food_segmentation_pilot.py.md).
 
-On the Level 3 upload page, select a photo and enable the reviewed plate option to trace its visible rim. Tap at least three points in order and undo the last point if needed. My Generations labels the method and Compare & AR has independent selectors for the automatic and reviewed results. The worker keeps the annotated polygon with the private job for repeatable processing.
+On the Level 3 upload page, select an automatic foreground or a reviewed target. Trace the desired outline with at least three points for a reviewed target. Compare & AR accepts multiple results from the same or different levels. The worker keeps the outline with the private job for repeatable processing.
