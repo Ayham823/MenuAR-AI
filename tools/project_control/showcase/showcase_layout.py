@@ -63,6 +63,10 @@ def write_entry_pages(output, cards, research_cards, has_ar, original, document,
             actions = (f'<div class="hero-actions">{generate}'
                        f'{link(result, "Saved example", "button secondary")}'
                        f'{link(f"assets/level-{number}-qr.png", "Level QR", "button secondary")}</div>')
+        if key == 'segmentation':
+            status = 'Research pilot · AR test pending'
+            if has_upload:
+                actions = link('my-generations.html#segmentation-pilots', 'View private pilot results', 'button secondary')
         levels.append(f'<article>{preview}<h2>Level {number} — {name}</h2>'
                       f'<p class="tag">{status}</p><p>{description}</p>{actions}</article>')
     document(output, 'ai-levels.html', 'AI Levels',
@@ -73,6 +77,8 @@ def write_entry_pages(output, cards, research_cards, has_ar, original, document,
         '<p id="upload-history-status" role="status">Loading your saved runs…</p>'
         '<h2>Level 1 — TripoSR</h2><div id="upload-history" class="gallery"></div>'
         '<h2>Level 2 — Preprocessing</h2><div id="preprocessing-history" class="gallery"></div>'
+        '<h2 id="segmentation-pilots">Level 3 — Food Segmentation</h2>'
+        '<div id="segmentation-history" class="gallery"><p>No private pilot results in this history.</p></div>'
         if has_upload else '<p>Open the private upload preview to see your generated models.</p>'
     )
     document(output, 'my-generations.html', 'My Generations',

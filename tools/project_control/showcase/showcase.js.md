@@ -7,3 +7,5 @@ independently reviewed entries only and lets presenters explicitly preview
 pending exhibits. Printing follows the current selection.
 The local Results page loads the authenticated upload history and labels
 original photos, historical processed inputs, and available outputs.
+
+A paired segmentation pilot attached to a private job appears under Level 3 with its mask review, two interactive meshes and report.

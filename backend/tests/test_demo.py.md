@@ -36,3 +36,5 @@ preview owner, and rejection of cross-site bootstrap, remote clients and
 unexpected hostnames. Application writes still require the action header.
 The upload history test verifies independent saved jobs, original image
 bytes, the legacy image fallback and owner isolation.
+
+Private pilot evidence is checked for both the source owner and a different owner.

@@ -102,6 +102,37 @@ if (uploadHistory || uploadComparison) {
     }
     status.textContent = runs.length ? '' : 'Your uploads will appear here after you submit a photo.';
     for (const run of runs) {
+      if (run.has_segmentation_pilot) {
+        const list = document.getElementById('segmentation-history');
+        list.querySelector(':scope > p')?.remove();
+        const entry = document.createElement('article');
+        const title = document.createElement('h3');
+        title.textContent = (run.name || 'Dish upload') + ' · Paired segmentation pilot';
+        const base = '/jobs/' + encodeURIComponent(run.id) + '/segmentation-pilot/';
+        const preview = document.createElement('img');
+        preview.src = base + 'mask-review.jpg';
+        preview.alt = 'Saved input, predicted mask and retained foreground';
+        entry.append(title, preview);
+        for (const level of ['level-2', 'level-3']) {
+          const details = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = level + ' · View 3D and AR';
+          const viewer = setupViewer(run, base);
+          viewer.setAttribute('ar', '');
+          viewer.setAttribute('ar-modes', 'quick-look');
+          viewer.setAttribute('ios-src', base + level + '.usdz');
+          details.addEventListener('toggle', () => {
+            if (details.open) viewer.setAttribute('src', base + level + '.glb');
+          });
+          details.append(summary, viewer);
+          entry.append(details);
+        }
+        const report = document.createElement('a');
+        report.href = base + 'comparison.json';
+        report.textContent = 'Run settings and measurements';
+        entry.append(report);
+        list.append(entry);
+      }
       const card = document.createElement('article');
       const heading = document.createElement('h3');
       const prefix = '/jobs/' + encodeURIComponent(run.id);

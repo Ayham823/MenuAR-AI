@@ -15,3 +15,5 @@ and Project Tools. Saved Examples and Research Results are separate pages.
 AI Levels lists the twelve roadmap entries in development order. The first
 two expose their existing generation, saved example and QR links. Planned
 entries display their scope and status until their pipelines are available.
+
+Level 3 links to private paired research runs in My Generations. Physical-device placement is pending.

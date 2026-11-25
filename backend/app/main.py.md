@@ -45,3 +45,5 @@ upload. Image delivery prefers the validated original bytes and falls back
 to the saved input PNG for older uploads.
 Upload normalization applies the EXIF orientation before writing the RGB
 working PNG. Original bytes remain in the private job folder.
+
+Private segmentation pilot assets are scoped to their source job and owner. The artifact route accepts the recorded mask, comparison, GLB and USDZ filenames.

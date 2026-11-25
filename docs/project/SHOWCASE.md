@@ -147,7 +147,7 @@ for archived examples, research, and project maintenance.
 | 11 | Intelligent view selection | Required for the learned agent |
 | 12 | Photorealistic food AR using the best validated components | Depends on the selected components |
 
-Levels 1 and 2 support generation today. Levels 3–12 are planned. The order
+Levels 1 and 2 support generation today. Level 3 has a CPU segmentation pilot for centered dishes. Inspect the estimated mask and both meshes under My Generations. Physical-device evidence is pending. Levels 4–12 are planned. The order
 can evolve with the experiments. Keep existing generation routes and saved
 runs available and record the model version, settings, and input for each run.
 For each new AI level, preserve original and processed images, an inspectable

@@ -92,6 +92,13 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.client.get('/jobs', headers=headers).json(), [])
         self.assertEqual(self.client.get(f'/jobs/{first}/image', headers=headers).status_code, 404)
         self.assertEqual(self.client.get(f'/jobs/{first}/ar', headers=headers).status_code, 404)
+        pilot = self.root / first / 'segmentation-pilot'
+        pilot.mkdir()
+        (pilot / 'comparison.json').write_text('{}')
+        path = f'/jobs/{first}/segmentation-pilot/comparison.json'
+        self.assertEqual(self.client.get(path).json(), {})
+        self.assertEqual(self.client.get(path, headers=headers).status_code, 404)
+        self.assertTrue(self.client.get('/jobs').json()[-1]['has_segmentation_pilot'])
 
     def test_atomic_claim_and_no_duplicate_processing(self):
         job=self.upload().json()

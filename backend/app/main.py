@@ -148,6 +148,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
         for row in rows:
             job_id = row['id']
             folder = store.root / job_id
+            row['has_segmentation_pilot'] = (folder / 'segmentation-pilot' / 'comparison.json').is_file()
             row['has_original'] = any((folder / name).is_file() for name in ('original.png', 'original.jpg'))
             row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
             row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
@@ -158,6 +159,17 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             review_id = row.pop('review_dish_id')
             row['review_url'] = f'/upload?dish={review_id}' if review_id and local_preview else None
         return rows
+
+    @app.api_route('/jobs/{job_id}/segmentation-pilot/{asset}', methods=['GET', 'HEAD'])
+    def segmentation_pilot(job_id: UUID, asset: Literal['mask.png', 'mask-review.jpg', 'comparison.json',
+                           'level-2.glb', 'level-3.glb', 'level-2.usdz', 'level-3.usdz'],
+                           owner: dict = Depends(require_owner)):
+        job(job_id, owner)
+        path = store.root / str(job_id) / 'segmentation-pilot' / asset
+        if not path.is_file():
+            raise HTTPException(404, 'pilot artifact unavailable')
+        media = {'.glb': 'model/gltf-binary', '.usdz': 'model/vnd.usdz+zip'}
+        return FileResponse(path, media_type=media.get(path.suffix))
 
     @app.get('/jobs/{job_id}/image')
     def job_image(job_id: UUID, owner: dict = Depends(require_owner)):
