@@ -15,3 +15,5 @@ Level 3 is selectable in comparisons. All three segmentation pilot variants appe
 Automatic and outline-assisted Level 3 jobs can be selected independently in Compare & AR.
 
 Open in AR uses an image-backed native Quick Look link for each available USDZ, independently of the interactive viewer.
+
+An optional mesh detail panel shows paired renders, the higher-density model, its native Quick Look action and measured results.

@@ -175,6 +175,7 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             row['reviewed_plate'] = (folder / 'plate-outline.json').is_file()
             row['has_image'] = row['has_original'] or (folder / 'input.png').is_file()
             row['has_preprocessed'] = (folder / 'preprocessed.png').is_file()
+            row['has_mesh_density'] = (folder / 'mesh-density' / 'comparison.json').is_file()
             row['has_model'] = row['status'] == 'succeeded' and (folder / 'model.glb').is_file()
             row['has_ar'] = row['has_model'] and (folder / 'model.usdz').is_file()
             if row['name'] and re.fullmatch(r'[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}', row['name'], re.I):
@@ -182,6 +183,16 @@ def create_app(data_dir: Path | None = None, *, public_origin: str | None = None
             review_id = row.pop('review_dish_id')
             row['review_url'] = f'/upload?dish={review_id}' if review_id and local_preview else None
         return rows
+
+    @app.api_route('/jobs/{job_id}/mesh-density/{asset}', methods=['GET', 'HEAD'])
+    def mesh_density(job_id: UUID, asset: Literal['model.glb', 'model.usdz', 'views.png', 'comparison.json'],
+                     owner: dict = Depends(require_owner)):
+        job(job_id, owner)
+        path = store.root / str(job_id) / 'mesh-density' / asset
+        if not path.is_file():
+            raise HTTPException(404, 'Mesh density comparison unavailable')
+        media = {'.glb': 'model/gltf-binary', '.usdz': 'model/vnd.usdz+zip'}
+        return FileResponse(path, media_type=media.get(path.suffix))
 
     @app.api_route('/jobs/{job_id}/{variant}/{asset}', methods=['GET', 'HEAD'])
     def segmentation_pilot(job_id: UUID, variant: Literal['segmentation-pilot', 'segmentation-u2netp',

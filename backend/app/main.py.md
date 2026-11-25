@@ -51,3 +51,5 @@ Private segmentation pilot assets are scoped to their source job and owner. The 
 Each private pilot is keyed by its reviewed variant. Uploads to Level 3 require a configured segmentation checkpoint.
 
 The upload API validates the polygon on the oriented photo before creating the job and exposes its method in the owner history.
+
+Completed mesh-density comparisons expose four owner-scoped artifacts under the source job. Incomplete comparisons stay out of history.

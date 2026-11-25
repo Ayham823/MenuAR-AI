@@ -226,6 +226,39 @@ if (uploadHistory || uploadComparison) {
         action.textContent = 'Open review and publishing';
         card.append(action);
       }
+      if (run.has_mesh_density) {
+        const base = prefix + '/mesh-density/';
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Mesh detail comparison';
+        const views = document.createElement('img');
+        views.loading = 'lazy';
+        views.src = base + 'views.png';
+        views.alt = 'Resolution 48 and 96 in front, side and top views';
+        const viewer = setupViewer(run, prefix);
+        const measures = document.createElement('p');
+        viewer.setAttribute('ios-src', base + 'model.usdz');
+        details.addEventListener('toggle', async () => {
+          if (!details.open || viewer.hasAttribute('src')) return;
+          viewer.setAttribute('src', base + 'model.glb');
+          try {
+            const response = await fetch(base + 'comparison.json');
+            if (!response.ok) throw Error();
+            const data = await response.json();
+            measures.textContent = data.runs.map(r =>
+              r.resolution + '³: ' + r.faces.toLocaleString() + ' triangles, ' +
+              (r.glb_bytes / 1024).toFixed(0) + ' KiB'
+            ).join(' · ');
+          } catch {
+            measures.textContent = 'Measurements could not be loaded.';
+          }
+        });
+        const report = document.createElement('a');
+        report.href = base + 'comparison.json';
+        report.textContent = 'Mesh counts, sizes and timings';
+        details.append(summary, views, measures, viewer, openInAR(base + 'model.usdz', prefix + '/image'), report);
+        card.append(details);
+      }
       const info = document.createElement('details');
       const summary = document.createElement('summary');
       summary.textContent = 'Run details';

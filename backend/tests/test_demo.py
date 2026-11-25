@@ -99,6 +99,13 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.client.get(path).json(), {})
         self.assertEqual(self.client.get(path, headers=headers).status_code, 404)
         self.assertTrue(self.client.get('/jobs').json()[-1]['has_segmentation_pilot'])
+        density = self.root / first / 'mesh-density'
+        density.mkdir()
+        (density / 'comparison.json').write_text('{}')
+        path = f'/jobs/{first}/mesh-density/comparison.json'
+        self.assertTrue(self.client.get('/jobs').json()[-1]['has_mesh_density'])
+        self.assertEqual(self.client.get(path).json(), {})
+        self.assertEqual(self.client.get(path, headers=headers).status_code, 404)
 
     def test_atomic_claim_and_no_duplicate_processing(self):
         job=self.upload().json()

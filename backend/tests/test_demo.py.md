@@ -38,3 +38,5 @@ The upload history test verifies independent saved jobs, original image
 bytes, the legacy image fallback and owner isolation.
 
 Private pilot evidence is checked for both the source owner and a different owner.
+
+The private history test covers mesh-density artifact discovery and denial for a different owner.
