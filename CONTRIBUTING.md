@@ -1,0 +1,14 @@
+# Contributing to MenuAR AI
+
+## Work and review
+
+Create a focused branch from the current accepted `main`. Link the task or decision, describe the requirement, and include test evidence and known limitations in the PR. Record review against the exact head commit. Release and stage exit follow the governing acceptance criteria. A change that affects scope, evaluation or preservation follows the registered change-control process.
+
+Keep earlier implementation, ignored artifacts and archives in their designated historical locations. Keep private data, credentials, checkpoints, generated results and backups out of Git. Link versioned manifests and controlled-access evidence where review requires them.
+
+## Coding and verification
+
+- Use Python 3.12, UTF-8 and the repository's EditorConfig and Ruff configuration. Format with `uv run --locked ruff format .` and lint with `uv run --locked ruff check .`.
+- Use descriptive names and type annotations for public contracts. Keep I/O, units and failure behavior explicit. Use synthetic fixtures for foundation checks.
+- Run the [locked CPU checks](README.md#development) before review. When changing dependencies, update `pyproject.toml` and regenerate `uv.lock` with the pinned uv version. Record versions and results.
+- Add an adjacent `<file>.md` for maintained source files that explains purpose, inputs and outputs, dependencies, execution and verification. Use WorkStages documentation areas to record cross-file decisions and evidence.

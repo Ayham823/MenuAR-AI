@@ -6,11 +6,13 @@
 
 # Python
 .venv/
+.venv-*/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.coverage
 
 # Node.js / Next.js
 node_modules/
@@ -23,11 +25,24 @@ dist/
 *.pt
 *.ckpt
 *.safetensors
+*.onnx
 models/checkpoints/
 
 # Local datasets and generated outputs
 data/raw/
 data/processed/
+datasets/raw/
+datasets/processed/
+datasets/private/
+training/checkpoints/
+training/runs/
+evaluation/results/
+.local/
+artifacts/
+backups/
+*.sqlite
+*.sqlite3
+*.db
 outputs/
 
 # Logs and temporary files

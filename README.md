@@ -1,73 +1,30 @@
-
 # MenuAR AI
 
-**AI-Driven Food-to-3D Generation & Augmented Reality**
+MenuAR AI is a greenfield research project for guided multi-view reconstruction of food, physical measurement and true-scale AR. The project aims to evaluate whether food-aware capture improves reconstruction under controlled evidence and capture budgets.
 
-## Project Overview
+The [Master](docs/00-project/references/MenuAR_AI_Master.docx) governs scope and requirements. [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) governs execution and verification. The [Stage 01 planning package](docs/00-project/stage-01/01.10-STAGE-01-VERIFICATION.md) is registered on main. [CR-001](https://github.com/Ayham823/MenuAR-AI/issues/146#issuecomment-7293896090) authorizes this Stage 02 foundation while formal Stage 01 acceptance and archive witness review remain pending.
 
-MenuAR AI is a research-driven system that transforms a single food image into a 3D model using Artificial Intelligence.
+## Development
 
-The system allows users to view generated 3D models through a web browser and, on supported devices, in Augmented Reality (AR).
+Use x86-64 Windows or Linux/WSL with Python 3.12 and uv 0.13.0. The lockfile installs the CPU-only PyTorch wheel and the pinned quality tool. See the [environment setup](docs/00-project/stage-02/ENVIRONMENT.md) for bootstrap and the separate development, testing and future training profiles.
 
-## Project Objectives
+```text
+uv sync --locked
+uv run --locked --no-sync ruff check .
+uv run --locked --no-sync ruff format --check .
+uv run --locked --no-sync python -m unittest discover -s tests -v
+```
 
-1. Generate 3D models from single food images.
-2. Fine-tune a pretrained Image-to-3D model for food reconstruction.
-3. Develop FAAR (Food-Aware Adaptive 3D Reconstruction).
-4. Evaluate and compare reconstruction methods using scientific experiments.
-5. Build a web application for image uploading, 3D visualization, and AR viewing.
+The tests use synthetic tensors. They check environment behavior without data, model weights or application features.
 
-## Planned Technology Stack
+## Project layout
 
-- **AI & Deep Learning:** Python, PyTorch
-- **Backend:** FastAPI
-- **Frontend:** Next.js, TypeScript
-- **Database:** PostgreSQL
-- **3D & AR:** GLB, glTF, WebAR
-- **DevOps:** Docker, GitHub Actions
+| Directory | Ownership boundary |
+| --- | --- |
+| `ai/`, `capture/` | Planned AI interfaces and guided capture |
+| `backend/`, `frontend/` | Planned API, job coordination and user-facing applications |
+| `datasets/`, `training/`, `evaluation/` | Dataset and reference manifests, future training and evaluation |
+| `tests/`, `configs/`, `scripts/` | Verification, environment profiles and engineering utilities |
+| `docs/` | Reference, project and evidence documentation in the [WorkStages structure](docs/README.md) |
 
-## Research Focus
-
-The primary research objective is to evaluate whether FAAR-based adaptive sampling improves food-specific 3D reconstruction compared to standard fine-tuning under comparable experimental conditions.
-
-### Planned Experiments
-
-- **E0:** Pretrained model baseline
-- **E1:** Standard fine-tuning
-- **E1-F:** FAAR adaptive fine-tuning
-- **E2:** Preprocessing and segmentation evaluation
-- **E3:** FAAR ablation study
-
-## Project Status
-
-**Current Phase: G0 — Project Initialization**
-
-The project is in its initial development phase.
-
-Model training, feasibility testing, and experimental evaluation have not yet been completed.
-
-## Development Principles
-
-- Documentation First
-- Research First
-- Reproducibility First
-- Evidence First
-
-## Documentation Policy
-
-Every source code file must have a corresponding Markdown documentation file explaining:
-
-- Purpose and responsibilities
-- Main functions and components
-- Inputs and outputs
-- Dependencies
-- Execution instructions
-- Testing and validation
-
-## Academic Project
-
-Computer Science Graduation Project
-
-**Team:** Three students
-
-**Development Approach:** Built from scratch in a new repository.
+Read the [contribution workflow](CONTRIBUTING.md) and [Stage 02 verification](docs/00-project/stage-02/VERIFICATION.md) before review. Earlier implementation remains historical material in the legacy checkout and Git history.
