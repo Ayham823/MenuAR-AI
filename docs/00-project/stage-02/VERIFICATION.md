@@ -30,9 +30,15 @@ The isolated branch is `chore/stage-02-foundation`. Its layout reserves all ten 
 
 The validation commands are `uv lock --check`, `uv sync --locked`, `uv run --locked --no-sync ruff check .`, `uv run --locked --no-sync ruff format --check .`, and `uv run --locked --no-sync python -m unittest discover -s tests -v`. Tests exercise the CPU build and synthetic tensor arithmetic and autodiff. The testing-only WSL profile uses `uv sync --locked --no-dev` in its own environment.
 
-On Windows, the locked sync used bundled Python 3.12.14 and installed PyTorch 2.15.0+cpu and Ruff 0.15.0. Ruff linting passed, one Python file was already formatted, and both tests passed in 33.611 seconds. PyTorch emitted an optional NumPy warning. The synthetic checks use PyTorch tensors directly. Native WSL environment verification was in progress at the first PR submission.
+| Environment | Actual verification |
+| --- | --- |
+| Windows development | Python 3.12.14 and PyTorch 2.15.0+cpu. Lock freshness, installed dependency compatibility, Ruff lint and format, and two tests passed. The tests took 33.611 seconds. |
+| Ubuntu WSL development | Python 3.12.3 and PyTorch 2.15.0+cpu. Lock freshness, Ruff lint and format, and two tests passed. The tests took 19.818 seconds. |
+| Ubuntu WSL test-only | A fresh native environment synced with `--no-dev` and passed both smoke tests in 3.189 seconds. |
 
-GitHub Actions is configured for hosted Ubuntu and Windows. The PR check page provides the hosted run evidence and current status. Stage 02 provides an environment smoke check. Research, model selection, training, application implementation and Stage 03 remain at their scheduled boundaries.
+Both CPU builds reported CUDA and HIP as absent and `torch.cuda.is_available()` as false. PyTorch emitted an optional NumPy warning on both platforms. The synthetic checks use PyTorch tensors directly.
+
+GitHub Actions is configured for hosted Ubuntu and Windows. The [initial workflow run](https://github.com/Ayham823/MenuAR-AI/actions/runs/46529874381) failed before creating jobs. Actionlint 1.7.12 traced the parse error to the unquoted `--only-binary=:all:` argument. The workflow uses a YAML block scalar for that command. The PR check page provides the latest hosted run evidence. Stage 02 provides an environment smoke check. Research, model selection, training, application implementation and Stage 03 remain at their scheduled boundaries.
 
 ## Acceptance still outstanding
 

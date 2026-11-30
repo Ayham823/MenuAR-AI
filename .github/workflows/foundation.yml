@@ -28,7 +28,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the pinned dependency manager
-        run: python -m pip install --only-binary=:all: --disable-pip-version-check uv==0.13.0
+        run: >-
+          python -m pip install --only-binary=:all: --disable-pip-version-check uv==0.13.0
       - name: Sync the locked CPU environment
         run: uv sync --locked
       - name: Check lint
