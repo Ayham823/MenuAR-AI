@@ -6,10 +6,10 @@ The owner ratified a limited Stage 02 entry exception under [CR-001](https://git
 | --- | --- | --- | --- |
 | 02.01 Entry and change record | PRs #144 and #145, verified main and Word hashes, and scope of the CR-001 exception. | Project owner for authorization, independent human review pending | Limited technical entry verified |
 | 02.02 Inventory and capacity | Full legacy tree and linked Git state, Windows and WSL free space and asset categories. | Stage 02 technical work | Measured |
-| 02.03 Backup and restore | Restricted archive, checksums and isolated restore test, with worktree state, restored asset and Git integrity evidence. | Technical operator, proposed project-owner custody, independent human witness pending | See [verification](VERIFICATION.md) for technical and acceptance status |
+| 02.03 Backup and restore | Restricted archive, checksums and isolated restore test, with worktree state, restored asset and Git integrity evidence. | Technical operator, proposed project-owner custody, independent human witness pending | Archive checksums, full filesystem restore, Git refs and offline object integrity verified. Fresh-index WSL recheck and witnessed acceptance remain pending. |
 | 02.04 Greenfield repository | Separate checkout from verified main. Preserve all 13 Stage 01 files, reserve WorkStages directories and establish contribution and storage conventions. | Platform role, named review pending | Prepared for review |
-| 02.05 Reproducible environment | Python 3.12 and pinned uv/PyTorch CPU lock, development and test profiles, future training separation and hardware inventory. | Platform role, named review pending | See [environment](ENVIRONMENT.md) and verification evidence |
-| 02.06 Smoke and CI checks | Ruff configuration, deterministic CPU smoke tests and Windows/Ubuntu GitHub Actions. | Platform role, named review pending | See verification and the Stage 02 PR for hosted check results |
+| 02.05 Reproducible environment | Python 3.12 and pinned uv/PyTorch CPU lock, development and test profiles, future training separation and hardware inventory. | Platform role, named review pending | Windows and WSL development and WSL test-only syncs passed. See [environment](ENVIRONMENT.md). |
+| 02.06 Smoke and CI checks | Ruff configuration, deterministic CPU smoke tests and Windows/Ubuntu GitHub Actions. | Platform role, named review pending | Local and hosted checks passed after the workflow correction. See [verification](VERIFICATION.md). |
 | 02.07 Verification and exit | Evidence, limitations, archive custody and independent dispositions, and exact registered revision when accepted. | Independent reviewers and project owner | Stage 02 open |
 
 ## Decision record
