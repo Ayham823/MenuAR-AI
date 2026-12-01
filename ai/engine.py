@@ -9,10 +9,12 @@ from ai.contracts.core import (
     V1,
     ArtifactRef,
     CompatibilityError,
+    ContractError,
     ContractVersion,
     Envelope,
     require,
     text,
+    validate_payload,
 )
 from ai.contracts.decision import Action, DecisionInput, DecisionOutput
 from ai.contracts.delivery import ARManifest, FinalizationInput, MeshManifest
@@ -101,7 +103,7 @@ METRIC = EngineContract(
     EngineId.METRIC,
     MetricInput,
     MetricAssessment,
-    lambda request, metric: metric.state == request.update.after,
+    MetricInput.matches_result,
 )
 QUALITY = EngineContract(
     EngineId.QUALITY,
@@ -164,6 +166,8 @@ def execute[Input, Output](
     context: EngineContext,
     registry: ModelRegistry,
 ) -> Envelope[Output]:
+    if type(request) is not Envelope:
+        raise CompatibilityError("request must be a Python contract envelope")
     payload = request.expect(contract.input_schema, contract.version, contract.input_type)
 
     entry = registry.resolve(context.model)
@@ -184,11 +188,20 @@ def execute[Input, Output](
         raise EngineExecutionError(
             contract.engine, context.job_id, error.code, error.retryable
         ) from error
+    except ContractError as error:
+        raise EngineExecutionError(
+            contract.engine, context.job_id, "invalid_adapter_output", False
+        ) from error
     except Exception as error:
         raise EngineExecutionError(
             contract.engine, context.job_id, "adapter_error", False
         ) from error
 
-    if not isinstance(result, contract.output_type) or not contract.related(payload, result):
-        raise EngineExecutionError(contract.engine, context.job_id, "invalid_adapter_output", False)
+    try:
+        validate_payload(result, contract.output_type)
+        require(contract.related(payload, result) is True, "output is unrelated to the request")
+    except Exception as error:
+        raise EngineExecutionError(
+            contract.engine, context.job_id, "invalid_adapter_output", False
+        ) from error
     return Envelope(contract.output_schema, contract.version, result)

@@ -25,7 +25,7 @@
 
 Local Windows verification uses Python 3.12.14, uv 0.13.0, Ruff 0.15.0 and the locked PyTorch 2.15.0+cpu environment. The workspace cache permitted offline synchronization. A default sandbox cache permission error was resolved by pointing uv to that cache. The existing foundation workflow discovers all tests on Ubuntu 24.04 and Windows Server 2025 and attaches results to the reviewed commit.
 
-The local lock check, lint and format checks passed. All 24 unit tests passed, including 22 Stage 04 tests and two baseline CPU smoke tests. PyTorch reported optional NumPy unavailable and continued. Documentation validation resolved 44 relative links and checked both diagram blocks and all eight engine labels. The diff was scoped to architecture docs, Python contracts and their synthetic tests and adjacent notes.
+At the initial PR head, local lock, lint and format checks and all 24 unit tests passed. PyTorch reported optional NumPy unavailable and continued. Documentation validation resolved 44 relative links and checked both diagram blocks and all eight engine labels. The diff was scoped to architecture docs, Python contracts and their synthetic tests and adjacent notes.
 
 ```text
 uv lock --check --offline
@@ -34,7 +34,20 @@ uv run --locked --offline --no-sync ruff format --check .
 uv run --locked --offline --no-sync python -m unittest discover -s tests -v
 ```
 
-The fixtures are synthetic metadata. They establish contract behavior, not model accuracy, physical AR verification, data custody, runtime authorization, storage durability or scientific acceptance.
+The fixtures use synthetic metadata and establish contract behavior. Model accuracy, physical AR verification, data custody, runtime authorization, storage durability and scientific acceptance require their own evidence.
+
+## Targeted contract hardening
+
+Review reproduced one-image preview, detached revision counts, verified metric results without supplied references, conflicting AR checks yielding true-scale evidence, and untyped nested references at the original [PR #151](https://github.com/Ayham823/MenuAR-AI/pull/151) head `0f1b8773a4a09c627d5d83aaa3136ce45e7ecc0b`.
+
+| Finding | Regression evidence |
+| --- | --- |
+| Preview and revision consistency | Reject one-image or duplicate-image preview and mismatched revision counts. Demonstrate collecting with two views and preview with separate eligibility evidence. |
+| Metric provenance | Reject unsupplied, retyped and digest-substituted physical refs. Require the same usable physical ref on the combined estimate and consistency evidence. Permit a learned-only estimate with its own provenance. |
+| AR device validation | Reject duplicate and contradictory keys in results and approvals. Require an exact matching reviewed check with a separate review artifact. |
+| Payload and adapter robustness | Reject untyped nested request/response and per-image evidence. Recheck reconstruction invariants on output. Classify invalid adapter output as nonretryable with protected diagnostic causes. |
+
+Local Windows lock, lint and format checks passed. All 36 tests passed, including 12 new regression tests and the two baseline CPU smoke tests. The hardened draft keeps the configured preview sufficiency and quality criteria, device protocol and actual physical verification open. The checks apply to trusted Python contracts.
 
 ## Stage boundary and obligations
 

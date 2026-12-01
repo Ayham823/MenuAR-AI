@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ai.contracts.core import ArtifactRef, Observation, number, require, text
+from ai.contracts.core import ArtifactRef, Observation, number, require, text, validate_payload
 from ai.contracts.reconstruction import MetricAssessment, MetricStatus, PreviewPhase, QualityReport
 
 
@@ -91,10 +91,43 @@ class DeviceCheck:
             "device checks apply to a native or WebXR path",
         )
         text(self.device_profile, "device profile")
+        require(
+            self.device_profile == self.device_profile.strip(), "device profile must be canonical"
+        )
         number(self.scale_error_fraction, "scale error magnitude", minimum=0)
         number(self.placement_error_m, "placement error", minimum=0)
         number(self.drift_m, "drift", minimum=0)
         require(type(self.passed) is bool, "device check outcome must be Boolean")
+
+    @property
+    def key(self) -> tuple[ArtifactRef, ARTarget, str]:
+        return self.asset, self.target, self.device_profile
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceCheckApproval:
+    check: DeviceCheck
+    review_evidence: ArtifactRef
+
+    def __post_init__(self) -> None:
+        require(
+            self.review_evidence != self.check.acceptance_evidence,
+            "device approval must reference a separate review record",
+        )
+
+
+def _checks_by_key(
+    checks: tuple[DeviceCheck, ...],
+) -> dict[tuple[ArtifactRef, ARTarget, str], DeviceCheck]:
+    require(type(checks) is tuple, "device checks must be an immutable tuple")
+    by_key = {}
+    for check in checks:
+        validate_payload(check, DeviceCheck)
+        require(
+            check.key not in by_key, "repeated device check for the same asset, target and profile"
+        )
+        by_key[check.key] = check
+    return by_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,23 +140,35 @@ class ARManifest:
         by_target = {asset.target: asset for asset in self.assets}
         require(len(by_target) == len(self.assets), "duplicate export target")
         require(ARTarget.WEB_3D in by_target, "a web 3D fallback is required")
-        for check in self.device_checks:
+        for check in _checks_by_key(self.device_checks).values():
             asset = by_target.get(check.target)
             require(
                 asset is not None and asset.asset == check.asset,
                 "device check uses an unrelated asset",
             )
 
-    def has_true_scale_evidence(self, target: ARTarget, device_profile: str) -> bool:
+    def has_true_scale_evidence(
+        self,
+        target: ARTarget,
+        device_profile: str,
+        *,
+        approvals: tuple[DeviceCheckApproval, ...] = (),
+    ) -> bool:
+        """Compare against the caller's independently approved aggregate device records."""
+        validate_payload(self, ARManifest)
+        require(type(approvals) is tuple, "device approvals must be an immutable tuple")
+        for approval in approvals:
+            validate_payload(approval, DeviceCheckApproval)
+        approved = _checks_by_key(tuple(approval.check for approval in approvals))
+        asset = next((asset for asset in self.assets if asset.target is target), None)
+        if asset is None or asset.metres_per_asset_unit.value is None:
+            return False
+        key = (asset.asset, target, device_profile)
+        check = next((check for check in self.device_checks if check.key == key), None)
         return (
             self.mesh.source.metric.status is MetricStatus.VERIFIED
             and self.mesh.export_validation.value is not None
-            and any(
-                asset.target is target and asset.metres_per_asset_unit.value is not None
-                for asset in self.assets
-            )
-            and any(
-                check.target is target and check.device_profile == device_profile and check.passed
-                for check in self.device_checks
-            )
+            and check is not None
+            and check.passed
+            and approved.get(key) == check
         )

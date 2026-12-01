@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from ai.contracts.capture import CaptureAssessment
-from ai.contracts.core import ArtifactRef, Observation, count, number, require, text
+from ai.contracts.core import ArtifactRef, Knowledge, Observation, count, number, require, text
 from ai.contracts.spatial import CameraPose, Frame, FrameKind, SpatialResult
 
 
@@ -27,6 +27,11 @@ class ReconstructionState:
     def __post_init__(self) -> None:
         text(self.session_id, "session ID")
         count(self.revision, "reconstruction revision")
+        require(
+            type(self.accepted_image_ids) is tuple
+            and self.revision == len(self.accepted_image_ids),
+            "reconstruction revision must equal the number of accepted images",
+        )
         require(self.frame.kind is FrameKind.SESSION, "reconstruction needs a session frame")
         require(isinstance(self.phase, PreviewPhase), "invalid preview phase")
         if self.revision == 0:
@@ -46,10 +51,12 @@ class ReconstructionState:
         )
         if self.phase is PreviewPhase.PREVIEW:
             require(
-                bool(self.accepted_image_ids)
-                and self.geometry.value is not None
-                and self.preview_criteria_evidence is not None,
-                "preview requires accepted views, geometry and criteria evidence",
+                len(self.accepted_image_ids) >= 2,
+                "multi-view preview requires at least two distinct accepted images",
+            )
+            require(
+                self.geometry.value is not None and self.preview_criteria_evidence is not None,
+                "preview requires geometry and criteria evidence",
             )
         else:
             require(
@@ -124,26 +131,72 @@ class ScaleSourceKind(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class PhysicalScaleReference:
+    kind: ScaleSourceKind
+    artifact: ArtifactRef
+
+    def __post_init__(self) -> None:
+        require(
+            self.kind is ScaleSourceKind.KNOWN_REFERENCE
+            or self.kind is ScaleSourceKind.CALIBRATED_DEPTH,
+            "physical scale reference needs a known measurement or calibrated depth",
+        )
+        require(type(self.artifact) is ArtifactRef, "physical scale reference needs an artifact")
+
+
+def _check_scale_estimate(estimate: Observation[float]) -> None:
+    if estimate.value is not None:
+        require(estimate.knowledge is Knowledge.ESTIMATED, "derived scale must be an estimate")
+        number(estimate.value, "scale", minimum=0)
+        require(estimate.value > 0, "scale must be positive")
+
+
+@dataclass(frozen=True, slots=True)
 class ScaleSource:
     kind: ScaleSourceKind
     metres_per_scene_unit: Observation[float]
-    independent_reference: ArtifactRef | None = None
+    independent_reference: PhysicalScaleReference | None = None
 
     def __post_init__(self) -> None:
         require(isinstance(self.kind, ScaleSourceKind), "unknown scale source")
-        if self.metres_per_scene_unit.value is not None:
-            number(self.metres_per_scene_unit.value, "source scale", minimum=0)
-            require(self.metres_per_scene_unit.value > 0, "source scale must be positive")
+        _check_scale_estimate(self.metres_per_scene_unit)
+        reference = self.independent_reference
         if self.kind is ScaleSourceKind.LEARNED:
+            require(reference is None, "learned scale cannot declare an independent reference")
+        else:
             require(
-                self.independent_reference is None, "learned scale is not an independent reference"
+                type(reference) is PhysicalScaleReference and reference.kind is self.kind,
+                "physical scale source must link a reference of the same kind",
             )
+            if self.metres_per_scene_unit.value is not None:
+                require(
+                    reference.artifact in self.metres_per_scene_unit.sources,
+                    "physical scale estimate must cite its reference artifact",
+                )
 
 
 @dataclass(frozen=True, slots=True)
 class MetricInput:
     update: ReconstructionUpdate
-    references: tuple[ScaleSource, ...]
+    references: tuple[PhysicalScaleReference, ...]
+
+    def __post_init__(self) -> None:
+        require(
+            type(self.references) is tuple
+            and all(type(reference) is PhysicalScaleReference for reference in self.references),
+            "metric inputs must supply physical references separately from estimates",
+        )
+        require(
+            len({reference.artifact.identifier for reference in self.references})
+            == len(self.references),
+            "supplied physical reference IDs must be unique",
+        )
+
+    def matches_result(self, metric: "MetricAssessment") -> bool:
+        return metric.state == self.update.after and all(
+            source.independent_reference is None or source.independent_reference in self.references
+            for source in metric.sources
+        )
 
 
 class MetricStatus(StrEnum):
@@ -166,9 +219,19 @@ class MetricAssessment:
     def __post_init__(self) -> None:
         require(isinstance(self.status, MetricStatus), "invalid metric status")
         factor = self.metres_per_scene_unit.value
+        _check_scale_estimate(self.metres_per_scene_unit)
+        usable_sources = tuple(
+            source for source in self.sources if source.metres_per_scene_unit.value is not None
+        )
         if factor is not None:
-            number(factor, "scale", minimum=0)
-            require(factor > 0, "scale must be positive")
+            evidence = set(self.metres_per_scene_unit.sources)
+            require(
+                any(
+                    evidence.intersection(source.metres_per_scene_unit.sources)
+                    for source in usable_sources
+                ),
+                "combined scale estimate must cite evidence from a usable scale source",
+            )
         if self.dimensions_m.value is not None:
             require(
                 len(self.dimensions_m.value) == 3,
@@ -181,7 +244,7 @@ class MetricAssessment:
         check_confidence(self.confidence, "scale confidence")
         if self.status is MetricStatus.ESTIMATED:
             require(
-                factor is not None and bool(self.sources),
+                factor is not None,
                 "estimated scale needs a factor and a source",
             )
         if self.status is MetricStatus.VERIFIED:
@@ -193,13 +256,18 @@ class MetricAssessment:
                 and self.confidence.value is not None,
                 "verified scale needs preview, factor, dimensions, confidence and consistency evidence",
             )
+            physical_evidence = {
+                source.independent_reference.artifact
+                for source in usable_sources
+                if source.independent_reference is not None
+            }
             require(
-                any(
-                    s.independent_reference is not None
-                    and s.metres_per_scene_unit.value is not None
-                    for s in self.sources
+                bool(
+                    physical_evidence.intersection(
+                        self.metres_per_scene_unit.sources, self.consistency.sources
+                    )
                 ),
-                "verified scale needs an independent reference",
+                "verified scale and consistency must cite the same usable physical reference",
             )
 
 

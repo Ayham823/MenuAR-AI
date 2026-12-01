@@ -143,17 +143,36 @@ class GeometryTests(unittest.TestCase):
 
     def test_collecting_and_preview_transitions(self):
         collecting = update()
-        preview = update(preview=True)
+        preview = update(sequence=2, preview=True)
         self.assertEqual(collecting.after.phase, PreviewPhase.COLLECTING)
         self.assertIsNone(collecting.after.geometry.value)
         self.assertEqual(preview.after.phase, PreviewPhase.PREVIEW)
-        self.assertEqual(ReconstructionInput(spatial(), preview.before).before, preview.before)
+        self.assertEqual(ReconstructionInput(spatial(2), preview.before).before, preview.before)
         with self.assertRaises(ContractError):
             replace(preview.after, preview_criteria_evidence=None)
         with self.assertRaises(ContractError):
             replace(collecting.after, checkpoint=None)
         with self.assertRaises(ContractError):
-            ReconstructionInput(spatial(), preview.after)
+            ReconstructionInput(spatial(2), preview.after)
+
+    def test_preview_requires_multiple_distinct_accepted_images_and_criteria(self):
+        with self.assertRaisesRegex(ContractError, "at least two"):
+            update(preview=True)
+        two_images = update(sequence=2)
+        self.assertEqual(two_images.after.phase, PreviewPhase.COLLECTING)
+        self.assertIsNone(two_images.after.geometry.value)
+        with self.assertRaisesRegex(ContractError, "duplicate image"):
+            replace(
+                update(sequence=2, preview=True).after, accepted_image_ids=("image-1", "image-1")
+            )
+
+    def test_reconstruction_revision_agrees_with_accepted_image_history(self):
+        state = update(sequence=2, preview=True).after
+        for revision in (0, 1, 3, 10):
+            with self.subTest(revision=revision), self.assertRaisesRegex(ContractError, "revision"):
+                replace(state, revision=revision)
+        with self.assertRaises(ContractError):
+            replace(state, accepted_image_ids=["image-1", "image-2"])
 
     def test_invalid_reconstruction_transitions(self):
         transition = update()

@@ -33,20 +33,27 @@ def artifact(name: str) -> ArtifactRef:
     return ArtifactRef(name, sha256(name.encode()).hexdigest())
 
 
-def estimated(value):
-    return Observation(Knowledge.ESTIMATED, value, "synthetic construction", (artifact("method"),))
-
-
-def event() -> CaptureEvent:
-    return CaptureEvent(
-        "session-1", "image-1", 1, datetime(2026, 12, 1, tzinfo=UTC), artifact("original"), GRID
+def estimated(value, *sources):
+    return Observation(
+        Knowledge.ESTIMATED, value, "synthetic construction", sources or (artifact("method"),)
     )
 
 
-def spatial() -> SpatialResult:
-    image = event()
+def event(sequence: int = 1) -> CaptureEvent:
+    return CaptureEvent(
+        "session-1",
+        f"image-{sequence}",
+        sequence,
+        datetime(2026, 12, 1, tzinfo=UTC),
+        artifact("original" if sequence == 1 else f"original-{sequence}"),
+        GRID,
+    )
+
+
+def spatial(sequence: int = 1) -> SpatialResult:
+    image = event(sequence)
     intrinsics = PinholeIntrinsics(GRID, 2, 2, 3, 2, artifact("calibration"))
-    pose = CameraPose(CAMERA, SESSION, IDENTITY, (0, 0, 1))
+    pose = CameraPose(CAMERA, SESSION, IDENTITY, (sequence - 1, 0, 1))
     observation = SpatialObservation(
         image.original, estimated(intrinsics), estimated(pose), UNKNOWN, UNKNOWN, UNKNOWN
     )
@@ -56,16 +63,24 @@ def spatial() -> SpatialResult:
     return SpatialResult(assessment, estimated(observation))
 
 
-def update(*, preview: bool = False) -> ReconstructionUpdate:
-    before = ReconstructionState("session-1", 0, (), SESSION, PreviewPhase.COLLECTING, UNKNOWN)
+def update(*, sequence: int = 1, preview: bool = False) -> ReconstructionUpdate:
+    before = ReconstructionState(
+        "session-1",
+        sequence - 1,
+        tuple(f"image-{index}" for index in range(1, sequence)),
+        SESSION,
+        PreviewPhase.COLLECTING,
+        UNKNOWN,
+        checkpoint=artifact(f"checkpoint-{sequence - 1}") if sequence > 1 else None,
+    )
     after = ReconstructionState(
         "session-1",
-        1,
-        ("image-1",),
+        sequence,
+        (*before.accepted_image_ids, f"image-{sequence}"),
         SESSION,
         PreviewPhase.PREVIEW if preview else PreviewPhase.COLLECTING,
         estimated(artifact("preview")) if preview else UNKNOWN,
         artifact("fixture-preview-criteria") if preview else None,
-        artifact("fixture-preview-state" if preview else "fixture-collecting-state"),
+        artifact(f"checkpoint-{sequence}-preview" if preview else f"checkpoint-{sequence}"),
     )
-    return ReconstructionUpdate(spatial().assessment, before, after)
+    return ReconstructionUpdate(spatial(sequence).assessment, before, after)

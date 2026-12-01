@@ -4,9 +4,9 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock
 
-from stage04_fixtures import SESSION, artifact, event
+from stage04_fixtures import SESSION, artifact, estimated, event
 
-from ai.contracts.capture import CaptureDisposition
+from ai.contracts.capture import CaptureDisposition, CaptureScreen
 from ai.contracts.core import V1, CompatibilityError, ContractError, ContractVersion, Envelope
 from ai.contracts.spatial import SpatialInput
 from ai.engine import (
@@ -151,3 +151,56 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(EngineExecutionError) as failure:
             self.run_adapter(adapter=process)
         self.assertEqual(failure.exception.code, "invalid_adapter_output")
+
+    def test_nested_request_types_are_checked_before_the_adapter_runs(self):
+        adapter = self.compatible_mock()
+        request = replace(self.request, payload=replace(event(), original="untyped reference"))
+        with self.assertRaises(CompatibilityError) as failure:
+            self.run_adapter(adapter=adapter, request=request)
+        self.assertIsInstance(failure.exception.__cause__, ContractError)
+        self.assertIn("CaptureEvent.original", str(failure.exception.__cause__))
+        adapter.process.assert_not_called()
+
+    def test_malformed_output_is_classified_and_preserves_diagnostic_cause(self):
+        process = self.compatible_mock()
+        screen = self.adapter.process(event(), self.context)
+        for malformed, field in (
+            ("wrong envelope payload", "CaptureScreen"),
+            (object.__new__(CaptureScreen), "CaptureScreen.assessment"),
+            (
+                replace(screen, admission_checks=estimated("untyped artifact")),
+                "admission_checks.value",
+            ),
+        ):
+            with self.subTest(field=field), self.assertRaises(EngineExecutionError) as failure:
+                process.process.return_value = malformed
+                self.run_adapter(adapter=process)
+            self.assertEqual(failure.exception.code, "invalid_adapter_output")
+            self.assertFalse(failure.exception.retryable)
+            self.assertIsInstance(failure.exception.__cause__, ContractError)
+            self.assertIn(field, str(failure.exception.__cause__))
+        valid = replace(screen, preprocessed=estimated(artifact("processed"), artifact("source")))
+        process.process.return_value = valid
+        self.assertEqual(self.run_adapter(adapter=process).payload, valid)
+
+    def test_output_relationship_validation_errors_are_classified(self):
+        process = self.compatible_mock()
+        cause = TypeError("internal relation detail")
+        contract = replace(CAPTURE, related=Mock(side_effect=cause))
+        with self.assertRaises(EngineExecutionError) as failure:
+            execute(contract, self.request, process, self.context, ModelRegistry((self.entry,)))
+        self.assertEqual(failure.exception.code, "invalid_adapter_output")
+        self.assertFalse(failure.exception.retryable)
+        self.assertIs(failure.exception.__cause__, cause)
+        self.assertNotIn("internal relation detail", str(failure.exception))
+
+    def test_contract_errors_while_building_output_are_classified(self):
+        process = self.compatible_mock()
+        failure_cause = ContractError("internal coordinate details")
+        process.process.side_effect = failure_cause
+        with self.assertRaises(EngineExecutionError) as failure:
+            self.run_adapter(adapter=process)
+        self.assertEqual(failure.exception.code, "invalid_adapter_output")
+        self.assertFalse(failure.exception.retryable)
+        self.assertIs(failure.exception.__cause__, failure_cause)
+        self.assertNotIn("internal coordinate details", str(failure.exception))

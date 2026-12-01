@@ -14,6 +14,7 @@ from ai.contracts.core import (
     number,
     require,
     text,
+    validate_payload,
 )
 from ai.contracts.decision import DecisionOutput
 from ai.contracts.reconstruction import (
@@ -182,4 +183,5 @@ class ImageEvidence:
             require(self.decision.value.capture == self.assessment, "decision capture mismatch")
 
     def envelope(self) -> Envelope["ImageEvidence"]:
+        validate_payload(self, ImageEvidence)
         return Envelope(IMAGE_EVIDENCE_SCHEMA, V1, self)
