@@ -15,14 +15,14 @@ uv run --locked --no-sync ruff format --check .
 uv run --locked --no-sync python -m unittest discover -s tests -v
 ```
 
-The tests use synthetic tensors. They check environment behavior without data, model weights or application features.
+Verification uses synthetic fixtures for the CPU environment, AI contracts, backend, training and browser workspaces. The [frontend runbook](frontend/README.md) explains how to open the three Stage 07 workspaces locally and run the browser checks.
 
 ## Project layout
 
 | Directory | Ownership boundary |
 | --- | --- |
 | `ai/`, `capture/` | Planned AI interfaces and guided capture |
-| `backend/`, `frontend/` | Planned API, job coordination and user-facing applications |
+| `backend/`, `frontend/` | Canonical development API and Stage 07 workspace shells |
 | `datasets/`, `training/`, `evaluation/` | Dataset and reference manifests, future training and evaluation |
 | `tests/`, `configs/`, `scripts/` | Verification, environment profiles and engineering utilities |
 | `docs/` | Reference, project and evidence documentation in the [WorkStages structure](docs/README.md) |
