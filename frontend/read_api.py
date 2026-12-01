@@ -83,9 +83,9 @@ def _session(row: dict) -> SessionView:
 
 def overview(records: Records) -> Overview:
     rows = records.connection.execute(
-        """SELECT id FROM sessions WHERE scope_id = ? AND (? = 'administrator' OR created_by = ?)
+        """SELECT id FROM sessions WHERE scope_id = ? AND created_by = ?
            ORDER BY created_at DESC, id DESC LIMIT 6""",
-        (records.scope, records.principal.role, records.identity),
+        (records.scope, records.identity),
     ).fetchall()
     return Overview(sessions=[_session(records.read_session(row[0])) for row in rows])
 

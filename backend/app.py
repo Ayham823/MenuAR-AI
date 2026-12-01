@@ -22,7 +22,7 @@ from backend.services import Service
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from backend.wire import MAX_INTEGER
-from frontend.access import BrowserSessions
+from frontend.access import LocalWorkspace
 from frontend.routes import api as workspace_api
 from frontend.routes import ui as workspace_ui
 
@@ -158,7 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         store = prepare(settings)
         app.state.service = Service(settings, store)
-        app.state.browser_sessions = BrowserSessions()
+        app.state.local_workspace = LocalWorkspace(app.state.service)
         yield
 
     app = FastAPI(

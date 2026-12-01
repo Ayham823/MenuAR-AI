@@ -1,9 +1,21 @@
 """Explicit local backend configuration with synthetic-use defaults."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from backend.access import ID, TOKEN
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceGrant:
+    scope: str
+    token: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not ID.fullmatch(self.scope) or not TOKEN.fullmatch(self.token):
+            raise ValueError("invalid server workspace grant configuration")
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,6 +23,8 @@ class Settings:
     root: Path
     max_artifact_bytes: int = 1_048_576
     workspace_origin: str | None = None
+    workspace_research: WorkspaceGrant | None = None
+    workspace_control: WorkspaceGrant | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -31,10 +45,19 @@ class Settings:
 
     @classmethod
     def from_environment(cls) -> "Settings":
+        def workspace_grant(name: str) -> WorkspaceGrant | None:
+            scope = os.environ.get(f"MENUAR_WORKSPACE_{name}_SCOPE")
+            token = os.environ.get(f"MENUAR_WORKSPACE_{name}_TOKEN")
+            if scope is None or token is None:
+                return None
+            return WorkspaceGrant(scope, token)
+
         return cls(
             Path(os.environ.get("MENUAR_DATA_DIR", ".local/stage05")),
             int(os.environ.get("MENUAR_MAX_ARTIFACT_BYTES", "1048576")),
             os.environ.get("MENUAR_WORKSPACE_ORIGIN"),
+            workspace_grant("RESEARCH"),
+            workspace_grant("CONTROL"),
         )
 
     @property

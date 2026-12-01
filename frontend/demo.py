@@ -1,4 +1,4 @@
-"""Run a disposable, loopback-only Stage 07 demo with synthetic records."""
+"""Run a disposable two-workspace fixture on direct loopback with no browser credentials."""
 
 import json
 import secrets
@@ -15,7 +15,7 @@ from backend.access import Principal, provision
 from backend.app import create_app, prepare
 from backend.database import transaction
 from backend.services import Service
-from backend.settings import Settings
+from backend.settings import Settings, WorkspaceGrant
 from frontend.catalog import AUDIENCE, Platform
 
 LABELS = {
@@ -25,27 +25,30 @@ LABELS = {
         "Synthetic scale check",
         "Synthetic intake rehearsal",
     ),
-    Platform.RESTAURANT: ("Synthetic starter capture", "Synthetic seasonal dish"),
 }
 
 
-def grant_fixture(service: Service, platform: Platform, labels=(), *, role="operator", scope=None):
+def grant_fixture(service: Service, platform: Platform) -> WorkspaceGrant:
     audience, purpose = AUDIENCE[platform]
-    principal = Principal(uuid4().hex, scope or uuid4().hex, audience, purpose, role)
-    token = secrets.token_urlsafe(32)
+    scope, identity = uuid4().hex, uuid4().hex
+    operator_token, reader_token = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     with transaction(service.settings.database, write=True) as connection:
-        provision(connection, principal, token)
-    for label in labels:
+        provision(
+            connection, Principal(identity, scope, audience, purpose, "operator"), operator_token
+        )
+        provision(connection, Principal(identity, scope, audience, purpose, "reader"), reader_token)
+    for label in LABELS[platform]:
         command = {"label": label}
         service.write(
-            token,
-            principal.scope,
+            operator_token,
+            scope,
             "stage07-fixture",
             uuid4().hex,
             command,
             lambda records: records.create_session(command),
         )
-    return {"platform": platform, "scope": principal.scope, "token": token}
+    # Only the read grant is assigned to the local workspace.
+    return WorkspaceGrant(scope, reader_token)
 
 
 def main() -> None:
@@ -53,25 +56,15 @@ def main() -> None:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         origin = f"http://127.0.0.1:{port}"
-        settings = Settings(Path(temporary), workspace_origin=origin)
-        service = Service(settings, prepare(settings))
-        grants = {
-            platform: grant_fixture(
-                service,
-                platform,
-                labels,
-                role="administrator" if platform is Platform.CONTROL else "operator",
-            )
-            for platform, labels in LABELS.items()
-        }
-        if "--stdio-shutdown" in sys.argv:
-            grants["restaurantOther"] = grant_fixture(
-                service, Platform.RESTAURANT, ("Synthetic second tenant",)
-            )
-            grants["controlReader"] = grant_fixture(
-                service, Platform.CONTROL, role="reader", scope=grants[Platform.CONTROL]["scope"]
-            )
-        print(json.dumps({"origin": origin, "grants": grants}), flush=True)
+        root = Path(temporary)
+        storage = Settings(root)
+        service = Service(storage, prepare(storage))
+        settings = Settings(
+            root,
+            workspace_origin=origin,
+            workspace_research=grant_fixture(service, Platform.RESEARCH),
+            workspace_control=grant_fixture(service, Platform.CONTROL),
+        )
         server = uvicorn.Server(
             uvicorn.Config(
                 create_app(settings),
@@ -89,6 +82,7 @@ def main() -> None:
                 server.should_exit = True
 
             Thread(target=end_on_eof, daemon=True).start()
+        print(json.dumps({"origin": origin}), flush=True)
         server.run(sockets=[listener])
 
 

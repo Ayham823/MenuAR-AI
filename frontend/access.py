@@ -1,69 +1,76 @@
-"""Local browser sessions bound to the canonical scope and audience policy."""
+"""Direct loopback workspace access through a fixed canonical grant per platform."""
 
-import secrets
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from ipaddress import ip_address
 from threading import Lock
-from time import monotonic
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import Request
 
 from backend.access import Principal
 from backend.errors import Fault
-from backend.services import Records
+from backend.services import Records, Service
+from backend.settings import WorkspaceGrant
 from frontend.catalog import AUDIENCE, Platform
 
-COOKIE = "menuar_workspace"
 CONTEXT_HEADER = "X-Workspace-Context"
-SESSION_SECONDS = 1800
-SESSION_CAPACITY = 128
 
 
 @dataclass(frozen=True, slots=True)
-class BrowserSession:
-    token: str = field(repr=False)
+class Binding:
+    grant: WorkspaceGrant
     principal: Principal
     context: str
-    expires: float
 
 
-class BrowserSessions:
-    """Bounded process-local auth state. Domain records stay in the existing store."""
+def _principal(records: Records, platform: Platform) -> Principal:
+    principal = records.principal
+    if (principal.audience, principal.purpose) != AUDIENCE[platform] or principal.role != "reader":
+        raise Fault(403, "workspace_grant_forbidden")
+    return principal
 
-    def __init__(self) -> None:
+
+class LocalWorkspace:
+    """Pins the configured principals and invalidates drifted bindings until restart."""
+
+    def __init__(self, service: Service):
         self._lock = Lock()
-        self._sessions: dict[str, BrowserSession] = {}
+        self._bindings: dict[Platform, Binding] = {}
+        settings = service.settings
+        research, control = settings.workspace_research, settings.workspace_control
+        if (
+            settings.workspace_origin is None
+            or research is None
+            or control is None
+            or research.scope == control.scope
+        ):
+            return
+        bindings = {}
+        for platform, grant in ((Platform.RESEARCH, research), (Platform.CONTROL, control)):
+            try:
+                principal = service.read(
+                    grant.token,
+                    grant.scope,
+                    lambda records: _principal(records, platform),
+                    private=True,
+                )
+            except Fault:
+                return
+            bindings[platform] = Binding(grant, principal, uuid4().hex)
+        self._bindings = bindings
 
-    def issue(self, token: str, principal: Principal, previous: str | None) -> str:
-        identifier = secrets.token_urlsafe(32)
+    def get(self, platform: Platform) -> Binding:
         with self._lock:
-            now = monotonic()
-            self._sessions = {
-                key: session
-                for key, session in self._sessions.items()
-                if session.expires > now and key != previous
-            }
-            if len(self._sessions) >= SESSION_CAPACITY:
-                raise Fault(429, "workspace_session_capacity")
-            self._sessions[identifier] = BrowserSession(
-                token, principal, uuid4().hex, now + SESSION_SECONDS
-            )
-        return identifier
+            binding = self._bindings.get(platform)
+        if binding is None:
+            raise Fault(503, "workspace_access_unavailable")
+        return binding
 
-    def get(self, key: str | None) -> BrowserSession:
+    def invalidate(self, platform: Platform) -> None:
         with self._lock:
-            session = self._sessions.get(key) if key else None
-            if session is not None and session.expires > monotonic():
-                return session
-            if key:
-                self._sessions.pop(key, None)
-        raise Fault(401, "authentication_required")
-
-    def discard(self, key: str | None) -> bool:
-        with self._lock:
-            return key is not None and self._sessions.pop(key, None) is not None
+            self._bindings.pop(platform, None)
 
 
 def _loopback(host: str | None) -> bool:
@@ -74,10 +81,10 @@ def _loopback(host: str | None) -> bool:
     return (getattr(address, "ipv4_mapped", None) or address).is_loopback
 
 
-def require_origin(request: Request, *, mutation: bool = False) -> str:
+def require_origin(request: Request) -> None:
     origin = request.app.state.service.settings.workspace_origin
     if origin is None:
-        raise Fault(503, "workspace_sign_in_disabled")
+        raise Fault(503, "workspace_access_unavailable")
     peer = request.client.host if request.client else None
     listener = request.scope.get("server")
     if (
@@ -90,69 +97,50 @@ def require_origin(request: Request, *, mutation: bool = False) -> str:
         )
     ):
         raise Fault(403, "workspace_loopback_required")
-    if request.headers.get("host") != origin.split("://", 1)[1] or (
-        mutation and request.headers.get("origin") != origin
+    target = urlsplit(origin)
+    origins = request.headers.getlist("origin")
+    fetch_sites = request.headers.getlist("sec-fetch-site")
+    target_port = target.port or (443 if target.scheme == "https" else 80)
+    if (
+        request.headers.getlist("host") != [target.netloc]
+        or request.scope["scheme"] != target.scheme
+        or listener[1] != target_port
+        or (origins and origins != [origin])
+        or (fetch_sites and fetch_sites not in (["same-origin"], ["none"]))
     ):
         raise Fault(403, "workspace_origin_rejected")
-    return origin
-
-
-def authorize(
-    principal: Principal,
-    platform: Platform,
-    *,
-    tenant: str | None = None,
-    administrator: bool = False,
-) -> None:
-    if (principal.audience, principal.purpose) != AUDIENCE[platform]:
-        raise Fault(403, "workspace_audience_forbidden")
-    if tenant is not None and principal.scope != tenant:
-        raise Fault(404, "not_found")
-    if administrator and principal.role != "administrator":
-        raise Fault(403, "workspace_role_forbidden")
 
 
 def read[T](
     request: Request,
-    platform: Platform | None,
-    action: Callable[[Records, BrowserSession], T],
+    platform: Platform,
+    action: Callable[[Records, Binding], T],
     *,
-    tenant: str | None = None,
-    administrator: bool = False,
     require_context: bool = True,
 ) -> T:
     require_origin(request)
-    sessions = request.app.state.browser_sessions
-    key = request.cookies.get(COOKIE)
-    session = sessions.get(key)
-    supplied_context = request.headers.getlist(CONTEXT_HEADER)
-    if require_context and supplied_context != [session.context]:
+    workspace: LocalWorkspace = request.app.state.local_workspace
+    binding = workspace.get(platform)
+    if require_context and request.headers.getlist(CONTEXT_HEADER) != [binding.context]:
         raise Fault(409, "workspace_context_stale")
-    audience = platform if platform is not None else Platform(session.principal.audience)
+
     authenticated = False
 
     def guarded(records: Records) -> T:
         nonlocal authenticated
-        authenticated = True
-        if records.principal != session.principal:
-            sessions.discard(key)
+        if records.principal != binding.principal:
             raise Fault(409, "workspace_context_stale")
-        authorize(records.principal, audience, tenant=tenant, administrator=administrator)
-        return action(records, session)
+        authenticated = True
+        return action(records, binding)
 
     try:
         result = request.app.state.service.read(
-            session.token,
-            session.principal.scope,
-            guarded,
-            private=session.principal.audience != Platform.RESTAURANT,
+            binding.grant.token, binding.grant.scope, guarded, private=True
         )
     except Fault as error:
-        if not authenticated and error.status in (401, 403, 404):
-            sessions.discard(key)
-            if error.status != 401:
-                raise Fault(409, "workspace_context_stale") from error
+        if not authenticated:
+            workspace.invalidate(platform)
+            raise Fault(409, "workspace_context_stale") from error
         raise
-    # Rotation or expiry can occur while the canonical projection is being read.
-    sessions.get(key)
+    workspace.get(platform)
     return result

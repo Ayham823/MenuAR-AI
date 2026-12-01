@@ -1,7 +1,8 @@
-"""Stage 07 navigation, scope enforcement and canonical projection regressions."""
+"""Local workspace navigation, fixed-grant isolation and canonical projection tests."""
 
 import re
 import unittest
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,12 +13,12 @@ import test_stage05_api
 from fastapi.testclient import TestClient
 
 from backend.access import Principal, provision
-from backend.app import create_app
+from backend.app import create_app, prepare
 from backend.database import transaction
-from backend.errors import Fault
-from backend.settings import Settings
-from frontend.access import CONTEXT_HEADER, COOKIE, SESSION_SECONDS, BrowserSessions
+from backend.settings import Settings, WorkspaceGrant
+from frontend.access import CONTEXT_HEADER, LocalWorkspace
 from frontend.catalog import AUDIENCE, CATALOG, Platform, platform_root
+from frontend.read_api import overview
 from frontend.views import badge
 
 ORIGIN = "http://127.0.0.1:8000"
@@ -27,76 +28,82 @@ PEER = ("127.0.0.1", 50000)
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
-        root = Path(self.enterContext(TemporaryDirectory()))
-        self.settings = Settings(root, workspace_origin=ORIGIN)
+        base = Settings(Path(self.enterContext(TemporaryDirectory())))
+        prepare(base)
+        self.settings = base
+        self.readers, self.writers = {}, {}
+        for platform, (audience, purpose) in AUDIENCE.items():
+            reader = self.grant(audience, purpose, "reader")
+            self.readers[platform] = reader
+            actor = reader[0]
+            self.writers[platform] = self.grant(
+                audience, purpose, "operator", scope=actor.scope, identity=actor.identity
+            )
+        self.settings = replace(
+            base,
+            workspace_origin=ORIGIN,
+            workspace_research=self.configured(Platform.RESEARCH),
+            workspace_control=self.configured(Platform.CONTROL),
+        )
         self.app = create_app(self.settings)
         self.client = self.enterContext(TestClient(self.app, base_url=ORIGIN, client=PEER))
 
-    def grant(self, platform, role="operator", scope=None, purpose=None):
-        audience, default = AUDIENCE[platform]
-        principal = Principal(uuid4().hex, scope or uuid4().hex, audience, purpose or default, role)
+    def configured(self, platform):
+        actor, token = self.readers[platform]
+        return WorkspaceGrant(actor.scope, token)
+
+    def grant(self, audience, purpose, role, *, scope=None, identity=None):
+        actor = Principal(identity or uuid4().hex, scope or uuid4().hex, audience, purpose, role)
         token = uuid4().hex + uuid4().hex
         with transaction(self.settings.database, write=True) as connection:
-            provision(connection, principal, token)
-        return principal, token
-
-    def login(self, platform, grant, *, origin=ORIGIN, body=None):
-        principal, token = grant
-        response = self.client.post(
-            f"{API}/session",
-            headers={"Origin": origin},
-            json=body
-            if body is not None
-            else {"platform": platform, "scope": principal.scope, "token": token},
-        )
-        if response.status_code == 200:
-            page = self.client.get(response.json()["path"])
-            match = re.search(
-                r'<meta name="workspace-context" content="([a-f0-9]{32})">', page.text
-            )
-            self.assertIsNotNone(match)
-            self.client.headers[CONTEXT_HEADER] = match[1]
-        return response
+            provision(connection, actor, token)
+        return actor, token
 
     def session(self, grant, label="Synthetic capture"):
-        principal, token = grant
+        actor, token = grant
         response = self.client.post(
-            f"/api/v1/scopes/{principal.scope}/sessions",
+            f"/api/v1/scopes/{actor.scope}/sessions",
             json={"label": label},
             headers={"Authorization": f"Bearer {token}", "Idempotency-Key": uuid4().hex},
         )
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
-    def test_public_and_private_pages_deny_by_default(self):
-        self.assertEqual(self.client.get("/").url.path, "/ai")
-        for path in ("/ai", "/ai/research", "/ai/evolution"):
-            response = self.client.get(path)
-            self.assertEqual(response.status_code, 200, path)
-            self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
-            self.assertEqual(response.headers["Cache-Control"], "no-store")
-            self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
-        for path in (
-            "/control",
-            "/control/models",
-            "/control/admin",
-            "/ai/studio",
-            "/ai/inspect",
-            f"/restaurants/{uuid4().hex}",
-        ):
-            self.assertEqual(self.client.get(path).status_code, 401, path)
-        for platform in Platform:
-            response = self.client.get(f"{API}/{platform}/overview")
-            self.assertEqual(response.status_code, 401)
-            self.assertEqual(response.json()["error"]["code"], "authentication_required")
+    def bind(self, platform):
+        response = self.client.get(platform_root(platform))
+        self.assertEqual(response.status_code, 200, response.text)
+        match = re.search(
+            r'<meta name="workspace-context" content="([a-f0-9]{32})">', response.text
+        )
+        self.assertIsNotNone(match)
+        self.client.headers[CONTEXT_HEADER] = match[1]
+        return match[1]
+
+    def test_workspaces_require_explicit_local_enablement(self):
+        candidates = (
+            Settings(self.settings.root),
+            replace(self.settings, workspace_origin=None),
+            replace(self.settings, workspace_control=None),
+        )
+        for settings in candidates:
+            with (
+                self.subTest(settings=settings),
+                TestClient(create_app(settings), base_url=ORIGIN, client=PEER) as client,
+            ):
+                self.assertEqual(client.get("/").url.path, "/ai")
+                for path in ("/ai", "/ai/research", "/ai/evolution", "/control", "/control/models"):
+                    page = client.get(path)
+                    self.assertEqual(page.status_code, 503, path)
+                    self.assertNotIn('name="workspace-context"', page.text)
+                    self.assertNotIn('id="workspace-nav"', page.text)
+                for platform in Platform:
+                    self.assertEqual(client.get(f"{API}/{platform}/overview").status_code, 503)
+                self.assertEqual(client.get("/health/ready").status_code, 200)
 
     def test_each_registered_route_has_active_navigation_and_semantic_main(self):
         for platform in Platform:
-            grant = self.grant(
-                platform, "administrator" if platform is Platform.CONTROL else "operator"
-            )
-            root = platform_root(platform, grant[0].scope)
-            self.assertEqual(self.login(platform, grant).json(), {"path": root})
+            root = platform_root(platform)
+            other = "/control" if platform is Platform.RESEARCH else "/ai"
             for _, group in CATALOG[platform]:
                 for page in group:
                     path = f"{root}/{page.slug}".rstrip("/")
@@ -104,185 +111,129 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, path)
                     self.assertIn('<main id="main-content"', response.text)
                     self.assertEqual(response.text.count('aria-current="page"'), 1)
-                    self.assertNotIn(grant[1], response.text)
+                    self.assertIn(f'class="workspace-link" href="{other}"', response.text)
+                    self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+                    self.assertNotIn("Set-Cookie", response.headers)
         self.assertEqual(self.client.get("/control/missing").status_code, 404)
 
-    def test_cookie_is_opaque_and_revocation_is_rechecked(self):
-        grant = self.grant(Platform.CONTROL)
-        response = self.login(Platform.CONTROL, grant)
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertIn("HttpOnly", response.headers["Set-Cookie"])
-        self.assertIn("SameSite=strict", response.headers["Set-Cookie"])
-        self.assertIn(f"Max-Age={SESSION_SECONDS}", response.headers["Set-Cookie"])
-        self.assertNotIn(grant[1], response.headers["Set-Cookie"])
-        self.assertEqual(self.client.get("/control").status_code, 200)
-        with transaction(self.settings.database, write=True) as connection:
-            connection.execute(
-                "UPDATE grants SET active=0 WHERE token_sha256=?",
-                (sha256(grant[1].encode()).hexdigest(),),
-            )
-        self.assertEqual(self.client.get("/control").status_code, 401)
-        self.assertEqual(self.client.get(f"{API}/control/overview").status_code, 401)
+    def test_no_browser_credentials_are_issued_or_rendered(self):
+        for platform, (actor, token) in self.readers.items():
+            self.bind(platform)
+            page = self.client.get(platform_root(platform))
+            response = self.client.get(f"{API}/{platform}/overview")
+            self.assertNotIn("Set-Cookie", response.headers)
+            for value in (actor.scope, actor.identity, token):
+                self.assertNotIn(value, page.text)
+                self.assertNotIn(value, response.text)
+            for text in ('type="password"', "Sign in", "Sign out", "scope-id"):
+                self.assertNotIn(text, page.text)
+        self.assertEqual(len(self.client.cookies), 0)
 
-    def test_login_and_logout_enforce_host_origin_and_strict_types(self):
-        platform = Platform.RESEARCH
-        grant = self.grant(platform)
+    def test_exact_origin_listener_port_and_browser_site_are_checked(self):
+        self.bind(Platform.RESEARCH)
+        for headers in (
+            {"Origin": "http://localhost:8000"},
+            {"Host": "localhost:8000"},
+            {"Sec-Fetch-Site": "same-site"},
+            {"Sec-Fetch-Site": "cross-site"},
+        ):
+            self.assertEqual(self.client.get("/ai", headers=headers).status_code, 403)
+        client = TestClient(self.app, base_url="http://127.0.0.1:8001", client=PEER)
+        self.addCleanup(client.close)
+        self.assertEqual(client.get("/ai", headers={"Host": "127.0.0.1:8000"}).status_code, 403)
         self.assertEqual(
-            self.login(platform, grant, origin="https://foreign.example").status_code, 403
-        )
-        forgery = self.client.post(
-            f"{API}/session",
-            headers={"Host": "foreign.example", "Origin": ORIGIN},
-            json={"platform": platform, "scope": grant[0].scope, "token": grant[1]},
-        )
-        self.assertEqual(forgery.status_code, 403)
-        self.assertEqual(
-            self.login(
-                platform,
-                grant,
-                body={"platform": 1, "scope": grant[0].scope, "token": grant[1], "extra": True},
+            self.client.get(
+                "/ai", headers={"Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"}
             ).status_code,
-            422,
+            200,
         )
-        self.assertEqual(self.login(platform, grant).status_code, 200)
-        key = self.client.cookies.get(COOKIE)
-        self.assertEqual(self.login(platform, grant).status_code, 200)
-        self.assertNotEqual(key, self.client.cookies.get(COOKIE))
-        self.assertEqual(
-            self.client.request(
-                "DELETE", f"{API}/session", headers={"Origin": "https://foreign.example"}, json={}
-            ).status_code,
-            403,
-        )
-        self.assertEqual(self.client.get("/ai/studio").status_code, 200)
-        self.assertEqual(
-            self.client.request(
-                "DELETE", f"{API}/session", headers={"Origin": ORIGIN}, json={}
-            ).status_code,
-            204,
-        )
-        self.assertEqual(self.client.get("/ai/studio").status_code, 401)
         with self.assertRaisesRegex(ValueError, "exact local HTTP origin"):
-            Settings(self.settings.root, workspace_origin="https://example.org")
+            replace(self.settings, workspace_origin="http://192.0.2.60:8000")
 
-    def test_browser_sessions_expire(self):
-        store = BrowserSessions()
-        principal = Principal("actor", "scope", "control", "administration", "reader")
-        with patch("frontend.access.monotonic", return_value=50):
-            key = store.issue("unused", principal, None)
-            self.assertEqual(store.get(key).principal, principal)
-        with patch("frontend.access.monotonic", return_value=50 + SESSION_SECONDS):
-            with self.assertRaises(Fault) as error:
-                store.get(key)
-            self.assertEqual(error.exception.status, 401)
-
-    def test_context_requires_current_cookie_and_rejects_absent_or_duplicate_values(self):
-        actor = self.grant(Platform.CONTROL, "administrator")
-        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
-        page = self.client.get("/control")
-        context = self.client.headers.pop(CONTEXT_HEADER)
-        cookie = self.client.cookies.get(COOKIE)
-        self.assertNotIn(actor[1], page.text)
-        self.assertNotIn(cookie, page.text)
-        self.assertNotEqual(context, cookie)
-        path = f"{API}/control/context"
-        bare = TestClient(self.app, base_url=ORIGIN, client=PEER)
-        self.addCleanup(bare.close)
-        self.assertEqual(bare.get(path, headers={CONTEXT_HEADER: context}).status_code, 401)
-        for headers in ({}, {CONTEXT_HEADER: "1" * 32}, [(CONTEXT_HEADER, context)] * 2):
-            response = self.client.get(path, headers=headers)
+    def test_context_requires_fixed_workspace_and_rejects_absent_or_duplicate_values(self):
+        research = self.bind(Platform.RESEARCH)
+        control = self.bind(Platform.CONTROL)
+        self.assertNotEqual(research, control)
+        self.client.headers.pop(CONTEXT_HEADER)
+        url = f"{API}/control/context"
+        for headers in (
+            {},
+            {CONTEXT_HEADER: "1" * 32},
+            {CONTEXT_HEADER: research},
+            [(CONTEXT_HEADER, control)] * 2,
+        ):
+            response = self.client.get(url, headers=headers)
             self.assertEqual(response.status_code, 409)
             self.assertEqual(response.json()["error"]["code"], "workspace_context_stale")
-        self.assertEqual(self.client.get(path, headers={CONTEXT_HEADER: context}).status_code, 204)
+        self.assertEqual(self.client.get(url, headers={CONTEXT_HEADER: control}).status_code, 204)
         self.assertEqual(self.client.get(f"{API}/control/readiness").status_code, 409)
         self.assertEqual(
-            self.client.get(f"{API}/control/readiness", headers={CONTEXT_HEADER: context}).json(),
+            self.client.get(f"{API}/control/readiness", headers={CONTEXT_HEADER: control}).json(),
             {"status": "ready"},
         )
 
-    def test_same_platform_tenant_switch_rotates_context_and_stale_logout_cannot_clear_it(self):
-        first, second = self.grant(Platform.RESTAURANT), self.grant(Platform.RESTAURANT)
-        second_id = self.session(second, "Second synthetic tenant")
-        self.assertEqual(self.login(Platform.RESTAURANT, first).status_code, 200)
-        stale = self.client.headers[CONTEXT_HEADER]
-        old_cookie = self.client.cookies.get(COOKIE)
-        self.assertEqual(self.login(Platform.RESTAURANT, second).status_code, 200)
-        self.assertNotEqual(stale, self.client.headers[CONTEXT_HEADER])
-        stale_headers = {CONTEXT_HEADER: stale}
-        for path in (f"{API}/restaurant/overview", f"{API}/restaurant/records/session/{second_id}"):
-            stale_read = self.client.get(path, headers=stale_headers)
-            self.assertEqual(stale_read.status_code, 409)
-            self.assertNotIn("Second synthetic tenant", stale_read.text)
-        expired_cookie = TestClient(
-            self.app, base_url=ORIGIN, client=PEER, cookies={COOKIE: old_cookie}
-        )
-        self.addCleanup(expired_cookie.close)
-        self.assertEqual(
-            expired_cookie.get(f"{API}/restaurant/context", headers=stale_headers).status_code, 401
-        )
-        refused = self.client.request(
-            "DELETE", f"{API}/session", json={}, headers={**stale_headers, "Origin": ORIGIN}
-        )
-        self.assertEqual(refused.status_code, 409)
-        view = self.client.get(f"{API}/restaurant/records/session/{second_id}")
-        self.assertEqual(view.json()["label"], "Second synthetic tenant")
+    def test_restart_rotates_both_contexts_and_open_tabs_stay_isolated(self):
+        old = {platform: self.bind(platform) for platform in Platform}
+        self.app.state.local_workspace = LocalWorkspace(self.app.state.service)
+        for platform in Platform:
+            current = self.bind(platform)
+            self.assertNotEqual(old[platform], current)
+            route = f"{API}/{platform}/context"
+            self.assertEqual(
+                self.client.get(route, headers={CONTEXT_HEADER: old[platform]}).status_code, 409
+            )
+            self.assertEqual(self.client.get(route).status_code, 204)
 
-    def test_canonical_role_identity_or_scope_drift_invalidates_the_session(self):
-        for change in ("role", "identity", "scope"):
+    def test_canonical_role_identity_scope_or_revocation_drift_invalidates_the_binding(self):
+        actor, token = self.readers[Platform.CONTROL]
+        original = (actor.role, actor.identity, actor.scope, 1)
+        sibling, _ = self.grant("control", "administration", "reader")
+        token_hash = sha256(token.encode()).hexdigest()
+        cases = (
+            ("role", ("operator", actor.identity, actor.scope, 1)),
+            ("identity", (actor.role, sibling.identity, actor.scope, 1)),
+            ("scope", (actor.role, actor.identity, sibling.scope, 1)),
+            ("revocation", (actor.role, actor.identity, actor.scope, 0)),
+        )
+        for change, updated in cases:
             with self.subTest(change=change):
-                original = self.grant(Platform.CONTROL, "administrator")
-                replacement = self.grant(
-                    Platform.CONTROL,
-                    "reader",
-                    scope=None if change == "scope" else original[0].scope,
-                )
-                self.assertEqual(self.login(Platform.CONTROL, original).status_code, 200)
-                token_hash = sha256(original[1].encode()).hexdigest()
-                with transaction(self.settings.database, write=True) as connection:
-                    if change == "role":
-                        connection.execute(
-                            "UPDATE grants SET role='reader' WHERE token_sha256=?", (token_hash,)
-                        )
-                    elif change == "identity":
-                        connection.execute(
-                            "UPDATE grants SET identity_id=? WHERE token_sha256=?",
-                            (replacement[0].identity, token_hash),
-                        )
-                    else:
-                        connection.execute(
-                            "UPDATE grants SET scope_id=? WHERE token_sha256=?",
-                            (replacement[0].scope, token_hash),
-                        )
-                response = self.client.get(f"{API}/control/context")
-                self.assertEqual(response.status_code, 409)
-                self.assertEqual(response.json()["error"]["code"], "workspace_context_stale")
-                self.assertEqual(self.client.get("/control/admin").status_code, 401)
+                self.app.state.local_workspace = LocalWorkspace(self.app.state.service)
+                self.bind(Platform.CONTROL)
+                sql = "UPDATE grants SET role=?, identity_id=?, scope_id=?, active=? WHERE token_sha256=?"
+                try:
+                    with transaction(self.settings.database, write=True) as connection:
+                        connection.execute(sql, (*updated, token_hash))
+                    view = self.client.get(f"{API}/control/context")
+                    self.assertEqual(view.status_code, 409)
+                    self.assertEqual(view.json()["error"]["code"], "workspace_context_stale")
+                    self.assertEqual(self.client.get("/control").status_code, 503)
+                    self.assertEqual(self.client.get("/ai").status_code, 200)
+                finally:
+                    with transaction(self.settings.database, write=True) as connection:
+                        connection.execute(sql, (*original, token_hash))
+                self.assertEqual(self.client.get("/control").status_code, 503)
 
-    def test_session_rotation_during_a_projection_discards_its_results(self):
-        actor = self.grant(Platform.CONTROL)
-        self.session(actor, "Synthetic old result")
-        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
-        cookie = self.client.cookies.get(COOKIE)
-        from frontend.read_api import overview
+    def test_context_invalidation_during_a_projection_discards_its_results(self):
+        self.session(self.writers[Platform.CONTROL], "Synthetic old result")
+        self.bind(Platform.CONTROL)
 
-        def rotate(records):
+        def invalidate(records):
             value = overview(records)
-            self.app.state.browser_sessions.issue(actor[1], actor[0], cookie)
+            self.app.state.local_workspace.invalidate(Platform.CONTROL)
             return value
 
-        with patch("frontend.routes.read_api.overview", side_effect=rotate):
+        with patch("frontend.routes.read_api.overview", side_effect=invalidate):
             response = self.client.get(f"{API}/control/overview")
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 503)
         self.assertNotIn("Synthetic old result", response.text)
 
     def test_non_loopback_and_forwarded_transport_fail_closed_only_for_workspace_preview(self):
-        actor = self.grant(Platform.CONTROL, "administrator")
-        own_session = self.session(actor)
-        login = {"platform": "control", "scope": actor[0].scope, "token": actor[1]}
+        actor, token = self.writers[Platform.CONTROL]
+        own = self.session((actor, token))
+        context = self.bind(Platform.CONTROL)
         host = {"Host": "127.0.0.1:8000", "Origin": ORIGIN}
-        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
-        local_context = self.client.headers[CONTEXT_HEADER]
-        local_cookie = self.client.cookies.get(COOKIE)
         attempts = (
             (ORIGIN, ("192.0.2.42", 50000), host),
             (ORIGIN, ("192.0.2.42", 50000), {**host, "X-Forwarded-For": "127.0.0.1"}),
@@ -291,66 +242,100 @@ class WorkspaceTests(unittest.TestCase):
         )
         for base_url, peer, headers in attempts:
             with self.subTest(base_url=base_url, peer=peer, forwarded=len(headers) > 2):
-                client = TestClient(
-                    self.app, base_url=base_url, client=peer, cookies={COOKIE: local_cookie}
-                )
+                client = TestClient(self.app, base_url=base_url, client=peer)
                 self.addCleanup(client.close)
-                refused = client.post(f"{API}/session", headers=headers, json=login)
-                self.assertEqual(refused.status_code, 403)
-                self.assertEqual(refused.json()["error"]["code"], "workspace_loopback_required")
-                self.assertNotIn("Set-Cookie", refused.headers)
-                disabled = client.get("/workspace/sign-in", headers=headers)
-                self.assertEqual(disabled.status_code, 403)
-                self.assertIn("Local workspace sign-in is unavailable", disabled.text)
-                read = client.get(
-                    f"{API}/control/context", headers={**headers, CONTEXT_HEADER: local_context}
+                self.assertEqual(client.get("/control", headers=headers).status_code, 403)
+                denied = client.get(
+                    f"{API}/control/context", headers={**headers, CONTEXT_HEADER: context}
                 )
-                self.assertEqual(read.status_code, 403)
-                canonical_path = f"/api/v1/scopes/{actor[0].scope}/sessions/{own_session}"
-                self.assertEqual(client.get(canonical_path, headers=headers).status_code, 401)
-                confirmed = client.get(
-                    canonical_path, headers={**headers, "Authorization": f"Bearer {actor[1]}"}
+                self.assertEqual(denied.status_code, 403)
+                self.assertEqual(denied.json()["error"]["code"], "workspace_loopback_required")
+                canonical = f"/api/v1/scopes/{actor.scope}/sessions/{own}"
+                self.assertEqual(client.get(canonical, headers=headers).status_code, 401)
+                self.assertEqual(
+                    client.get(
+                        canonical, headers={**headers, "Authorization": f"Bearer {token}"}
+                    ).status_code,
+                    200,
                 )
-                self.assertEqual(confirmed.status_code, 200)
         self.assertEqual(self.client.get(f"{API}/control/context").status_code, 204)
 
-    def test_restaurant_scope_never_resolves_research_or_another_tenant(self):
-        owner = self.grant(Platform.RESTAURANT)
-        other = self.grant(Platform.RESTAURANT)
-        private = self.grant(Platform.RESEARCH)
-        own, foreign, research = (self.session(actor) for actor in (owner, other, private))
-        self.assertEqual(self.login(Platform.RESTAURANT, owner).status_code, 200)
-        view = f"{API}/restaurant/records/session"
-        self.assertEqual(
-            self.client.get(f"{view}/{own}").json()["processing_status"], "capture_only"
+    def test_server_rejects_non_reader_restaurant_locked_test_and_misbound_grants(self):
+        commercial = self.grant("restaurant", "restaurant", "reader")
+        locked = self.grant("control", "locked_test", "custodian")
+        cases = (
+            self.writers[Platform.CONTROL],
+            self.readers[Platform.RESEARCH],
+            commercial,
+            locked,
         )
-        for identifier in (research, foreign):
-            self.assertEqual(self.client.get(f"{view}/{identifier}").status_code, 404)
-        for path in (
-            "/control",
-            "/ai/experiments",
-            f"{API}/control/overview",
-            f"{API}/restaurant/records/model/{own}",
-        ):
-            self.assertEqual(self.client.get(path).status_code, 403, path)
-        self.assertEqual(self.client.get(f"/restaurants/{other[0].scope}/capture").status_code, 404)
-        self.assertEqual(self.login(Platform.CONTROL, owner).status_code, 403)
+        for actor, token in cases:
+            with self.subTest(audience=actor.audience, purpose=actor.purpose, role=actor.role):
+                settings = replace(
+                    self.settings, workspace_control=WorkspaceGrant(actor.scope, token)
+                )
+                with TestClient(create_app(settings), base_url=ORIGIN, client=PEER) as client:
+                    self.assertEqual(client.get("/control").status_code, 503)
+                    self.assertEqual(client.get("/ai").status_code, 503)
 
-    def test_ordinary_control_role_and_locked_test_are_denied(self):
-        ordinary = self.grant(Platform.CONTROL, "reader")
-        self.assertEqual(self.login(Platform.CONTROL, ordinary).status_code, 200)
-        page = self.client.get("/control")
-        self.assertNotIn('href="/control/admin"', page.text)
-        self.assertEqual(self.client.get("/control/admin").status_code, 403)
-        self.assertEqual(self.client.get("/control/backup").status_code, 403)
-        locked = self.grant(Platform.CONTROL, "custodian", purpose="locked_test")
-        self.assertEqual(self.login(Platform.CONTROL, locked).status_code, 403)
+    def test_incomplete_or_mismatched_grant_configuration_leaves_canonical_reads_available(self):
+        writer = self.writers[Platform.RESEARCH]
+        identifier = self.session(writer)
+        research = self.configured(Platform.RESEARCH)
+        control = self.configured(Platform.CONTROL)
+        self.assertNotIn(research.token, repr(self.settings))
+        for changed in (
+            research,
+            WorkspaceGrant(control.scope, research.token),
+            WorkspaceGrant(control.scope, uuid4().hex + uuid4().hex),
+        ):
+            settings = replace(self.settings, workspace_control=changed)
+            with TestClient(create_app(settings), base_url=ORIGIN, client=PEER) as client:
+                self.assertEqual(client.get("/ai").status_code, 503)
+                self.assertEqual(client.get("/control").status_code, 503)
+                canonical = f"/api/v1/scopes/{writer[0].scope}/sessions/{identifier}"
+                self.assertEqual(client.get(canonical).status_code, 401)
+                self.assertEqual(
+                    client.get(
+                        canonical, headers={"Authorization": f"Bearer {writer[1]}"}
+                    ).status_code,
+                    200,
+                )
+
+    def test_fixed_scope_cannot_be_replaced_by_browser_parameters_or_bearer(self):
+        research_id = self.session(self.writers[Platform.RESEARCH], "Synthetic owned research")
+        control_id = self.session(self.writers[Platform.CONTROL], "Synthetic owned control")
+        commercial = self.grant("restaurant", "restaurant", "operator")
+        commercial_id = self.session(commercial, "Synthetic commercial record")
+        locked = self.grant("control", "locked_test", "custodian")
+        locked_id = self.session(locked, "Synthetic locked record")
+        self.bind(Platform.RESEARCH)
+        tampered = self.client.get(
+            f"{API}/research/overview",
+            params={"scope": commercial[0].scope},
+            headers={
+                "Authorization": f"Bearer {commercial[1]}",
+                "X-Workspace-Scope": commercial[0].scope,
+            },
+        )
+        self.assertEqual([row["id"] for row in tampered.json()["sessions"]], [research_id])
+        for identifier in (control_id, commercial_id, locked_id):
+            self.assertEqual(
+                self.client.get(f"{API}/research/records/session/{identifier}").status_code, 404
+            )
+        self.assertEqual(
+            self.client.get(f"{API}/research/records/model/{control_id}").status_code, 403
+        )
+        self.bind(Platform.CONTROL)
+        for identifier in (research_id, commercial_id, locked_id):
+            self.assertEqual(
+                self.client.get(f"{API}/control/records/session/{identifier}").status_code, 404
+            )
 
     def test_owned_projection_and_bounded_overview(self):
-        owner = self.grant(Platform.CONTROL)
-        colleague = self.grant(Platform.CONTROL, scope=owner[0].scope)
-        admin = self.grant(Platform.CONTROL, "administrator", scope=owner[0].scope)
-        self.assertEqual(self.login(Platform.CONTROL, owner).status_code, 200)
+        owner = self.writers[Platform.CONTROL]
+        colleague = self.grant("control", "administration", "operator", scope=owner[0].scope)
+        self.bind(Platform.CONTROL)
         empty = self.client.get(f"{API}/control/overview")
         self.assertEqual(empty.json(), {"source": "scoped_development", "sessions": []})
         foreign = self.session(colleague, "Other member")
@@ -361,18 +346,17 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(
             self.client.get(f"{API}/control/records/session/{foreign}").status_code, 404
         )
-        self.assertEqual(self.login(Platform.CONTROL, admin).status_code, 200)
-        result = self.client.get(f"{API}/control/records/session/{foreign}")
+        result = self.client.get(f"{API}/control/records/session/{next(iter(ids))}")
         self.assertEqual(set(result.json()), {"kind", "id", "label", "status", "processing_status"})
         self.assertEqual(result.json()["processing_status"], "awaiting_capture")
 
     def test_canonical_model_configuration_and_job_reads(self):
-        actor = self.grant(Platform.CONTROL, "administrator")
+        actor = self.writers[Platform.CONTROL]
         session = self.session(actor)
         canonical = test_stage05_api.APITests()
         canonical.actor, canonical.scope, canonical.client = actor, actor[0].scope, self.client
         _, _, job = canonical.pinned_job(session)
-        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
+        self.bind(Platform.CONTROL)
         prefix = f"{API}/control/records"
         job_view = self.client.get(f"{prefix}/job/{job}").json()
         self.assertEqual(job_view["session_id"], session)
@@ -390,7 +374,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(any(p["name"] == CONTEXT_HEADER and p["required"] for p in parameters))
 
     def test_result_returns_structural_status_without_private_evidence_or_artifacts(self):
-        actor = self.grant(Platform.CONTROL, "administrator")
+        actor = self.writers[Platform.CONTROL]
         canonical = test_stage05_api.APITests()
         canonical.actor, canonical.scope, canonical.client = actor, actor[0].scope, self.client
         session = self.session(actor)
@@ -406,7 +390,7 @@ class WorkspaceTests(unittest.TestCase):
                 body={"session_id": session, "revision": 2, "artifact_id": geometry},
             )
         )
-        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
+        self.bind(Platform.CONTROL)
         path = f"{API}/control/records/result/{result['id']}"
         response = self.client.get(path)
         self.assertEqual(
@@ -420,25 +404,41 @@ class WorkspaceTests(unittest.TestCase):
             },
         )
         self.assertNotIn(geometry, response.text)
-        other = self.grant(Platform.CONTROL, "administrator")
-        self.assertEqual(self.login(Platform.CONTROL, other).status_code, 200)
-        self.assertEqual(self.client.get(path).status_code, 404)
+        self.bind(Platform.RESEARCH)
+        self.assertEqual(self.client.get(path).status_code, 409)
+        other, token = self.grant("control", "administration", "reader")
+        settings = replace(self.settings, workspace_control=WorkspaceGrant(other.scope, token))
+        with TestClient(create_app(settings), base_url=ORIGIN, client=PEER) as client:
+            html = client.get("/control")
+            context = re.search(
+                r'<meta name="workspace-context" content="([a-f0-9]{32})">', html.text
+            )
+            self.assertIsNotNone(context)
+            self.assertEqual(
+                client.get(path, headers={CONTEXT_HEADER: context[1]}).status_code, 404
+            )
 
-    def test_public_customer_and_qr_pages_expose_no_records(self):
+    def test_commercial_accounts_and_customer_routes_are_not_active(self):
         key = uuid4().hex
         for path in (
+            "/restaurants",
+            f"/restaurants/{key}/capture",
             f"/menu/{key}",
             f"/menu/{key}/ar/{key}",
             f"/menu/{key}/orders",
             f"/r/level/{key}",
             f"/r/result/{key}",
+            "/workspace/sign-in",
+            "/control/admin",
         ):
-            page = self.client.get(path)
-            self.assertEqual(page.status_code, 200)
-            self.assertIn("Unavailable", page.text)
-            self.assertNotIn(key, page.text)
-            self.assertNotIn('id="workspace-nav"', page.text)
-            self.assertNotIn("data-lookup", page.text)
+            result = self.client.get(path)
+            self.assertEqual(result.status_code, 404, path)
+            self.assertNotIn(key, result.text)
+        for verb in ("POST", "DELETE"):
+            self.assertEqual(self.client.request(verb, f"{API}/session", json={}).status_code, 404)
+        self.assertEqual(self.client.get(f"{API}/restaurant/overview").status_code, 422)
+        schema = self.client.get("/openapi.json").json()["paths"]
+        self.assertNotIn(f"{API}/session", schema)
 
     def test_component_escapes_text_and_static_assets_are_served(self):
         self.assertIn("&lt;script&gt;", badge("<script>"))

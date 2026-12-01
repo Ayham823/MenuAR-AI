@@ -1,4 +1,4 @@
-"""Public labels, audience route catalog and available workspace capabilities."""
+"""Labels, scoped route catalog and available local workspace capabilities."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -6,7 +6,6 @@ from enum import StrEnum
 
 class Platform(StrEnum):
     RESEARCH = "research"
-    RESTAURANT = "restaurant"
     CONTROL = "control"
 
 
@@ -23,8 +22,6 @@ class Page:
     summary: str
     state: State = State.FOUNDATION
     record: str | None = None
-    public: bool = False
-    administrator: bool = False
 
 
 CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
@@ -36,7 +33,6 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     "",
                     "Home",
                     "Explore the MenuAR AI research workspace and its verified development capabilities.",
-                    public=True,
                 ),
                 Page(
                     "studio",
@@ -49,7 +45,6 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     "evolution",
                     "AI Evolution",
                     "Future model versions will retain their training, evaluation and release history. Reviewed model releases are unavailable.",
-                    public=True,
                 ),
                 Page(
                     "compare",
@@ -66,11 +61,10 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     "research",
                     "Research",
                     "Study food-aware next-best-view decisions and learned metric scale under controlled evidence.",
-                    public=True,
                 ),
                 Page(
                     "experiments",
-                    "Experiments",
+                    "Experiments & Evaluation",
                     "Stage 06 runs a bounded synthetic scalar experiment locally. Experiment reports and checkpoints have no browser read service yet.",
                 ),
                 Page(
@@ -88,61 +82,6 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
             ),
         ),
     ),
-    Platform.RESTAURANT: (
-        (
-            "Restaurant operations",
-            (
-                Page(
-                    "",
-                    "Restaurant Dashboard",
-                    "See the development records and planned workflows for your restaurant scope.",
-                    State.AVAILABLE,
-                ),
-                Page(
-                    "menus",
-                    "Menu and Dish Management",
-                    "Menu editing, dish pricing and item management are planned.",
-                    State.UNAVAILABLE,
-                ),
-                Page(
-                    "capture",
-                    "Capture",
-                    "Look up your restaurant’s capture sessions and intake status. Assisted capture and reconstruction are unavailable.",
-                    State.AVAILABLE,
-                    "session",
-                ),
-                Page(
-                    "reviews",
-                    "Review and Publication",
-                    "Review, approval and publication require authorized releases. These actions are unavailable.",
-                    State.UNAVAILABLE,
-                ),
-            ),
-        ),
-        (
-            "Customer experience",
-            (
-                Page(
-                    "publications",
-                    "Digital Menu and QR",
-                    "Customer menus and QR grants require an approved, published menu. They are unavailable.",
-                    State.UNAVAILABLE,
-                ),
-                Page(
-                    "ar",
-                    "Customer 3D and AR",
-                    "Customer viewing requires a published dish and supported assets. It is unavailable.",
-                    State.UNAVAILABLE,
-                ),
-                Page(
-                    "orders",
-                    "Orders",
-                    "Order intake and checkout are future supporting capabilities.",
-                    State.UNAVAILABLE,
-                ),
-            ),
-        ),
-    ),
     Platform.CONTROL: (
         (
             "Workspace",
@@ -150,7 +89,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "",
                     "Project Overview",
-                    "Track the current foundation, inspect scoped records and find the work that still needs review.",
+                    "Review the scoped records and research foundations for the project-owned model.",
                     State.AVAILABLE,
                 ),
                 Page(
@@ -212,12 +151,12 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 ),
                 Page(
                     "training",
-                    "Training",
+                    "Training & Checkpoints",
                     "Stage 06 provides local synthetic CPU fit and checkpoint recovery. The browser has no training or resume control.",
                 ),
                 Page(
                     "experiments",
-                    "Experiments",
+                    "Experiments & Evaluation",
                     "Approved experiment, checkpoint and evaluation projections require a future reader with explicit scope and provenance.",
                 ),
                 Page(
@@ -268,17 +207,15 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     State.AVAILABLE,
                 ),
                 Page(
-                    "admin",
-                    "Security & Administration",
-                    "Review the current audience and role. Account changes, secret management and policy editing are unavailable.",
+                    "security",
+                    "Workspace Security",
+                    "Review the local read-only workspace boundary and canonical scope rules.",
                     State.AVAILABLE,
-                    administrator=True,
                 ),
                 Page(
                     "backup",
                     "Backup & Recovery",
                     "Archive custody, independent restoration acceptance and separate physical backup remain open. Browser operations are unavailable.",
-                    administrator=True,
                 ),
             ),
         ),
@@ -287,13 +224,11 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
 
 PLATFORM_LABELS = {
     Platform.RESEARCH: "Research & AI Platform",
-    Platform.RESTAURANT: "Restaurant Platform",
     Platform.CONTROL: "Master Control Center",
 }
 
 AUDIENCE = {
     Platform.RESEARCH: ("research", "development"),
-    Platform.RESTAURANT: ("restaurant", "restaurant"),
     Platform.CONTROL: ("control", "administration"),
 }
 
@@ -305,43 +240,12 @@ RECORD_LABELS = {
     "result": "Result",
 }
 
-CUSTOMER_MENU = Page(
-    "",
-    "Digital Menu and QR",
-    "Customer menus require approved publication. No published menu is available from this development view.",
-    State.UNAVAILABLE,
-    public=True,
-)
-CUSTOMER_AR = Page(
-    "ar",
-    "Customer 3D and AR",
-    "This view requires a published dish, verified device assets and a web 3D fallback. It is currently unavailable.",
-    State.UNAVAILABLE,
-    public=True,
-)
-CUSTOMER_ORDERS = Page(
-    "orders",
-    "Orders",
-    "Ordering is a future supporting capability.",
-    State.UNAVAILABLE,
-    public=True,
-)
-QR_RELEASE = Page(
-    "ar",
-    "AR and QR Release",
-    "Reviewed level and result QR releases are currently unavailable.",
-    State.UNAVAILABLE,
-    public=True,
-)
-
 
 def pages(platform: Platform) -> dict[str, Page]:
     return {page.slug: page for _, group in CATALOG[platform] for page in group}
 
 
-def platform_root(platform: Platform, tenant: str | None = None) -> str:
-    if platform is Platform.RESTAURANT:
-        return f"/restaurants/{tenant}" if tenant else "/restaurants"
+def platform_root(platform: Platform) -> str:
     return "/ai" if platform is Platform.RESEARCH else "/control"
 
 

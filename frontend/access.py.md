@@ -1,5 +1,5 @@
 # Browser session policy
 
-Uses an expiring opaque cookie to bind a development grant to the canonical backend. A separate noncredential context ties each private read to the rendered generation and canonical principal. The supported direct transport has loopback peer and server addresses and rejects forwarding headers.
+Validates direct loopback transport and binds Research and Control to separate fixed canonical readers. A noncredential context ties each private read to the pinned principal and server generation. A changed grant invalidates the binding.
 
 See the [workspace runbook](README.md) for verification commands.

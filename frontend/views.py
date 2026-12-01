@@ -1,8 +1,7 @@
-"""Semantic HTML components for the three Stage 07 workspaces."""
+"""Semantic HTML components for the two direct-loopback workspaces."""
 
 from html import escape
 
-from backend.access import Principal
 from frontend.catalog import (
     CATALOG,
     PLANNED_FIELDS,
@@ -22,13 +21,11 @@ def badge(label: str, tone: str = "neutral") -> str:
     return f'<span class="badge badge--{escape(tone)}">{escape(label)}</span>'
 
 
-def _navigation(platform: Platform, root: str, active: str, principal: Principal | None) -> str:
+def _navigation(platform: Platform, root: str, active: str) -> str:
     groups = []
     for label, group in CATALOG[platform]:
         links = []
         for page in group:
-            if page.administrator and (principal is None or principal.role != "administrator"):
-                continue
             path = f"{root}/{page.slug}".rstrip("/")
             current = ' aria-current="page"' if page.slug == active else ""
             links.append(f'<li><a href="{escape(path)}"{current}>{escape(page.title)}</a></li>')
@@ -40,26 +37,27 @@ def _navigation(platform: Platform, root: str, active: str, principal: Principal
 def _layout(
     title: str,
     content: str,
-    platform: Platform | None = None,
+    platform: Platform,
     *,
     root: str = "/ai",
     active: str = "-",
-    principal: Principal | None = None,
     context: str | None = None,
     navigation: bool = True,
 ) -> str:
-    product = PLATFORM_LABELS[platform] if platform else "MenuAR AI"
+    product = PLATFORM_LABELS[platform]
     brand = '<span class="brand-mark" aria-hidden="true"></span><span>MenuAR <b>AI</b></span>'
-    nav = _navigation(platform, root, active, principal) if platform and navigation else ""
+    nav = _navigation(platform, root, active) if navigation else ""
     toggle = (
         '<button type="button" class="nav-toggle" aria-controls="workspace-nav" aria-expanded="true" hidden>Menu</button>'
         if nav
         else ""
     )
-    account = (
-        '<button class="account-link" type="button" data-sign-out>Sign out</button>'
-        if principal
-        else '<a class="account-link" href="/workspace/sign-in">Sign in</a>'
+    other = Platform.CONTROL if platform is Platform.RESEARCH else Platform.RESEARCH
+    other_label = "Control Center" if other is Platform.CONTROL else "Research & AI"
+    switch = (
+        f'<a class="workspace-link" href="{platform_root(other)}" aria-label="{escape(PLATFORM_LABELS[other])}">{escape(other_label)} <span aria-hidden="true">↗</span></a>'
+        if navigation
+        else ""
     )
     context_tag = f'<meta name="workspace-context" content="{escape(context)}">' if context else ""
     return f'''<!doctype html>
@@ -72,19 +70,17 @@ def _layout(
   <link rel="stylesheet" href="{ASSETS}/workspace.css">
   <script type="module" src="{ASSETS}/workspace.js"></script>
 </head>
-<body data-platform="{platform.value if platform else ""}" class="{"with-sidebar" if nav else "without-sidebar"}">
+<body data-platform="{platform.value}" class="{"with-sidebar" if nav else "without-sidebar"}">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <aside class="sidebar" aria-label="Navigation and workspaces">
     <div class="sidebar-head"><a class="brand" href="/ai">{brand}</a>{toggle}</div>
     {nav}
-    <div class="sidebar-footer"><a href="/workspace/sign-in">Switch workspace <span aria-hidden="true">↗</span></a></div>
   </aside>
   <div class="workspace">
     <header class="topbar"><div class="location"><span>{escape(product)}</span><span class="location-divider" aria-hidden="true">/</span><b>{escape(title)}</b></div>
-      <div class="top-actions">{badge("Development")} {account}</div></header>
-    <p role="status" data-account-status></p>
+      <div class="top-actions">{badge("Local preview")} {switch}</div></header>
     <main id="main-content" tabindex="-1">{content}</main>
-    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/163">Stage 07 scope</a></footer>
+    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/165">Stage 07 scope</a></footer>
   </div>
 </body>
 </html>'''
@@ -125,50 +121,29 @@ def _research_priorities() -> str:
     )
 
 
-def _dashboard(platform: Platform, root: str, principal: Principal | None) -> str:
+def _dashboard(platform: Platform, root: str) -> str:
     if platform is Platform.CONTROL:
         title = "Project Overview"
-        lead = "Inspect development records, review research boundaries and track the project’s next decisions."
-        action = ("Browse sessions", f"{root}/sessions")
+        lead = "Organize datasets, learning evidence and evaluation for the project-owned food-to-3D model."
+        action = ("Open Learning Center", f"{root}/rdls")
         links = (
-            ("Sessions", "Capture and processing status", "sessions", "▤"),
-            ("Model Registry", "Scoped model versions", "models", "◇"),
-            ("RDLS Learning Center", "Reference and learning boundaries", "rdls", "↻"),
+            ("Dataset Registry", "Reference eligibility and dataset lineage", "datasets", "▤"),
+            ("Training & Checkpoints", "Run plans and recovery evidence", "training", "◇"),
+            ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "⇄"),
         )
         side = _research_priorities()
         lower = _sessions(root, "sessions")
-    elif platform is Platform.RESTAURANT:
-        title = "Restaurant Dashboard"
-        lead = (
-            "Find your restaurant’s capture records and see which publishing tools are available."
-        )
-        action = ("Open capture", f"{root}/capture")
-        links = (
-            ("Menu and Dishes", "Plan menus and dish details", "menus", "▤"),
-            ("Capture", "Read capture intake status", "capture", "◇"),
-            ("Digital Menu and QR", "See publishing availability", "publications", "↗"),
-        )
-        side = _panel(
-            "Customer experience",
-            "<p>Digital menus, QR release, ordering and customer AR are unavailable.</p>",
-        )
-        lower = _sessions(root, "capture")
     else:
         title = "Research & AI Platform"
-        lead = "Researching food-aware capture, metric reconstruction and true-scale AR."
+        lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
         action = ("Explore the research", f"{root}/research")
         links = (
             ("AI Studio", "Open an authorized capture record", "studio", "▤"),
             ("AI Evolution", "Review the model-version foundation", "evolution", "◇"),
             ("Model Comparison", "See planned comparison inputs", "compare", "⇄"),
         )
-        side = _panel(
-            "3D and AR availability",
-            "<p>Interactive reconstruction, 3D inspection and true-scale AR are unavailable.</p>",
-        )
-        lower = _research_priorities()
-    if platform is Platform.RESEARCH and principal:
-        lower += _sessions(root, "studio")
+        side = _research_priorities()
+        lower = _sessions(root, "studio")
     shortcuts = "".join(
         _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
     )
@@ -202,13 +177,10 @@ def render_page(
     platform: Platform,
     page: Page,
     root: str,
-    principal: Principal | None,
-    *,
-    context: str | None = None,
-    customer: bool = False,
+    context: str,
 ) -> str:
-    if not page.slug and not customer:
-        content = _dashboard(platform, root, principal)
+    if not page.slug:
+        content = _dashboard(platform, root)
     else:
         tone = {State.AVAILABLE: "good", State.UNAVAILABLE: "warn", State.FOUNDATION: "neutral"}[
             page.state
@@ -223,10 +195,10 @@ def render_page(
                 "Local readiness",
                 '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
             )
-        if platform is Platform.CONTROL and page.slug == "admin" and principal:
+        if platform is Platform.CONTROL and page.slug == "security":
             content += _panel(
-                "Current access",
-                f'<dl class="details-list"><dt>Audience</dt><dd>Control</dd><dt>Purpose</dt><dd>Administration</dd><dt>Role</dt><dd>{escape(principal.role)}</dd></dl>',
+                "Local access boundary",
+                "<p>The server uses fixed read-only grants for Research and Control. Locked Test remains under separate custody.</p>",
             )
         if platform is Platform.CONTROL and page.slug == "docs":
             content += _panel(
@@ -235,7 +207,7 @@ def render_page(
                 f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.02-REQUIREMENTS.md">Stage 01 requirements</a></li>'
                 f'<li><a href="{REPOSITORY}/blob/main/docs/02-architecture/stage-04/PLATFORM-ROUTES.md">Platform access and routes</a></li>'
                 f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-06/VERIFICATION.md">Stage 06 verification</a></li>'
-                f'<li><a href="{REPOSITORY}/issues/163">Stage 07 authorization</a></li></ul>',
+                f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
             )
         if platform is Platform.RESEARCH and page.slug == "research":
             content += _research_priorities()
@@ -243,7 +215,7 @@ def render_page(
                 "Model development objective",
                 "<p>Develop a project-owned specialized food reconstruction model or integrated trained system. Compare candidates under the research protocol before choosing models and architecture at Stage 16 and Gate 01.</p>",
             )
-        if not customer and platform is not Platform.RESTAURANT and page.slug in PLANNED_FIELDS:
+        if page.slug in PLANNED_FIELDS:
             fields = "".join(f"<li>{escape(field)}</li>" for field in PLANNED_FIELDS[page.slug])
             content += _panel(
                 "Planned record fields",
@@ -255,39 +227,21 @@ def render_page(
         platform,
         root=root,
         active=page.slug,
-        principal=principal,
         context=context,
-        navigation=not customer,
     )
-
-
-def sign_in(platform: Platform | None, *, enabled: bool) -> str:
-    options = '<option value="">Choose a workspace</option>' + "".join(
-        f'<option value="{item.value}"{" selected" if item is platform else ""}>{escape(label)}</option>'
-        for item, label in PLATFORM_LABELS.items()
-    )
-    form = (
-        f"""<form class="sign-in-form" method="post" action="/api/v1/workspace/session" data-sign-in>
-      <div class="field"><label for="platform">Workspace</label><select id="platform" name="platform" required>{options}</select></div>
-      <div class="field"><label for="scope">Scope ID</label><input id="scope" name="scope" required pattern="[a-f0-9]{{32}}" maxlength="32" autocomplete="off" spellcheck="false"></div>
-      <div class="field"><label for="token">Development access token</label><input type="password" id="token" name="token" required minlength="32" maxlength="128" autocomplete="current-password"></div>
-      <button class="button" type="submit">Sign in</button><p role="status" data-sign-in-status></p>
-      <noscript><p>JavaScript is needed to sign in.</p></noscript>
-    </form>"""
-        if enabled
-        else "<p>Local workspace sign-in is unavailable on this server.</p>"
-    )
-    content = f'<div class="page-intro"><h1>Sign in</h1><p>Use the development credentials for the workspace you need.</p></div>{_panel("Workspace access", form)}'
-    return _layout("Sign in", content, navigation=False)
 
 
 def denied(platform: Platform, status: int) -> str:
-    title = {
-        401: "Workspace sign-in required",
-        403: "Workspace access denied",
-        404: "Page unavailable",
-        503: "Workspace temporarily unavailable",
-    }.get(status, "Workspace unavailable")
-    content = f"""<div class="page-intro"><h1>{escape(title)}</h1><p>Use an authorized development workspace to continue.</p>
-      <a href="/workspace/sign-in?platform={platform.value}" class="button">Go to sign-in</a></div>"""
+    title, detail = {
+        403: ("Workspace access denied", "Open the configured direct loopback address."),
+        404: ("Page unavailable", "This page is outside the active local workspace."),
+        409: ("Workspace context changed", "Reload after verifying the local development launch."),
+    }.get(
+        status,
+        (
+            "Local workspace unavailable",
+            "Start the local development preview with its server-owned read grants.",
+        ),
+    )
+    content = f'<div class="page-intro"><h1>{escape(title)}</h1><p>{escape(detail)}</p></div>'
     return _layout(title, content, platform, root=platform_root(platform), navigation=False)

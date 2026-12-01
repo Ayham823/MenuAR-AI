@@ -2,6 +2,8 @@
 
 **Scope clarification — [CR-008](https://github.com/Ayham823/MenuAR-AI/issues/160):** GPT/ChatGPT and Claude are external manual tools only. MenuAR AI must not connect to them, use their SDKs or API keys, invoke them, fetch results remotely, or upload project data to them. A researcher may manually import exported results into RDLS subject to rights, provenance, pairing, split and reference eligibility. No direct provider integration or provider-specific scaffolding is in current scope; a future connection requires a separate owner-approved change request. Stage 06 remains synthetic-only.
 
+**Active platform scope under [CR-010](https://github.com/Ayham823/MenuAR-AI/issues/165).** The Research & AI Platform and Master Control Center are the two active surfaces. User-facing accounts and all restaurant/commercial implementation, including menus, prices, orders, customer publishing and customer AR, are deferred until a separately authorized change. Research dish data, capture, 3D and research AR retain their existing scope. The earlier Stage 07 account and restaurant implementation and its evidence remain accessible at [historical commit `84df3b0f6ac06332ee0d65ed4f5cfc7761796bd0`](https://github.com/Ayham823/MenuAR-AI/tree/84df3b0f6ac06332ee0d65ed4f5cfc7761796bd0). The original references and Stage 01 planning record retain their provenance. Academic impact review remains open where applicable.
+
 **2026-12-01 · CR-007 · Owner-authorized provisional planning registration**
 
 ## Governing baseline and status
@@ -18,7 +20,9 @@ The first five stages have been registered on main under owner-authorized limite
 
 ## Unified architecture and research priorities
 
-Follow [Stage 04 architecture](../02-architecture/stage-04/ARCHITECTURE.md), [Stage 05 API](../02-architecture/stage-05/API.md), [RDLS](../06-training/RESULT-DRIVEN-LEARNING.md) and [evolvable architecture](../02-architecture/EVOLVABLE-ARCHITECTURE.md). The three separate platform audiences share canonical services and maintain scope, role and purpose boundaries. Eight engine contracts remain E01 Capture/Food, E02 Spatial, E03 Incremental Reconstruction, E04 Metric, E05 Quality/Evidence, E06 Adaptive Decision, E07 High-Fidelity Reconstruction, E08 True-Scale AR. The AI orchestration, registry/adapters, data/training/evaluation/RDLS, storage and operational services are shared infrastructure, not additional runtime engines.
+Follow [Stage 04 architecture](../02-architecture/stage-04/ARCHITECTURE.md), [Stage 05 API](../02-architecture/stage-05/API.md), [RDLS](../06-training/RESULT-DRIVEN-LEARNING.md) and [evolvable architecture](../02-architecture/EVOLVABLE-ARCHITECTURE.md) under the CR-010 active surface decision. The two active surfaces use separate fixed server-owned read grants on an explicitly enabled direct loopback development launcher. Canonical authorization, purpose separation, historical audience policies and Locked Test custody still govern the backend. Eight engine contracts remain E01 Capture/Food, E02 Spatial, E03 Incremental Reconstruction, E04 Metric, E05 Quality/Evidence, E06 Adaptive Decision, E07 High-Fidelity Reconstruction, E08 True-Scale AR. Shared infrastructure includes AI orchestration, registry/adapters, data, training, evaluation, RDLS, storage and operational services.
+
+The implementation priority is a project-owned specialized food-to-3D model or an integrated trained system. Candidate development will connect governed RDLS evidence and datasets to reproducible training, checkpoints, matched baseline evaluation, negative results and reviewed model evolution. Final choices and performance claims require the existing scientific protocol and gates.
 
 Provisional architectural direction is a modular monolith with explicit domain/application/port boundaries and independently executable heavy workers; use measured migration triggers rather than premature distributed infrastructure. Local advisory models, hybrid geometry/generation and intelligent routing are optional candidates subject to licensing, feasibility and scientific comparison. GPT/Claude outputs may only enter through manual RDLS imports. Generated or teacher results do not become measured geometry. A multi-view preview requires two distinct accepted views and additional eligibility evidence; capture closure is distinct from processing completion. Structural evidence completeness is distinct from scientific verification, physical AR and public release.
 
@@ -32,7 +36,7 @@ The following is the incremental extension to the original backlog; unchanged re
 | --- | --- |
 | S01–S05 | Preserve merged baseline, reference hashes, contract versions, historical archive, research inventory, scoped API/DB/storage and integrity checks. Carry open reviews and restore/backup obligations. |
 | S06 | Core data/training/evidence scaffold plus bounded synthetic RDLS contracts, import/reference metadata, target/metric provenance, baseline/checkpoint runner and report path. Local adapter and routing capability records only where needed to demonstrate extensibility; no external provider gateway or provider-specific contracts. |
-| S07 | Three platform design system; private Learning Center shell, model/pipeline/experiment and resource views with truthful readiness states and typed API boundaries. |
+| S07 | Shared design system for the two active local surfaces. Direct navigation, fixed read grants, typed read API, RDLS Learning Center, dataset, training/checkpoint, evaluation and model evolution foundations. Accounts and commercial development are deferred. |
 | S08–S09 | Security, dependency/contract, recovery, cost and observability checks; integrate a synthetic fixture through relevant API, storage, runner, evidence and UI. No production claims. |
 | S10–S12 | Literature/gap and open-source/model research including rights, multimodal advice, constrained hybrid fusion, teacher learning and model routing; check candidate evidence rather than assume novelty or quality. |
 | S13–S14 | Approved acquisition/measurement protocol, rights, consent, paired data and independent ground truth; dish-disjoint partitions and lineage. |
@@ -41,7 +45,7 @@ The following is the incremental extension to the original backlog; unchanged re
 | S18–S23 | Engine implementation, evidence capture, per-region provenance and quality/scale checks; compare advisory contributions where warranted. |
 | S24–S29 | Core matched NBV baselines, feedback labels, FA-MONBV and scale training, correction/stopping and controlled evaluation. |
 | S30 | Supporting FAAR, transfer/teacher/pseudo-label or continual learning only if rights, data, compute and academic review support them. |
-| S31–S33 | Final geometry/materials, conditional hybrid fusion, three-platform integration, reviewed releases and physical AR verification. |
+| S31–S33 | Final geometry/materials, conditional hybrid fusion, active research/control integration, reviewed research releases and physical AR verification. Commercial integration requires separate authorization under CR-010. |
 | S34–S35 | Frozen independent evaluation, all negative findings, reproducibility, deployment/operational evidence, archive and handoff. |
 
 G01 after S16, G02 after S20, G03 after S23, G04 after S29, G05 after S33, G06 after S34, G07 after S35 remain unchanged. The original Word files and original Stage 01 snapshot remain unchanged; this crosswalk is an additive change-control record.
