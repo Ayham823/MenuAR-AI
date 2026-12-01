@@ -1,4 +1,4 @@
-import { bindPage, findRecord, readiness, recentSessions } from "./api.js";
+import { bindPage, findRecord, operationalEvidence, readiness, recentSessions } from "./api.js";
 
 const platform = document.body.dataset.platform;
 const idPattern = /^[a-f0-9]{32}$/;
@@ -173,6 +173,65 @@ async function loadReadiness(section) {
   }
 }
 
+function observedNumber(value, suffix = "") {
+  return Number.isFinite(value) && value >= 0 ? String(value) + suffix : "Unknown";
+}
+
+async function loadOperations(section) {
+  const status = section.querySelector("[role='status']");
+  const output = section.querySelector("[data-measurements]");
+  const history = section.querySelector("[data-request-history]");
+  const events = section.querySelector("[data-request-events]");
+  const button = section.querySelector("[data-refresh]");
+  section.setAttribute("aria-busy", "true");
+  status.textContent = "Loading operational evidence…";
+  output.hidden = true;
+  history.hidden = true;
+  button.disabled = true;
+  try {
+    const report = await operationalEvidence(page);
+    page.assertCurrent();
+    const resources = report.resources;
+    const jobs = report.jobs;
+    const rows = [
+      ["Local storage and database", report.readiness === "ready" ? "Ready" : "Unavailable"],
+      ["Logical CPUs visible", observedNumber(resources.logical_cpu_count)],
+      ["Host physical RAM", observedNumber(resources.host_ram_bytes, " bytes")],
+      ["Free storage", observedNumber(resources.free_storage_bytes, " bytes")],
+      ["Process CPU time", observedNumber(resources.process_cpu_seconds, " s")],
+      ["Process peak resident memory", observedNumber(resources.process_peak_rss_bytes, " bytes")],
+      ["CUDA execution", resources.cuda_usable === false ? "Unavailable on the installed CPU build" : "Unknown"],
+      ["Committed artifact budget", observedNumber(report.committed_artifact_budget_bytes, " bytes")],
+      ["Request body deadline", observedNumber(report.request_body_timeout_seconds, " s")],
+      ["Owned jobs", observedNumber(jobs.jobs)],
+      ["Jobs without recorded attempts", observedNumber(jobs.jobs_without_attempts)],
+      ["Recorded attempts passed", observedNumber(jobs.attempts_succeeded)],
+      ["Recorded attempts failed", observedNumber(jobs.attempts_failed)],
+      ["Paid execution", "Blocked"],
+    ];
+    output.replaceChildren(...rows.flatMap(([label, value]) => [element("dt", label), element("dd", value)]));
+    events.replaceChildren(...report.recent_requests.map((event) => {
+      const item = element("li");
+      item.append(
+        element("code", event.request_id),
+        element("span", String(event.status) + " / " + event.category),
+        element("span", observedNumber(event.duration_ms, " ms")),
+      );
+      return item;
+    }));
+    output.hidden = false;
+    history.hidden = report.recent_requests.length === 0;
+    status.textContent = report.recent_requests.length ? "Local evidence loaded." : "Local evidence loaded. No scoped request events yet.";
+  } catch {
+    output.replaceChildren();
+    events.replaceChildren();
+    status.textContent = "Operational evidence is unavailable. Refresh to retry.";
+  } finally {
+    section.setAttribute("aria-busy", "false");
+    button.disabled = false;
+  }
+}
+
 const menu = document.querySelector(".nav-toggle");
 if (menu) initMenu(menu);
 if (page) page.verify().catch(() => {});
@@ -184,4 +243,8 @@ for (const form of document.querySelectorAll("[data-lookup]")) initLookup(form);
 for (const section of document.querySelectorAll("[data-readiness]")) {
   section.querySelector("[data-retry]").addEventListener("click", () => loadReadiness(section));
   loadReadiness(section);
+}
+for (const section of document.querySelectorAll("[data-operations]")) {
+  section.querySelector("[data-refresh]").addEventListener("click", () => loadOperations(section));
+  loadOperations(section);
 }

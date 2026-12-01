@@ -102,3 +102,17 @@ export async function readiness(page) {
   const value = await page.fetchCurrent("/readiness");
   if (value?.status !== "ready") throw new WorkspaceError(503);
 }
+
+export async function operationalEvidence(page) {
+  const value = await page.fetchCurrent("/operations");
+  if (value?.version !== 1 || !["ready", "unavailable"].includes(value.readiness) ||
+      value.paid_compute !== "blocked" || !value.resources || !value.jobs ||
+      !Array.isArray(value.recent_requests) || value.recent_requests.length > 12 ||
+      !value.recent_requests.every((event) =>
+        id.test(event?.request_id) && Number.isInteger(event.status) &&
+        event.status >= 100 && event.status <= 599 && Number.isFinite(event.duration_ms) &&
+        ["ok", "access", "missing", "timeout", "conflict", "budget", "invalid", "unavailable", "internal"].includes(event.category))) {
+    throw new WorkspaceError(502);
+  }
+  return value;
+}

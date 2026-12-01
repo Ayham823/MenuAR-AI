@@ -1,5 +1,6 @@
 """Explicit local backend configuration with synthetic-use defaults."""
 
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,6 +26,8 @@ class Settings:
     workspace_origin: str | None = None
     workspace_research: WorkspaceGrant | None = None
     workspace_control: WorkspaceGrant | None = None
+    max_committed_bytes: int = 256 * 1024 * 1024
+    request_body_timeout_s: float = 10
 
     def __post_init__(self) -> None:
         if (
@@ -32,6 +35,14 @@ class Settings:
             or not 1 <= self.max_artifact_bytes <= 8_388_608
         ):
             raise ValueError("invalid artifact size limit")
+        if type(self.max_committed_bytes) is not int or not 1 <= self.max_committed_bytes <= 2**40:
+            raise ValueError("invalid committed artifact budget")
+        if (
+            type(self.request_body_timeout_s) not in (int, float)
+            or not math.isfinite(self.request_body_timeout_s)
+            or not 0 < self.request_body_timeout_s <= 120
+        ):
+            raise ValueError("invalid request body timeout")
         if self.workspace_origin is not None:
             origin = urlsplit(self.workspace_origin)
             if (
@@ -58,6 +69,8 @@ class Settings:
             os.environ.get("MENUAR_WORKSPACE_ORIGIN"),
             workspace_grant("RESEARCH"),
             workspace_grant("CONTROL"),
+            int(os.environ.get("MENUAR_MAX_COMMITTED_BYTES", str(256 * 1024 * 1024))),
+            float(os.environ.get("MENUAR_REQUEST_BODY_TIMEOUT_S", "10")),
         )
 
     @property

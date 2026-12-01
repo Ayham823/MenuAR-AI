@@ -190,10 +190,23 @@ def render_page(
             if page.record == "session":
                 content += _sessions(root, page.slug)
             content += _lookup(page.record)
-        if platform is Platform.CONTROL and page.slug in ("infrastructure", "monitoring"):
+        if platform is Platform.CONTROL and page.slug == "infrastructure":
             content += _panel(
                 "Local readiness",
                 '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
+            )
+        if platform is Platform.CONTROL and page.slug == "monitoring":
+            content += _panel(
+                "Operational evidence",
+                """<div data-operations aria-busy="true">
+                <p role="status">Loading operational evidence…</p>
+                <dl class="details-list" data-measurements hidden></dl>
+                <div data-request-history hidden>
+                  <h3>Recent scoped requests</h3>
+                  <ul class="operation-requests" data-request-events></ul>
+                </div>
+                <button class="button button--secondary" type="button" data-refresh>Refresh evidence</button>
+                </div>""",
             )
         if platform is Platform.CONTROL and page.slug == "security":
             content += _panel(

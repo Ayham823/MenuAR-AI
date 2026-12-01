@@ -139,6 +139,44 @@ test("readiness distinguishes a failed check from a ready store", async () => {
   });
 });
 
+test("Control monitoring reports scoped measurements without exposing record contents", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai");
+    const research = await contextId(page);
+    const foreign = await page.request.get(api + "/control/operations", {
+      headers: { "X-Workspace-Context": research },
+    });
+    assert.equal(foreign.status(), 409);
+    await page.goto("/control/monitoring");
+    await page.getByText("Local evidence loaded.", { exact: true }).waitFor();
+    const values = await page.locator("[data-measurements]").innerText();
+    assert.match(values, /Process CPU time/);
+    assert.match(values, /Process peak resident memory/);
+    assert.match(values, /Paid execution\s+Blocked/);
+    assert.equal(await page.getByText("Synthetic plate capture").count(), 0);
+    assert.ok(await page.locator("[data-request-events] li").count() <= 12);
+    await page.setViewportSize(mobile);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+});
+
+test("operation failure clears the old view and refresh recovers actual evidence", async () => {
+  await withPage(async (page) => {
+    await page.goto("/control/monitoring");
+    await page.getByText("Local evidence loaded.", { exact: true }).waitFor();
+    await page.route("**" + api + "/control/operations", (route) => route.fulfill({
+      status: 503, json: { error: { code: "not_ready" } },
+    }), { times: 1 });
+    const refresh = page.getByRole("button", { name: "Refresh evidence" });
+    await refresh.click();
+    await page.getByText("Operational evidence is unavailable. Refresh to retry.").waitFor();
+    assert.equal(await page.locator("[data-measurements]").isVisible(), false);
+    await refresh.click();
+    await page.getByText("Local evidence loaded.", { exact: true }).waitFor();
+    assert.equal(await page.locator("[data-measurements]").isVisible(), true);
+  });
+});
+
 test("both tabs keep separate fixed contexts across navigation", async () => {
   await withPage(async (page) => {
     await page.goto("/ai");
@@ -285,6 +323,11 @@ test("desktop and mobile screenshots show both local workspaces and context reco
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
       await page.screenshot({ path: resolve(path, "workspace-context-changed-" + name + ".png") });
+    }, viewport);
+    await withPage(async (page) => {
+      await page.goto("/control/monitoring");
+      await page.getByText("Local evidence loaded.", { exact: true }).waitFor();
+      await page.screenshot({ path: resolve(path, "monitoring-" + name + ".png") });
     }, viewport);
   }
 });

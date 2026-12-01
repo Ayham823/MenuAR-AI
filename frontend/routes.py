@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from backend.errors import Fault
+from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
 from frontend import read_api, views
 from frontend.access import CONTEXT_HEADER, read
@@ -55,6 +56,17 @@ def workspace_readiness(request: Request) -> Readiness:
         lambda _records, _binding: request.app.state.service.require_ready(),
     )
     return Readiness()
+
+
+@api.get("/control/operations", response_model=OperationalSnapshot, openapi_extra=CONTEXT_PARAMETER)
+def workspace_operations(request: Request) -> OperationalSnapshot:
+    return read(
+        request,
+        Platform.CONTROL,
+        lambda records, _binding: describe_operations(
+            request.app.state.service, request.app.state.request_events, records
+        ),
+    )
 
 
 @api.get(

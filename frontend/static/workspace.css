@@ -144,6 +144,9 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .details-list { display: grid; grid-template-columns: minmax(7rem,1fr) minmax(0,2fr); gap: .5rem 1rem; margin: .9rem 0 0; padding-block-start: .7rem; border-block-start: 1px solid var(--border); }
 .details-list dt { font-weight: 700; color: var(--muted); }
 .details-list dd { margin: 0; overflow-wrap: anywhere; }
+.operation-requests { list-style: none; margin: .75rem 0; padding: 0; }
+.operation-requests li { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; gap: .5rem; padding-block: .45rem; border-block-start: 1px solid var(--border); overflow-wrap: anywhere; font-size: .82rem; }
+[data-operations] > button { margin-block-start: .8rem; }
 .workspace-footer { display: flex; justify-content: space-between; gap: .65rem; padding: .8rem clamp(1rem, 3.2vw, 3rem) 1.15rem; margin-block-start: auto; color: var(--muted); font-size: .78rem; }
 
 @media (max-width: 62rem) {

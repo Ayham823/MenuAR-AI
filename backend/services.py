@@ -39,14 +39,16 @@ class Service:
         with transaction(self.settings.database) as connection:
             principal = authenticate(connection, token, scope)
             principal.permit(private=private)
-            return action(Records(connection, principal, self.store))
+            return action(
+                Records(connection, principal, self.store, self.settings.max_committed_bytes)
+            )
 
     def write(self, token, scope, operation, key, command, action, *, private=False, replay=None):
         fingerprint = sha256(canonical(command).encode("ascii")).hexdigest()
         with transaction(self.settings.database, write=True) as connection:
             principal = authenticate(connection, token, scope)
             principal.permit(write=True, private=private)
-            records = Records(connection, principal, self.store)
+            records = Records(connection, principal, self.store, self.settings.max_committed_bytes)
             identity = (scope, principal.identity, operation, key)
             previous = connection.execute(
                 """SELECT fingerprint, response_json FROM idempotency
@@ -76,12 +78,13 @@ def public_row(row):
 
 
 class Records:
-    def __init__(self, connection, principal, store):
+    def __init__(self, connection, principal, store, max_committed_bytes):
         self.connection = connection
         self.principal = principal
         self.scope = principal.scope
         self.identity = principal.identity
         self.store = store
+        self.max_committed_bytes = max_committed_bytes
 
     def read(self, table, identifier):
         if table == "results":
@@ -121,6 +124,13 @@ class Records:
             data = base64.b64decode(command["content_b64"], validate=True)
         except (binascii.Error, ValueError) as error:
             raise Fault(422, "invalid_artifact_content") from error
+        if not 0 < len(data) <= self.store.limit:
+            raise Fault(422, "invalid_artifact_size")
+        committed = self.connection.execute(
+            "SELECT coalesce(sum(size_bytes),0) FROM artifacts"
+        ).fetchone()[0]
+        if committed + len(data) > self.max_committed_bytes:
+            raise Fault(507, "storage_budget_exceeded")
         identifier = uuid4().hex
         self.store.publish(identifier, data, command["sha256"])
         self.connection.execute(

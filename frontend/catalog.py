@@ -191,14 +191,14 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "monitoring",
                     "Monitoring",
-                    "Check local service readiness. Operational telemetry, alerting and uptime history are unavailable.",
+                    "Review local process measurements, owned job counts and recent scoped request outcomes.",
                     State.AVAILABLE,
                 ),
                 Page(
                     "costs",
                     "Costs",
-                    "No cost metering source is connected. Cost estimates and budget controls are unavailable.",
-                    State.UNAVAILABLE,
+                    "Paid execution is blocked. Actual costs are unknown. Offline estimates require an explicit duration, rate and currency.",
+                    State.AVAILABLE,
                 ),
                 Page(
                     "docs",
