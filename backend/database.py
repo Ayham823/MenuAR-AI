@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 MIGRATIONS = Path(__file__).with_name("migrations")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def connect(path: Path, *, create: bool = False) -> sqlite3.Connection:

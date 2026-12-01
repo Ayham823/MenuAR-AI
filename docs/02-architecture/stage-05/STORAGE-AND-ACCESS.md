@@ -8,6 +8,8 @@ A request that fails before rename can leave a staging file. A rollback after re
 
 Reads verify exact size and digest, reject symlinks and nonregular files, and serve authorized bytes as attachments. UUID-hex lookup and database ownership prevent request path interpolation. The root, SQLite file and artifact subdirectories reject direct symlinks/junctions. Trust the local operator to keep parent directories, backup media and filesystem permissions protected. Pin the root to a local volume so staging and final paths share rename semantics. File data uses fsync and POSIX platforms also sync directories. Windows directory crash durability and network filesystems require separate evaluation. Multiple hosts, quota policy, encryption, automated backup and supervised archive acceptance remain open.
 
+Result and release lookups recheck the exact geometry and the artifact references in qualifying receipts and spatial snapshots. A missing or corrupt referenced file can make a previously complete result incomplete. Release creation and identical retries remain blocked until recovery restores usable evidence. The existing release row and receipts are retained.
+
 ## Enforced audience, role and object boundaries
 
 | Boundary | Stage 05 implementation |

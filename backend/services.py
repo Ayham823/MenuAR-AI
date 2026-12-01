@@ -13,6 +13,7 @@ from backend import repository as db
 from backend.access import ID, authenticate
 from backend.database import transaction
 from backend.errors import Fault
+from backend.evidence_policy import check_spatial, structurally_complete, successful
 from backend.wire import canonical, decode_packet, record_packet
 
 
@@ -27,11 +28,12 @@ class Service:
             principal.permit(private=private)
             return action(Records(connection, principal, self.store))
 
-    def write(self, token, scope, operation, key, command, action, *, private=False):
+    def write(self, token, scope, operation, key, command, action, *, private=False, replay=None):
         fingerprint = sha256(canonical(command).encode("ascii")).hexdigest()
         with transaction(self.settings.database, write=True) as connection:
             principal = authenticate(connection, token, scope)
             principal.permit(write=True, private=private)
+            records = Records(connection, principal, self.store)
             identity = (scope, principal.identity, operation, key)
             previous = connection.execute(
                 """SELECT fingerprint, response_json FROM idempotency
@@ -41,8 +43,9 @@ class Service:
             if previous is not None:
                 if previous["fingerprint"] != fingerprint:
                     raise Fault(409, "idempotency_conflict")
-                return json.loads(previous["response_json"])
-            response = action(Records(connection, principal, self.store))
+                saved = json.loads(previous["response_json"])
+                return replay(records, saved) if replay is not None else saved
+            response = action(records)
             connection.execute(
                 "INSERT INTO idempotency VALUES (?, ?, ?, ?, ?, ?)",
                 (*identity, fingerprint, canonical(response)),
@@ -68,15 +71,34 @@ class Records:
         self.store = store
 
     def read(self, table, identifier):
+        if table == "results":
+            return self.result(identifier)
+        if table == "releases":
+            return self.release(identifier)
         return public_row(db.find(self.connection, table, self.scope, identifier))
 
-    def session(self, identifier, *, for_write=False):
+    def session(self, identifier, *, for_write=False, capture_open=False):
         row = db.find(self.connection, "sessions", self.scope, identifier)
         if for_write:
             self.principal.own(row["created_by"])
-            if row["status"] != "open":
-                raise Fault(409, "session_closed")
+        if capture_open and row["status"] != "open":
+            raise Fault(409, "session_closed")
         return row
+
+    def read_session(self, identifier):
+        session = public_row(self.session(identifier))
+        if self.principal.audience == "restaurant":
+            session["processing_status"] = "capture_only"
+        else:
+            total, complete, _ = self._coverage(identifier)
+            session["processing_status"] = (
+                "incomplete"
+                if total != complete
+                else "complete"
+                if session["status"] == "closed"
+                else "awaiting_capture"
+            )
+        return session
 
     def _refs(self, record):
         db.verify_refs(self.connection, self.scope, record, self.store)
@@ -113,10 +135,10 @@ class Records:
             "INSERT INTO sessions(scope_id, id, label, created_by) VALUES (?, ?, ?, ?)",
             (self.scope, identifier, command["label"], self.identity),
         )
-        return self.read("sessions", identifier)
+        return self.read_session(identifier)
 
     def close_session(self, identifier):
-        self.session(identifier, for_write=True)
+        self.session(identifier, for_write=True, capture_open=True)
         if self.connection.execute(
             "SELECT 1 FROM images WHERE scope_id = ? AND session_id = ? AND status = 'pending'",
             (self.scope, identifier),
@@ -126,13 +148,13 @@ class Records:
             "UPDATE sessions SET status = 'closed' WHERE scope_id = ? AND id = ?",
             (self.scope, identifier),
         )
-        return self.read("sessions", identifier)
+        return self.read_session(identifier)
 
     def read_image(self, session, identifier):
         return public_row(db.image(self.connection, self.scope, session, identifier))
 
     def submit_image(self, session, packet):
-        self.session(session, for_write=True)
+        self.session(session, for_write=True, capture_open=True)
         event = decode_packet("e01.input", packet)
         if event.session_id != session or not ID.fullmatch(event.image_id):
             raise Fault(422, "invalid_capture_identity")
@@ -161,7 +183,7 @@ class Records:
         return self.read_image(session, event.image_id)
 
     def assess_image(self, session, image, packet):
-        self.session(session, for_write=True)
+        self.session(session, for_write=True, capture_open=True)
         row = db.image(self.connection, self.scope, session, image)
         assessment = decode_packet("capture.assessment", packet)
         if assessment.event != decode_packet("e01.input", json.loads(row["event_json"])):
@@ -193,26 +215,61 @@ class Records:
         return self.read_image(session, image)
 
     def read_revision(self, session, number):
-        return public_row(db.revision(self.connection, self.scope, session, number))
+        row = public_row(db.revision(self.connection, self.scope, session, number))
+        row["spatial"] = self._spatial_snapshot(session, number)
+        return row
 
-    def add_revision(self, session, packet):
+    def _spatial_snapshot(self, session, number):
+        row = self.connection.execute(
+            """SELECT record_json FROM revision_spatial
+               WHERE scope_id = ? AND session_id = ? AND revision = ?""",
+            (self.scope, session, number),
+        ).fetchone()
+        return json.loads(row["record_json"]) if row is not None else None
+
+    def add_revision(self, session, command):
         self.session(session, for_write=True)
-        update = decode_packet("e03.output", packet)
+        update = decode_packet("e03.output", command["update"])
         if update.after.session_id != session:
             raise Fault(422, "foreign_reconstruction_session")
+        spatial = decode_packet("e02.output", command["spatial"])
+        check_spatial(update, spatial)
         self._refs(update)
+        self._refs(spatial)
+        geometry = update.after.geometry.value
+        if geometry is not None:
+            artifact = db.find(self.connection, "artifacts", self.scope, geometry.identifier)
+            if artifact["kind"] != "reconstruction":
+                raise Fault(422, "invalid_revision_geometry")
         image = db.image(self.connection, self.scope, session, update.assessment.event.image_id)
         if image["status"] != "accepted" or update.assessment != decode_packet(
             "capture.assessment", json.loads(image["assessment_json"])
         ):
             raise Fault(409, "accepted_image_required")
+        before, after = update.before, update.after
+        before_json = canonical(record_packet("reconstruction.state", before))
+        after_json = canonical(record_packet("reconstruction.state", after))
+        historical = self.connection.execute(
+            """SELECT state_json, image_id FROM revisions
+               WHERE scope_id = ? AND session_id = ? AND revision = ?""",
+            (self.scope, session, after.revision),
+        ).fetchone()
+        if historical is not None:
+            parent = db.revision(self.connection, self.scope, session, before.revision)
+            if (
+                self._spatial_snapshot(session, after.revision) is not None
+                or historical["image_id"] != image["id"]
+                or historical["state_json"] != after_json
+                or parent["state_json"] != before_json
+            ):
+                raise Fault(409, "revision_conflict")
+            return self._save_spatial(session, after.revision, spatial)
+
         latest = self.connection.execute(
             """SELECT revision, state_json FROM revisions WHERE scope_id = ? AND session_id = ?
                ORDER BY revision DESC LIMIT 1""",
             (self.scope, session),
         ).fetchone()
-        before, after = update.before, update.after
-        before_json = canonical(record_packet("reconstruction.state", before))
         if (latest is None and before.revision != 0) or (
             latest is not None
             and (latest["revision"] != before.revision or latest["state_json"] != before_json)
@@ -244,10 +301,24 @@ class Records:
                 image["id"],
                 after.checkpoint.identifier,
                 after.geometry.value.identifier if after.geometry.value is not None else None,
-                canonical(record_packet("reconstruction.state", after)),
+                after_json,
             ),
         )
-        return self.read_revision(session, after.revision)
+        return self._save_spatial(session, after.revision, spatial)
+
+    def _save_spatial(self, session, number, spatial):
+        self.connection.execute(
+            """INSERT INTO revision_spatial(scope_id, session_id, revision, record_json, created_by)
+               VALUES (?, ?, ?, ?, ?)""",
+            (
+                self.scope,
+                session,
+                number,
+                canonical(record_packet("e02.output", spatial)),
+                self.identity,
+            ),
+        )
+        return self.read_revision(session, number)
 
     def register_model(self, packet):
         record = decode_packet("model.registration", packet)
@@ -369,10 +440,23 @@ class Records:
                 saved = self.read_revision(session, state.revision)
                 if saved["state"] != record_packet("reconstruction.state", state):
                     raise Fault(422, "evidence_state_mismatch")
+        if successful(record):
+            snapshot = self._spatial_snapshot(session, record.after.value.revision)
+            if snapshot is None:
+                raise Fault(409, "spatial_evidence_not_committed")
+            anchored = decode_packet("e02.output", snapshot)
+            if (
+                anchored.assessment != record.assessment
+                or anchored.observation.value != record.spatial.value
+            ):
+                raise Fault(422, "spatial_evidence_mismatch")
+            self._refs(anchored)
         self._refs(record)
         identifier = uuid4().hex
         self.connection.execute(
-            """INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO evidence(scope_id, id, session_id, image_id, job_id, attempt,
+               before_revision, after_revision, record_json, created_by, completeness)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 self.scope,
                 identifier,
@@ -383,20 +467,77 @@ class Records:
                 *(state.revision if state else None for state in states),
                 canonical(record_packet("capture.image_evidence", record)),
                 self.identity,
+                "complete" if structurally_complete(record) else "incomplete",
             ),
         )
         return self.read("evidence", identifier)
 
-    def add_result(self, command):
-        self.principal.own(self.session(command["session_id"])["created_by"])
-        row = self.read_revision(command["session_id"], command["revision"])
+    def _coverage(self, session, revision=None):
+        images = self.connection.execute(
+            """SELECT i.id, r.revision, s.record_json AS spatial_json
+               FROM images AS i LEFT JOIN revisions AS r ON
+                   r.scope_id = i.scope_id AND r.session_id = i.session_id AND r.image_id = i.id
+               LEFT JOIN revision_spatial AS s ON s.scope_id = r.scope_id
+                   AND s.session_id = r.session_id AND s.revision = r.revision
+               WHERE i.scope_id = ? AND i.session_id = ? AND i.status = 'accepted'
+                   AND (? IS NULL OR r.revision <= ?)""",
+            (self.scope, session, revision, revision),
+        ).fetchall()
+        complete = 0
+        submitted = False
+        for image in images:
+            receipts = self.connection.execute(
+                """SELECT completeness, after_revision, record_json FROM evidence
+                   WHERE scope_id = ? AND session_id = ? AND image_id = ?""",
+                (self.scope, session, image["id"]),
+            ).fetchall()
+            submitted = submitted or bool(receipts)
+            if image["spatial_json"] is None:
+                continue
+            spatial = decode_packet("e02.output", json.loads(image["spatial_json"]))
+            if not self._available_refs(spatial):
+                continue
+            for receipt in receipts:
+                if (
+                    receipt["completeness"] == "complete"
+                    and receipt["after_revision"] == image["revision"]
+                ):
+                    record = decode_packet(
+                        "capture.image_evidence", json.loads(receipt["record_json"])
+                    )
+                    if self._available_refs(record):
+                        complete += 1
+                        break
+        return len(images), complete, submitted
+
+    def _available_refs(self, record):
+        try:
+            self._refs(record)
+        except Fault as error:
+            if error.code not in ("artifact_unavailable", "artifact_digest_mismatch", "not_found"):
+                raise
+            return False
+        return True
+
+    def _preview_geometry(self, session, number, artifact_id):
+        row = self.read_revision(session, number)
         state = decode_packet("reconstruction.state", row["state"])
         if state.phase is not PreviewPhase.PREVIEW:
             raise Fault(422, "preview_required")
-        artifact = db.find(self.connection, "artifacts", self.scope, command["artifact_id"])
-        if artifact["kind"] != "reconstruction":
-            raise Fault(422, "invalid_result_artifact")
-        self.store.read(artifact["id"], artifact["sha256"], artifact["size_bytes"])
+        geometry = state.geometry.value
+        if artifact_id != row["geometry_id"] or artifact_id != geometry.identifier:
+            raise Fault(409, "result_geometry_mismatch")
+        artifact = db.find(self.connection, "artifacts", self.scope, artifact_id)
+        if artifact["kind"] != "reconstruction" or artifact["sha256"] != geometry.sha256:
+            raise Fault(409, "result_geometry_mismatch")
+        return geometry
+
+    def add_result(self, command):
+        self.principal.own(self.session(command["session_id"])["created_by"])
+        geometry = self._preview_geometry(
+            command["session_id"], command["revision"], command["artifact_id"]
+        )
+        self._refs(geometry)
         identifier = uuid4().hex
         self.connection.execute(
             "INSERT INTO results VALUES (?, ?, ?, ?, ?, ?)",
@@ -405,18 +546,46 @@ class Records:
                 identifier,
                 command["session_id"],
                 command["revision"],
-                artifact["id"],
+                geometry.identifier,
                 self.identity,
             ),
         )
-        return self.read("results", identifier)
+        return self.result(identifier)
+
+    def result(self, identifier):
+        row = public_row(db.find(self.connection, "results", self.scope, identifier))
+        geometry = self._preview_geometry(row["session_id"], row["revision"], row["artifact_id"])
+        total, complete, submitted = self._coverage(row["session_id"], row["revision"])
+        available = self._available_refs(geometry)
+        if available and total == complete == row["revision"]:
+            status = "evidence_complete"
+        elif submitted or not available:
+            status = "incomplete"
+        else:
+            status = "staged"
+        return {**row, "artifact_sha256": geometry.sha256, "evidence_status": status}
 
     def add_release(self, command):
-        result = db.find(self.connection, "results", self.scope, command["result_id"])
+        result = self.result(command["result_id"])
         self.principal.own(result["created_by"])
+        self._require_complete(result["evidence_status"])
         identifier = uuid4().hex
         self.connection.execute(
             "INSERT INTO releases(scope_id,id,result_id,label,created_by) VALUES (?, ?, ?, ?, ?)",
             (self.scope, identifier, result["id"], command["label"], self.identity),
         )
-        return self.read("releases", identifier)
+        return {
+            **public_row(db.find(self.connection, "releases", self.scope, identifier)),
+            "evidence_status": result["evidence_status"],
+        }
+
+    def release(self, identifier, *, require_complete=False):
+        row = public_row(db.find(self.connection, "releases", self.scope, identifier))
+        status = self.result(row["result_id"])["evidence_status"]
+        if require_complete:
+            self._require_complete(status)
+        return {**row, "evidence_status": status}
+
+    def _require_complete(self, status):
+        if status != "evidence_complete":
+            raise Fault(409, "result_evidence_incomplete")

@@ -22,8 +22,19 @@ from ai.contracts.capture import (
     CaptureEvent,
     CaptureGate,
     ImageGrid,
+    MaskKind,
+    MaskRef,
 )
-from ai.contracts.core import V1, ArtifactRef, ContractVersion, Evidence, Knowledge, Observation
+from ai.contracts.core import (
+    V1,
+    ArtifactRef,
+    Availability,
+    ContractVersion,
+    Evidence,
+    Knowledge,
+    Observation,
+)
+from ai.contracts.decision import Action, ActionOption, DecisionOutput
 from ai.contracts.evidence import (
     DatasetPartition,
     DatasetPin,
@@ -32,16 +43,33 @@ from ai.contracts.evidence import (
     ImageOutcome,
     ModelUse,
     RunLineage,
+    RuntimeTrace,
 )
-from ai.contracts.reconstruction import PreviewPhase, ReconstructionState, ReconstructionUpdate
-from ai.contracts.spatial import Frame, FrameKind, LengthUnit, SpatialObservation
+from ai.contracts.reconstruction import (
+    ConfidenceDimensions,
+    MetricAssessment,
+    MetricStatus,
+    PreviewPhase,
+    QualityReport,
+    ReconstructionState,
+    ReconstructionUpdate,
+)
+from ai.contracts.spatial import (
+    CameraPose,
+    Frame,
+    FrameKind,
+    LengthUnit,
+    PinholeIntrinsics,
+    SpatialObservation,
+    SpatialResult,
+)
 from ai.registry import ComputeDevice, ConfigPin, EngineId, ModelKey, RegistryEntry
 from backend.access import Principal, provision
 from backend.app import create_app
 from backend.database import transaction
 from backend.errors import Fault
 from backend.settings import Settings
-from backend.wire import CONTRACTS, decode_packet, record_packet
+from backend.wire import CONTRACTS, canonical, decode_packet, record_packet
 
 UNKNOWN = Observation.unknown("synthetic field unavailable")
 MISSING = Evidence.unavailable("synthetic field unavailable")
@@ -184,18 +212,46 @@ class APITests(unittest.TestCase):
         )
         return ReconstructionUpdate(assessment, before, after)
 
-    def save_revision(self, update, *, key=None):
+    def spatial(self, update):
+        event = update.assessment.event
+        frame = update.after.frame
+        source = update.after.checkpoint
+        camera = Frame(f"camera-{event.image_id}", FrameKind.CAMERA, frame.unit)
+        pose = CameraPose(camera, frame, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (event.sequence, 0, 1))
+        intrinsics = PinholeIntrinsics(event.grid, 1, 1, 0, 0, source)
+        observation = SpatialObservation(
+            event.original,
+            Observation(Knowledge.ESTIMATED, intrinsics, "synthetic calibration", (source,)),
+            Observation(Knowledge.ESTIMATED, pose, "synthetic pose", (source,)),
+            UNKNOWN,
+            UNKNOWN,
+            UNKNOWN,
+        )
+        return SpatialResult(
+            update.assessment,
+            Observation(
+                Knowledge.ESTIMATED,
+                observation,
+                "synthetic E02 snapshot",
+                (source,),
+            ),
+        )
+
+    def save_revision(self, update, *, key=None, spatial=None):
         return self.request(
             "POST",
             f"/sessions/{update.after.session_id}/revisions",
-            body=record_packet("e03.output", update),
+            body={
+                "update": record_packet("e03.output", update),
+                "spatial": record_packet("e02.output", spatial or self.spatial(update)),
+            },
             key=key,
         )
 
     def pinned_job(self, session):
         artifact = self.upload()
         model = RegistryEntry(
-            ModelKey("synthetic", "1"),
+            ModelKey(f"synthetic-{uuid4().hex}", "1"),
             EngineId.CAPTURE,
             "synthetic-adapter",
             V1,
@@ -204,7 +260,7 @@ class APITests(unittest.TestCase):
             artifact,
             (ComputeDevice.CPU,),
         )
-        pin = ConfigPin("synthetic-profile", 1, artifact)
+        pin = ConfigPin(f"synthetic-profile-{uuid4().hex}", 1, artifact)
         incompatible = replace(model, contract_version=ContractVersion(2, 0))
         self.error(
             self.request("POST", "/models", body=record_packet("model.registration", incompatible)),
@@ -225,6 +281,106 @@ class APITests(unittest.TestCase):
             )
         )["id"]
         return model, pin, job
+
+    def evidence_record(self, update, *, complete=True, binding=None, attempt=1):
+        if binding is None:
+            binding = self.pinned_job(update.after.session_id)
+            self.success(
+                self.request(
+                    "POST",
+                    f"/jobs/{binding[2]}/attempts",
+                    body={"attempt": attempt, "status": "succeeded"},
+                )
+            )
+        model, pin, job = binding
+        lineage = RunLineage(
+            job,
+            attempt,
+            "synthetic",
+            pin.manifest,
+            pin,
+            (ModelUse(model.key, model.implementation, MISSING),),
+            Evidence.available(DatasetPin(pin.manifest, DatasetPartition.SYNTHETIC_FIXTURE)),
+            MISSING,
+        )
+        record = ImageEvidence(
+            assessment=update.assessment,
+            lineage=lineage,
+            outcome=ImageOutcome.COLLECTED
+            if update.after.phase is PreviewPhase.COLLECTING
+            else ImageOutcome.IMPROVED,
+            outcome_reason="synthetic",
+            screening_checks=MISSING,
+            preprocessed=MISSING,
+            masks=MISSING,
+            spatial=Evidence.available(self.spatial(update).observation.value),
+            angle_deg=UNKNOWN,
+            before=Evidence.available(update.before),
+            after=Evidence.available(update.after),
+            metric=MISSING,
+            quality=MISSING,
+            material=MISSING,
+            decision=MISSING,
+            resources=MISSING,
+        )
+        if not complete:
+            return record
+
+        source = self.upload(b'{"fixture":"evidence"}', kind="evidence")
+        mask = self.upload(synthetic_png(255), kind="image", media="image/png")
+        event = update.assessment.event
+        action = ActionOption(Action.CALIBRATE, "fixture", UNKNOWN, (source,))
+        metric, quality = MISSING, MISSING
+        if update.after.phase is PreviewPhase.PREVIEW:
+            metric = Evidence.available(
+                MetricAssessment(
+                    update.after,
+                    MetricStatus.NEEDS_CALIBRATION,
+                    (),
+                    UNKNOWN,
+                    UNKNOWN,
+                    UNKNOWN,
+                    UNKNOWN,
+                    UNKNOWN,
+                )
+            )
+            quality = Evidence.available(
+                QualityReport(
+                    update.after,
+                    ConfidenceDimensions(*(UNKNOWN for _ in range(7))),
+                    UNKNOWN,
+                    (),
+                    UNKNOWN,
+                    UNKNOWN,
+                    UNKNOWN,
+                )
+            )
+        return replace(
+            record,
+            screening_checks=Evidence.available(source),
+            preprocessed=Evidence(Availability.NOT_APPLICABLE, None, "original image registered"),
+            masks=Evidence.available(
+                (MaskRef(mask, event.original, event.grid, MaskKind.FOREGROUND),)
+            ),
+            decision=Evidence.available(DecisionOutput(update.assessment, source, action, (), ())),
+            resources=Evidence.available(
+                RuntimeTrace(
+                    Observation(Knowledge.MEASURED, 0.01, "fixture timer", (source,)),
+                    Observation(Knowledge.MEASURED, 32, "fixture memory", (source,)),
+                    UNKNOWN,
+                )
+            ),
+            metric=metric,
+            quality=quality,
+        )
+
+    def save_evidence(self, record, *, key=None):
+        return self.request(
+            "POST",
+            f"/sessions/{record.assessment.event.session_id}/evidence",
+            body=record_packet("capture.image_evidence", record),
+            key=key,
+        )
 
     def test_health_and_openapi_have_no_local_paths(self):
         self.assertEqual(self.client.get("/health/live").json(), {"status": "live"})
@@ -404,6 +560,12 @@ class APITests(unittest.TestCase):
             "artifact_id": second.after.geometry.value.identifier,
         }
         result = self.success(self.request("POST", "/results", body=body))
+        self.assertEqual(result["evidence_status"], "staged")
+        for update in (first, second):
+            self.assertEqual(
+                self.success(self.save_evidence(self.evidence_record(update)))["completeness"],
+                "complete",
+            )
         release = self.success(
             self.request(
                 "POST", "/releases", body={"result_id": result["id"], "label": "candidate"}
@@ -514,43 +676,8 @@ class APITests(unittest.TestCase):
             "job_attempt_conflict",
             409,
         )
-        lineage = RunLineage(
-            job,
-            2,
-            "synthetic",
-            pin.manifest,
-            pin,
-            (ModelUse(model.key, model.implementation, MISSING),),
-            Evidence.available(DatasetPin(pin.manifest, DatasetPartition.SYNTHETIC_FIXTURE)),
-            MISSING,
-        )
-        record = ImageEvidence(
-            assessment=transition.assessment,
-            lineage=lineage,
-            outcome=ImageOutcome.COLLECTED,
-            outcome_reason="synthetic",
-            screening_checks=MISSING,
-            preprocessed=MISSING,
-            masks=MISSING,
-            spatial=Evidence.available(
-                SpatialObservation(
-                    transition.assessment.event.original,
-                    UNKNOWN,
-                    UNKNOWN,
-                    UNKNOWN,
-                    UNKNOWN,
-                    UNKNOWN,
-                )
-            ),
-            angle_deg=UNKNOWN,
-            before=Evidence.available(transition.before),
-            after=Evidence.available(transition.after),
-            metric=MISSING,
-            quality=MISSING,
-            material=MISSING,
-            decision=MISSING,
-            resources=MISSING,
-        )
+        record = self.evidence_record(transition, binding=(model, pin, job), attempt=2)
+        lineage = record.lineage
         write_path = f"/sessions/{session}/evidence"
         forbidden = replace(
             record,
@@ -594,6 +721,261 @@ class APITests(unittest.TestCase):
         )
         saved = self.success(self.request("GET", f"/evidence/{result['id']}"), 200)
         self.assertEqual(decode_packet("capture.image_evidence", saved["record"]), record)
+
+    def test_result_rejects_different_artifact_ids_even_for_same_digest(self):
+        session = self.start_session()
+        first = self.transition(self.capture(session), self.initial(session))
+        self.success(self.save_revision(first))
+        preview = self.transition(self.capture(session, 2), first.after, preview=True)
+        manifest_geometry = replace(preview.after.geometry, value=preview.after.checkpoint)
+        self.error(
+            self.save_revision(
+                replace(preview, after=replace(preview.after, geometry=manifest_geometry))
+            ),
+            "invalid_revision_geometry",
+            422,
+        )
+        self.success(self.save_revision(preview))
+        geometry = preview.after.geometry.value
+        for data in (b"synthetic mesh", b"unrelated synthetic mesh"):
+            substitute = self.upload(data, kind="reconstruction", media="model/gltf-binary")
+            wrong = {"session_id": session, "revision": 2, "artifact_id": substitute.identifier}
+            self.error(
+                self.request("POST", "/results", body=wrong), "result_geometry_mismatch", 409
+            )
+            with (
+                self.assertRaises(sqlite3.IntegrityError),
+                transaction(self.settings.database, write=True) as connection,
+            ):
+                connection.execute(
+                    "INSERT INTO results VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        self.scope,
+                        uuid4().hex,
+                        session,
+                        2,
+                        substitute.identifier,
+                        self.actor[0].identity,
+                    ),
+                )
+        row = self.success(
+            self.request(
+                "POST",
+                "/results",
+                body={"session_id": session, "revision": 2, "artifact_id": geometry.identifier},
+            )
+        )
+        self.assertEqual(row["artifact_sha256"], geometry.sha256)
+
+    def test_capture_can_close_before_processing_and_evidence_finishes(self):
+        session = self.start_session()
+        path = f"/sessions/{session}"
+        update = self.transition(self.capture(session), self.initial(session))
+        close = self.success(
+            self.request("PATCH", path, body={"status": "closed"}, key="close"), 200
+        )
+        self.assertEqual((close["status"], close["processing_status"]), ("closed", "incomplete"))
+        self.error(self.submit(self.make_image(session, 2)), "session_closed", 409)
+        self.success(self.save_revision(update))
+        self.assertEqual(
+            self.success(self.request("GET", path), 200)["processing_status"], "incomplete"
+        )
+        self.success(self.save_evidence(self.evidence_record(update)))
+        finished = self.success(
+            self.request("PATCH", path, body={"status": "closed"}, key="close"), 200
+        )
+        self.assertEqual(
+            (finished["status"], finished["processing_status"]), ("closed", "complete")
+        )
+
+    def test_restaurant_capture_can_close_without_reconstruction_or_evidence(self):
+        self.actor = self.grant(audience="restaurant", purpose="restaurant")
+        self.scope = self.actor[0].scope
+        session = self.start_session()
+        update = self.transition(self.capture(session), self.initial(session))
+        self.error(self.save_revision(update), "forbidden", 403)
+        status = self.success(
+            self.request("PATCH", f"/sessions/{session}", body={"status": "closed"}), 200
+        )
+        self.assertEqual(
+            (status["status"], status["processing_status"]), ("closed", "capture_only")
+        )
+
+    def test_revision_spatial_and_successful_evidence_must_match_exact_snapshot(self):
+        session = self.start_session()
+        update = self.transition(self.capture(session), self.initial(session))
+        snapshot = self.spatial(update)
+        observed = snapshot.observation.value
+        pose, intrinsics = observed.pose.value, observed.intrinsics.value
+        wrong_frame = replace(
+            observed.pose, value=replace(pose, session=replace(pose.session, identifier="foreign"))
+        )
+        wrong_grid = replace(observed.intrinsics, value=replace(intrinsics, grid=ImageGrid(2, 2)))
+        for mismatch in (
+            replace(observed, pose=wrong_frame),
+            replace(observed, intrinsics=wrong_grid),
+        ):
+            changed = replace(snapshot, observation=replace(snapshot.observation, value=mismatch))
+            self.error(
+                self.save_revision(update, spatial=changed), "spatial_revision_mismatch", 422
+            )
+        self.assertEqual(self.request("GET", f"/sessions/{session}/revisions/0").status_code, 404)
+        self.success(self.save_revision(update))
+        record = self.evidence_record(update)
+        wrong_pose = replace(observed.pose, value=replace(pose, translation=(5, 0, 1)))
+        wrong_focal = replace(observed.intrinsics, value=replace(intrinsics, fx_px=2))
+        for mismatch in (
+            replace(observed, pose=UNKNOWN),
+            replace(observed, intrinsics=UNKNOWN),
+            replace(observed, pose=wrong_pose),
+            replace(observed, intrinsics=wrong_focal),
+        ):
+            wrong = replace(record, spatial=Evidence.available(mismatch))
+            self.error(self.save_evidence(wrong, key="regain"), "spatial_evidence_mismatch", 422)
+        saved = self.success(self.save_evidence(record, key="regain"))
+        self.assertEqual(saved["completeness"], "complete")
+        self.assertEqual(self.success(self.save_evidence(record, key="regain")), saved)
+
+    def test_release_waits_for_each_complete_record_and_rechecks_after_storage_failure(self):
+        session = self.start_session()
+        first = self.transition(self.capture(session), self.initial(session))
+        self.success(self.save_revision(first))
+        preview = self.transition(self.capture(session, 2), first.after, preview=True)
+        self.success(self.save_revision(preview))
+        body = {
+            "session_id": session,
+            "revision": 2,
+            "artifact_id": preview.after.geometry.value.identifier,
+        }
+        result = self.success(self.request("POST", "/results", body=body, key="result"))
+        self.assertEqual(result["evidence_status"], "staged")
+        release_body = {"result_id": result["id"], "label": "preview candidate"}
+
+        def release():
+            return self.request("POST", "/releases", body=release_body, key="release")
+
+        self.error(release(), "result_evidence_incomplete", 409)
+        partial = self.evidence_record(first, complete=False)
+        self.assertEqual(self.success(self.save_evidence(partial))["completeness"], "incomplete")
+        for update in (first, preview):
+            row = self.success(self.request("POST", "/results", body=body, key="result"))
+            self.assertEqual((row["id"], row["evidence_status"]), (result["id"], "incomplete"))
+            self.error(release(), "result_evidence_incomplete", 409)
+            if update.after.phase is PreviewPhase.PREVIEW:
+                missing_quality = replace(self.evidence_record(update), quality=MISSING)
+                incomplete = self.success(self.save_evidence(missing_quality))
+                self.assertEqual(incomplete["completeness"], "incomplete")
+                self.error(release(), "result_evidence_incomplete", 409)
+            record = self.evidence_record(update)
+            self.success(self.save_evidence(record))
+        finished = self.success(release())
+        self.assertEqual(finished["evidence_status"], "evidence_complete")
+        evidence_path = self.settings.root / "blobs" / record.screening_checks.value.identifier
+        original = evidence_path.read_bytes()
+        evidence_path.write_bytes(b"x" * len(original))
+        url = f"/releases/{finished['id']}"
+        self.assertEqual(
+            self.success(self.request("GET", url), 200)["evidence_status"], "incomplete"
+        )
+        self.error(release(), "result_evidence_incomplete", 409)
+        evidence_path.write_bytes(original)
+        self.assertEqual(self.success(release()), finished)
+
+    def test_spatial_insert_failure_rolls_back_revision_then_same_key_recovers(self):
+        session = self.start_session()
+        update = self.transition(self.capture(session), self.initial(session))
+        with transaction(self.settings.database, write=True) as connection:
+            connection.execute(
+                "CREATE TRIGGER fixture_spatial_failure BEFORE INSERT ON revision_spatial "
+                "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END"
+            )
+        self.error(self.save_revision(update, key="retry"), "constraint_conflict", 409)
+        self.assertEqual(self.request("GET", f"/sessions/{session}/revisions/0").status_code, 404)
+        with transaction(self.settings.database, write=True) as connection:
+            connection.execute("DROP TRIGGER fixture_spatial_failure")
+        saved = self.success(self.save_revision(update, key="retry"))
+        self.assertEqual(decode_packet("e02.output", saved["spatial"]), self.spatial(update))
+        self.assertEqual(self.success(self.save_revision(update, key="retry")), saved)
+
+    def test_recover_existing_revision_without_overwriting_its_history(self):
+        session = self.start_session()
+        update = self.transition(self.capture(session), self.initial(session))
+        before, after = update.before, update.after
+        with transaction(self.settings.database, write=True) as connection:
+            connection.execute(
+                "INSERT INTO revisions(scope_id, session_id, revision, state_json) VALUES (?, ?, 0, ?)",
+                (self.scope, session, canonical(record_packet("reconstruction.state", before))),
+            )
+            connection.execute(
+                """INSERT INTO revisions(scope_id, session_id, revision, predecessor, image_id,
+                   checkpoint_id, state_json) VALUES (?, ?, 1, 0, ?, ?, ?)""",
+                (
+                    self.scope,
+                    session,
+                    after.accepted_image_ids[-1],
+                    after.checkpoint.identifier,
+                    canonical(record_packet("reconstruction.state", after)),
+                ),
+            )
+        endpoint = f"/sessions/{session}/revisions/1"
+        historical = self.success(self.request("GET", endpoint), 200)
+        self.assertIsNone(historical["spatial"])
+        record = self.evidence_record(update)
+        self.error(self.save_evidence(record, key="receipt"), "spatial_evidence_not_committed", 409)
+        changed = replace(update, after=replace(after, checkpoint=self.upload()))
+        self.error(self.save_revision(changed, key="anchor"), "revision_conflict", 409)
+        recovered = self.success(self.save_revision(update, key="anchor"))
+        self.assertEqual(recovered["state"], historical["state"])
+        self.assertEqual(recovered["created_at"], historical["created_at"])
+        self.assertEqual(decode_packet("e02.output", recovered["spatial"]), self.spatial(update))
+        self.assertEqual(
+            self.success(self.save_evidence(record, key="receipt"))["completeness"], "complete"
+        )
+        self.assertEqual(self.success(self.save_revision(update, key="anchor")), recovered)
+
+    def test_historical_release_metadata_does_not_override_evidence_gate(self):
+        session = self.start_session()
+        first = self.transition(self.capture(session), self.initial(session))
+        self.success(self.save_revision(first))
+        preview = self.transition(self.capture(session, 2), first.after, preview=True)
+        self.success(self.save_revision(preview))
+        result = self.success(
+            self.request(
+                "POST",
+                "/results",
+                body={
+                    "session_id": session,
+                    "revision": 2,
+                    "artifact_id": preview.after.geometry.value.identifier,
+                },
+            )
+        )
+        identifier = uuid4().hex
+        endpoint = f"/api/v1/scopes/{self.scope}/releases"
+        command = {"result_id": result["id"], "label": "old candidate"}
+        with transaction(self.settings.database, write=True) as connection:
+            connection.execute(
+                "INSERT INTO releases(scope_id, id, result_id, label, created_by) VALUES (?, ?, ?, ?, ?)",
+                (self.scope, identifier, result["id"], command["label"], self.actor[0].identity),
+            )
+            connection.execute(
+                "INSERT INTO idempotency VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    self.scope,
+                    self.actor[0].identity,
+                    f"POST {endpoint}",
+                    "old-key",
+                    sha256(canonical(command).encode("ascii")).hexdigest(),
+                    canonical({"id": identifier}),
+                ),
+            )
+        historical = self.success(self.request("GET", f"/releases/{identifier}"), 200)
+        self.assertEqual(historical["evidence_status"], "staged")
+        self.error(
+            self.request("POST", "/releases", body=command, key="old-key"),
+            "result_evidence_incomplete",
+            409,
+        )
 
     def test_upload_retry_hash_and_file_integrity(self):
         data = b"synthetic bytes"

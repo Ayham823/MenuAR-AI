@@ -6,6 +6,7 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from backend.database import MIGRATIONS, SCHEMA_VERSION, migrate, statements, transaction
 
@@ -28,7 +29,7 @@ class DatabaseTests(unittest.TestCase):
                         "SELECT version FROM schema_migrations ORDER BY version"
                     )
                 ],
-                [1, 2],
+                [1, 2, 3],
             )
             self.assertEqual(list(connection.execute("PRAGMA foreign_key_check")), [])
 
@@ -66,7 +67,7 @@ class DatabaseTests(unittest.TestCase):
                 "INSERT INTO schema_migrations(version, sha256) VALUES (1, ?)", (digest,)
             )
             connection.execute("INSERT INTO identities(id) VALUES ('existing')")
-        self.assertEqual(migrate(self.database), 2)
+        self.assertEqual(migrate(self.database), SCHEMA_VERSION)
         with transaction(self.database) as connection:
             self.assertEqual(
                 connection.execute("SELECT id FROM identities").fetchone()[0], "existing"
@@ -76,6 +77,44 @@ class DatabaseTests(unittest.TestCase):
                     "SELECT name FROM sqlite_master WHERE name = 'revisions_no_update'"
                 ).fetchone()
             )
+
+    def test_migration_three_keeps_version_two_evidence_without_granting_completeness(self):
+        old = self.root / "v2"
+        old.mkdir()
+        for name in ("001_foundation.sql", "002_history_guards.sql"):
+            shutil.copyfile(MIGRATIONS / name, old / name)
+        with patch("backend.database.SCHEMA_VERSION", 2):
+            self.assertEqual(migrate(self.database, directory=old), 2)
+        with transaction(self.database, write=True) as connection:
+            for statement in (
+                "INSERT INTO identities(id) VALUES ('actor')",
+                "INSERT INTO scopes VALUES ('scope','research','development')",
+                "INSERT INTO artifacts(scope_id,id,kind,media_type,sha256,size_bytes,created_by) "
+                "VALUES ('scope','blob','image','image/png','" + "a" * 64 + "',1,'actor')",
+                "INSERT INTO sessions(scope_id,id,label,created_by) VALUES ('scope','session','fixture','actor')",
+                "INSERT INTO images(scope_id,session_id,id,sequence,original_id,event_json,status,assessment_json,assessed_by) "
+                "VALUES ('scope','session','image',1,'blob','{}','rejected','{}','actor')",
+                "INSERT INTO model_registrations VALUES ('scope','model','fixture','1','blob','{}')",
+                "INSERT INTO config_versions VALUES ('scope','config','fixture',1,'blob','{}')",
+                "INSERT INTO jobs(scope_id,id,session_id,model_id,config_id,created_by) "
+                "VALUES ('scope','job','session','model','config','actor')",
+                "INSERT INTO job_attempts(scope_id,job_id,attempt,status,created_by) "
+                "VALUES ('scope','job',1,'failed','actor')",
+                """INSERT INTO evidence VALUES
+                   ('scope','receipt','session','image','job',1,NULL,NULL,'{}','actor')""",
+            ):
+                connection.execute(statement)
+        self.assertEqual(migrate(self.database), SCHEMA_VERSION)
+        with transaction(self.database) as connection:
+            self.assertEqual(
+                tuple(
+                    connection.execute(
+                        "SELECT id, record_json, completeness FROM evidence"
+                    ).fetchone()
+                ),
+                ("receipt", "{}", "incomplete"),
+            )
+            self.assertEqual(list(connection.execute("PRAGMA foreign_key_check")), [])
 
     def test_foreign_key_rejects_cross_scope_parent_and_transaction_rolls_back(self):
         migrate(self.database)

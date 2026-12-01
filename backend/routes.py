@@ -16,6 +16,7 @@ from backend.schemas import (
     PathID,
     ReleaseCreate,
     ResultCreate,
+    RevisionCommit,
     SessionCreate,
     SessionStatus,
 )
@@ -42,7 +43,7 @@ class Bound:
     def read(self, action, *, private=False):
         return self.service.read(self.token, self.scope, action, private=private)
 
-    def write(self, key, body, action, *, private=False):
+    def write(self, key, body, action, *, private=False, replay=None):
         command = body.model_dump(mode="json", by_alias=True)
         return self.service.write(
             self.token,
@@ -52,6 +53,7 @@ class Bound:
             command,
             lambda records: action(records, command),
             private=private,
+            replay=replay,
         )
 
 
@@ -102,17 +104,27 @@ def content(context: Context, artifact_id: PathID):
 
 @scoped.post("/sessions", status_code=201, tags=["capture"])
 def create_session(context: Context, key: Key, body: SessionCreate):
-    return context.write(key, body, lambda r, data: r.create_session(data))
+    return context.write(
+        key,
+        body,
+        lambda r, data: r.create_session(data),
+        replay=lambda r, saved: r.read_session(saved["id"]),
+    )
 
 
 @scoped.get("/sessions/{session_id}", tags=["capture"])
 def session(context: Context, session_id: PathID):
-    return context.read(lambda r: r.read("sessions", session_id))
+    return context.read(lambda r: r.read_session(session_id))
 
 
 @scoped.patch("/sessions/{session_id}", tags=["capture"])
 def close_session(context: Context, session_id: PathID, key: Key, body: SessionStatus):
-    return context.write(key, body, lambda r, _: r.close_session(session_id))
+    return context.write(
+        key,
+        body,
+        lambda r, _: r.close_session(session_id),
+        replay=lambda r, saved: r.read_session(saved["id"]),
+    )
 
 
 @scoped.post(
@@ -143,9 +155,12 @@ def assess_image(context: Context, session_id: PathID, image_id: PathID, key: Ke
     "/sessions/{session_id}/revisions",
     status_code=201,
     tags=["reconstruction"],
-    openapi_extra=wire_contract("e03.output"),
+    openapi_extra={
+        **wire_contract("e03.output"),
+        "x-spatial-schema": "/api/v1/contracts/e02.output",
+    },
 )
-def add_revision(context: Context, session_id: PathID, key: Key, body: Packet):
+def add_revision(context: Context, session_id: PathID, key: Key, body: RevisionCommit):
     return context.write(key, body, lambda r, data: r.add_revision(session_id, data), private=True)
 
 
@@ -211,7 +226,13 @@ def attempt(context: Context, job_id: PathID, attempt: Attempt):
     openapi_extra=wire_contract("capture.image_evidence"),
 )
 def add_evidence(context: Context, session_id: PathID, key: Key, body: Packet):
-    return context.write(key, body, lambda r, data: r.add_evidence(session_id, data), private=True)
+    return context.write(
+        key,
+        body,
+        lambda r, data: r.add_evidence(session_id, data),
+        private=True,
+        replay=lambda r, saved: r.read("evidence", saved["id"]),
+    )
 
 
 @scoped.get("/evidence/{evidence_id}", tags=["evidence"])
@@ -221,7 +242,13 @@ def evidence(context: Context, evidence_id: PathID):
 
 @scoped.post("/results", status_code=201, tags=["results"])
 def add_result(context: Context, key: Key, body: ResultCreate):
-    return context.write(key, body, lambda r, data: r.add_result(data), private=True)
+    return context.write(
+        key,
+        body,
+        lambda r, data: r.add_result(data),
+        private=True,
+        replay=lambda r, saved: r.result(saved["id"]),
+    )
 
 
 @scoped.get("/results/{result_id}", tags=["results"])
@@ -231,7 +258,13 @@ def result(context: Context, result_id: PathID):
 
 @scoped.post("/releases", status_code=201, tags=["results"])
 def add_release(context: Context, key: Key, body: ReleaseCreate):
-    return context.write(key, body, lambda r, data: r.add_release(data), private=True)
+    return context.write(
+        key,
+        body,
+        lambda r, data: r.add_release(data),
+        private=True,
+        replay=lambda r, saved: r.release(saved["id"], require_complete=True),
+    )
 
 
 @scoped.get("/releases/{release_id}", tags=["results"])

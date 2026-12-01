@@ -14,12 +14,14 @@ from ai.contracts.capture import CaptureAssessment, CaptureEvent
 from ai.contracts.core import V1, ArtifactRef, ContractError, Envelope, Evidence, Observation
 from ai.contracts.evidence import IMAGE_EVIDENCE_SCHEMA, ImageEvidence
 from ai.contracts.reconstruction import ReconstructionState, ReconstructionUpdate
+from ai.contracts.spatial import SpatialResult
 from ai.registry import ConfigPin, RegistryEntry
 from backend.errors import Fault
 
 CONTRACTS = {
     "e01.input": CaptureEvent,
     "capture.assessment": CaptureAssessment,
+    "e02.output": SpatialResult,
     "e03.output": ReconstructionUpdate,
     "reconstruction.state": ReconstructionState,
     IMAGE_EVIDENCE_SCHEMA: ImageEvidence,

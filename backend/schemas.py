@@ -37,6 +37,11 @@ class Packet(Command):
     payload: dict
 
 
+class RevisionCommit(Command):
+    update: Packet
+    spatial: Packet
+
+
 class ArtifactUpload(Command):
     kind: Literal["image", "reconstruction", "manifest", "evidence"]
     media_type: Literal[
