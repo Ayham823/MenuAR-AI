@@ -32,11 +32,17 @@ jobs:
           python -m pip install --only-binary=:all: --disable-pip-version-check uv==0.13.0
       - name: Sync the locked CPU environment
         run: uv sync --locked
+      - name: Verify the dependency lock
+        run: uv lock --check
       - name: Check lint
         run: uv run --locked --no-sync ruff check .
       - name: Check formatting
         run: uv run --locked --no-sync ruff format --check .
       - name: Run the CPU smoke tests
         run: uv run --locked --no-sync python -m unittest discover -s tests -v
+      - name: Measure the Stage 06 synthetic fixture
+        run: |
+          uv run --locked --no-sync python -c "from pathlib import Path; Path('.local').mkdir(exist_ok=True)"
+          uv run --locked --no-sync python -m training.stage06_demo .local/stage06-ci
       - name: Report the tested versions
         run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
