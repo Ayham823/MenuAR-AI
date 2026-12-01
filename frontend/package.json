@@ -1,0 +1,14 @@
+{
+  "name": "menuar-stage07-browser-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/stage07.test.mjs",
+    "browser:install": "playwright install chromium",
+    "browser:install:linux": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.65.1"
+  }
+}

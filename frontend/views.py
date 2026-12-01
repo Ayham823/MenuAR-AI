@@ -1,0 +1,247 @@
+"""Semantic HTML components for the two direct-loopback workspaces."""
+
+from html import escape
+
+from frontend.catalog import (
+    CATALOG,
+    PLANNED_FIELDS,
+    PLATFORM_LABELS,
+    RECORD_LABELS,
+    Page,
+    Platform,
+    State,
+    platform_root,
+)
+
+ASSETS = "/workspace-static"
+REPOSITORY = "https://github.com/Ayham823/MenuAR-AI"
+
+
+def badge(label: str, tone: str = "neutral") -> str:
+    return f'<span class="badge badge--{escape(tone)}">{escape(label)}</span>'
+
+
+def _navigation(platform: Platform, root: str, active: str) -> str:
+    groups = []
+    for label, group in CATALOG[platform]:
+        links = []
+        for page in group:
+            path = f"{root}/{page.slug}".rstrip("/")
+            current = ' aria-current="page"' if page.slug == active else ""
+            links.append(f'<li><a href="{escape(path)}"{current}>{escape(page.title)}</a></li>')
+        if links:
+            groups.append(f"<li><p>{escape(label)}</p><ul>{''.join(links)}</ul></li>")
+    return f'<nav id="workspace-nav" aria-label="Workspace"><ul>{"".join(groups)}</ul></nav>'
+
+
+def _layout(
+    title: str,
+    content: str,
+    platform: Platform,
+    *,
+    root: str = "/ai",
+    active: str = "-",
+    context: str | None = None,
+    navigation: bool = True,
+) -> str:
+    product = PLATFORM_LABELS[platform]
+    brand = '<span class="brand-mark" aria-hidden="true"></span><span>MenuAR <b>AI</b></span>'
+    nav = _navigation(platform, root, active) if navigation else ""
+    toggle = (
+        '<button type="button" class="nav-toggle" aria-controls="workspace-nav" aria-expanded="true" hidden>Menu</button>'
+        if nav
+        else ""
+    )
+    other = Platform.CONTROL if platform is Platform.RESEARCH else Platform.RESEARCH
+    other_label = "Control Center" if other is Platform.CONTROL else "Research & AI"
+    switch = (
+        f'<a class="workspace-link" href="{platform_root(other)}" aria-label="{escape(PLATFORM_LABELS[other])}">{escape(other_label)} <span aria-hidden="true">↗</span></a>'
+        if navigation
+        else ""
+    )
+    context_tag = f'<meta name="workspace-context" content="{escape(context)}">' if context else ""
+    return f'''<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  {context_tag}
+  <title>{escape(title)} | MenuAR AI</title>
+  <link rel="stylesheet" href="{ASSETS}/workspace.css">
+  <script type="module" src="{ASSETS}/workspace.js"></script>
+</head>
+<body data-platform="{platform.value}" class="{"with-sidebar" if nav else "without-sidebar"}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <aside class="sidebar" aria-label="Navigation and workspaces">
+    <div class="sidebar-head"><a class="brand" href="/ai">{brand}</a>{toggle}</div>
+    {nav}
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><div class="location"><span>{escape(product)}</span><span class="location-divider" aria-hidden="true">/</span><b>{escape(title)}</b></div>
+      <div class="top-actions">{badge("Local preview")} {switch}</div></header>
+    <main id="main-content" tabindex="-1">{content}</main>
+    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/165">Stage 07 scope</a></footer>
+  </div>
+</body>
+</html>'''
+
+
+def _link(title: str, description: str, url: str, icon: str) -> str:
+    return f'''<a class="quick-link" href="{escape(url)}">
+      <span class="quick-icon" aria-hidden="true">{escape(icon)}</span>
+      <span><strong>{escape(title)}</strong><span>{escape(description)}</span></span>
+      <span class="quick-arrow" aria-hidden="true">↗</span></a>'''
+
+
+def _panel(title: str, content: str, kicker: str = "") -> str:
+    detail = f'<p class="panel-kicker">{escape(kicker)}</p>' if kicker else ""
+    return f'<section class="panel"><h2>{escape(title)}</h2>{detail}{content}</section>'
+
+
+def _sessions(root: str, slug: str) -> str:
+    path = escape(f"{root}/{slug}")
+    return _panel(
+        "Recent sessions",
+        f'''<div data-sessions="{path}" aria-busy="true">
+          <p class="load-message" role="status">Loading sessions…</p><ul class="record-list" hidden></ul>
+          <button class="button button--secondary" type="button" data-retry hidden>Retry</button>
+          <noscript><p>JavaScript is needed to load scoped records in this view.</p></noscript>
+        </div>''',
+        "Scoped development records",
+    )
+
+
+def _research_priorities() -> str:
+    return _panel(
+        "Research priorities",
+        """<ul class="priority-list">
+        <li><span aria-hidden="true">T4</span><div><strong>Food-aware next-best-view</strong><p>Five gains and one capture-cost objective.</p></div></li>
+        <li><span aria-hidden="true">T5</span><div><strong>Learned metric scale</strong><p>Metric dimensions and uncertainty against independent references.</p></div></li>
+        </ul>""",
+    )
+
+
+def _dashboard(platform: Platform, root: str) -> str:
+    if platform is Platform.CONTROL:
+        title = "Project Overview"
+        lead = "Organize datasets, learning evidence and evaluation for the project-owned food-to-3D model."
+        action = ("Open Learning Center", f"{root}/rdls")
+        links = (
+            ("Dataset Registry", "Reference eligibility and dataset lineage", "datasets", "▤"),
+            ("Training & Checkpoints", "Run plans and recovery evidence", "training", "◇"),
+            ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "⇄"),
+        )
+        side = _research_priorities()
+        lower = _sessions(root, "sessions")
+    else:
+        title = "Research & AI Platform"
+        lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
+        action = ("Explore the research", f"{root}/research")
+        links = (
+            ("AI Studio", "Open an authorized capture record", "studio", "▤"),
+            ("AI Evolution", "Review the model-version foundation", "evolution", "◇"),
+            ("Model Comparison", "See planned comparison inputs", "compare", "⇄"),
+        )
+        side = _research_priorities()
+        lower = _sessions(root, "studio")
+    shortcuts = "".join(
+        _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
+    )
+    return f'''<section class="hero">
+      <div class="hero-copy"><p class="eyebrow"><span></span>Stage 07 · Design foundation</p>
+        <h1>{escape(title)}</h1><p class="hero-summary">{escape(lead)}</p>
+        <a class="button button--hero" href="{escape(action[1])}">{escape(action[0])} <span aria-hidden="true">→</span></a>
+      </div><div class="hero-art" aria-hidden="true"><div class="art-grid"></div><div class="art-rings"></div><div class="art-cube"></div></div>
+    </section>
+    <section class="shortcuts" aria-label="Quick access">{shortcuts}</section>
+    <div class="dashboard-grid">{lower}{side}</div>'''
+
+
+def _lookup(kind: str) -> str:
+    label = escape(RECORD_LABELS[kind])
+    return _panel(
+        f"{label} lookup",
+        f'''<form class="lookup" data-lookup="{escape(kind)}" method="get">
+          <div class="field"><label for="record-id">{label} ID</label><input id="record-id" name="record" required
+             pattern="[a-f0-9]{{32}}" maxlength="32" autocomplete="off" spellcheck="false"
+             aria-describedby="record-hint"><small id="record-hint">Enter the 32-character ID from your scope.</small></div>
+          <button class="button" type="submit">Look up</button>
+        </form><p class="load-message" role="status" data-lookup-status>Enter an ID to look up a development record.</p>
+        <dl class="details-list" data-record-output hidden></dl>
+        <noscript><p>JavaScript is needed to look up scoped records in this view.</p></noscript>''',
+        "Scoped development records",
+    )
+
+
+def render_page(
+    platform: Platform,
+    page: Page,
+    root: str,
+    context: str,
+) -> str:
+    if not page.slug:
+        content = _dashboard(platform, root)
+    else:
+        tone = {State.AVAILABLE: "good", State.UNAVAILABLE: "warn", State.FOUNDATION: "neutral"}[
+            page.state
+        ]
+        content = f'<div class="page-intro">{badge(page.state, tone)}<h1>{escape(page.title)}</h1><p>{escape(page.summary)}</p></div>'
+        if page.record:
+            if page.record == "session":
+                content += _sessions(root, page.slug)
+            content += _lookup(page.record)
+        if platform is Platform.CONTROL and page.slug in ("infrastructure", "monitoring"):
+            content += _panel(
+                "Local readiness",
+                '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
+            )
+        if platform is Platform.CONTROL and page.slug == "security":
+            content += _panel(
+                "Local access boundary",
+                "<p>The server uses fixed read-only grants for Research and Control. Locked Test remains under separate custody.</p>",
+            )
+        if platform is Platform.CONTROL and page.slug == "docs":
+            content += _panel(
+                "Governing records",
+                '<ul class="doc-list">'
+                f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.02-REQUIREMENTS.md">Stage 01 requirements</a></li>'
+                f'<li><a href="{REPOSITORY}/blob/main/docs/02-architecture/stage-04/PLATFORM-ROUTES.md">Platform access and routes</a></li>'
+                f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-06/VERIFICATION.md">Stage 06 verification</a></li>'
+                f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
+            )
+        if platform is Platform.RESEARCH and page.slug == "research":
+            content += _research_priorities()
+            content += _panel(
+                "Model development objective",
+                "<p>Develop a project-owned specialized food reconstruction model or integrated trained system. Compare candidates under the research protocol before choosing models and architecture at Stage 16 and Gate 01.</p>",
+            )
+        if page.slug in PLANNED_FIELDS:
+            fields = "".join(f"<li>{escape(field)}</li>" for field in PLANNED_FIELDS[page.slug])
+            content += _panel(
+                "Planned record fields",
+                f'<p>These fields describe the future read view.</p><ul class="field-list">{fields}</ul>',
+            )
+    return _layout(
+        page.title,
+        content,
+        platform,
+        root=root,
+        active=page.slug,
+        context=context,
+    )
+
+
+def denied(platform: Platform, status: int) -> str:
+    title, detail = {
+        403: ("Workspace access denied", "Open the configured direct loopback address."),
+        404: ("Page unavailable", "This page is outside the active local workspace."),
+        409: ("Workspace context changed", "Reload after verifying the local development launch."),
+    }.get(
+        status,
+        (
+            "Local workspace unavailable",
+            "Start the local development preview with its server-owned read grants.",
+        ),
+    )
+    content = f'<div class="page-intro"><h1>{escape(title)}</h1><p>{escape(detail)}</p></div>'
+    return _layout(title, content, platform, root=platform_root(platform), navigation=False)

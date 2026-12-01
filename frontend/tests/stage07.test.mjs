@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { after, before, test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import axe from "axe-core";
+import { chromium } from "playwright";
+
+const repo = fileURLToPath(new URL("../../", import.meta.url));
+const api = "/api/v1/workspace";
+const desktop = { width: 1440, height: 1000 };
+const mobile = { width: 390, height: 844 };
+let browser;
+let processHandle;
+let fixture;
+
+before(async () => {
+  processHandle = spawn(process.env.MENUAR_TEST_PYTHON || "python", ["-m", "frontend.demo", "--stdio-shutdown"], {
+    cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
+  });
+  const lines = createInterface({ input: processHandle.stdout });
+  const [result] = await Promise.race([
+    once(lines, "line"),
+    once(processHandle, "exit").then(([code]) => { throw new Error("Fixture exited during setup (" + code + ")"); }),
+    wait(15000, undefined, { ref: false }).then(() => { throw new Error("Fixture timed out"); }),
+  ]);
+  fixture = JSON.parse(result);
+  lines.close();
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (await fetch(fixture.origin + "/health/ready").then((response) => response.ok).catch(() => false)) break;
+    if (attempt === 79) throw new Error("Fixture server never became ready");
+    await wait(125);
+  }
+  browser = await chromium.launch({ executablePath: process.env.MENUAR_BROWSER_EXECUTABLE });
+});
+
+after(async () => {
+  try {
+    await browser?.close();
+  } finally {
+    if (processHandle && processHandle.exitCode === null && processHandle.signalCode === null) {
+      const exited = once(processHandle, "exit");
+      processHandle.stdin.end();
+      await Promise.race([exited, wait(3000, undefined, { ref: false }).then(() => processHandle.kill())]);
+    }
+  }
+});
+
+async function withPage(callback, viewport = desktop) {
+  const context = await browser.newContext({ baseURL: fixture.origin, viewport, reducedMotion: "reduce" });
+  context.setDefaultTimeout(8000);
+  try {
+    await callback(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+
+async function sessionsReady(page) {
+  await page.locator("[data-sessions][aria-busy='false']").first().waitFor();
+}
+
+function contextId(page) {
+  return page.locator('meta[name="workspace-context"]').getAttribute("content");
+}
+
+test("direct platform links reach the two fixed contexts and scoped capture lookup works", async () => {
+  await withPage(async (page) => {
+    await page.goto("/");
+    await page.getByRole("heading", { name: "Research & AI Platform", level: 1 }).waitFor();
+    const research = await contextId(page);
+    await page.getByRole("link", { name: "Master Control Center", exact: true }).click();
+    await page.getByRole("heading", { name: "Project Overview", level: 1 }).waitFor();
+    assert.notEqual(await contextId(page), research);
+    await page.getByRole("link", { name: /Synthetic plate capture/ }).click();
+    await page.getByText("Scoped development record loaded.").waitFor();
+    assert.match(await page.locator("[data-record-output]").innerText(), /Awaiting capture/);
+    await page.getByLabel("Session ID").fill("f".repeat(32));
+    await page.getByRole("button", { name: "Look up" }).click();
+    await page.getByText("No record was found in your authorized view.").waitFor();
+    assert.equal(await page.locator("[data-record-output]").isVisible(), false);
+    await page.getByRole("link", { name: "Research & AI Platform", exact: true }).click();
+    await page.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
+    assert.equal(await contextId(page), research);
+    assert.deepEqual(await page.context().cookies(), []);
+    assert.equal(await page.locator("input[type=password]").count(), 0);
+  });
+});
+
+test("commercial and account routes are inactive while research AR remains navigable", async () => {
+  await withPage(async (page) => {
+    const id = "d".repeat(32);
+    for (const path of ["/restaurants", "/restaurants/" + id, "/menu/" + id, "/menu/" + id + "/orders",
+      "/menu/" + id + "/ar/" + id, "/workspace/sign-in", "/control/admin", "/r/result/" + id]) {
+      assert.equal((await page.goto(path)).status(), 404, path);
+    }
+    assert.equal((await page.request.post(api + "/session", { data: {} })).status(), 404);
+    assert.equal((await page.request.delete(api + "/session", { data: {} })).status(), 404);
+    await page.goto("/ai/ar");
+    await page.getByRole("heading", { name: "AR Viewer", level: 1 }).waitFor();
+    await page.getByText("Unavailable", { exact: true }).waitFor();
+  });
+});
+
+test("loading, malformed projection, retry and empty list", async () => {
+  await withPage(async (page) => {
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const endpoint = "**" + api + "/control/overview";
+    await page.route(endpoint, async (route) => {
+      await pending;
+      await route.fulfill({ json: { source: "unrecognized", sessions: [] } });
+    }, { times: 1 });
+    await page.goto("/control");
+    try {
+      await page.getByText("Loading sessions…").waitFor();
+    } finally {
+      release();
+    }
+    await page.getByText("This service is unavailable. Try again.").waitFor();
+    await page.route(endpoint, (route) => route.fulfill({ json: { source: "scoped_development", sessions: [] } }));
+    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByText("There are no sessions in this view yet.").waitFor();
+  });
+});
+
+test("readiness distinguishes a failed check from a ready store", async () => {
+  await withPage(async (page) => {
+    await page.route("**" + api + "/control/readiness", (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await page.goto("/control/infrastructure");
+    await page.getByText("Local readiness could not be confirmed.").waitFor();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByText("Local storage and database are ready.").waitFor();
+  });
+});
+
+test("both tabs keep separate fixed contexts across navigation", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai");
+    await page.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
+    const research = await contextId(page);
+    const second = await page.context().newPage();
+    await second.goto("/control");
+    await second.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
+    const control = await contextId(second);
+    assert.notEqual(research, control);
+    const forged = await second.request.get(api + "/control/overview?scope=client-choice", {
+      headers: { "X-Workspace-Context": research },
+    });
+    assert.equal(forged.status(), 409);
+    await second.getByRole("link", { name: "Research & AI Platform", exact: true }).click();
+    await second.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
+    assert.equal(await contextId(second), research);
+    assert.equal(await contextId(page), research);
+    assert.equal(await page.getByText("Synthetic plate capture").count(), 0);
+    assert.equal(await page.getByText("Workspace context changed").count(), 0);
+  });
+});
+
+test("a delayed authorized response is cleared when the context recheck is rejected", async () => {
+  await withPage(async (page) => {
+    let allowResponse, captured;
+    const responseGate = new Promise((resolve) => { allowResponse = resolve; });
+    const capturedSignal = new Promise((resolve) => { captured = resolve; });
+    await page.route("**" + api + "/control/overview", async (route) => {
+      try {
+        const response = await route.fetch();
+        captured(await response.text());
+        await responseGate;
+        await route.fulfill({ response });
+      } catch {
+        captured(null);
+      }
+    }, { times: 1 });
+    await page.goto("/control");
+    try {
+      const oldResponse = await Promise.race([capturedSignal, wait(5000, null, { ref: false })]);
+      assert.match(oldResponse, /Synthetic plate capture/);
+      const oldContext = await contextId(page);
+      // Use an actual fixed-context rejection to model a server context change
+      // after the old data response left the server.
+      const rejected = await page.request.get(api + "/research/context", {
+        headers: { "X-Workspace-Context": oldContext },
+      });
+      assert.equal(rejected.status(), 409);
+      const rejectionBody = await rejected.json();
+      await page.route("**" + api + "/control/context", (route) => route.fulfill({
+        status: 409, json: rejectionBody,
+      }), { times: 1 });
+      allowResponse();
+      await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+      assert.equal(await page.getByText("Synthetic plate capture").count(), 0);
+      await page.getByRole("link", { name: "Reload workspace" }).click();
+      await page.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
+    } finally {
+      allowResponse();
+    }
+  });
+});
+
+test("rechecking a disabled binding removes already rendered records", async () => {
+  await withPage(async (page) => {
+    await page.goto("/control");
+    await page.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
+    await page.route("**" + api + "/control/context", (route) => route.fulfill({
+      status: 503, json: { error: { code: "workspace_access_unavailable" } },
+    }));
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+    assert.equal(await page.getByRole("link", { name: /Synthetic plate capture/ }).count(), 0);
+    assert.equal(await page.locator("meta[name=workspace-context]").count(), 0);
+  });
+});
+
+test("desktop, tablet and mobile layouts reflow and the mobile menu supports Escape", async () => {
+  await withPage(async (page) => {
+    for (const path of ["/ai", "/control"]) {
+      for (const width of [1440, 1024, 820, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await page.locator("h1").waitFor();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " at " + width + "px");
+      }
+    }
+    await page.goto("/control");
+    const toggle = page.getByRole("button", { name: "Menu", exact: true });
+    const navigation = page.getByRole("navigation", { name: "Workspace" });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    await navigation.getByRole("link", { name: "Sessions", exact: true }).focus();
+    await page.keyboard.press("Escape");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await toggle.evaluate((button) => document.activeElement === button), true);
+    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+});
+
+test("landmarks, keyboard skip link and automated accessibility by platform", async () => {
+  const scan = async (page, label) => {
+    await page.evaluate(axe.source);
+    const result = await page.evaluate(() => window.axe.run({
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    }));
+    assert.deepEqual(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), [], label);
+  };
+  await withPage(async (page) => {
+    for (const path of ["/ai", "/control"]) {
+      await page.setViewportSize(desktop);
+      await page.goto(path);
+      await sessionsReady(page);
+      assert.equal(await page.getByRole("main").count(), 1);
+      assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), "Skip to content");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "main-content");
+      await scan(page, path + " desktop");
+      await page.setViewportSize(mobile);
+      await scan(page, path + " mobile");
+    }
+  });
+});
+
+test("desktop and mobile screenshots show both local workspaces and context recovery", { skip: !process.env.MENUAR_SCREENSHOTS }, async () => {
+  const path = resolve(process.env.MENUAR_SCREENSHOTS);
+  await mkdir(path, { recursive: true });
+  for (const [name, viewport] of [["desktop", desktop], ["mobile", mobile]]) {
+    await withPage(async (page) => {
+      for (const [platform, root] of [["research", "/ai"], ["control", "/control"]]) {
+        await page.goto(root);
+        await sessionsReady(page);
+        await page.screenshot({ path: resolve(path, platform + "-" + name + ".png") });
+      }
+      await page.route("**" + api + "/control/context", (route) => route.fulfill({
+        status: 409, json: { error: { code: "workspace_context_stale" } },
+      }));
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+      await page.screenshot({ path: resolve(path, "workspace-context-changed-" + name + ".png") });
+    }, viewport);
+  }
+});

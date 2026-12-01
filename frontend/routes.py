@@ -1,0 +1,117 @@
+"""Two local workspace surfaces and their typed read API."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from backend.errors import Fault
+from backend.schemas import Command, PathID
+from frontend import read_api, views
+from frontend.access import CONTEXT_HEADER, read
+from frontend.catalog import Platform, pages, platform_root
+
+api = APIRouter(prefix="/api/v1/workspace", tags=["Stage 07 workspace"])
+ui = APIRouter(include_in_schema=False)
+
+UI_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "connect-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+CONTEXT_PARAMETER = {
+    "parameters": [
+        {
+            "name": CONTEXT_HEADER,
+            "in": "header",
+            "required": True,
+            "description": "Noncredential context from the current local workspace page.",
+            "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+        }
+    ]
+}
+
+
+class Readiness(Command):
+    status: Literal["ready"] = "ready"
+
+
+@api.get("/{platform}/overview", response_model=read_api.Overview, openapi_extra=CONTEXT_PARAMETER)
+def overview(request: Request, platform: Platform) -> read_api.Overview:
+    return read(request, platform, lambda records, _binding: read_api.overview(records))
+
+
+@api.get("/{platform}/context", status_code=204, openapi_extra=CONTEXT_PARAMETER)
+def current_context(request: Request, platform: Platform) -> Response:
+    read(request, platform, lambda _records, _binding: None)
+    return Response(status_code=204)
+
+
+@api.get("/control/readiness", response_model=Readiness, openapi_extra=CONTEXT_PARAMETER)
+def workspace_readiness(request: Request) -> Readiness:
+    read(
+        request,
+        Platform.CONTROL,
+        lambda _records, _binding: request.app.state.service.require_ready(),
+    )
+    return Readiness()
+
+
+@api.get(
+    "/{platform}/records/{kind}/{record_id}",
+    response_model=read_api.RecordView,
+    openapi_extra=CONTEXT_PARAMETER,
+)
+def record(
+    request: Request, platform: Platform, kind: read_api.RecordKind, record_id: PathID
+) -> read_api.RecordView:
+    return read(
+        request,
+        platform,
+        lambda records, _binding: read_api.record(records, platform, kind, record_id),
+    )
+
+
+def html(content: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(content, status_code=status, headers=UI_HEADERS)
+
+
+def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
+    page = pages(platform).get(slug)
+    if page is None:
+        return html(views.denied(platform, 404), 404)
+    try:
+        context = read(
+            request, platform, lambda _records, binding: binding.context, require_context=False
+        )
+    except Fault as error:
+        return html(views.denied(platform, error.status), error.status)
+    return html(views.render_page(platform, page, platform_root(platform), context))
+
+
+@ui.get("/")
+def home() -> RedirectResponse:
+    return RedirectResponse("/ai", status_code=307)
+
+
+@ui.get("/ai")
+@ui.get("/ai/{slug}")
+def research(request: Request, slug: str = "") -> HTMLResponse:
+    return display(request, Platform.RESEARCH, slug)
+
+
+@ui.get("/ai/studio/sessions/{session_id}")
+def research_session(request: Request, session_id: PathID) -> Response:
+    response = display(request, Platform.RESEARCH, "studio")
+    if response.status_code != 200:
+        return response
+    return RedirectResponse(f"/ai/studio?record={session_id}", status_code=307, headers=UI_HEADERS)
+
+
+@ui.get("/control")
+@ui.get("/control/{slug}")
+def control(request: Request, slug: str = "") -> HTMLResponse:
+    slug = {"project": "", "evidence": "quality", "versions": "evolution", "ar": "assets"}.get(
+        slug, slug
+    )
+    return display(request, Platform.CONTROL, slug)

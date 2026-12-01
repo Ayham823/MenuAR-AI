@@ -5,14 +5,16 @@ import logging
 import math
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from backend.database import SCHEMA_VERSION, migrate, transaction
+from backend.database import migrate
 from backend.errors import Fault
 from backend.routes import router
 from backend.schemas import ErrorResponse
@@ -20,6 +22,9 @@ from backend.services import Service
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from backend.wire import MAX_INTEGER
+from frontend.access import LocalWorkspace
+from frontend.routes import api as workspace_api
+from frontend.routes import ui as workspace_ui
 
 logger = logging.getLogger("menuar.backend")
 
@@ -153,10 +158,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         store = prepare(settings)
         app.state.service = Service(settings, store)
+        app.state.local_workspace = LocalWorkspace(app.state.service)
         yield
 
     app = FastAPI(
-        title="MenuAR AI Stage 05",
+        title="MenuAR AI development API",
         version="1.0",
         description="Scoped synthetic development API. Requests and artifact responses carry request IDs.",
         lifespan=lifespan,
@@ -209,17 +215,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health/ready", tags=["health"])
     def ready(request: Request):
-        try:
-            request.app.state.service.store.ready()
-            with transaction(settings.database) as connection:
-                version = connection.execute(
-                    "SELECT max(version) FROM schema_migrations"
-                ).fetchone()[0]
-                if version != SCHEMA_VERSION:
-                    raise sqlite3.DatabaseError("unexpected version")
-        except (OSError, sqlite3.Error) as error:
-            raise Fault(503, "not_ready") from error
+        request.app.state.service.require_ready()
         return {"status": "ready"}
 
     app.include_router(router)
+    app.include_router(workspace_api)
+    app.include_router(workspace_ui)
+    app.mount(
+        "/workspace-static",
+        StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend" / "static"),
+        name="workspace-static",
+    )
     return app
