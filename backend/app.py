@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from backend.database import SCHEMA_VERSION, migrate, transaction
+from backend.database import migrate
 from backend.errors import Fault
 from backend.routes import router
 from backend.schemas import ErrorResponse
@@ -215,16 +215,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health/ready", tags=["health"])
     def ready(request: Request):
-        try:
-            request.app.state.service.store.ready()
-            with transaction(settings.database) as connection:
-                version = connection.execute(
-                    "SELECT max(version) FROM schema_migrations"
-                ).fetchone()[0]
-                if version != SCHEMA_VERSION:
-                    raise sqlite3.DatabaseError("unexpected version")
-        except (OSError, sqlite3.Error) as error:
-            raise Fault(503, "not_ready") from error
+        request.app.state.service.require_ready()
         return {"status": "ready"}
 
     app.include_router(router)

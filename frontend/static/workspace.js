@@ -1,4 +1,4 @@
-import { findRecord, readiness, recentSessions, signIn, signOut } from "./api.js";
+import { bindPage, findRecord, readiness, recentSessions, signIn } from "./api.js";
 
 const platform = document.body.dataset.platform;
 const idPattern = /^[a-f0-9]{32}$/;
@@ -25,6 +25,34 @@ function element(name, text, className) {
   if (className) node.className = className;
   return node;
 }
+
+function clearWorkspace() {
+  const content = document.getElementById("main-content");
+  const panel = element("section", undefined, "panel context-panel");
+  const actions = element("div", undefined, "context-actions");
+  const reload = element("a", "Reload workspace", "button");
+  reload.href = location.pathname;
+  const signIn = element("a", "Go to sign-in", "button button--secondary");
+  signIn.href = "/workspace/sign-in?platform=" + encodeURIComponent(platform);
+  const message = element("p", "Workspace records were cleared. Reload the page or sign in to continue.");
+  message.id = "workspace-context-message";
+  reload.setAttribute("aria-describedby", message.id);
+  actions.append(reload, signIn);
+  panel.append(element("h1", "Workspace context changed"), message, actions);
+  content.replaceChildren(panel);
+  document.getElementById("workspace-nav")?.remove();
+  document.querySelector(".nav-toggle")?.remove();
+  document.querySelector("[data-sign-out]")?.remove();
+  document.querySelector('meta[name="workspace-context"]')?.remove();
+  document.querySelector("[data-account-status]").textContent = "";
+  document.querySelector(".location b").textContent = "Workspace access";
+  document.title = "Workspace context changed | MenuAR AI";
+  document.body.classList.replace("with-sidebar", "without-sidebar");
+  if (document.hasFocus()) reload.focus({ preventScroll: true });
+}
+
+const context = document.querySelector('meta[name="workspace-context"]')?.content;
+const page = context ? bindPage(platform, context, clearWorkspace) : null;
 
 function initMenu(toggle) {
   const navigation = document.getElementById(toggle.getAttribute("aria-controls"));
@@ -59,7 +87,8 @@ async function loadSessions(section) {
   status.classList.remove("visually-hidden");
   status.textContent = "Loading sessions…";
   try {
-    const sessions = await recentSessions(platform);
+    const sessions = await recentSessions(page);
+    page.assertCurrent();
     if (sessions.length === 0) {
       status.textContent = copy.empty;
       return;
@@ -104,7 +133,8 @@ function initLookup(form) {
     status.textContent = "Loading record…";
     submit.disabled = true;
     try {
-      const record = await findRecord(platform, form.dataset.lookup, input.value);
+      const record = await findRecord(page, form.dataset.lookup, input.value);
+      page.assertCurrent();
       for (const [field, label] of Object.entries(labels)) {
         if (Object.hasOwn(record, field)) {
           const value = String(record[field]);
@@ -138,7 +168,8 @@ async function loadReadiness(section) {
   retry.hidden = true;
   status.textContent = "Checking readiness…";
   try {
-    await readiness();
+    await readiness(page);
+    page.assertCurrent();
     status.textContent = "Local storage and database are ready.";
   } catch {
     status.textContent = "Local readiness could not be confirmed.";
@@ -171,6 +202,7 @@ function initSignIn(form) {
 
 const menu = document.querySelector(".nav-toggle");
 if (menu) initMenu(menu);
+if (page) page.verify().catch(() => {});
 for (const section of document.querySelectorAll("[data-sessions]")) {
   section.querySelector("[data-retry]").addEventListener("click", () => loadSessions(section));
   loadSessions(section);
@@ -186,7 +218,7 @@ const signOutButton = document.querySelector("[data-sign-out]");
 if (signOutButton) signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
   try {
-    await signOut();
+    await page.signOut();
     location.assign("/workspace/sign-in");
   } catch {
     document.querySelector("[data-account-status]").textContent = "Sign-out failed. Try again.";

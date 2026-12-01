@@ -45,6 +45,7 @@ def _layout(
     root: str = "/ai",
     active: str = "-",
     principal: Principal | None = None,
+    context: str | None = None,
     navigation: bool = True,
 ) -> str:
     product = PLATFORM_LABELS[platform] if platform else "MenuAR AI"
@@ -60,11 +61,13 @@ def _layout(
         if principal
         else '<a class="account-link" href="/workspace/sign-in">Sign in</a>'
     )
+    context_tag = f'<meta name="workspace-context" content="{escape(context)}">' if context else ""
     return f'''<!doctype html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  {context_tag}
   <title>{escape(title)} | MenuAR AI</title>
   <link rel="stylesheet" href="{ASSETS}/workspace.css">
   <script type="module" src="{ASSETS}/workspace.js"></script>
@@ -201,6 +204,7 @@ def render_page(
     root: str,
     principal: Principal | None,
     *,
+    context: str | None = None,
     customer: bool = False,
 ) -> str:
     if not page.slug and not customer:
@@ -252,6 +256,7 @@ def render_page(
         root=root,
         active=page.slug,
         principal=principal,
+        context=context,
         navigation=not customer,
     )
 

@@ -3,6 +3,7 @@
 import base64
 import binascii
 import json
+import sqlite3
 from hashlib import sha256
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from ai.contracts.evidence import DatasetPartition, ImageOutcome
 from ai.contracts.reconstruction import PreviewPhase
 from backend import repository as db
 from backend.access import ID, authenticate
-from backend.database import transaction
+from backend.database import SCHEMA_VERSION, transaction
 from backend.errors import Fault
 from backend.evidence_policy import check_spatial, structurally_complete, successful
 from backend.wire import canonical, decode_packet, record_packet
@@ -21,6 +22,18 @@ class Service:
     def __init__(self, settings, store):
         self.settings = settings
         self.store = store
+
+    def require_ready(self) -> None:
+        try:
+            self.store.ready()
+            with transaction(self.settings.database) as connection:
+                version = connection.execute(
+                    "SELECT max(version) FROM schema_migrations"
+                ).fetchone()[0]
+                if version != SCHEMA_VERSION:
+                    raise sqlite3.DatabaseError("unexpected version")
+        except (OSError, sqlite3.Error) as error:
+            raise Fault(503, "not_ready") from error
 
     def read(self, token, scope, action, *, private=False):
         with transaction(self.settings.database) as connection:

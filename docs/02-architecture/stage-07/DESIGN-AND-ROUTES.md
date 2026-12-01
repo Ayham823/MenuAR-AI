@@ -13,6 +13,7 @@ The Research & AI Platform, supporting Restaurant Platform and private Master Co
 | Cards and actions | Hero only for landing views. Quick links identify their destination. Buttons execute supported actions, and links navigate. Unavailable actions appear as text. |
 | Scoped list and lookup | Recent-session list, typed record lookup by ID, explicit loading, empty, error and retry states. Form fields carry labels and scope-aware hints. |
 | Record and status | Read-only key/value output, status labels and clear separation between persisted development records, the disposable synthetic demo and future fields. Status updates use a live region. |
+| Account change recovery | Clears the previous record view. Reload checks the current account against the page URL, and sign-in lets the user select a workspace explicitly. |
 
 Desktop uses a persistent sidebar and two-column dashboard. Tablet narrows the sidebar and reflows shortcut cards. Mobile stacks the layout and adds a collapsible navigation menu. Layout checks cover 320, 390, 820, 1024 and 1440 CSS pixels. English is the only translation shipped. The renderer emits language and direction, uses reusable copy, and the layout is checked with a right-to-left direction. Translation review, locale-specific number/date formatting and assistive-device acceptance remain open.
 
@@ -53,3 +54,4 @@ Captured from the implemented app using the [disposable fixture](../../../fronte
 | Research & AI | [Research Home](screenshots/research-desktop.png) | [Research Home](screenshots/research-mobile.png) |
 | Restaurant | [Restaurant Dashboard](screenshots/restaurant-desktop.png) | [Restaurant Dashboard](screenshots/restaurant-mobile.png) |
 | Master Control Center | [Project Overview](screenshots/control-desktop.png) | [Project Overview](screenshots/control-mobile.png) |
+| Workspace context changed | [Recovery view](screenshots/workspace-context-changed-desktop.png) | [Recovery view](screenshots/workspace-context-changed-mobile.png) |

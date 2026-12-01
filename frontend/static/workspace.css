@@ -117,6 +117,9 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .dashboard-grid > .panel + .panel { margin-block-start: 0; }
 .panel h2 + p, .panel h2 + div, .panel h2 + ul, .panel h2 + dl, .panel h2 + form { margin-block-start: .6rem; }
 .panel-kicker { font-size: .82rem; }
+.context-panel h1 { font-size: clamp(1.75rem, 3vw, 2.65rem); }
+.context-panel p { margin-block: .4rem 1rem; }
+.context-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .panel-kicker + div, .panel-kicker + form { margin-block-start: .8rem; }
 .priority-list, .record-list, .doc-list { list-style: none; margin: 0; padding: 0; }
 .priority-list li { display: flex; align-items: start; gap: .72rem; padding-block: .75rem; }

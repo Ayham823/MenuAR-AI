@@ -9,7 +9,7 @@ from pydantic import Field
 from backend.errors import Fault
 from backend.schemas import Command, IDField, PathID
 from frontend import read_api, views
-from frontend.access import COOKIE, SESSION_SECONDS, authorize, read, require_origin
+from frontend.access import CONTEXT_HEADER, COOKIE, SESSION_SECONDS, authorize, read, require_origin
 from frontend.catalog import (
     CUSTOMER_AR,
     CUSTOMER_MENU,
@@ -28,6 +28,17 @@ UI_HEADERS = {
     "connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
 }
+CONTEXT_PARAMETER = {
+    "parameters": [
+        {
+            "name": CONTEXT_HEADER,
+            "in": "header",
+            "required": True,
+            "description": "Noncredential context from the authenticated page for the current cookie.",
+            "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+        }
+    ]
+}
 
 
 class SignIn(Command):
@@ -40,19 +51,28 @@ class SignedIn(Command):
     path: str
 
 
+class Readiness(Command):
+    status: Literal["ready"] = "ready"
+
+
 @api.post("/session", response_model=SignedIn)
 def sign_in(request: Request, response: Response, body: SignIn) -> SignedIn:
     origin = require_origin(request, mutation=True)
     platform = Platform(body.platform)
     service = request.app.state.service
-    service.read(
+
+    def authenticate_workspace(records):
+        authorize(records.principal, platform)
+        return records.principal
+
+    principal = service.read(
         body.token,
         body.scope,
-        lambda records: authorize(records.principal, platform),
+        authenticate_workspace,
         private=platform is not Platform.RESTAURANT,
     )
     browser_key = request.app.state.browser_sessions.issue(
-        body.token, body.scope, request.cookies.get(COOKIE)
+        body.token, principal, request.cookies.get(COOKIE)
     )
     response.set_cookie(
         COOKIE,
@@ -65,10 +85,12 @@ def sign_in(request: Request, response: Response, body: SignIn) -> SignedIn:
     return SignedIn(path=platform_root(platform, body.scope))
 
 
-@api.delete("/session", status_code=204)
+@api.delete("/session", status_code=204, openapi_extra=CONTEXT_PARAMETER)
 def sign_out(request: Request) -> Response:
     origin = require_origin(request, mutation=True)
-    request.app.state.browser_sessions.discard(request.cookies.get(COOKIE))
+    read(request, None, lambda _records, _session: None)
+    if not request.app.state.browser_sessions.discard(request.cookies.get(COOKIE)):
+        raise Fault(409, "workspace_context_stale")
     response = Response(status_code=204)
     response.delete_cookie(
         COOKIE, httponly=True, secure=origin.startswith("https://"), samesite="strict"
@@ -76,17 +98,39 @@ def sign_out(request: Request) -> Response:
     return response
 
 
-@api.get("/{platform}/overview", response_model=read_api.Overview)
+@api.get("/{platform}/overview", response_model=read_api.Overview, openapi_extra=CONTEXT_PARAMETER)
 def overview(request: Request, platform: Platform) -> read_api.Overview:
-    return read(request, platform, read_api.overview)
+    return read(request, platform, lambda records, _session: read_api.overview(records))
 
 
-@api.get("/{platform}/records/{kind}/{record_id}", response_model=read_api.RecordView)
+@api.get("/{platform}/context", status_code=204, openapi_extra=CONTEXT_PARAMETER)
+def current_context(request: Request, platform: Platform) -> Response:
+    read(request, platform, lambda _records, _session: None)
+    return Response(status_code=204)
+
+
+@api.get("/control/readiness", response_model=Readiness, openapi_extra=CONTEXT_PARAMETER)
+def workspace_readiness(request: Request) -> Readiness:
+    read(
+        request,
+        Platform.CONTROL,
+        lambda _records, _session: request.app.state.service.require_ready(),
+    )
+    return Readiness()
+
+
+@api.get(
+    "/{platform}/records/{kind}/{record_id}",
+    response_model=read_api.RecordView,
+    openapi_extra=CONTEXT_PARAMETER,
+)
 def record(
     request: Request, platform: Platform, kind: read_api.RecordKind, record_id: PathID
 ) -> read_api.RecordView:
     return read(
-        request, platform, lambda records: read_api.record(records, platform, kind, record_id)
+        request,
+        platform,
+        lambda records, _session: read_api.record(records, platform, kind, record_id),
     )
 
 
@@ -101,18 +145,23 @@ def display(
     if page is None:
         return html(views.denied(platform, 404), 404)
     try:
-        principal = read(
+        principal, context = read(
             request,
             platform,
-            lambda records: records.principal,
+            lambda records, session: (records.principal, session.context),
             tenant=tenant,
             administrator=page.administrator,
+            require_context=False,
         )
     except Fault as error:
         if not page.public:
             return html(views.denied(platform, error.status), error.status)
-        principal = None
-    return html(views.render_page(platform, page, platform_root(platform, tenant), principal))
+        principal, context = None, None
+    return html(
+        views.render_page(
+            platform, page, platform_root(platform, tenant), principal, context=context
+        )
+    )
 
 
 @ui.get("/")
@@ -124,8 +173,9 @@ def home() -> RedirectResponse:
 def sign_in_page(request: Request, platform: Platform | None = None) -> HTMLResponse:
     try:
         require_origin(request)
-    except Fault:
-        return html(views.sign_in(platform, enabled=False))
+    except Fault as error:
+        status = 403 if error.status == 403 else 200
+        return html(views.sign_in(platform, enabled=False), status)
     return html(views.sign_in(platform, enabled=True))
 
 

@@ -32,6 +32,17 @@ Windows ran Python 3.12.15, uv 0.13.0, Node 22.17.1, Chrome 158.0.8127.37, Playw
 
 The full matrix runs on Windows Server 2025 and Ubuntu 24.04. It includes the preserved Stage 06 synthetic fixture, Python lock/lint/format/test checks and Stage 07 Chromium checks. Hosted results for the submitted commit are recorded on the PR.
 
+## Targeted hardening
+
+The initial PR review identified stale page context across shared-cookie changes and a gap between the configured origin and the actual transport peer. [Review of `3d84a30cc62ee9cc877e88cd6295865b41f2db1f`](https://github.com/Ayham823/MenuAR-AI/pull/164#issuecomment-7323162980)
+
+- The page context now follows its authenticated session generation and canonical identity, scope and role. The server rejects missing, duplicate and wrong contexts, cancels authorization on grant drift, and checks for rotation after reading. Stale sign-out cannot invalidate the newly signed-in account. The context identifier is independent of the bearer token and the HttpOnly cookie secret.
+- The browser clears old records after another tab switches tenants or signs out. A held response captured under the earlier account was delivered after a same-scope identity and role switch. The page's follow-up check rejected it before display. Two new screenshots show the recovery view. [Screenshot index](../../02-architecture/stage-07/DESIGN-AND-ROUTES.md#browser-screenshots)
+- Loopback controls rejected a non-loopback peer with matching Host and Origin, a non-loopback server address and forwarded requests. Direct local sign-in and context checks succeeded, and the canonical bearer API continued to require and accept its own valid authorization. The supported launcher disables proxy address rewriting.
+- Local Windows passed all **108 Python tests** and **10 browser checks**. The original 103 Python and seven browser tests were preserved and five Python and three browser regressions added. Python lock verification, Ruff lint and formatting, and Node syntax checks passed. The [Stage 07 PR](https://github.com/Ayham823/MenuAR-AI/pull/164) records Windows and Ubuntu CI for the hardening commit.
+
+The preview relies on direct loopback ASGI socket metadata. A proxy that replaces the connection metadata and strips its forwarding headers cannot be independently identified by ASGI. The preview's supported launcher uses no such proxy. A grant change made outside the browser is detected on the next context check or scoped read.
+
 ## Limitations and acceptance
 
 The preview uses an opt-in loopback origin, expiring process-local sessions and scoped read views. Production identity, TLS and session lifecycle, locale translations, physical-device and screen-reader verification, and independent security assessment remain open. Real reconstruction, metric-scale claims, 3D/AR export, restaurant publication and ordering, training controls, telemetry and costs require later work. Review eligibility, promotion and rollback still require recorded scientific and release evidence.

@@ -1,5 +1,6 @@
 """Stage 07 navigation, scope enforcement and canonical projection regressions."""
 
+import re
 import unittest
 from hashlib import sha256
 from pathlib import Path
@@ -15,12 +16,13 @@ from backend.app import create_app
 from backend.database import transaction
 from backend.errors import Fault
 from backend.settings import Settings
-from frontend.access import COOKIE, SESSION_SECONDS, BrowserSessions
+from frontend.access import CONTEXT_HEADER, COOKIE, SESSION_SECONDS, BrowserSessions
 from frontend.catalog import AUDIENCE, CATALOG, Platform, platform_root
 from frontend.views import badge
 
 ORIGIN = "http://127.0.0.1:8000"
 API = "/api/v1/workspace"
+PEER = ("127.0.0.1", 50000)
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -28,7 +30,7 @@ class WorkspaceTests(unittest.TestCase):
         root = Path(self.enterContext(TemporaryDirectory()))
         self.settings = Settings(root, workspace_origin=ORIGIN)
         self.app = create_app(self.settings)
-        self.client = self.enterContext(TestClient(self.app, base_url=ORIGIN))
+        self.client = self.enterContext(TestClient(self.app, base_url=ORIGIN, client=PEER))
 
     def grant(self, platform, role="operator", scope=None, purpose=None):
         audience, default = AUDIENCE[platform]
@@ -40,13 +42,21 @@ class WorkspaceTests(unittest.TestCase):
 
     def login(self, platform, grant, *, origin=ORIGIN, body=None):
         principal, token = grant
-        return self.client.post(
+        response = self.client.post(
             f"{API}/session",
             headers={"Origin": origin},
             json=body
             if body is not None
             else {"platform": platform, "scope": principal.scope, "token": token},
         )
+        if response.status_code == 200:
+            page = self.client.get(response.json()["path"])
+            match = re.search(
+                r'<meta name="workspace-context" content="([a-f0-9]{32})">', page.text
+            )
+            self.assertIsNotNone(match)
+            self.client.headers[CONTEXT_HEADER] = match[1]
+        return response
 
     def session(self, grant, label="Synthetic capture"):
         principal, token = grant
@@ -157,13 +167,152 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_browser_sessions_expire(self):
         store = BrowserSessions()
+        principal = Principal("actor", "scope", "control", "administration", "reader")
         with patch("frontend.access.monotonic", return_value=50):
-            key = store.issue("unused", "scope", None)
-            self.assertEqual(store.get(key).scope, "scope")
+            key = store.issue("unused", principal, None)
+            self.assertEqual(store.get(key).principal, principal)
         with patch("frontend.access.monotonic", return_value=50 + SESSION_SECONDS):
             with self.assertRaises(Fault) as error:
                 store.get(key)
             self.assertEqual(error.exception.status, 401)
+
+    def test_context_requires_current_cookie_and_rejects_absent_or_duplicate_values(self):
+        actor = self.grant(Platform.CONTROL, "administrator")
+        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
+        page = self.client.get("/control")
+        context = self.client.headers.pop(CONTEXT_HEADER)
+        cookie = self.client.cookies.get(COOKIE)
+        self.assertNotIn(actor[1], page.text)
+        self.assertNotIn(cookie, page.text)
+        self.assertNotEqual(context, cookie)
+        path = f"{API}/control/context"
+        bare = TestClient(self.app, base_url=ORIGIN, client=PEER)
+        self.addCleanup(bare.close)
+        self.assertEqual(bare.get(path, headers={CONTEXT_HEADER: context}).status_code, 401)
+        for headers in ({}, {CONTEXT_HEADER: "1" * 32}, [(CONTEXT_HEADER, context)] * 2):
+            response = self.client.get(path, headers=headers)
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json()["error"]["code"], "workspace_context_stale")
+        self.assertEqual(self.client.get(path, headers={CONTEXT_HEADER: context}).status_code, 204)
+        self.assertEqual(self.client.get(f"{API}/control/readiness").status_code, 409)
+        self.assertEqual(
+            self.client.get(f"{API}/control/readiness", headers={CONTEXT_HEADER: context}).json(),
+            {"status": "ready"},
+        )
+
+    def test_same_platform_tenant_switch_rotates_context_and_stale_logout_cannot_clear_it(self):
+        first, second = self.grant(Platform.RESTAURANT), self.grant(Platform.RESTAURANT)
+        second_id = self.session(second, "Second synthetic tenant")
+        self.assertEqual(self.login(Platform.RESTAURANT, first).status_code, 200)
+        stale = self.client.headers[CONTEXT_HEADER]
+        old_cookie = self.client.cookies.get(COOKIE)
+        self.assertEqual(self.login(Platform.RESTAURANT, second).status_code, 200)
+        self.assertNotEqual(stale, self.client.headers[CONTEXT_HEADER])
+        stale_headers = {CONTEXT_HEADER: stale}
+        for path in (f"{API}/restaurant/overview", f"{API}/restaurant/records/session/{second_id}"):
+            stale_read = self.client.get(path, headers=stale_headers)
+            self.assertEqual(stale_read.status_code, 409)
+            self.assertNotIn("Second synthetic tenant", stale_read.text)
+        expired_cookie = TestClient(
+            self.app, base_url=ORIGIN, client=PEER, cookies={COOKIE: old_cookie}
+        )
+        self.addCleanup(expired_cookie.close)
+        self.assertEqual(
+            expired_cookie.get(f"{API}/restaurant/context", headers=stale_headers).status_code, 401
+        )
+        refused = self.client.request(
+            "DELETE", f"{API}/session", json={}, headers={**stale_headers, "Origin": ORIGIN}
+        )
+        self.assertEqual(refused.status_code, 409)
+        view = self.client.get(f"{API}/restaurant/records/session/{second_id}")
+        self.assertEqual(view.json()["label"], "Second synthetic tenant")
+
+    def test_canonical_role_identity_or_scope_drift_invalidates_the_session(self):
+        for change in ("role", "identity", "scope"):
+            with self.subTest(change=change):
+                original = self.grant(Platform.CONTROL, "administrator")
+                replacement = self.grant(
+                    Platform.CONTROL,
+                    "reader",
+                    scope=None if change == "scope" else original[0].scope,
+                )
+                self.assertEqual(self.login(Platform.CONTROL, original).status_code, 200)
+                token_hash = sha256(original[1].encode()).hexdigest()
+                with transaction(self.settings.database, write=True) as connection:
+                    if change == "role":
+                        connection.execute(
+                            "UPDATE grants SET role='reader' WHERE token_sha256=?", (token_hash,)
+                        )
+                    elif change == "identity":
+                        connection.execute(
+                            "UPDATE grants SET identity_id=? WHERE token_sha256=?",
+                            (replacement[0].identity, token_hash),
+                        )
+                    else:
+                        connection.execute(
+                            "UPDATE grants SET scope_id=? WHERE token_sha256=?",
+                            (replacement[0].scope, token_hash),
+                        )
+                response = self.client.get(f"{API}/control/context")
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.json()["error"]["code"], "workspace_context_stale")
+                self.assertEqual(self.client.get("/control/admin").status_code, 401)
+
+    def test_session_rotation_during_a_projection_discards_its_results(self):
+        actor = self.grant(Platform.CONTROL)
+        self.session(actor, "Synthetic old result")
+        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
+        cookie = self.client.cookies.get(COOKIE)
+        from frontend.read_api import overview
+
+        def rotate(records):
+            value = overview(records)
+            self.app.state.browser_sessions.issue(actor[1], actor[0], cookie)
+            return value
+
+        with patch("frontend.routes.read_api.overview", side_effect=rotate):
+            response = self.client.get(f"{API}/control/overview")
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("Synthetic old result", response.text)
+
+    def test_non_loopback_and_forwarded_transport_fail_closed_only_for_workspace_preview(self):
+        actor = self.grant(Platform.CONTROL, "administrator")
+        own_session = self.session(actor)
+        login = {"platform": "control", "scope": actor[0].scope, "token": actor[1]}
+        host = {"Host": "127.0.0.1:8000", "Origin": ORIGIN}
+        self.assertEqual(self.login(Platform.CONTROL, actor).status_code, 200)
+        local_context = self.client.headers[CONTEXT_HEADER]
+        local_cookie = self.client.cookies.get(COOKIE)
+        attempts = (
+            (ORIGIN, ("192.0.2.42", 50000), host),
+            (ORIGIN, ("192.0.2.42", 50000), {**host, "X-Forwarded-For": "127.0.0.1"}),
+            ("http://192.0.2.80:8000", PEER, host),
+            (ORIGIN, PEER, {**host, "Forwarded": "for=127.0.0.1"}),
+        )
+        for base_url, peer, headers in attempts:
+            with self.subTest(base_url=base_url, peer=peer, forwarded=len(headers) > 2):
+                client = TestClient(
+                    self.app, base_url=base_url, client=peer, cookies={COOKIE: local_cookie}
+                )
+                self.addCleanup(client.close)
+                refused = client.post(f"{API}/session", headers=headers, json=login)
+                self.assertEqual(refused.status_code, 403)
+                self.assertEqual(refused.json()["error"]["code"], "workspace_loopback_required")
+                self.assertNotIn("Set-Cookie", refused.headers)
+                disabled = client.get("/workspace/sign-in", headers=headers)
+                self.assertEqual(disabled.status_code, 403)
+                self.assertIn("Local workspace sign-in is unavailable", disabled.text)
+                read = client.get(
+                    f"{API}/control/context", headers={**headers, CONTEXT_HEADER: local_context}
+                )
+                self.assertEqual(read.status_code, 403)
+                canonical_path = f"/api/v1/scopes/{actor[0].scope}/sessions/{own_session}"
+                self.assertEqual(client.get(canonical_path, headers=headers).status_code, 401)
+                confirmed = client.get(
+                    canonical_path, headers={**headers, "Authorization": f"Bearer {actor[1]}"}
+                )
+                self.assertEqual(confirmed.status_code, 200)
+        self.assertEqual(self.client.get(f"{API}/control/context").status_code, 204)
 
     def test_restaurant_scope_never_resolves_research_or_another_tenant(self):
         owner = self.grant(Platform.RESTAURANT)
@@ -235,7 +384,10 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"{prefix}/evidence/{job}").status_code, 422)
         self.assertEqual(self.client.get(f"{prefix}/session/invalid").status_code, 422)
         paths = self.client.get("/openapi.json").json()["paths"]
-        self.assertIn(f"{API}/{{platform}}/records/{{kind}}/{{record_id}}", paths)
+        record_path = f"{API}/{{platform}}/records/{{kind}}/{{record_id}}"
+        self.assertIn(record_path, paths)
+        parameters = paths[record_path]["get"]["parameters"]
+        self.assertTrue(any(p["name"] == CONTEXT_HEADER and p["required"] for p in parameters))
 
     def test_result_returns_structural_status_without_private_evidence_or_artifacts(self):
         actor = self.grant(Platform.CONTROL, "administrator")

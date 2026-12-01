@@ -73,6 +73,20 @@ async function sessionsReady(page) {
   await page.locator("[data-sessions][aria-busy='false']").first().waitFor();
 }
 
+async function signInInBrowser(page, account) {
+  const grant = fixture.grants[account];
+  await page.goto("/workspace/sign-in?platform=" + grant.platform);
+  await page.getByLabel("Scope ID").fill(grant.scope);
+  await page.getByLabel("Development access token").fill(grant.token);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const path = { restaurant: "/restaurants/" + grant.scope, research: "/ai", control: "/control" };
+  await page.waitForURL("**" + path[grant.platform]);
+}
+
+function contextId(page) {
+  return page.locator('meta[name="workspace-context"]').getAttribute("content");
+}
+
 test("sign-in, canonical lookup, logout and private history", async () => {
   await withPage(async (page) => {
     assert.equal((await page.goto("/control")).status(), 401);
@@ -140,11 +154,93 @@ test("loading, malformed projection, retry and empty list", async () => {
 test("readiness distinguishes a failed check from a ready store", async () => {
   await withPage(async (page) => {
     await enter(page, "control");
-    await page.route("**/health/ready", (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await page.route("**" + api + "/control/readiness", (route) => route.fulfill({ status: 503 }), { times: 1 });
     await page.goto("/control/infrastructure");
     await page.getByText("Local readiness could not be confirmed.").waitFor();
     await page.getByRole("button", { name: "Retry" }).click();
     await page.getByText("Local storage and database are ready.").waitFor();
+  });
+});
+
+test("a second tab switching restaurant tenants clears the old tenant view", async () => {
+  await withPage(async (page) => {
+    const root = await enter(page, "restaurant");
+    await page.goto(root);
+    await page.getByRole("link", { name: /Synthetic starter capture/ }).click();
+    await page.getByText("Scoped development record loaded.").waitFor();
+    const originalContext = await contextId(page);
+    const second = await page.context().newPage();
+    await signInInBrowser(second, "restaurantOther");
+    await second.getByRole("link", { name: /Synthetic second tenant/ }).waitFor();
+    await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+    assert.equal(await page.locator("[data-record-output], [data-sessions]").count(), 0);
+    assert.ok(page.url().includes(root));
+    assert.equal(await page.getByText("Synthetic second tenant").count(), 0);
+    const stale = await page.request.get(api + "/restaurant/overview", {
+      headers: { "X-Workspace-Context": originalContext },
+    });
+    assert.equal(stale.status(), 409);
+    await page.getByRole("link", { name: "Reload workspace" }).click();
+    await page.getByRole("heading", { name: "Page unavailable" }).waitFor();
+  });
+});
+
+test("a delayed authorized response is rechecked after a same-scope identity and role switch", async () => {
+  await withPage(async (page) => {
+    const second = await page.context().newPage();
+    await enter(page, "control");
+    let allowResponse;
+    let captured;
+    const responseGate = new Promise((resolve) => { allowResponse = resolve; });
+    const capturedSignal = new Promise((resolve) => { captured = resolve; });
+    await page.route("**" + api + "/control/overview", async (route) => {
+      try {
+        const response = await route.fetch();
+        captured(await response.text());
+        await responseGate;
+        await route.fulfill({ response });
+      } catch {
+        captured(null);
+      }
+    }, { times: 1 });
+    await page.goto("/control");
+    try {
+      const oldResponse = await Promise.race([capturedSignal, wait(5000, null, { ref: false })]);
+      assert.match(oldResponse, /Synthetic plate capture/);
+      const oldContext = await contextId(page);
+      // A low-level sign-in changes the cookie without sending the UI notification.
+      await enter(second, "controlReader");
+      assert.equal(await page.getByRole("heading", { name: "Workspace context changed" }).count(), 0);
+      const refused = page.waitForResponse((response) =>
+        response.url().endsWith(api + "/control/context") &&
+        response.request().headers()["x-workspace-context"] === oldContext &&
+        response.status() === 409);
+      allowResponse();
+      await refused;
+      await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+      assert.equal(await page.getByText("Synthetic plate capture").count(), 0);
+      assert.equal(await page.getByRole("link", { name: "Security & Administration" }).count(), 0);
+      await page.getByRole("link", { name: "Reload workspace" }).click();
+      await page.getByText("There are no sessions in this view yet.").waitFor();
+      assert.equal((await page.goto("/control/admin")).status(), 403);
+    } finally {
+      allowResponse();
+    }
+  });
+});
+
+test("logout in a second tab clears already rendered records", async () => {
+  await withPage(async (page) => {
+    await page.goto(await enter(page, "control"));
+    await page.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
+    const second = await page.context().newPage();
+    await second.goto("/control");
+    await second.getByRole("button", { name: "Sign out" }).click();
+    await second.waitForURL("**/workspace/sign-in");
+    await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+    assert.equal(await page.getByRole("link", { name: /Synthetic plate capture/ }).count(), 0);
+    await page.getByRole("link", { name: "Reload workspace" }).click();
+    await page.getByRole("heading", { name: "Workspace sign-in required" }).waitFor();
   });
 });
 
@@ -217,6 +313,10 @@ test("desktop and mobile screenshots show the implemented scopes", { skip: !proc
         await sessionsReady(page);
         await page.screenshot({ path: resolve(path, platform + "-" + name + ".png") });
       }
+      const second = await page.context().newPage();
+      await signInInBrowser(second, "restaurantOther");
+      await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+      await page.screenshot({ path: resolve(path, "workspace-context-changed-" + name + ".png") });
     }, viewport);
   }
 });

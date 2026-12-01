@@ -29,6 +29,25 @@ LABELS = {
 }
 
 
+def grant_fixture(service: Service, platform: Platform, labels=(), *, role="operator", scope=None):
+    audience, purpose = AUDIENCE[platform]
+    principal = Principal(uuid4().hex, scope or uuid4().hex, audience, purpose, role)
+    token = secrets.token_urlsafe(32)
+    with transaction(service.settings.database, write=True) as connection:
+        provision(connection, principal, token)
+    for label in labels:
+        command = {"label": label}
+        service.write(
+            token,
+            principal.scope,
+            "stage07-fixture",
+            uuid4().hex,
+            command,
+            lambda records: records.create_session(command),
+        )
+    return {"platform": platform, "scope": principal.scope, "token": token}
+
+
 def main() -> None:
     with TemporaryDirectory(prefix="menuar-stage07-") as temporary, socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -36,30 +55,29 @@ def main() -> None:
         origin = f"http://127.0.0.1:{port}"
         settings = Settings(Path(temporary), workspace_origin=origin)
         service = Service(settings, prepare(settings))
-        grants = {}
-        for platform, (audience, purpose) in AUDIENCE.items():
-            role = "administrator" if platform is Platform.CONTROL else "operator"
-            principal = Principal(uuid4().hex, uuid4().hex, audience, purpose, role)
-            token = secrets.token_urlsafe(32)
-            with transaction(settings.database, write=True) as connection:
-                provision(connection, principal, token)
-            for label in LABELS[platform]:
-                command = {"label": label}
-                service.write(
-                    token,
-                    principal.scope,
-                    "stage07-fixture",
-                    uuid4().hex,
-                    command,
-                    lambda records: records.create_session(command),
-                )
-            grants[platform] = {"platform": platform, "scope": principal.scope, "token": token}
+        grants = {
+            platform: grant_fixture(
+                service,
+                platform,
+                labels,
+                role="administrator" if platform is Platform.CONTROL else "operator",
+            )
+            for platform, labels in LABELS.items()
+        }
+        if "--stdio-shutdown" in sys.argv:
+            grants["restaurantOther"] = grant_fixture(
+                service, Platform.RESTAURANT, ("Synthetic second tenant",)
+            )
+            grants["controlReader"] = grant_fixture(
+                service, Platform.CONTROL, role="reader", scope=grants[Platform.CONTROL]["scope"]
+            )
         print(json.dumps({"origin": origin, "grants": grants}), flush=True)
         server = uvicorn.Server(
             uvicorn.Config(
                 create_app(settings),
                 host="127.0.0.1",
                 port=port,
+                proxy_headers=False,
                 access_log=False,
                 log_level="warning",
             )
