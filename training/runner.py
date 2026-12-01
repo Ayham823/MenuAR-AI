@@ -433,6 +433,17 @@ class Runner:
     def candidate(
         self, pin: ArtifactRef, attempt_pin: ArtifactRef
     ) -> tuple[ArtifactRef, Candidate]:
+        candidate = self._candidate_report(pin, attempt_pin)
+        return save(self.archive, "candidate", candidate), candidate
+
+    def verify_candidate(self, reference: ArtifactRef) -> Candidate:
+        """Recompute a stored report against its registered evidence without writing."""
+        recorded = load(self.archive, reference, "candidate", Candidate)
+        expected = self._candidate_report(recorded.experiment, recorded.attempt)
+        require(recorded == expected, "candidate_report_mismatch")
+        return recorded
+
+    def _candidate_report(self, pin: ArtifactRef, attempt_pin: ArtifactRef) -> Candidate:
         started = time.monotonic()
         experiment = self._experiment(pin)
         attempt = load(self.archive, attempt_pin, "attempt", Attempt)
@@ -476,11 +487,10 @@ class Runner:
                 and attempt.baseline_validation
                 == evaluate(targets, Partition.VALIDATION, self.baseline.predict)
             )
-        candidate = Candidate(
+        return Candidate(
             pin,
             attempt_pin,
             attempt.checkpoint,
             "ready_for_review" if ready else "incomplete",
             "synthetic_only_no_promotion",
         )
-        return save(self.archive, "candidate", candidate), candidate

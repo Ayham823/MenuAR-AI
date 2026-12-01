@@ -17,7 +17,9 @@ The fresh branch starts from main `e1cbb382304b4f2b732d6eecf59027e6ecae2dc5`, th
 
 See the [operations architecture and runbook](../../02-architecture/stage-08/OPERATIONS.md), [Control Center screenshots](../../02-architecture/stage-08/OPERATIONS.md#monitoring-screenshots) and [CI and security verification](../../11-testing/stage-08/CI-AND-SECURITY.md).
 
-## Observed Windows drill
+## Initial local Windows measurement
+
+This measurement was taken from the Stage 08 working tree before the first Stage 08 commit, with main `e1cbb382304b4f2b732d6eecf59027e6ecae2dc5` as its checked-out base. It is identified below by its manifest digest.
 
 | Observation | Measured value |
 | --- | --- |
@@ -30,7 +32,27 @@ See the [operations architecture and runbook](../../02-architecture/stage-08/OPE
 | Visible host resources | 12 logical CPUs, 16,850,169,856 B physical RAM, 57,531,269,120 B free on the fixture volume |
 | Runtime capability | Python 3.12.15 and PyTorch 2.15.0+cpu. Runtime returned `torch.version.cuda = None` and `torch.cuda.is_available() = False`. Windows CIM adapter enumeration was unavailable in the execution environment. |
 
-These were observations from one run. Process CPU is cumulative. Stage 06 replay and the backup copy have cooperative time/resource checks. The request receive timeout and committed-blob admission are enforced by the application. The Windows-local scanner verified both lockfiles with no listed advisories. Hosted results for the exact submitted revision are recorded in the PR.
+Process CPU is cumulative. The Windows-local scanner checked both lockfiles with no listed advisories.
+
+## Separate measurements from the initial reviewed commit
+
+The rows below are distinct fixtures at `915783662dbbff2a497c0f920fa2a0bce63d8f8f`. The initial measurement above predates these.
+
+| Run | Manifest SHA-256 | Wall time | Peak process RSS |
+| --- | --- | ---: | ---: |
+| Local Windows at the reviewed commit | `ab95a8ac13de46430244f14ddc88f86afc8d8f1174148c8793fc6c4de33ffd36` | 5.750 s | 74,985,472 B |
+| Windows Server 2025 CI, run 46749999210 | `fa9c225cfeccd558210a0c3ae3dd04eb1d795a9f4418a37237e5aaa10163ba56` | 1.468 s | 74,764,288 B |
+| Ubuntu 24.04 CI, run 46749999210 | `243e5da02128b4a4051071fa104441a5bef2baf8a9569d1001c2036e2eb946b1` | 0.465 s | 52,981,760 B |
+
+These three fixtures verified seven exact Stage 06 pins by digest. Restored semantic replay was added in the hardening revision. [Initial hosted run](https://github.com/Ayham823/MenuAR-AI/actions/runs/46749999210)
+
+## Final hardening verification
+
+The backup now checks the cooperative deadline after the final copy and validation steps and directly before atomically publishing the staged manifest. Regression tests force expiry in the last blob write, database validation and staged manifest write. Restore retains its size and free-space checks. A simultaneous admission regression verifies one winner, one 507, one committed blob and safe retry.
+
+The revised drill loads the restored dataset through the canonical Stage 06 registry. The runner replays the checkpoint history and recomputes the stored candidate, including scores and review eligibility. The drill checks that its read-only verification preserves the restored database digest. It reports a distinct run ID, code revision and manifest digest for each invocation. Exact hardened-head results and measurements are recorded in [PR #167](https://github.com/Ayham823/MenuAR-AI/pull/167). [Technical review](https://github.com/Ayham823/MenuAR-AI/pull/167#issuecomment-7326570690)
+
+Stage 06 replay and the backup copy have cooperative time and resource checks. The request receive timeout and committed-blob admission are enforced by the application.
 
 ## Open acceptance
 

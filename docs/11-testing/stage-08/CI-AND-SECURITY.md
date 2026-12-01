@@ -10,6 +10,8 @@ All action references use full pinned commits. Test and scan jobs explicitly che
 
 - Slow JSON bodies yield 408. A following valid body reaches the application and its request ID is distinct.
 - Committed-blob admission preserves idempotency, rejects excessive use before publication, and leaves a rejected request key available for a permitted retry.
+- Two contenders reach the canonical writer transaction together when the remaining committed byte budget fits one payload. One artifact is admitted and the loser receives 507 without a committed blob. Replay and an affordable retry are verified.
 - Disposable restore tests reject missing and corrupt committed blobs, corrupt databases, mismatched manifest digests, unpinned sidecars, unsafe IDs, timeout, insufficient budget and Locked Test purpose. A competing writer cannot enter the snapshot transaction during the blob copy.
+- Injected expiry during the final blob write, database validation and staged manifest write leaves the final manifest unpublished. The hosted drill exercises restored canonical dataset access and checkpoint and candidate replay. A separate unit test rejects a digest-valid but semantically inconsistent candidate report.
 - Scoped operational evidence verifies exact identity and scope filtering, fixed contexts, resource unknowns, readiness recovery, approved metadata only and paid-execution denial.
 - The Stage 06 cooperative timeout records failure and remains ineligible for review. Existing checkpoint replay, contract, version and independent-custody checks continue to run.

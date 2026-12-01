@@ -5,10 +5,13 @@ import json
 import logging
 import secrets
 import sqlite3
+from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
+from ai.contracts.core import ArtifactRef
 from backend.access import Principal, provision
 from backend.backup import BackupError, create_backup, restore_backup
 from backend.database import transaction
@@ -22,16 +25,24 @@ from backend.operations import (
 )
 from backend.services import Service
 from backend.settings import Settings
+from backend.stage06_archive import ScopedArchive
 from backend.storage import ArtifactStore
+from training.metrics import IdentityBaseline
+from training.rdls import DatasetRegistry
+from training.runner import Runner
 from training.stage06_demo import demo as training_fixture
+from training.stage06_demo import provenance
 
 
 def drill(root: Path) -> dict:
     started = monotonic()
+    run_id = uuid4().hex
     root.mkdir()
     require_local_cpu(CostRequest(compute="local_cpu"))
     settings = Settings(root / "source")
-    training = training_fixture(settings.root)
+    research = Principal(uuid4().hex, uuid4().hex, "research", "development", "operator")
+    research_token = secrets.token_urlsafe(32)
+    training = training_fixture(settings.root, research_grant=(research, research_token))
     token, scope = secrets.token_urlsafe(32), uuid4().hex
     with transaction(settings.database, write=True) as connection:
         provision(
@@ -62,7 +73,7 @@ def drill(root: Path) -> dict:
     if recovered != session or verified != manifest:
         raise BackupError("restore_round_trip_failed")
 
-    # Verify the restored exact artifact pins without exposing contents or the Stage 06 grant.
+    # Check exact pins before reopening the restored canonical registry.
     training_pins = [
         training["dataset"],
         training["analysis"],
@@ -79,8 +90,30 @@ def drill(root: Path) -> dict:
             raise BackupError("training_lineage_missing")
         target.store.read(pin.id, pin.sha256, pin.size_bytes)
 
-    log_event("synthetic_restore_verified", manifest_sha256=digest, artifacts=len(verified.blobs))
+    runtime = provenance()
+    research_archive = ScopedArchive(target, research_token, research.scope)
+    targets = DatasetRegistry(research_archive).targets(ArtifactRef(**training["dataset"]))
+    candidate = Runner(research_archive, IdentityBaseline(), runtime).verify_candidate(
+        ArtifactRef(**training["candidate_reference"])
+    )
+    if (
+        asdict(candidate) != training["candidate"]
+        or candidate.evidence_status != "ready_for_review"
+    ):
+        raise BackupError("restored_training_replay_failed")
+    if sha256(target_settings.database.read_bytes()).hexdigest() != verified.database.sha256:
+        raise BackupError("restore_verification_changed_database")
+
+    log_event(
+        "synthetic_restore_verified",
+        run_id=run_id,
+        code_revision=runtime[0],
+        manifest_sha256=digest,
+        artifacts=len(verified.blobs),
+    )
     return {
+        "run_id": run_id,
+        "code_revision": runtime[0],
         "purpose": verified.purpose,
         "status": "verified",
         "manifest_sha256": digest,
@@ -89,6 +122,10 @@ def drill(root: Path) -> dict:
         "artifacts_verified": len(verified.blobs),
         "artifact_bytes": verified.bytes - verified.database.size_bytes,
         "training_pins_verified": len(training_pins),
+        "restored_dataset_targets": len(targets),
+        "restored_checkpoint_replayed": True,
+        "restored_candidate_status": candidate.evidence_status,
+        "candidate_promotion": candidate.promotion,
         "canonical_session_round_trip": True,
         "elapsed_seconds": round(monotonic() - started, 6),
         "resources": resource_snapshot(restored).model_dump(),

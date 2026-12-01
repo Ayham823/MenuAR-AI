@@ -133,20 +133,24 @@ def _fresh(target: Path, source: Path) -> None:
 
 def create_backup(source: Settings, target: Path) -> tuple[Manifest, str]:
     """Capture a trusted disposable fixture. Only the synthetic drill supplies source settings."""
-    store = ArtifactStore(source.root, source.max_artifact_bytes)
-    store.ready()
-    _fresh(target, source.root)
-    (target / "blobs").mkdir()
-    database = target / "menuar.sqlite3"
     deadline = monotonic() + SNAPSHOT_SECONDS
 
     def check_time() -> None:
         if monotonic() >= deadline:
             raise BackupError("backup_timeout")
 
+    store = ArtifactStore(source.root, source.max_artifact_bytes)
+    store.ready()
+    check_time()
+    _fresh(target, source.root)
+    (target / "blobs").mkdir()
+    database = target / "menuar.sqlite3"
+    check_time()
+
     # Keep the canonical writer lock while a second, read-only connection
     # snapshots SQLite and the committed blob set. Never back up a write connection.
     with transaction(source.database, write=True) as guard:
+        check_time()
         blobs = _inventory(guard)
         page_bytes = (
             guard.execute("PRAGMA page_count").fetchone()[0]
@@ -163,22 +167,33 @@ def create_backup(source: Settings, target: Path) -> tuple[Manifest, str]:
             closing(sqlite3.connect(database)) as write,
         ):
             read.backup(write, pages=64, progress=lambda *_: check_time(), sleep=0.01)
+        check_time()
         for pin in blobs:
-            check_time()
             try:
                 data = store.read(pin.id, pin.sha256, pin.size_bytes)
             except Fault as error:
                 raise BackupError("committed_artifact_unavailable") from error
+            check_time()
             _write(target / "blobs" / pin.id, data)
+            check_time()
 
-    if _database_inventory(database) != blobs:
+    check_time()
+    inventory = _database_inventory(database)
+    check_time()
+    if inventory != blobs:
         raise BackupError("backup_inventory_mismatch")
     manifest = Manifest(database=_pin(_read(database, MAX_DATABASE_BYTES)), blobs=blobs)
+    check_time()
     packet = manifest.model_dump_json().encode("utf-8")
+    digest = sha256(packet).hexdigest()
     sync_directory(target / "blobs")
-    _write(target / MANIFEST, packet)
+    check_time()
+    staged_manifest = target / f".{MANIFEST}.pending"
+    _write(staged_manifest, packet)
+    check_time()
+    os.replace(staged_manifest, target / MANIFEST)
     sync_directory(target)
-    return manifest, sha256(packet).hexdigest()
+    return manifest, digest
 
 
 def _load_manifest(archive: Path, expected_sha256: str) -> Manifest:

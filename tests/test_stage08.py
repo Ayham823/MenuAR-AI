@@ -5,11 +5,13 @@ import json
 import sqlite3
 import unittest
 from base64 import b64encode
-from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -17,6 +19,7 @@ import test_stage05_api
 import test_stage06
 import test_stage07
 
+import backend.backup as backup_module
 from backend.access import Principal, provision
 from backend.app import RequestBoundary, prepare
 from backend.backup import MANIFEST, BackupError, create_backup, restore_backup
@@ -34,6 +37,7 @@ from backend.services import Service
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from frontend.catalog import Platform
+from training.records import ResearchError, save
 from training.runner import Config
 
 
@@ -134,6 +138,47 @@ class SyntheticBackupTests(unittest.TestCase):
         )
         self.assertEqual(self.upload(b"ok", key="new")["size_bytes"], 2)
 
+    def test_concurrent_uploads_compete_for_one_remaining_budget_slot(self):
+        barrier = Barrier(2)
+
+        @contextmanager
+        def compete(path, *, write=False):
+            if write:
+                barrier.wait(timeout=5)
+            with transaction(path, write=write) as connection:
+                yield connection
+
+        def request(key, data):
+            try:
+                return key, self.upload(data, key=key)
+            except Fault as error:
+                return key, (error.status, error.code)
+
+        contenders = {"first": b"0123456789", "second": b"abcdefghij"}
+        with (
+            patch("backend.services.transaction", side_effect=compete),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            pending = [pool.submit(request, key, data) for key, data in contenders.items()]
+            outcomes = dict(result.result(timeout=15) for result in pending)
+        accepted = [(key, value) for key, value in outcomes.items() if isinstance(value, dict)]
+        self.assertEqual(len(accepted), 1)
+        winner, row = accepted[0]
+        loser = next(key for key in contenders if key != winner)
+        self.assertEqual(outcomes[loser], (507, "storage_budget_exceeded"))
+        self.assertEqual(self.upload(contenders[winner], key=winner)["id"], row["id"])
+        with transaction(self.settings.database) as connection:
+            self.assertEqual(
+                tuple(
+                    connection.execute("SELECT count(*), sum(size_bytes) FROM artifacts").fetchone()
+                ),
+                (1, 10),
+            )
+        self.assertEqual(
+            [file.name for file in (self.settings.root / "blobs").iterdir()], [row["id"]]
+        )
+        self.assertEqual(self.upload(b"retry", key=loser)["size_bytes"], 5)
+
     def test_restore_matches_manifest_and_canonical_access_and_refuses_existing_destination(self):
         saved = self.upload()
         archive, manifest, digest = self.backup()
@@ -212,6 +257,45 @@ class SyntheticBackupTests(unittest.TestCase):
         ):
             create_backup(self.settings, self.root / "budget")
         self.assertFalse((self.root / "budget" / MANIFEST).exists())
+
+    def test_late_copy_validation_and_manifest_timeout_leave_no_completion_marker(self):
+        first = self.upload(b"first", key="first")["id"]
+        second = self.upload(b"second", key="second")["id"]
+        last = max(first, second)
+        write = backup_module._write
+        inventory = backup_module._database_inventory
+
+        for phase in ("last_blob", "database_validation", "staged_manifest"):
+            with self.subTest(phase=phase):
+                now = 0
+                target = self.root / phase
+
+                def slow_write(path, data):
+                    nonlocal now
+                    write(path, data)
+                    if (phase == "last_blob" and path.name == last) or (
+                        phase == "staged_manifest" and path.name == f".{MANIFEST}.pending"
+                    ):
+                        now = backup_module.SNAPSHOT_SECONDS
+
+                def slow_validation(path):
+                    nonlocal now
+                    result = inventory(path)
+                    if phase == "database_validation":
+                        now = backup_module.SNAPSHOT_SECONDS
+                    return result
+
+                with (
+                    patch("backend.backup.monotonic", side_effect=lambda: now),
+                    patch("backend.backup._write", side_effect=slow_write),
+                    patch("backend.backup._database_inventory", side_effect=slow_validation),
+                    self.assertRaisesRegex(BackupError, "backup_timeout"),
+                ):
+                    create_backup(self.settings, target)
+                self.assertTrue((target / "blobs" / last).exists())
+                self.assertFalse((target / MANIFEST).exists())
+                with self.assertRaisesRegex(BackupError, "backup_file_unavailable"):
+                    restore_backup(target, self.root / "rejected", "0" * 64)
 
     def test_snapshot_holds_canonical_writer_lock_during_blob_copy(self):
         self.upload()
@@ -351,3 +435,15 @@ class OperationsTests(unittest.TestCase):
         )
         _, candidate = runner.candidate(pin, attempt_pin)
         self.assertEqual(candidate.evidence_status, "incomplete")
+
+    def test_candidate_replay_is_read_only_and_rejects_a_different_digest_valid_report(self):
+        fixture = test_stage06.ResearchTests()
+        fixture.setUp()
+        runner, pin, _ = fixture.experiment()
+        attempt, _ = runner.run(pin)
+        reference, expected = runner.candidate(pin, attempt)
+        forged = save(fixture.archive, "candidate", replace(expected, evidence_status="incomplete"))
+        with patch.object(fixture.archive, "put", side_effect=AssertionError("unexpected write")):
+            self.assertEqual(runner.verify_candidate(reference), expected)
+            with self.assertRaisesRegex(ResearchError, "candidate_report_mismatch"):
+                runner.verify_candidate(forged)
