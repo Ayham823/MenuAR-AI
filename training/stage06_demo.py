@@ -135,7 +135,7 @@ def provenance() -> tuple[str, str, str, str]:
     return commit, digest.hexdigest(), lock, environment
 
 
-def demo(root: Path) -> dict:
+def demo(root: Path, *, research_grant: tuple[Principal, str] | None = None) -> dict:
     started = time.monotonic()
     require(
         not root.exists() and not root.is_symlink() and root.parent.is_dir(),
@@ -143,12 +143,18 @@ def demo(root: Path) -> dict:
     )
     settings = Settings(root)
     store = prepare(settings)
-    scope, identity = uuid4().hex, uuid4().hex
-    token = secrets.token_urlsafe(32)
+    principal, token = research_grant or (
+        Principal(uuid4().hex, uuid4().hex, "research", "development", "operator"),
+        secrets.token_urlsafe(32),
+    )
+    require(
+        (principal.audience, principal.purpose, principal.role)
+        == ("research", "development", "operator"),
+        "fixture_research_grant_required",
+    )
+    scope = principal.scope
     with transaction(settings.database, write=True) as connection:
-        provision(
-            connection, Principal(identity, scope, "research", "development", "operator"), token
-        )
+        provision(connection, principal, token)
     archive = ScopedArchive(Service(settings, store), token, scope)
     registry = DatasetRegistry(archive)
 

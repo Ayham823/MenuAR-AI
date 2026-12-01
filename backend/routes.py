@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend import repository as db
 from backend.errors import Fault
+from backend.operations import note_control_owner
 from backend.schemas import (
     ArtifactUpload,
     AttemptCreate,
@@ -36,24 +37,38 @@ Attempt = Annotated[int, Path(ge=1, le=2**63 - 1)]
 @dataclass(frozen=True, slots=True)
 class Bound:
     service: Service
+    request: Request = field(repr=False)
     token: str = field(repr=False)
     scope: str
     operation: str
 
     def read(self, action, *, private=False):
-        return self.service.read(self.token, self.scope, action, private=private)
+        def observe(records):
+            note_control_owner(self.request, records.principal)
+            return action(records)
+
+        return self.service.read(self.token, self.scope, observe, private=private)
 
     def write(self, key, body, action, *, private=False, replay=None):
         command = body.model_dump(mode="json", by_alias=True)
+
+        def observe(records):
+            note_control_owner(self.request, records.principal)
+            return action(records, command)
+
+        def observe_replay(records, saved):
+            note_control_owner(self.request, records.principal)
+            return saved if replay is None else replay(records, saved)
+
         return self.service.write(
             self.token,
             self.scope,
             self.operation,
             key,
             command,
-            lambda records: action(records, command),
+            observe,
             private=private,
-            replay=replay,
+            replay=observe_replay,
         )
 
 
@@ -66,6 +81,7 @@ def bind(
         raise Fault(401, "authentication_required")
     return Bound(
         request.app.state.service,
+        request,
         credentials.credentials,
         scope_id,
         f"{request.method} {request.url.path}",

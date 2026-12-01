@@ -1,6 +1,9 @@
 """Bounded supervised CPU demo, immutable checkpoint lineage and review-only reports."""
 
+import json
+import logging
 import random
+import re
 import time
 from dataclasses import dataclass
 from uuid import uuid4
@@ -13,8 +16,23 @@ from training.resources import peak_rss_bytes
 
 ALGORITHM = "synthetic-affine-sgd-v1"
 CHECKPOINT_VERSION = 2
+logger = logging.getLogger("menuar.training")
 
 type FitRows = tuple[tuple[float, float], ...]
+
+
+def _attempt_event(event: str, pin: ArtifactRef, attempt_id: str, **observations) -> None:
+    if re.fullmatch("[a-f0-9]{32}", pin.identifier):
+        logger.info(
+            json.dumps(
+                {
+                    "event": event,
+                    "experiment_id": pin.identifier,
+                    "attempt_id": attempt_id,
+                    **observations,
+                }
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,6 +340,7 @@ class Runner:
             AttemptStart(attempt_id, pin, resume, interrupt_after),
             binding=f"attempt-start-{attempt_id}",
         )
+        _attempt_event("attempt_started", pin, attempt_id, resumed=resume is not None)
         last = resume
         status, reason = "complete", None
         while epoch < config.epochs:
@@ -387,11 +406,44 @@ class Runner:
             time.process_time() - cpu_started,
             peak_rss_bytes(),
         )
-        return save(self.archive, "attempt", attempt, binding=f"attempt-{attempt_id}"), attempt
+        try:
+            receipt = save(self.archive, "attempt", attempt, binding=f"attempt-{attempt_id}")
+        except ResearchError:
+            _attempt_event("attempt_receipt_failed", pin, attempt_id, category="storage")
+            raise
+        category = {
+            "resource_budget_exceeded": "budget",
+            "checkpoint_write_failed": "storage",
+            "nonfinite_training_state": "invalid_state",
+            "fixture_interruption": "interruption",
+        }.get(reason, "evaluation" if reason else None)
+        _attempt_event(
+            "attempt_finished",
+            pin,
+            attempt_id,
+            status=status,
+            category=category,
+            elapsed_seconds=attempt.elapsed_s,
+            cpu_seconds=attempt.cpu_s,
+            peak_rss_bytes=attempt.peak_rss_bytes,
+            epochs=epoch,
+        )
+        return receipt, attempt
 
     def candidate(
         self, pin: ArtifactRef, attempt_pin: ArtifactRef
     ) -> tuple[ArtifactRef, Candidate]:
+        candidate = self._candidate_report(pin, attempt_pin)
+        return save(self.archive, "candidate", candidate), candidate
+
+    def verify_candidate(self, reference: ArtifactRef) -> Candidate:
+        """Recompute a stored report against its registered evidence without writing."""
+        recorded = load(self.archive, reference, "candidate", Candidate)
+        expected = self._candidate_report(recorded.experiment, recorded.attempt)
+        require(recorded == expected, "candidate_report_mismatch")
+        return recorded
+
+    def _candidate_report(self, pin: ArtifactRef, attempt_pin: ArtifactRef) -> Candidate:
         started = time.monotonic()
         experiment = self._experiment(pin)
         attempt = load(self.archive, attempt_pin, "attempt", Attempt)
@@ -435,11 +487,10 @@ class Runner:
                 and attempt.baseline_validation
                 == evaluate(targets, Partition.VALIDATION, self.baseline.predict)
             )
-        candidate = Candidate(
+        return Candidate(
             pin,
             attempt_pin,
             attempt.checkpoint,
             "ready_for_review" if ready else "incomplete",
             "synthetic_only_no_promotion",
         )
-        return save(self.archive, "candidate", candidate), candidate

@@ -21,7 +21,7 @@ Provision a separate canonical `reader` grant for each workspace with the [backe
 | `MENUAR_WORKSPACE_CONTROL_SCOPE`, `MENUAR_WORKSPACE_CONTROL_TOKEN` | Server-owned control read grant |
 
 ```text
-uv run --locked --no-sync uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers
+uv run --locked --no-sync uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
 ```
 
 Run a single process and open its configured address directly. The workspace requires both valid read grants and the exact loopback origin. The transport checks both socket addresses, the listener port, scheme and request headers. Reverse proxies, tunnels and middleware that rewrites connection metadata are unsupported for the preview. Local processes that can connect to the configured loopback interface are within its trust boundary. The canonical Stage 05 bearer API keeps its own authorization.
@@ -35,6 +35,8 @@ npm --prefix frontend run browser:install
 uv run --locked --no-sync node --test frontend/tests/stage07.test.mjs
 ```
 
-On Ubuntu, `npm --prefix frontend run browser:install:linux` installs browser system dependencies. `MENUAR_BROWSER_EXECUTABLE` can point to an existing Chromium binary. Set `MENUAR_SCREENSHOTS` to an absolute output directory to capture both workspaces and the stale-context recovery view at desktop and mobile sizes.
+On Ubuntu, `npm --prefix frontend run browser:install:linux` installs browser system dependencies. `MENUAR_BROWSER_EXECUTABLE` can point to an existing Chromium binary. Set `MENUAR_SCREENSHOTS` to an absolute output directory to capture both workspaces, the stale-context recovery view, and Control Center Monitoring at desktop and mobile sizes.
 
 [Design and routes](../docs/02-architecture/stage-07/DESIGN-AND-ROUTES.md) · [Architecture and read API](../docs/02-architecture/stage-07/ARCHITECTURE.md) · [Verification report](../docs/00-project/stage-07/VERIFICATION.md)
+
+[Stage 08 operations and restore](../docs/02-architecture/stage-08/OPERATIONS.md)

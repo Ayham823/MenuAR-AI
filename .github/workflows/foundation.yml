@@ -1,4 +1,4 @@
-name: Stage 02 foundation
+name: MenuAR AI foundation and security
 
 on:
   pull_request:
@@ -8,6 +8,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: foundation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cpu-smoke:
@@ -23,7 +27,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Confirm the tested commit
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -44,6 +56,8 @@ jobs:
         run: |
           uv run --locked --no-sync python -c "from pathlib import Path; Path('.local').mkdir(exist_ok=True)"
           uv run --locked --no-sync python -m training.stage06_demo .local/stage06-ci
+      - name: Verify the Stage 08 synthetic backup and restore drill
+        run: uv run --locked --no-sync python -m backend.stage08_demo .local/stage08-ci
       - name: Report the tested versions
         run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -61,3 +75,49 @@ jobs:
         env:
           MENUAR_SCREENSHOTS: .local/stage07-ci-screenshots
         run: uv run --locked --no-sync node --test frontend/tests/stage07.test.mjs
+
+  security:
+    name: Locked-dependency and tracked-source scans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Confirm the scanned commit
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD
+      - name: Verify and install pinned scanners
+        shell: bash
+        run: |
+          tools="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            --output "$tools/osv-scanner"
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$tools/gitleaks.tar.gz"
+          (
+            cd "$tools"
+            printf '%s\n' \
+              'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner' \
+              '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' \
+              | sha256sum --check --strict
+            tar -xzf gitleaks.tar.gz gitleaks
+            chmod +x osv-scanner gitleaks
+          )
+          printf '%s\n' "$tools" >> "$GITHUB_PATH"
+      - name: Scan tracked files for secrets
+        shell: bash
+        run: |
+          snapshot="$(mktemp -d)"
+          git archive HEAD | tar -xf - -C "$snapshot"
+          gitleaks dir --redact=100 --no-banner "$snapshot"
+      - name: Audit Python and browser dependency locks
+        if: success() || failure()
+        run: osv-scanner scan source --lockfile=uv.lock --lockfile=frontend/package-lock.json

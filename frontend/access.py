@@ -11,6 +11,7 @@ from fastapi import Request
 
 from backend.access import Principal
 from backend.errors import Fault
+from backend.operations import note_control_owner
 from backend.services import Records, Service
 from backend.settings import WorkspaceGrant
 from frontend.catalog import AUDIENCE, Platform
@@ -131,6 +132,7 @@ def read[T](
         if records.principal != binding.principal:
             raise Fault(409, "workspace_context_stale")
         authenticated = True
+        note_control_owner(request, records.principal)
         return action(records, binding)
 
     try:
