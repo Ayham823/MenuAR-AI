@@ -1,0 +1,42 @@
+name: Stage 02 foundation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-smoke:
+    name: CPU smoke and quality checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    env:
+      UV_NO_PYTHON_DOWNLOADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned dependency manager
+        run: >-
+          python -m pip install --only-binary=:all: --disable-pip-version-check uv==0.13.0
+      - name: Sync the locked CPU environment
+        run: uv sync --locked
+      - name: Check lint
+        run: uv run --locked --no-sync ruff check .
+      - name: Check formatting
+        run: uv run --locked --no-sync ruff format --check .
+      - name: Run the CPU smoke tests
+        run: uv run --locked --no-sync python -m unittest discover -s tests -v
+      - name: Report the tested versions
+        run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
