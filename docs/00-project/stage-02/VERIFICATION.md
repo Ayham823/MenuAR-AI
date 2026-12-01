@@ -1,6 +1,6 @@
 # MenuAR AI Stage 02 Verification
 
-**Verification date** 2026-12-01. **Stage status** Open for technical, preservation and independent review.
+**Verification date** 2026-12-01. **Stage status** Technical checks passed. Stage 02 remains open for custody, witnessed restore acceptance and formal review.
 
 ## Entry and change record
 
@@ -22,19 +22,25 @@ Windows inventory used `Get-CimInstance` for OS, CPU, RAM and video, and `System
 
 The root `/home/win11/MenuAR-AI` and its nested worktrees were inspected with optional Git locks disabled. The snapshot covers 29 refs, 14 worktrees, and 76,372 filesystem entries. The primary tree was clean. Thirteen linked worktrees carried 31 unstaged file changes in total, with no staged, non-ignored untracked, or conflicted paths at inspection. The inventory found no Git object alternates or nested mounts. Nine external symbolic links resolve into the host runtime namespace and are stored as links. Extension counts include 27 likely weight or checkpoint files, seven databases, 98 mesh or AR files, and 249 images. These are inventory counts, including ignored files.
 
-The restricted workspace directory `work/stage02-preservation/archive/` holds the full repository archive, including Git metadata, linked worktrees, ignored files and virtual environments. The archive uses GNU tar PAX with sparse files, ACLs, xattrs and numeric ownership. The file manifest records metadata, symlinks, hardlink groups and regular-file SHA-256. Before extraction, `sha256sum -c SHA256SUMS` passed for the archive, filesystem manifest, inventory and Git state records.
+The restricted workspace directory `work/stage02-preservation/archive/` holds the full repository archive, including Git metadata, linked worktrees, ignored files and virtual environments. The archive uses GNU tar PAX with sparse files, ACLs, xattrs and numeric ownership. The file manifest records metadata, symlinks, hardlink groups and regular-file SHA-256. Before extraction, `sha256sum -c SHA256SUMS` passed for the archive, filesystem manifest, inventory and Git state records. The final Windows readback recomputed all four digests successfully and confirmed the saved source and native restore manifests still match.
 
 | Artifact | Verified result |
 | --- | --- |
 | `MenuAR-AI-legacy-stage02.tar` | 5,313,730,560 bytes. SHA-256 `8b8663a64ff4e34a7a513bd1c87f771287a20b2ab350421805ca1a6605a4091f`. |
 | `legacy-files.jsonl` | SHA-256 `be6ada9a6c01d8757ff810d9762f2f85dfdda22996442cbf9c904434e3b76cce`. |
-| Storage and custody | Windows archive ACL inheritance was disabled. The workspace copy and WSL restore share the host's physical storage risk. Custody and independently witnessed acceptance remain pending. |
+| Storage and custody | Windows archive ACL inheritance was disabled. Windows storage and Ubuntu's VHD registration identify `C:` on disk 0, a single Intel NVMe SSD, as the backing storage for both locations. The final host check found 53,266,366,464 bytes free and no second mounted drive. Custody and independently witnessed acceptance remain pending. |
+
+A verified copy on a separate physical device or approved off-host storage is needed to cover loss of this SSD or host. The current archive and restore provide local recovery evidence and share that failure mode. Record custody and access for the second location, then verify the archive and manifests there before relying on it for disaster recovery. The legacy originals and both recovery locations remain in place.
 
 The first direct extraction over the Windows mount was stopped for slow transfer, and its partial output was retained. The retry streams larger blocks from the same archive to GNU tar in a separate native Ubuntu directory and computes the archive SHA-256 during extraction. Git worktree pointers are relocated inside the restore only after checking the raw restored manifest. Technical restoration and independent human acceptance are tracked separately.
 
 The buffered extraction at `/home/win11/MenuAR-AI-stage02-restore-verified/MenuAR-AI` consumed all 5,313,730,560 archive bytes and matched the archive checksum. The raw restored file manifest matched the source manifest byte for byte before relinking 13 worktree pointers in the restore. The restored HEAD, 29 refs and all 14 worktree registrations matched. All 13 linked-worktree statuses matched. The primary tree reported one additional unstaged source test in the restore, although that file was present in the exact filesystem manifest. The original checkout's recorded refs and cached statuses were rechecked read-only and matched the original snapshot.
 
-A comparison using fresh scratch Git indexes was interrupted by WSL service error `0x8007274c`. Both running WSL distributions were left in place. A separate Windows scratch extraction of the archived Git directory reproduced all 29 refs and passed `git fsck --full` with exit code 0. The source and restored test file SHA-256 match the archived index blob's raw SHA-256 `77686ecd5b85d4fdb56f416715929c027bc4e5ca31efeef69838bba4d137d38e`. The archived `.gitattributes` applies `text eol=lf` to this path. Applying the clean filter to the indexed bytes changes the Git blob ID from `58471655b6623d3ddde597f2fd2a51a6f7bace1e` to `56a46e3d27ad9c0d57895512ded3639195770825`, explaining the changed status when Git rechecks those bytes. The complete fresh-index WSL comparison remains pending. No change to the archived or original file was needed.
+WSL service error `0x8007274c` interrupted the earlier fresh-index attempt and recurred after three verified pairs in the final session. No distribution was restarted or terminated. A single low-priority Ubuntu launch resumed the remaining pairs serially with timeouts and a pause between pairs. Each comparison used `git read-tree HEAD` and `git status --porcelain=v2 --branch -z --untracked-files=all` with a new `GIT_INDEX_FILE` outside the two worktrees. The check also compared the existing staged entries and HEADs, and verified that each worktree resolved to its own common Git directory.
+
+**Native result.** All 14 original/restored worktree pairs matched, including 32 changed paths across the matched pairs. Both trees matched the archived HEAD, 29 refs and 14 worktree registrations. The restored tree passed native `git fsck --full` with exit code 0. The prior offline Windows extraction of the Git store also passed `git fsck --full` and reproduced the 29 refs. Per-pair records and the native integrity log are retained in the restricted archive's `native-final-20261201/` evidence directory.
+
+The primary tree accounts for one of the 32 changed paths. Both native fresh indexes reported `tests/unit/test_smoke_test.py` as unstaged. Its original, restored and indexed bytes share SHA-256 `77686ecd5b85d4fdb56f416715929c027bc4e5ca31efeef69838bba4d137d38e`. The archived `.gitattributes` applies `text eol=lf`. Native `git hash-object --path=tests/unit/test_smoke_test.py --stdin` turns those same indexed bytes from blob `58471655b6623d3ddde597f2fd2a51a6f7bace1e` into normalized blob `56a46e3d27ad9c0d57895512ded3639195770825`. The original cached status omitted this change. Its bytes were preserved in the archive and restore.
 
 ## Greenfield checkout and checks
 
@@ -49,6 +55,8 @@ The validation commands are `uv lock --check`, `uv sync --locked`, `uv run --loc
 | Ubuntu WSL test-only | A fresh native environment synced with `--no-dev` and passed both smoke tests in 3.189 seconds. |
 
 Both CPU builds reported CUDA and HIP as absent and `torch.cuda.is_available()` as false. PyTorch emitted an optional NumPy warning on both platforms. The synthetic checks use PyTorch tensors directly.
+
+At the final technical review, the Windows environment passed an offline lock check, dependency compatibility, Ruff lint and format, actionlint, and both CPU smoke tests in 7.236 seconds. Git verified the greenfield head `d441c12ab1602b297266950623fd9305ab357646` descends from the registered main and preserves the 13 Stage 01 documentation and reference blobs. [Windows and Ubuntu CI at that head](https://github.com/Ayham823/MenuAR-AI/actions/runs/46533897735)
 
 GitHub Actions is configured for hosted Ubuntu and Windows. The [initial workflow run](https://github.com/Ayham823/MenuAR-AI/actions/runs/46529874381) failed before creating jobs. Actionlint 1.7.12 traced the parse error to the unquoted `--only-binary=:all:` argument. The workflow now uses a YAML block scalar for that command and passes actionlint. The [corrected run](https://github.com/Ayham823/MenuAR-AI/actions/runs/46530717576) passed lint, format and two smoke tests per runner at `f51838db0f3f958a364c74eb956aa1176673c66a`. Ubuntu 24.04 ran Python 3.12.16 and Windows Server 2025 ran Python 3.12.10. Both used PyTorch 2.15.0+cpu. The PR shows the latest hosted evidence. These runs establish environment smoke behavior. Research, model selection, training, application implementation and Stage 03 remain at their scheduled boundaries.
 
