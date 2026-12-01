@@ -1,5 +1,7 @@
 # MenuAR AI — Evolvable architecture and hybrid AI design v0.1
 
+**Scope clarification — [CR-008](https://github.com/Ayham823/MenuAR-AI/issues/160):** GPT/ChatGPT and Claude are external manual tools only. MenuAR AI must not connect to them, use their SDKs or API keys, invoke them, fetch results remotely, or upload project data to them. A researcher may manually import exported results into RDLS subject to rights, provenance, pairing, split and reference eligibility. No direct provider integration or provider-specific scaffolding is in current scope; a future connection requires a separate owner-approved change request. Stage 06 remains synthetic-only.
+
 Owner-requested proposal under [CR-006](https://github.com/Ayham823/MenuAR-AI/issues/156); baseline cc89783a2feb47f357e8107ad77d8129c586c8ab. Extends [Stage 04 architecture](stage-04/ARCHITECTURE.md), [contracts](stage-04/AI-CONTRACTS.md), [decisions](stage-04/DECISIONS.md), [platform routes](stage-04/PLATFORM-ROUTES.md) and [RDLS CR-005](https://github.com/Ayham823/MenuAR-AI/issues/154). Stage 05 [PR #153](https://github.com/Ayham823/MenuAR-AI/pull/153) remains independent; RDLS [PR #155](https://github.com/Ayham823/MenuAR-AI/pull/155) is separately under review. This is not runtime implementation, final architecture acceptance or evidence of performance. Preserve eight engines, three platforms, core T4/T5, 35 stages, seven gates and Stage 16/G01 decision.
 
 ## 1. Architecture quality objectives
@@ -24,7 +26,8 @@ flowchart TB
   Q --> W[Isolated CPU/GPU/remote workers]
   W --> E[Eight engine contracts E01-E08]
   E --> AD[Approved adapters and model registry]
-  AD --> M[Local models / external AI provider gateways]
+  AD --> M[Approved local or project-controlled model runtimes]
+  EXT[Manually supplied external AI results] --> RD
   W --> ST[Artifact staging and digest verification]
   ST --> APP
   APP --> EV[Immutable evidence and lineage]
@@ -60,7 +63,7 @@ Version HTTP, engine, event, dataset, model and artifact manifests separately. K
 
 ## 5. AI extensibility and hybrid reconstruction
 
-Provider-neutral multimodal advisory interface under existing E01/E05/E06 and orchestration: accept authorized images, renderings, typed observations and specific analysis tasks; produce structured advisory findings, region references, missing-view suggestions, uncertainty/abstention, model/version/config, token/time/cost and input/output digests. GPT/Claude/local multimodal models are candidates, not mandatory simultaneous calls; no LLM is a geometry oracle. Validate outputs, ignore image/text prompt injection as instructions, restrict tool actions and external transfer, never send private/restaurant or Locked Test material without separate lawful purpose/approval. Deterministic policy and geometry/scale validators make final state decisions. Provide local fallback when provider unavailable; cap requests, time and spend.
+Local, project-controlled multimodal advisory interfaces under E01/E05/E06 may be evaluated later. External GPT/Claude use occurs entirely outside MenuAR AI; humans may manually import authorized results into RDLS, not directly into runtime decisions. Treat imported content as untrusted data, never executable instructions or geometry truth. Deterministic policy and geometry/scale validators make final state decisions. No external GPT/Claude gateway, automatic routing to them, API dependencies, or external provider-specific scaffolds in S06. Generic model adapters and runtime boundaries preserve future extensibility without implementing these connections.
 
 Model registry records capabilities (engine, supported input/output formats, coordinate convention, licenses/weights, compute/memory, quality evidence and limitations), immutable revision and compatible contract. Candidate router first filters eligibility, rights, compute, input views and budgets; ranks eligible paths with measured validation evidence; log alternatives and fallback. Begin deterministic rules; learned routing is supporting only after RDLS data and matched comparisons. Pin route and versions per session/experiment; record any failover as a separate attributable attempt. Scientific comparator runs must not silently switch models.
 
@@ -77,14 +80,14 @@ Geometry path (e.g. COLMAP, VGGT, MapAnything candidates) produces registered mu
 
 | Stage | Evidence and deliverable |
 | --- | --- |
-| S06 | Keep core runner/data/checkpoint and RDLS synthetic contracts modular; define advisory/provider and routing capability records only as needed for scaffold. No paid model calls or heavy training. |
+| S06 | Keep core runner/data/checkpoint and RDLS synthetic contracts modular; define local adapter and routing capability records only as needed for scaffold. No external provider gateway, calls or heavy training. |
 | S07 | Shared UI design system, typed API access and Control Center shell; represent pipeline, model, learning and resource readiness truthfully. |
 | S08–09 | Dependency boundary and compatibility tests; local job/evidence recovery and tenant/locked isolation; instrument baseline metrics, CI and synthetic full-path failure cases. |
-| S10–16 | Compare candidate architectures/providers/geometry and generative paths, rights, performance, resources, cost and scientific methods; final ADRs and review at S16/G01. |
+| S10–16 | Compare candidate architectures, project-controlled models, geometry and generative paths, rights, performance, resources, cost and scientific methods; final ADRs and review at S16/G01. |
 | S17 | Implement selected application/worker/registry/storage and access boundaries; evaluate load, replay and migration readiness. |
 | S18–23 | Integrate selected engine adapters, uncertainty and geometry checks; validate multimodal advice vs deterministic baselines where warranted. |
 | S24–30 | Train core T4/T5; supporting routing, teacher/FAAR/RDLS experiments only if reviewed and feasible; locked evaluation remains separate. |
 | S31–33 | Conditional hybrid fusion, final assets/AR, private UI and reviewed public release. |
 | S34–35 | Frozen scientific evaluation, operational/security/resource acceptance, reproducibility, migration and recovery handover. |
 
-Required checks at applicable stages: replace a mock adapter without changing domain/use cases; replay pinned data with immutable version history; reject incompatible schemas, circular dependencies, wrong scope and locked access; ensure provider failure and budget limit have safe fallback; prove stale worker cannot commit and duplicate events do not duplicate revision; crash/retry and restore tests; reject generated-region substitution for observed geometry; preserve metric/reference validity and report unknown; validate UI permissions and accessibility; measure concurrency and resource bottlenecks before service extraction; demonstrate migration and rollback on a copy if technology changes. Exact numeric thresholds, named owners/reviewers, costs, schedule, final technology choices and additional academic study approval are pending. Scope/capacity tradeoffs favor required core work; defer optional multimodal/routing/hybrid experiments with rationale if resources fail. Existing CR-001–005 archive and review obligations remain open.
+Required checks at applicable stages: replace a mock adapter without changing domain/use cases; replay pinned data with immutable version history; reject incompatible schemas, circular dependencies, wrong scope and locked access; ensure local model/worker failure and budget limit have safe fallback; prove stale worker cannot commit and duplicate events do not duplicate revision; crash/retry and restore tests; reject generated-region substitution for observed geometry; preserve metric/reference validity and report unknown; validate UI permissions and accessibility; measure concurrency and resource bottlenecks before service extraction; demonstrate migration and rollback on a copy if technology changes. Exact numeric thresholds, named owners/reviewers, costs, schedule, final technology choices and additional academic study approval are pending. Scope/capacity tradeoffs favor required core work; defer optional multimodal/routing/hybrid experiments with rationale if resources fail. Existing CR-001–005 archive and review obligations remain open.
