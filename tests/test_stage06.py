@@ -39,7 +39,15 @@ from training.rdls import (
     ingest_manual_fixture,
 )
 from training.records import ResearchError, canonical, load, save
-from training.runner import ALGORITHM, Checkpoint, Config, Experiment, Runner
+from training.runner import (
+    ALGORITHM,
+    CHECKPOINT_VERSION,
+    AttemptStart,
+    Checkpoint,
+    Config,
+    Experiment,
+    Runner,
+)
 from training.stage06_demo import fixture_entry
 
 RUNTIME = ("fixture-commit", "a" * 64, "b" * 64, "fixture environment")
@@ -49,16 +57,28 @@ class MemoryArchive:
     scope = "test-research"
 
     def __init__(self):
-        self.rows, self.keys, self.reads = {}, {}, []
+        self.rows, self.keys, self.bindings, self.reads = {}, {}, {}, []
 
     def put(self, data, *, key=None):
         digest = sha256(data).hexdigest()
         if key is not None:
-            old = self.keys.setdefault(key, digest)
-            if old != digest:
-                raise ResearchError("revision_conflict")
+            return self._bind(self.keys, key, data)
         self.rows[digest] = data
         return ArtifactRef(digest, digest)
+
+    def _bind(self, bindings, key, data):
+        digest = sha256(data).hexdigest()
+        pin = bindings.setdefault(key, ArtifactRef(uuid4().hex, digest))
+        if pin.sha256 != digest:
+            raise ResearchError("revision_conflict")
+        self.rows[pin.identifier] = data
+        return pin
+
+    def bind(self, key, data):
+        return self._bind(self.bindings, key, data)
+
+    def resolve(self, key):
+        return self.bindings.get(key)
 
     def get(self, reference):
         self.reads.append(reference)
@@ -101,6 +121,19 @@ class ResearchTests(unittest.TestCase):
         )
         return runner, runner.register(record), record
 
+    def read_checkpoint(self, pin):
+        return load(self.archive, pin, "checkpoint", Checkpoint, version=CHECKPOINT_VERSION)
+
+    def issue_checkpoint(self, checkpoint, start):
+        save(self.archive, "attempt_start", start, binding=f"attempt-start-{start.attempt_id}")
+        return save(
+            self.archive,
+            "checkpoint",
+            checkpoint,
+            binding=f"checkpoint-{checkpoint.attempt_id}-{checkpoint.epoch}",
+            version=CHECKPOINT_VERSION,
+        )
+
     def test_manifest_versions_are_immutable_and_keep_groups_across_history(self):
         first = fixture_entry(self.archive, 1, Partition.TRAIN)
         m1 = Manifest(self.archive.scope, "fixture", 1, (first,))
@@ -129,6 +162,86 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaisesRegex(ResearchError, "partition_forbidden"):
             self.registry.register(locked)
         self.assertEqual(self.archive.reads, [])
+
+    def test_dropped_sample_cannot_be_relabelled_or_moved_in_later_revision(self):
+        item = fixture_entry(self.archive, 1, Partition.TRAIN)
+        r1 = self.registry.register(Manifest(self.archive.scope, "fixture", 1, (item,)))
+        other = fixture_entry(self.archive, 2, Partition.TRAIN)
+        r2 = self.registry.register(Manifest(self.archive.scope, "fixture", 2, (other,), r1))
+        bundle = load(self.archive, item.bundle, "bundle", Bundle)
+
+        def relabel(pin):
+            source = load(self.archive, pin, "fixture_source", Source)
+            return save(self.archive, "fixture_source", replace(source, dish_group="new-dish"))
+
+        changed = save(
+            self.archive,
+            "bundle",
+            replace(
+                bundle,
+                result_source=relabel(bundle.result_source),
+                reference=replace(bundle.reference, source=relabel(bundle.reference.source)),
+            ),
+        )
+        for split in (Partition.TRAIN, Partition.VALIDATION):
+            with (
+                self.subTest(split=split),
+                self.assertRaisesRegex(ResearchError, "sample_lineage_conflict"),
+            ):
+                relabelled = Entry(item.sample_id, "new-dish", split, changed)
+                self.registry.register(
+                    Manifest(self.archive.scope, "fixture", 3, (relabelled,), r2)
+                )
+        self.registry.register(Manifest(self.archive.scope, "fixture", 3, (item,), r2))
+
+    def test_reused_bundle_and_source_require_exact_pins(self):
+        item = fixture_entry(self.archive, 1, Partition.TRAIN)
+        first = self.registry.register(Manifest(self.archive.scope, "fixture", 1, (item,)))
+        second = Manifest(self.archive.scope, "fixture", 2, (item,), first)
+        alias = self.archive.put(self.archive.get(item.bundle), key="bundle-alias")
+        with self.assertRaisesRegex(ResearchError, "bundle_lineage_conflict"):
+            self.registry.register(replace(second, entries=(replace(item, bundle=alias),)))
+
+        bundle = load(self.archive, item.bundle, "bundle", Bundle)
+        for field in ("result", "reference"):
+            with self.subTest(field=field):
+                source_pin = bundle.result_source if field == "result" else bundle.reference.source
+                alias = self.archive.put(self.archive.get(source_pin), key=f"{field}-alias")
+                altered = (
+                    replace(bundle, result_source=alias)
+                    if field == "result"
+                    else replace(bundle, reference=replace(bundle.reference, source=alias))
+                )
+                bundle_pin = save(self.archive, "bundle", altered)
+                with self.assertRaisesRegex(ResearchError, "source_lineage_conflict"):
+                    self.registry.register(
+                        replace(second, entries=(replace(item, bundle=bundle_pin),))
+                    )
+
+        revised = save(
+            self.archive,
+            "bundle",
+            replace(bundle, result_length=replace(bundle.result_length, value=31)),
+        )
+        update = self.registry.register(replace(second, entries=(replace(item, bundle=revised),)))
+        self.assertEqual(self.registry.targets(update)[0].bundle, revised)
+
+    def test_only_canonical_dataset_revisions_can_be_read_or_used_as_ancestors(self):
+        item = fixture_entry(self.archive, 1, Partition.TRAIN)
+        first = Manifest(self.archive.scope, "fixture", 1, (item,))
+        canonical_pin = self.registry.register(first)
+        raw = self.archive.put(self.archive.get(canonical_pin), key="dataset-fixture-1")
+        self.assertEqual(raw.sha256, canonical_pin.sha256)
+        self.assertNotEqual(raw, canonical_pin)
+        with self.assertRaisesRegex(ResearchError, "unregistered_dataset_revision"):
+            self.registry.targets(raw)
+        bad_child = Manifest(self.archive.scope, "fixture", 2, (item,), raw)
+        with self.assertRaisesRegex(ResearchError, "unregistered_dataset_revision"):
+            self.registry.register(bad_child)
+        # Even a trusted child binding cannot legitimize its unregistered ancestor.
+        bad_child_pin = save(self.archive, "dataset", bad_child, binding="dataset-fixture-2")
+        with self.assertRaisesRegex(ResearchError, "unregistered_dataset_revision"):
+            self.registry.targets(bad_child_pin)
 
     def test_source_group_and_product_use_are_denied(self):
         item = fixture_entry(self.archive, 1, Partition.TRAIN)
@@ -248,8 +361,8 @@ class ResearchTests(unittest.TestCase):
         attempt_pin, attempt = runner.run(pin, resume=first.checkpoint)
         _, uninterrupted = runner.run(pin)
         self.assertEqual(attempt.validation, uninterrupted.validation)
-        resumed = load(self.archive, attempt.checkpoint, "checkpoint", Checkpoint)
-        complete = load(self.archive, uninterrupted.checkpoint, "checkpoint", Checkpoint)
+        resumed = self.read_checkpoint(attempt.checkpoint)
+        complete = self.read_checkpoint(uninterrupted.checkpoint)
         self.assertEqual(resumed.parameters, complete.parameters)
         self.assertLess(attempt.validation[0].value, attempt.baseline_validation[0].value)
         _, report = runner.candidate(pin, attempt_pin)
@@ -261,8 +374,13 @@ class ResearchTests(unittest.TestCase):
     def test_corrupt_incompatible_and_unsafe_checkpoint_rejected(self):
         runner, pin, _ = self.experiment()
         _, first = runner.run(pin, interrupt_after=10)
-        checkpoint = load(self.archive, first.checkpoint, "checkpoint", Checkpoint)
-        changed = save(self.archive, "checkpoint", replace(checkpoint, config_sha256="f" * 64))
+        checkpoint = self.read_checkpoint(first.checkpoint)
+        changed = save(
+            self.archive,
+            "checkpoint",
+            replace(checkpoint, config_sha256="f" * 64),
+            version=CHECKPOINT_VERSION,
+        )
         with self.assertRaisesRegex(ResearchError, "incompatible_checkpoint"):
             runner.run(pin, resume=changed)
         with self.assertRaisesRegex(ResearchError, "invalid_research_json"):
@@ -284,11 +402,105 @@ class ResearchTests(unittest.TestCase):
     def test_checkpoint_history_is_verified_before_resume(self):
         runner, pin, _ = self.experiment()
         _, first = runner.run(pin, interrupt_after=20)
-        current = load(self.archive, first.checkpoint, "checkpoint", Checkpoint)
+        current = self.read_checkpoint(first.checkpoint)
         self.assertIsNotNone(current.previous)
         self.archive.rows[current.previous.identifier] = b"corrupted ancestor"
         with self.assertRaisesRegex(ResearchError, "artifact_digest_mismatch"):
             runner.run(pin, resume=first.checkpoint)
+
+    def test_structurally_valid_forged_checkpoint_does_not_resume(self):
+        runner, pin, _ = self.experiment()
+        _, first = runner.run(pin, interrupt_after=10)
+        checkpoint = self.read_checkpoint(first.checkpoint)
+        fabricated = replace(checkpoint, parameters=(3.0, 5.0))
+        raw = save(self.archive, "checkpoint", fabricated, version=CHECKPOINT_VERSION)
+        self.assertEqual(self.read_checkpoint(raw), fabricated)
+        with self.assertRaisesRegex(ResearchError, "unregistered_checkpoint"):
+            runner.run(pin, resume=raw)
+
+        fabricated = replace(fabricated, attempt_id="fabricated")
+        forged = self.issue_checkpoint(fabricated, AttemptStart("fabricated", pin, None, 10))
+        with self.assertRaisesRegex(ResearchError, "checkpoint_replay_mismatch"):
+            runner.run(pin, resume=forged)
+
+    def test_registered_checkpoint_with_exact_weights_cannot_skip_scheduled_history(self):
+        runner, pin, _ = self.experiment()
+        _, first = runner.run(pin, interrupt_after=20)
+        genuine = self.read_checkpoint(first.checkpoint)
+        forged = replace(genuine, attempt_id="incomplete-chain", previous=None)
+        shortened = self.issue_checkpoint(forged, AttemptStart("incomplete-chain", pin, None, 20))
+        with self.assertRaisesRegex(ResearchError, "checkpoint_history_gap"):
+            runner.run(pin, resume=shortened)
+
+        wrong_start = self.issue_checkpoint(
+            replace(genuine, attempt_id="wrong-start"), AttemptStart("wrong-start", pin, None, 20)
+        )
+        with self.assertRaisesRegex(ResearchError, "checkpoint_resume_lineage_mismatch"):
+            runner.run(pin, resume=wrong_start)
+
+    def test_fabricated_attempt_cannot_borrow_valid_scores_and_checkpoint_for_review(self):
+        runner, pin, _ = self.experiment()
+        actual_pin, actual = runner.run(pin)
+        copied = save(self.archive, "attempt", actual)
+        self.assertEqual(copied.sha256, actual_pin.sha256)
+        with self.assertRaisesRegex(ResearchError, "unregistered_attempt"):
+            runner.candidate(pin, copied)
+
+        fabricated = replace(actual, attempt_id="borrowed")
+        fake_pin = save(self.archive, "attempt", fabricated, binding="attempt-borrowed")
+        with self.assertRaisesRegex(ResearchError, "unregistered_attempt_start"):
+            runner.candidate(pin, fake_pin)
+        save(
+            self.archive,
+            "attempt_start",
+            AttemptStart("borrowed", pin, None, None),
+            binding="attempt-start-borrowed",
+        )
+        _, candidate = runner.candidate(pin, fake_pin)
+        self.assertEqual(
+            (candidate.evidence_status, candidate.promotion),
+            ("incomplete", "synthetic_only_no_promotion"),
+        )
+
+    def test_canonically_registered_experiment_required_for_run_and_review(self):
+        runner, pin, record = self.experiment()
+        actual, _ = runner.run(pin)
+        copied = save(self.archive, "experiment", record)
+        self.assertEqual(copied.sha256, pin.sha256)
+        with self.assertRaisesRegex(ResearchError, "unregistered_experiment"):
+            runner.run(copied)
+        with self.assertRaisesRegex(ResearchError, "unregistered_experiment"):
+            runner.candidate(copied, actual)
+
+    def test_checkpoint_can_recover_when_attempt_receipt_was_not_published(self):
+        runner, pin, _ = self.experiment()
+        attempt_id = uuid4()
+        bind = self.archive.bind
+
+        def fail_receipt(key, data):
+            if key == f"attempt-{attempt_id.hex}":
+                raise ResearchError("simulated_attempt_write_failure")
+            return bind(key, data)
+
+        with (
+            patch("training.runner.uuid4", return_value=attempt_id),
+            patch.object(self.archive, "bind", side_effect=fail_receipt),
+            self.assertRaisesRegex(ResearchError, "simulated_attempt_write_failure"),
+        ):
+            runner.run(pin, interrupt_after=13)
+        checkpoint = self.archive.resolve(f"checkpoint-{attempt_id.hex}-13")
+        self.assertIsNotNone(checkpoint)
+        with (
+            patch("training.runner.peak_rss_bytes", return_value=2**33),
+            self.assertRaisesRegex(ResearchError, "verification_budget_exceeded"),
+        ):
+            runner.run(pin, resume=checkpoint)
+
+        attempt_pin, recovered = runner.run(pin, resume=checkpoint)
+        self.assertEqual(runner.candidate(pin, attempt_pin)[1].evidence_status, "ready_for_review")
+        terminal_pin, terminal = runner.run(pin, resume=recovered.checkpoint)
+        self.assertEqual(terminal.checkpoint, recovered.checkpoint)
+        self.assertEqual(runner.candidate(pin, terminal_pin)[1].evidence_status, "ready_for_review")
 
     def test_future_target_contracts_preserve_masks_and_validate_units(self):
         ref = ArtifactRef("fixture", "a" * 64)
@@ -371,6 +583,25 @@ class CanonicalArchiveTests(unittest.TestCase):
         (self.settings.root / "blobs" / ref.identifier).write_bytes(b"corrupted")
         with self.assertRaisesRegex(ResearchError, "artifact_unavailable"):
             main.get(ref)
+
+    def test_registry_bindings_are_scope_local_and_separate_from_generic_keys(self):
+        main = ScopedArchive(self.service, *self.grant())
+        token, _ = self.grant(scope=main.scope)
+        other_operator = ScopedArchive(self.service, token, main.scope)
+        stranger = ScopedArchive(self.service, *self.grant())
+        key = "attempt-synthetic-test"
+        body = b'{"synthetic":true}'
+        raw = main.put(body, key=key)
+        self.assertIsNone(main.resolve(key))
+        canonical_pin = main.bind(key, body)
+        self.assertEqual(raw.sha256, canonical_pin.sha256)
+        self.assertNotEqual(raw, canonical_pin)
+        self.assertEqual(other_operator.resolve(key), canonical_pin)
+        with self.assertRaisesRegex(ResearchError, "research_revision_conflict"):
+            other_operator.bind(key, b'{"synthetic":false}')
+        self.assertEqual(other_operator.bind(key, body), canonical_pin)
+        self.assertEqual(main.get(canonical_pin), body)
+        self.assertIsNone(stranger.resolve(key))
 
     def test_training_flow_through_canonical_storage(self):
         archive = ScopedArchive(self.service, *self.grant())

@@ -9,6 +9,7 @@ from backend.services import Service
 from training.records import MAX_RECORD_BYTES, ResearchError, require
 
 OPERATION = "stage06-synthetic-record"
+REGISTRY = "stage06-synthetic-registry"
 
 
 class ScopedArchive:
@@ -34,6 +35,26 @@ class ScopedArchive:
             raise ResearchError(error.code) from error
 
     def put(self, data: bytes, *, key: str | None = None) -> ArtifactRef:
+        return self._put(OPERATION, key, data)
+
+    def bind(self, key: str, data: bytes) -> ArtifactRef:
+        """Publish a canonical binding through the trusted in-process registry port."""
+        return self._put(REGISTRY, key, data)
+
+    def _bound_row(self, records, operation, key):
+        rows = records.connection.execute(
+            """SELECT DISTINCT json_extract(response_json, '$.id') FROM idempotency
+               WHERE scope_id = ? AND operation = ? AND key = ? LIMIT 2""",
+            (records.scope, operation, key),
+        ).fetchall()
+        require(len(rows) <= 1, "research_revision_conflict")
+        return records.read("artifacts", rows[0][0]) if rows else None
+
+    def resolve(self, key: str) -> ArtifactRef | None:
+        row = self._read(lambda records: self._bound_row(records, REGISTRY, key))
+        return None if row is None else ArtifactRef(row["id"], row["sha256"])
+
+    def _put(self, operation: str, key: str | None, data: bytes) -> ArtifactRef:
         require(type(data) is bytes and 0 < len(data) <= MAX_RECORD_BYTES, "record_too_large")
         digest = sha256(data).hexdigest()
         binding = key if key is not None else digest
@@ -55,20 +76,16 @@ class ScopedArchive:
             self._authorize(records)
             # The underlying request key is per identity. Also bind a research
             # revision across all operators in this scope under the write lock.
-            row = records.connection.execute(
-                """SELECT json_extract(response_json, '$.id') FROM idempotency
-                   WHERE scope_id = ? AND operation = ? AND key = ? LIMIT 1""",
-                (records.scope, OPERATION, binding),
-            ).fetchone()
+            row = self._bound_row(records, operation, binding)
             if row is not None:
-                return replay(records, records.read("artifacts", row[0]))
+                return replay(records, row)
             return records.upload(command)
 
         try:
             row = self._service.write(
                 self._token,
                 self.scope,
-                OPERATION,
+                operation,
                 binding,
                 command,
                 write,
@@ -82,9 +99,9 @@ class ScopedArchive:
     def get(self, reference: ArtifactRef) -> bytes:
         def read(records):
             marker = records.connection.execute(
-                """SELECT 1 FROM idempotency WHERE scope_id = ? AND operation = ?
+                """SELECT 1 FROM idempotency WHERE scope_id = ? AND operation IN (?, ?)
                    AND json_extract(response_json, '$.id') = ? LIMIT 1""",
-                (records.scope, OPERATION, reference.identifier),
+                (records.scope, OPERATION, REGISTRY, reference.identifier),
             ).fetchone()
             if marker is None:
                 raise Fault(404, "research_record_not_found")

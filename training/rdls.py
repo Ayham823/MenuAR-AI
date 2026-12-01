@@ -312,8 +312,17 @@ class DatasetRegistry:
         # Validate the full fixture inventory before publishing its manifest.
         for entry in manifest.entries:
             self._target(entry)
-        key = f"dataset-{manifest.dataset_id}-{manifest.revision}"
-        return save(self.archive, "dataset", manifest, key=key)
+        return save(self.archive, "dataset", manifest, binding=self._key(manifest))
+
+    @staticmethod
+    def _key(manifest: Manifest) -> str:
+        return f"dataset-{manifest.dataset_id}-{manifest.revision}"
+
+    def _registered(self, pin: ArtifactRef) -> Manifest:
+        manifest = load(self.archive, pin, "dataset", Manifest)
+        self._check(manifest)
+        require(self.archive.resolve(self._key(manifest)) == pin, "unregistered_dataset_revision")
+        return manifest
 
     def _check(self, manifest: Manifest) -> None:
         require(manifest.scope == self.archive.scope, "foreign_dataset_scope")
@@ -326,26 +335,57 @@ class DatasetRegistry:
         )
 
     def _history(self, manifest: Manifest) -> None:
-        groups = {entry.dish_group: entry.partition for entry in manifest.entries}
-        previous = manifest
-        while previous.parent is not None:
-            parent = load(self.archive, previous.parent, "dataset", Manifest)
-            self._check(parent)
-            require(
-                parent.dataset_id == manifest.dataset_id
-                and parent.revision == previous.revision - 1,
-                "invalid_dataset_parent",
-            )
-            for entry in parent.entries:
+        groups, samples, bundles, sources = {}, {}, {}, {}
+        history = []
+        current = manifest
+        while True:
+            history.append(current)
+            for entry in current.entries:
                 require(
                     groups.setdefault(entry.dish_group, entry.partition) is entry.partition,
                     "dish_partition_leakage",
                 )
-            previous = parent
+                identity = (entry.dish_group, entry.partition)
+                require(
+                    samples.setdefault(entry.sample_id, identity) == identity,
+                    "sample_lineage_conflict",
+                )
+            if current.parent is None:
+                break
+            parent = self._registered(current.parent)
+            require(
+                parent.dataset_id == manifest.dataset_id
+                and parent.revision == current.revision - 1,
+                "invalid_dataset_parent",
+            )
+            current = parent
+
+        # Keep the exact pins for reused bytes. New evidence can have a new digest
+        # without changing the identity or split of the sample it describes.
+        for current in history:
+            for entry in current.entries:
+                bundle_pin = entry.bundle
+                existing = bundles.get(bundle_pin.sha256)
+                require(
+                    existing is None or existing == (bundle_pin, entry.sample_id),
+                    "bundle_lineage_conflict",
+                )
+                if existing is not None:
+                    continue
+                bundles[bundle_pin.sha256] = (bundle_pin, entry.sample_id)
+                bundle = load(self.archive, bundle_pin, "bundle", Bundle)
+                pins = (bundle.result_source,)
+                if bundle.reference is not None:
+                    pins += (bundle.reference.source,)
+                for pin in pins:
+                    lineage = (pin, entry.sample_id)
+                    require(
+                        sources.setdefault(pin.sha256, lineage) == lineage,
+                        "source_lineage_conflict",
+                    )
 
     def targets(self, pin: ArtifactRef) -> tuple[Target, ...]:
-        manifest = load(self.archive, pin, "dataset", Manifest)
-        self._check(manifest)
+        manifest = self._registered(pin)
         self._history(manifest)
         return tuple(self._target(entry) for entry in manifest.entries)
 

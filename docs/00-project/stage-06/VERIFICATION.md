@@ -33,6 +33,16 @@ The fixture uses eight training and four validation dishes, an interruption at e
 
 These are single-run measurements on the synthetic affine fixture. The PR records exact-head hosted CI and resource observations for both runners. The results carry no promotion eligibility.
 
+## Targeted integrity re-verification
+
+The [review of the initial PR head](https://github.com/Ayham823/MenuAR-AI/pull/162#issuecomment-7321170618) identified gaps in dataset registration, checkpoint history and attempt provenance. The hardening uses a scope-local registry namespace distinct from generic storage. Dataset reads and parent traversal verify exact registered artifact pins. A sample retains its group and partition across the whole ancestry, including removal and reintroduction, and reused bundle and source bytes retain their original pins. A new bundle may add evidence under the same stable identity. This applies within a declared synthetic dataset lineage. Near-duplicate detection, cross-dataset split checks and physical dish identity remain unresolved.
+
+The runner records attempt starts before writing individually registered `checkpoint@2` packets. Resume and candidate review verify the registered experiment, its analysis, the complete checkpoint schedule and each exact resume link. A seeded replay checks parameter values at every recorded checkpoint. Review additionally requires a registered terminal attempt receipt and recomputes the pinned scores. A failed receipt publication does not invalidate a previously written checkpoint. Initial-head synthetic fixtures require a fresh run to produce the hardened records.
+
+Local Windows on Python 3.12.15 passed the offline lock check, Ruff lint and formatting, and **91 tests in 15.769 s**. The 82 earlier tests were preserved and nine regressions added. The fresh synthetic fixture finished in **4.343 s** at **57,307,136 bytes** peak process working set. Its resumed attempt measured **0.422 s** elapsed, **0.3125 s** CPU and **55,508,992 bytes** peak working set. These are single-run process measurements. Exact-head Windows and Ubuntu job results are recorded in [PR #162](https://github.com/Ayham823/MenuAR-AI/pull/162).
+
+The replay and fit share example and epoch caps and check wall time and peak process RSS cooperatively. Blocking I/O and work within one check interval can exceed these limits. The scoped ledger is trusted in-process evidence. Independent execution attestation, OS-enforced isolation and scientific validation remain open.
+
 ## Open acceptance obligations
 
 The scalar fixture establishes software reproducibility and structural evidence only. Real acquisition and reference eligibility, calibrated metrics, external-result rights and feasibility, annotation and split review, worker isolation, final selections and applied promotion policy remain future work. Independent role-lead, human/scientific and supervisor review where applicable, archive custody, independent restoration acceptance and a separate physical/off-host backup remain open. The three platforms, eight engines, 35 stages, seven gates and Stage 16/Gate 01 decision remain intact. Stage 07 has not started.

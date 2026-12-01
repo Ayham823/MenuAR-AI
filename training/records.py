@@ -33,6 +33,10 @@ class Archive(Protocol):
 
     def put(self, data: bytes, *, key: str | None = None) -> ArtifactRef: ...
 
+    def bind(self, key: str, data: bytes) -> ArtifactRef: ...
+
+    def resolve(self, key: str) -> ArtifactRef | None: ...
+
     def get(self, reference: ArtifactRef) -> bytes: ...
 
 
@@ -44,10 +48,12 @@ def fingerprint(record: object) -> str:
     return sha256(canonical(asdict(record))).hexdigest()
 
 
-def save(archive: Archive, schema: str, record: object, *, key: str | None = None) -> ArtifactRef:
-    data = canonical({"schema": schema, "version": 1, "payload": asdict(record)})
+def save(
+    archive: Archive, schema: str, record: object, *, binding: str | None = None, version: int = 1
+) -> ArtifactRef:
+    data = canonical({"schema": schema, "version": version, "payload": asdict(record)})
     require(len(data) <= MAX_RECORD_BYTES, "record_too_large")
-    return archive.put(data, key=key)
+    return archive.put(data) if binding is None else archive.bind(binding, data)
 
 
 def _unique(pairs: list[tuple]) -> dict:
@@ -62,13 +68,15 @@ def _nonfinite(value: str):
     raise ResearchError("nonfinite_json")
 
 
-def load[T](archive: Archive, reference: ArtifactRef, schema: str, record_type: type[T]) -> T:
+def load[T](
+    archive: Archive, reference: ArtifactRef, schema: str, record_type: type[T], *, version: int = 1
+) -> T:
     data = archive.get(reference)
     require(sha256(data).hexdigest() == reference.sha256, "artifact_digest_mismatch")
-    return decode(data, schema, record_type)
+    return decode(data, schema, record_type, version=version)
 
 
-def decode[T](data: bytes, schema: str, record_type: type[T]) -> T:
+def decode[T](data: bytes, schema: str, record_type: type[T], *, version: int = 1) -> T:
     require(type(data) is bytes and len(data) <= MAX_RECORD_BYTES, "record_too_large")
     try:
         packet = json.loads(
@@ -81,7 +89,9 @@ def decode[T](data: bytes, schema: str, record_type: type[T]) -> T:
         "invalid_research_envelope",
     )
     require(
-        packet["schema"] == schema and type(packet["version"]) is int and packet["version"] == 1,
+        packet["schema"] == schema
+        and type(packet["version"]) is int
+        and packet["version"] == version,
         "incompatible_research_record",
     )
     try:

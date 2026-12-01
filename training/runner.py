@@ -7,11 +7,14 @@ from uuid import uuid4
 
 from ai.contracts.core import ArtifactRef
 from training.metrics import Predictor, Score, evaluate
-from training.rdls import Analysis, DatasetRegistry, Partition, identifier
+from training.rdls import Analysis, DatasetRegistry, Partition, Target, identifier
 from training.records import Archive, ResearchError, fingerprint, finite, load, require, save
 from training.resources import peak_rss_bytes
 
 ALGORITHM = "synthetic-affine-sgd-v1"
+CHECKPOINT_VERSION = 2
+
+type FitRows = tuple[tuple[float, float], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +90,19 @@ class Experiment:
 
 
 @dataclass(frozen=True, slots=True)
+class AttemptStart:
+    attempt_id: str
+    experiment: ArtifactRef
+    resumed_from: ArtifactRef | None
+    interrupt_after: int | None
+
+    def __post_init__(self):
+        identifier(self.attempt_id)
+
+
+@dataclass(frozen=True, slots=True)
 class Checkpoint:
+    attempt_id: str
     experiment: ArtifactRef
     dataset: ArtifactRef
     config_sha256: str
@@ -97,7 +112,8 @@ class Checkpoint:
     previous: ArtifactRef | None
 
     def __post_init__(self):
-        require(type(self.epoch) is int and 0 <= self.epoch <= 300, "invalid_checkpoint_epoch")
+        identifier(self.attempt_id)
+        require(type(self.epoch) is int and 1 <= self.epoch <= 300, "invalid_checkpoint_epoch")
         require(
             type(self.parameters) is tuple
             and len(self.parameters) == 2
@@ -132,6 +148,30 @@ class Candidate:
     promotion: str
 
 
+def _initial_weights(config: Config) -> tuple[float, float]:
+    return random.Random(config.seed).uniform(-0.02, 0.02), 0.0
+
+
+def _train_epoch(
+    fit: FitRows, config: Config, epoch: int, weights: tuple[float, float]
+) -> tuple[float, float]:
+    order = list(fit)
+    random.Random(config.seed + epoch).shuffle(order)
+    slope, bias = weights
+    for x, y in order:
+        error = slope * x + bias - y
+        slope -= config.learning_rate * error * x
+        bias -= config.learning_rate * error
+    require(finite(slope) and finite(bias), "nonfinite_training_state")
+    return slope, bias
+
+
+def _over_budget(config: Config, started: float) -> bool:
+    return (
+        time.monotonic() - started >= config.max_seconds or peak_rss_bytes() > config.max_rss_bytes
+    )
+
+
 class Runner:
     def __init__(self, archive: Archive, baseline: Predictor, runtime: tuple[str, str, str, str]):
         self.archive = archive
@@ -141,7 +181,13 @@ class Runner:
     def register(self, experiment: Experiment) -> ArtifactRef:
         self._check(experiment)
         self._targets(experiment)
-        return save(self.archive, "experiment", experiment, key=f"run-{experiment.run_id}")
+        return save(self.archive, "experiment", experiment, binding=f"run-{experiment.run_id}")
+
+    def _experiment(self, pin: ArtifactRef) -> Experiment:
+        experiment = load(self.archive, pin, "experiment", Experiment)
+        self._check(experiment)
+        require(self.archive.resolve(f"run-{experiment.run_id}") == pin, "unregistered_experiment")
+        return experiment
 
     def _check(self, experiment: Experiment) -> None:
         require(experiment.scope == self.archive.scope, "foreign_experiment_scope")
@@ -157,7 +203,7 @@ class Runner:
             "incompatible_runtime",
         )
 
-    def _targets(self, experiment: Experiment):
+    def _targets(self, experiment: Experiment) -> tuple[Target, ...]:
         targets = DatasetRegistry(self.archive).targets(experiment.dataset)
         analysis = load(self.archive, experiment.analysis, "analysis", Analysis)
         require(
@@ -166,11 +212,29 @@ class Runner:
         )
         return targets
 
-    def _restore(self, resume: ArtifactRef, pin: ArtifactRef, experiment: Experiment) -> Checkpoint:
-        tip = current = load(self.archive, resume, "checkpoint", Checkpoint)
+    def _attempt_start(self, attempt_id: str, pin: ArtifactRef) -> AttemptStart:
+        start_pin = self.archive.resolve(f"attempt-start-{attempt_id}")
+        require(start_pin is not None, "unregistered_attempt_start")
+        start = load(self.archive, start_pin, "attempt_start", AttemptStart)
+        require(start.attempt_id == attempt_id and start.experiment == pin, "foreign_attempt_start")
+        return start
+
+    def _restore(
+        self,
+        resume: ArtifactRef,
+        pin: ArtifactRef,
+        experiment: Experiment,
+        fit: FitRows,
+        started: float,
+    ) -> Checkpoint:
+        config = experiment.config
         config_digest = fingerprint(experiment.config)
-        upper = experiment.config.epochs + 1
-        while True:
+        upper = config.epochs + 1
+        history = []
+        ref = resume
+        while ref is not None:
+            require(not _over_budget(config, started), "verification_budget_exceeded")
+            current = load(self.archive, ref, "checkpoint", Checkpoint, version=CHECKPOINT_VERSION)
             require(
                 current.experiment == pin
                 and current.dataset == experiment.dataset
@@ -179,29 +243,46 @@ class Runner:
                 and 0 < current.epoch < upper,
                 "incompatible_checkpoint",
             )
-            if current.previous is None:
-                return tip
+            require(
+                self.archive.resolve(f"checkpoint-{current.attempt_id}-{current.epoch}") == ref,
+                "unregistered_checkpoint",
+            )
+            history.append((ref, current))
             upper = current.epoch
-            current = load(self.archive, current.previous, "checkpoint", Checkpoint)
+            ref = current.previous
 
-    def run(
-        self,
-        pin: ArtifactRef,
-        *,
-        resume: ArtifactRef | None = None,
-        interrupt_after: int | None = None,
-    ) -> tuple[ArtifactRef, Attempt]:
-        started, cpu_started = time.monotonic(), time.process_time()
-        experiment = load(self.archive, pin, "experiment", Experiment)
-        self._check(experiment)
-        config = experiment.config
-        checkpoint = self._restore(resume, pin, experiment) if resume is not None else None
-        targets = self._targets(experiment)
+        # The verified list advances from seeded initialization through the exact
+        # checkpoint schedule and all explicitly registered resume boundaries.
+        epoch, previous, start = 0, None, None
+        weights = _initial_weights(config)
+        for ref, current in reversed(history):
+            if start is None or start.attempt_id != current.attempt_id:
+                start = self._attempt_start(current.attempt_id, pin)
+                require(start.resumed_from == previous, "checkpoint_resume_lineage_mismatch")
+                require(
+                    start.interrupt_after is None or epoch < start.interrupt_after <= config.epochs,
+                    "invalid_interruption_point",
+                )
+            scheduled = (epoch // config.checkpoint_every + 1) * config.checkpoint_every
+            end = start.interrupt_after or config.epochs
+            require(epoch < current.epoch == min(scheduled, end), "checkpoint_history_gap")
+            while epoch < current.epoch:
+                require(not _over_budget(config, started), "verification_budget_exceeded")
+                weights = _train_epoch(fit, config, epoch, weights)
+                epoch += 1
+            require(weights == current.parameters, "checkpoint_replay_mismatch")
+            previous = ref
+        return history[0][1]
+
+    @staticmethod
+    def _fit_rows(targets: tuple[Target, ...], config: Config) -> FitRows:
         require(len(targets) <= config.max_examples, "example_budget_exceeded")
         fit = tuple(
             (row.observable_m, row.reference_m)
             for row in targets
-            if row.partition is Partition.TRAIN and row.reference_m is not None
+            if row.partition is Partition.TRAIN
+            and row.reference_m is not None
+            and row.observable_m is not None
         )
         require(
             len(fit) >= 2
@@ -212,34 +293,46 @@ class Runner:
             ),
             "paired_partitions_required",
         )
-        randomizer = random.Random(config.seed)
-        weights = checkpoint.parameters if checkpoint else (randomizer.uniform(-0.02, 0.02), 0.0)
+        return fit
+
+    def run(
+        self,
+        pin: ArtifactRef,
+        *,
+        resume: ArtifactRef | None = None,
+        interrupt_after: int | None = None,
+    ) -> tuple[ArtifactRef, Attempt]:
+        started, cpu_started = time.monotonic(), time.process_time()
+        experiment = self._experiment(pin)
+        config = experiment.config
+        targets = self._targets(experiment)
+        fit = self._fit_rows(targets, config)
+        checkpoint = self._restore(resume, pin, experiment, fit, started) if resume else None
+        weights = checkpoint.parameters if checkpoint else _initial_weights(config)
         epoch = checkpoint.epoch if checkpoint else 0
         require(
             interrupt_after is None
             or (type(interrupt_after) is int and epoch < interrupt_after <= config.epochs),
             "invalid_interruption_point",
         )
+        attempt_id = uuid4().hex
+        save(
+            self.archive,
+            "attempt_start",
+            AttemptStart(attempt_id, pin, resume, interrupt_after),
+            binding=f"attempt-start-{attempt_id}",
+        )
         last = resume
         status, reason = "complete", None
         while epoch < config.epochs:
-            if (
-                time.monotonic() - started >= config.max_seconds
-                or peak_rss_bytes() > config.max_rss_bytes
-            ):
+            if _over_budget(config, started):
                 status, reason = "failed", "resource_budget_exceeded"
                 break
-            order = list(fit)
-            random.Random(config.seed + epoch).shuffle(order)
-            slope, bias = weights
-            for x, y in order:
-                error = slope * x + bias - y
-                slope -= config.learning_rate * error * x
-                bias -= config.learning_rate * error
-            if not finite(slope) or not finite(bias):
-                status, reason = "failed", "nonfinite_training_state"
+            try:
+                weights = _train_epoch(fit, config, epoch, weights)
+            except ResearchError as error:
+                status, reason = "failed", str(error)
                 break
-            weights = (slope, bias)
             epoch += 1
             if epoch % config.checkpoint_every == 0 or epoch in (config.epochs, interrupt_after):
                 try:
@@ -247,6 +340,7 @@ class Runner:
                         self.archive,
                         "checkpoint",
                         Checkpoint(
+                            attempt_id,
                             pin,
                             experiment.dataset,
                             fingerprint(config),
@@ -255,6 +349,8 @@ class Runner:
                             weights,
                             last,
                         ),
+                        binding=f"checkpoint-{attempt_id}-{epoch}",
+                        version=CHECKPOINT_VERSION,
                     )
                 except ResearchError:
                     status, reason = "failed", "checkpoint_write_failed"
@@ -262,10 +358,7 @@ class Runner:
             if epoch == interrupt_after and epoch < config.epochs:
                 status, reason = "interrupted", "fixture_interruption"
                 break
-        if status == "complete" and (
-            time.monotonic() - started >= config.max_seconds
-            or peak_rss_bytes() > config.max_rss_bytes
-        ):
+        if status == "complete" and _over_budget(config, started):
             status, reason = "failed", "resource_budget_exceeded"
 
         def predict(x: float) -> float:
@@ -280,7 +373,7 @@ class Runner:
             except ResearchError as error:
                 status, reason = "failed", str(error)
         attempt = Attempt(
-            uuid4().hex,
+            attempt_id,
             pin,
             resume,
             status,
@@ -294,17 +387,25 @@ class Runner:
             time.process_time() - cpu_started,
             peak_rss_bytes(),
         )
-        return save(self.archive, "attempt", attempt), attempt
+        return save(self.archive, "attempt", attempt, binding=f"attempt-{attempt_id}"), attempt
 
     def candidate(
         self, pin: ArtifactRef, attempt_pin: ArtifactRef
     ) -> tuple[ArtifactRef, Candidate]:
-        experiment = load(self.archive, pin, "experiment", Experiment)
-        self._check(experiment)
+        started = time.monotonic()
+        experiment = self._experiment(pin)
         attempt = load(self.archive, attempt_pin, "attempt", Attempt)
         require(attempt.experiment == pin, "foreign_attempt")
+        identifier(attempt.attempt_id)
+        require(
+            self.archive.resolve(f"attempt-{attempt.attempt_id}") == attempt_pin,
+            "unregistered_attempt",
+        )
+        start = self._attempt_start(attempt.attempt_id, pin)
+        require(attempt.resumed_from == start.resumed_from, "attempt_resume_lineage_mismatch")
         ready = (
             attempt.status == "complete"
+            and attempt.reason is None
             and attempt.checkpoint is not None
             and all(
                 len(group) == 2
@@ -316,9 +417,13 @@ class Runner:
             )
         )
         if ready:
-            checkpoint = self._restore(attempt.checkpoint, pin, experiment)
-            ready = checkpoint.epoch == experiment.config.epochs == attempt.epochs_completed
             targets = self._targets(experiment)
+            fit = self._fit_rows(targets, experiment.config)
+            checkpoint = self._restore(attempt.checkpoint, pin, experiment, fit, started)
+            ready = checkpoint.epoch == experiment.config.epochs == attempt.epochs_completed and (
+                checkpoint.attempt_id == attempt.attempt_id
+                or (start.resumed_from == attempt.checkpoint and start.interrupt_after is None)
+            )
             slope, bias = checkpoint.parameters
 
             def predict(value: float) -> float:
