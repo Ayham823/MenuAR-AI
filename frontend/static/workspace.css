@@ -180,3 +180,6 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
   .details-list { grid-template-columns: minmax(0,1fr); gap: .3rem; }
   .details-list dd + dt { margin-block-start: .15rem; }
 }
+
+.integration-image { display: grid; gap: .18rem; padding-block: .62rem; }
+.integration-image span { color: var(--muted); font-size: .875rem; }

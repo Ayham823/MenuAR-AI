@@ -116,3 +116,34 @@ export async function operationalEvidence(page) {
   }
   return value;
 }
+
+export async function integratedEvidence(page, platform) {
+  const value = await page.fetchCurrent("/integration");
+  if (value === null) return null;
+  const item = value?.capture;
+  const evidence = value?.evaluation;
+  const validCapture = item && [item.session_id, item.result_id, item.model_id, item.config_id, item.job_id]
+    .every((key) => id.test(key)) &&
+    ["stage09-prism", "stage09-wide-prism"].includes(item.adapter) &&
+    item.preview === "authored_synthetic" &&
+    [item.physical_scale, item.final_reconstruction, item.ar].every((status) => status === "unavailable") &&
+    Array.isArray(item.images) && item.images.length === 3 &&
+    item.images.every((image, index) => image?.sequence === index + 1 &&
+      [1, 2, null].includes(image.revision) &&
+      ["accepted", "rejected"].includes(image.disposition) &&
+      ["collected", "unchanged", "rejected"].includes(image.outcome) &&
+      ["complete", "incomplete"].includes(image.evidence_status) &&
+      Number.isInteger(image.attempts) && image.attempts >= 1 && image.attempts <= 3);
+  const validEvaluation = evidence === null ? value?.evaluation_source === null :
+    evidence && value.evaluation_source === (platform === "control" ? "authorized_synthetic_projection" : "research_scope") &&
+    [evidence.dataset_revision, evidence.train_samples, evidence.validation_samples, evidence.interrupted_epoch,
+      evidence.completed_epoch].every((number) => Number.isInteger(number) && number > 0) &&
+    [evidence.validation_mae_m, evidence.baseline_mae_m].every((number) => Number.isFinite(number) && number >= 0) &&
+    evidence.evidence === "ready_for_review" && evidence.promotion === "synthetic_only_no_promotion";
+  const pins = value?.research;
+  const validPins = platform === "control" ? pins === null :
+    pins && [pins.dataset_id, pins.experiment_id, pins.candidate_id].every((key) => id.test(key));
+  if (value?.version !== 1 || value.source !== "authored_synthetic" ||
+      !validCapture || !validEvaluation || !validPins) throw new WorkspaceError(502);
+  return value;
+}

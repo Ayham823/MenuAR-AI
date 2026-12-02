@@ -80,7 +80,7 @@ def _layout(
     <header class="topbar"><div class="location"><span>{escape(product)}</span><span class="location-divider" aria-hidden="true">/</span><b>{escape(title)}</b></div>
       <div class="top-actions">{badge("Local preview")} {switch}</div></header>
     <main id="main-content" tabindex="-1">{content}</main>
-    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/165">Stage 07 scope</a></footer>
+    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/165">Workspace scope</a></footer>
   </div>
 </body>
 </html>'''
@@ -173,6 +173,42 @@ def _lookup(kind: str) -> str:
     )
 
 
+INTEGRATION_PAGES = {
+    Platform.RESEARCH: {
+        "studio": ("Synthetic capture and evidence", "capture"),
+        "experiments": ("Synthetic training and evaluation", "evaluation"),
+        "compare": ("Synthetic baseline comparison", "evaluation"),
+        "evolution": ("Synthetic candidate review", "evaluation"),
+    },
+    Platform.CONTROL: {
+        "pipelines": ("Synthetic worker and attempts", "capture"),
+        "sessions": ("Synthetic capture and evidence", "capture"),
+        "capture-scale": ("Synthetic capture and evidence", "capture"),
+        "quality": ("Synthetic revision evidence", "capture"),
+        "models": ("Synthetic model registration", "capture"),
+        "configurations": ("Synthetic configuration pin", "capture"),
+        "datasets": ("Synthetic dataset lineage", "evaluation"),
+        "rdls": ("Synthetic learning targets", "evaluation"),
+        "training": ("Synthetic checkpoint and resume", "evaluation"),
+        "experiments": ("Synthetic evaluation report", "evaluation"),
+        "evolution": ("Synthetic candidate review", "evaluation"),
+        "compare": ("Synthetic baseline comparison", "evaluation"),
+    },
+}
+
+
+def _integration(title: str, section: str) -> str:
+    return _panel(
+        title,
+        f"""<div data-integration="{section}" aria-busy="true">
+        <p role="status">Loading integration evidence…</p>
+        <dl class="details-list" data-integration-details hidden></dl>
+        <ul class="record-list" data-integration-images hidden></ul>
+        <button class="button button--secondary" type="button" data-refresh hidden>Retry</button>
+        </div>""",
+    )
+
+
 def render_page(
     platform: Platform,
     page: Page,
@@ -186,6 +222,9 @@ def render_page(
             page.state
         ]
         content = f'<div class="page-intro">{badge(page.state, tone)}<h1>{escape(page.title)}</h1><p>{escape(page.summary)}</p></div>'
+        integrated = INTEGRATION_PAGES[platform].get(page.slug)
+        if integrated:
+            content += _integration(*integrated)
         if page.record:
             if page.record == "session":
                 content += _sessions(root, page.slug)
@@ -228,7 +267,7 @@ def render_page(
                 "Model development objective",
                 "<p>Develop a project-owned specialized food reconstruction model or integrated trained system. Compare candidates under the research protocol before choosing models and architecture at Stage 16 and Gate 01.</p>",
             )
-        if page.slug in PLANNED_FIELDS:
+        if page.slug in PLANNED_FIELDS and not integrated:
             fields = "".join(f"<li>{escape(field)}</li>" for field in PLANNED_FIELDS[page.slug])
             content += _panel(
                 "Planned record fields",

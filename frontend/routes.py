@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from backend.errors import Fault
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
+from backend.stage09_records import IntegrationView, projection
 from frontend import read_api, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import Platform, pages, platform_root
@@ -40,6 +41,29 @@ class Readiness(Command):
 @api.get("/{platform}/overview", response_model=read_api.Overview, openapi_extra=CONTEXT_PARAMETER)
 def overview(request: Request, platform: Platform) -> read_api.Overview:
     return read(request, platform, lambda records, _binding: read_api.overview(records))
+
+
+@api.get(
+    "/{platform}/integration",
+    response_model=IntegrationView | None,
+    openapi_extra=CONTEXT_PARAMETER,
+)
+def integration(request: Request, platform: Platform) -> IntegrationView | None:
+    def guarded(records, _binding):
+        source_reader = None
+        if platform is Platform.CONTROL:
+            try:
+                source_reader = request.app.state.local_workspace.get(Platform.RESEARCH).grant
+            except Fault:
+                pass
+        try:
+            return projection(records, source_reader)
+        except Fault as error:
+            if error.status in (401, 404, 409, 422):
+                raise Fault(503, "fixture_workspace_unavailable") from error
+            raise
+
+    return read(request, platform, guarded)
 
 
 @api.get("/{platform}/context", status_code=204, openapi_extra=CONTEXT_PARAMETER)

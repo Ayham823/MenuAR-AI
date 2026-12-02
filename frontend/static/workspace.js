@@ -1,4 +1,4 @@
-import { bindPage, findRecord, operationalEvidence, readiness, recentSessions } from "./api.js";
+import { bindPage, findRecord, integratedEvidence, operationalEvidence, readiness, recentSessions } from "./api.js";
 
 const platform = document.body.dataset.platform;
 const idPattern = /^[a-f0-9]{32}$/;
@@ -232,6 +232,83 @@ async function loadOperations(section) {
   }
 }
 
+
+const fixtureOutcomes = { collected: "Collected", unchanged: "Synthetic preview", rejected: "Rejected" };
+const scoreFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 5 });
+
+async function loadIntegration(section) {
+  const status = section.querySelector("[role='status']");
+  const details = section.querySelector("[data-integration-details]");
+  const images = section.querySelector("[data-integration-images]");
+  const retry = section.querySelector("[data-refresh]");
+  section.setAttribute("aria-busy", "true");
+  details.hidden = true;
+  images.hidden = true;
+  details.replaceChildren();
+  images.replaceChildren();
+  retry.hidden = true;
+  status.textContent = "Loading integration evidence…";
+  try {
+    const value = await integratedEvidence(page, platform);
+    page.assertCurrent();
+    if (!value) {
+      status.textContent = "No synthetic integration run is registered in this workspace.";
+      return;
+    }
+    const capture = value.capture;
+    let rows;
+    if (section.dataset.integration === "capture") {
+      rows = [
+        ["Capture session", capture.session_id], ["Adapter", capture.adapter],
+        ["Worker job", capture.job_id], ["Model registration", capture.model_id],
+        ["Configuration", capture.config_id], ["Preview result", capture.result_id],
+        ["Geometry", "Authored synthetic prism"],
+        ["Physical scale, final reconstruction and AR", "Unavailable"],
+      ];
+      images.replaceChildren(...capture.images.map((image) => {
+        const item = element("li", undefined, "integration-image");
+        item.append(
+          element("strong", "Image " + image.sequence + " · " + fixtureOutcomes[image.outcome]),
+          element("span", [image.revision && "Revision " + image.revision,
+            image.attempts + (image.attempts === 1 ? " attempt" : " attempts"),
+            image.disposition === "rejected" ? "Rejection recorded" :
+              image.evidence_status === "complete" ? "Evidence complete" : "Evidence incomplete"].filter(Boolean).join(" · ")),
+        );
+        return item;
+      }));
+      images.hidden = false;
+    } else {
+      const evaluation = value.evaluation;
+      if (!evaluation) {
+        status.textContent = "No evaluation projection is authorized for this workspace.";
+        return;
+      }
+      rows = [
+        ["Dataset revision", String(evaluation.dataset_revision)],
+        ["Training and validation", evaluation.train_samples + " train / " + evaluation.validation_samples + " validation"],
+        ["Checkpoint replay", "Interrupted at " + evaluation.interrupted_epoch + ", resumed through " + evaluation.completed_epoch],
+        ["Validation MAE", scoreFormat.format(evaluation.validation_mae_m) + " fixture m"],
+        ["Identity baseline MAE", scoreFormat.format(evaluation.baseline_mae_m) + " fixture m"],
+        ["Candidate", "Ready for review · Promotion disabled"],
+      ];
+      if (value.research) rows.push(
+        ["Dataset artifact", value.research.dataset_id],
+        ["Experiment artifact", value.research.experiment_id],
+        ["Candidate artifact", value.research.candidate_id],
+      );
+    }
+    details.replaceChildren(...rows.flatMap(([label, value]) => [element("dt", label), element("dd", value)]));
+    details.hidden = false;
+    status.textContent = section.dataset.integration === "evaluation" && value.evaluation_source === "authorized_synthetic_projection"
+      ? "Authorized synthetic summary from research." : "Synthetic development evidence.";
+  } catch (error) {
+    status.textContent = errorMessage(error);
+    retry.hidden = false;
+  } finally {
+    section.setAttribute("aria-busy", "false");
+  }
+}
+
 const menu = document.querySelector(".nav-toggle");
 if (menu) initMenu(menu);
 if (page) page.verify().catch(() => {});
@@ -247,4 +324,8 @@ for (const section of document.querySelectorAll("[data-readiness]")) {
 for (const section of document.querySelectorAll("[data-operations]")) {
   section.querySelector("[data-refresh]").addEventListener("click", () => loadOperations(section));
   loadOperations(section);
+}
+for (const section of document.querySelectorAll("[data-integration]")) {
+  section.querySelector("[data-refresh]").addEventListener("click", () => loadIntegration(section));
+  loadIntegration(section);
 }

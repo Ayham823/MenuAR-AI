@@ -7,6 +7,7 @@ from ai.contracts.capture import CaptureAssessment, CaptureDisposition, MaskRef
 from ai.contracts.core import (
     V1,
     ArtifactRef,
+    ContractVersion,
     Envelope,
     Evidence,
     Observation,
@@ -25,7 +26,7 @@ from ai.contracts.reconstruction import (
     ReconstructionUpdate,
 )
 from ai.contracts.spatial import SpatialObservation
-from ai.registry import ConfigPin, ModelKey
+from ai.registry import ConfigPin, EngineId, ModelKey
 
 IMAGE_EVIDENCE_SCHEMA = "capture.image_evidence"
 
@@ -55,6 +56,35 @@ class ModelUse:
 
 
 @dataclass(frozen=True, slots=True)
+class EngineExecution:
+    engine: EngineId
+    registration_id: str
+    adapter_id: str
+    contract_version: ContractVersion
+
+    def __post_init__(self) -> None:
+        require(isinstance(self.engine, EngineId), "invalid executed engine")
+        text(self.registration_id, "model registration ID")
+        text(self.adapter_id, "executed adapter ID")
+        require(
+            isinstance(self.contract_version, ContractVersion), "invalid engine contract version"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionTrace:
+    configuration_id: str
+    engines: tuple[EngineExecution, ...]
+
+    def __post_init__(self) -> None:
+        text(self.configuration_id, "configuration registration ID")
+        require(1 <= len(self.engines) <= len(EngineId), "invalid executed engine count")
+        require(
+            len({item.engine for item in self.engines}) == len(self.engines), "duplicate engine"
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class RunLineage:
     job_id: str
     attempt: int
@@ -64,11 +94,16 @@ class RunLineage:
     models: tuple[ModelUse, ...]
     dataset: Evidence[DatasetPin]
     experiment_id: Evidence[str]
+    execution: ExecutionTrace | None = None
 
     def __post_init__(self) -> None:
         text(self.job_id, "job ID")
         count(self.attempt, "job attempt", minimum=1)
         text(self.code_revision, "code revision")
+        if self.execution is not None:
+            require(
+                len(self.models) == len(self.execution.engines), "execution model count mismatch"
+            )
         if self.experiment_id.value is not None:
             text(self.experiment_id.value, "experiment ID")
 
