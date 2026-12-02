@@ -87,6 +87,26 @@ The search started with food-specific 3D reconstruction and portion references, 
 - `Incremental Active 3D Reconstruction iMAP iSDF BundleFusion original incremental Nießner Dai published`
 - `DreamFusion Text-to-3D using 2D Diffusion 2D Gaussian Splatting for geometrically accurate radiance fields original official arxiv`
 
+### Targeted review and citation checks
+
+Follow-up screening was performed for [PR #171 technical review](https://github.com/Ayham823/MenuAR-AI/pull/171#issuecomment-7357582766). The literature cutoff remains 2 December 2026. The review followed exact-title queries, DOI records and author manuscripts to compare acquisition timing, required inputs and evaluation endpoints. These are search strings from the targeted pass.
+
+- `GoCARB food carbohydrate volume system original paper Anthimopoulos 3D`
+- `goFOOD automatic food 3D reconstruction volume original paper two views goFOOD`
+- `"Two-view 3D Reconstruction for Food Volume Estimation" DOI authors`
+- `"A New Approach to Image-Based Estimation of Food Volume" food volume original authors DOI`
+- `Dehais Anthimopoulos Shevchik Mougiakakou 10.1109 TMM Two-View 3D Reconstruction for Food Volume Estimation 1090 Bern author manuscript low computational complexity 2017`
+- `goFOOD 4283 Lu authors Stereo angle 90 75 volume error fast food MADiMa how reference Sensors`
+- `SCONE Guedon Surface Coverage Next Best View NeurIPS 2022 paper official MACARONS ICCV 2023 Guedon AL 3DGS active learning 3d gaussian Cheng`
+- `class balanced loss effective number of samples Cui 2019 official CVF 2019 food FAAR`
+- `"Active Learning of 3D Gaussian Splatting" ICLR 2026 regional consistency author csrqli`
+- `"Streaming 4D Visual Geometry Transformer" Dong Zhuo publication conference StreamVGGT MoGe-2 ICCV`
+- `"MoGe-2: Accurate Monocular Geometry" conference CVPR 2026 openaccess Wang`
+- `"MACARONS: Mapping and Coverage" Guedon CVPR 2023 official CVF dataset 3D scenes`
+- `GO-PRE goal oriented predictive rendering entropy song code github author 2026`
+
+Venue and method were checked against SAGE, MDPI, IEEE DOI metadata and the Dehais author PDF. The review used the GO-PRE proceedings, GenNBV author project and Bayesian NBV author manuscript and repository for the proposed adaptation boundaries. Conference names in query strings are search terms. Venue assignments come from the verified records. GoCARB system results use carbohydrate error, Dehais uses reference volume, and goFOOD’s 19% volume MARE uses reference masks and a benchmark angle pair different from the app’s fixed guidance. The systems and Dehais method have related authors and methods. They carry different contributions and endpoints and count as distinct records, with the Dehais journal and arXiv versions counted once. The later goFOOD free-living nutrition paper was screened as adjacent because its revised depth and dietary evaluation do not add a controlled prospective view-policy comparator to this revision. [Four food records](BIBLIOGRAPHY.md#l51) · [Later goFOOD dietary study](https://www.mdpi.com/2072-6643/15/17/3835)
+
 ## Inclusion and screening
 
 1. Retain research with a traceable author source and a specific transferable method, benchmark, limitation or comparator for at least one Master engine or research topic. Include first-party technical references separately when they define units or platform behavior.
@@ -95,6 +115,26 @@ The search started with food-specific 3D reconstruction and portion references, 
 4. Exclude secondary mirrors as primary evidence, general product demonstrations without traceable measurements, off-topic hits such as an unrelated graphene arXiv identifier, and references with no resolvable identity. The separate label “MonoBite” was not independently matched to a primary item and was not counted. The verified implicit-scale paper is listed under its primary title. Include RASS only as adjacent research-budget methodology.
 5. Preserve the authors' stated protocol and result context. Numerical values reported on one dataset or for one device family do not establish a MenuAR AI target, advantage, deployability or comparable ranking. Record unknown benchmarking or rights as unresolved, especially when author code and third-party weights or datasets carry different terms.
 
-The registry has **50 research records and six first-party technical references**. Initial search hit totals and per-stage rejection counts were unavailable from the ranked search interfaces. Re-run the query groups with fixed cutoff, record newly surfaced titles and stable IDs, dedupe by DOI/preprint identity and compare with the registry before revising conclusions. Direct identifiers and release links support spot checks despite ranking changes. Independent reviewer screening and coverage of non-English, newly indexed, paywalled and proprietary work remain open.
+The registry has **60 research records and six first-party technical references**. The targeted pass added four direct food precedents and six Stage 03 candidates with primary papers. Initial search hit totals and per-stage rejection counts were unavailable from the ranked search interfaces. Re-run the query groups with fixed cutoff, record newly surfaced titles and stable IDs, dedupe by DOI/preprint identity and compare with the registry before revising conclusions. Direct identifiers and release links support spot checks despite ranking changes. Independent reviewer screening and coverage of non-English, newly indexed, paywalled and proprietary work remain open.
+
+## Stage 03 candidate reconciliation
+
+Screened the 16 component/method records, 11 model dossiers, four datasets/fixtures and five interface entries. Included papers have direct comparator or evidence-design relevance. Excluded entries remain traceable to their original dossiers. Exclusion here is a scope and evidence decision for the Stage 10 literature matrix. [Earlier candidate registry](../stage-03/CANDIDATE-REGISTRY.md) · [Earlier bibliography](../stage-03/BIBLIOGRAPHY.md) · [Model dossiers](../../04-models/stage-03/MODEL-CANDIDATES.md) · [Dataset dossiers](../../05-datasets/stage-03/DATASET-CANDIDATES.md)
+
+| Earlier ID | Stage 10 disposition and reason |
+| --- | --- |
+| C02, C05 | Already represented by [L11](BIBLIOGRAPHY.md#l11) for SfM and [L30](BIBLIOGRAPHY.md#l30) for calibration methodology. The tool and example code are implementation references in the earlier registry. |
+| C04, C06, C07, C08 | Added [SCONE L55](BIBLIOGRAPHY.md#l55), [MACARONS L56](BIBLIOGRAPHY.md#l56) and [AL-3DGS L57](BIBLIOGRAPHY.md#l57) as learned and region-aware capture precedents. Added [class-balanced loss L58](BIBLIOGRAPHY.md#l58) as a supporting FAAR comparison. Stage 03 calls MACARONS CVPR 2023. Its author page confirms the venue despite an exploratory search term naming ICCV. |
+| C01, C03 | Retained as engineering references. OpenCV supplies calibration and orientation utilities. Open3D supplies a reusable RGB-D fusion tool, with the online reintegration research comparison in [L48](BIBLIOGRAPHY.md#l48) and calibration basis in [L10](BIBLIOGRAPHY.md#l10). Neither tool adds a food policy comparator in this pass. |
+| C09, C10, C11, C12, C13 | Retained for fixture and export preparation, validator and viewer implementation. glTF, Android and Apple platform claims are represented in [S01–S06](BIBLIOGRAPHY.md#technical-specifications). Software documentation does not provide independent food capture or physical-scale results. |
+| C14, C15, C16 | Retained in Stage 03 as vendor or UX references. Public documentation supplies no comparable independent food accuracy or causal policy evidence. Restaurant and commercial functionality remain deferred under CR-010. |
+| M03, M05, M09 | Already represented by [VGGT L15](BIBLIOGRAPHY.md#l15), [DUSt3R L12](BIBLIOGRAPHY.md#l12) and [3DGS L26](BIBLIOGRAPHY.md#l26). |
+| M07, M08 | Added [StreamVGGT L59](BIBLIOGRAPHY.md#l59) for causal reconstruction and [MoGe-2 L60](BIBLIOGRAPHY.md#l60) as a direct learned metric reference. Computational feasibility and terms remain open. |
+| M01, M02 | Retained as generic segmentation candidates. Included [FoodSeg103 L17](BIBLIOGRAPHY.md#l17) and [FoodSAM L18](BIBLIOGRAPHY.md#l18) provide more direct food component evidence. The generic models do not add a food capture or scale comparison in this pass. |
+| M04, M06 | Retained MapAnything and MASt3R as alternative geometry or correspondence backbones. Their optional modalities and feature pipelines need harmonized measurement and rights checks. This targeted revision covers learned point maps and scale through [DUSt3R L12](BIBLIOGRAPHY.md#l12), [VGGT L15](BIBLIOGRAPHY.md#l15) and [MoGe-2 L60](BIBLIOGRAPHY.md#l60). |
+| M10, M11 | Retained TRELLIS.2 and Hunyuan3D 2.1 as generative alternatives with accelerator and weight constraints. This pass uses [DreamFusion L49](BIBLIOGRAPHY.md#l49) for generative precedent and [PerBite L09](BIBLIOGRAPHY.md#l09) for the closest food completion/reference comparison. |
+| D01, D02, D03 | Already represented by [Nutrition5k L01](BIBLIOGRAPHY.md#l01), [MetaFood3D L02](BIBLIOGRAPHY.md#l02) and [VolE/FoodKit L04](BIBLIOGRAPHY.md#l04). Verify separate dataset rights before any later use. |
+| D04 | Controlled Blender fixtures are a proposed project reference method. They have no published comparator outcomes of their own. |
+| P01, P02, P03, P04, P05 | Retained in Stage 03 for engineering feasibility. These backend, tracking, web and QR options do not answer the literature research questions. |
 
 [Primary bibliography](BIBLIOGRAPHY.md) · [Comparison matrix](LITERATURE-MATRIX.md) · [Gap and provisional contributions](RESEARCH-GAP.md)

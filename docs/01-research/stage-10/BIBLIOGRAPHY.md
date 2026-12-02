@@ -1,6 +1,6 @@
 # Verified primary bibliography
 
-**Version 0.1 · Source check on 2 December 2026 · 50 primary research records**
+**Version 0.2 · Literature cutoff 2 December 2026 · 60 primary research records**
 
 Results are author-reported or author-artifact observations unless identified as an inference. A primary record verifies bibliographic fields and claims made there. Independent replication, commercial rights, checkpoint terms and host feasibility require separate evidence.
 
@@ -206,6 +206,46 @@ Ben Poole, Ajay Jain, Jonathan T. Barron, Ben Mildenhall. 2023 · ICLR, 2022 aut
 ### L50
 
 Binbin Huang, Zehao Yu, Anpei Chen, Andreas Geiger, Shenghua Gao. 2024 · SIGGRAPH. [2D Gaussian Splatting for Geometrically Accurate Radiance Fields](https://arxiv.org/abs/2403.17888)
+
+### L51
+
+Marios Anthimopoulos, Joachim Dehais, Sergey Shevchik, Botwey H. Ransford, David Duke, Peter Diem, Stavroula Mougiakakou. 2015 · Journal of Diabetes Science and Technology 9(3), DOI 10.1177/1932296815580159. [Computer Vision-Based Carbohydrate Estimation for Type 1 Patients With Diabetes Using Smartphones (GoCARB)](https://journals.sagepub.com/doi/abs/10.1177/1932296815580159)
+
+### L52
+
+Ya Lu, Thomai Stathopoulou, Maria F. Vasiloglou, Lillian F. Pinault, Colleen Kiley, Elias K. Spanakis, Stavroula Mougiakakou. 2020 · Sensors 20(15), DOI 10.3390/s20154283. [goFOOD™: An Artificial Intelligence System for Dietary Assessment](https://www.mdpi.com/1424-8220/20/15/4283)
+
+### L53
+
+Joachim Dehais, Marios Anthimopoulos, Sergey Shevchik, Stavroula Mougiakakou. 2017 · IEEE Transactions on Multimedia 19(5), pp. 1090–1099, DOI 10.1109/TMM.2016.2642792. [Two-view 3D Reconstruction for Food Volume Estimation](https://arxiv.org/abs/1701.03330)
+
+### L54
+
+Hamid Hassannejad, Guido Matrella, Paolo Ciampolini, Ilaria De Munari, Monica Mordonini, Stefano Cagnoni. 2017 · Algorithms 10(2), DOI 10.3390/a10020066. [A New Approach to Image-Based Estimation of Food Volume](https://www.mdpi.com/1999-4893/10/2/66)
+
+### L55
+
+Antoine Guédon, Pascal Monasse, Vincent Lepetit. 2022 · NeurIPS. [SCONE: Surface Coverage Optimization in Unknown Environments by Volumetric Integration](https://arxiv.org/abs/2208.10449)
+
+### L56
+
+Antoine Guédon, Tom Monnier, Pascal Monasse, Vincent Lepetit. 2023 · CVPR. [MACARONS: Mapping And Coverage Anticipation with RGB Online Self-Supervision](https://anttwo.github.io/MACARONS/)
+
+### L57
+
+Ruiqi Li, Yiu-ming Cheung. 2026 · ICLR. [Active Learning of 3D Gaussian Splatting with Consistent Region Partition and Robust Pose Estimation](https://openreview.net/forum?id=yye5kN9jH7)
+
+### L58
+
+Yin Cui, Menglin Jia, Tsung-Yi Lin, Yang Song, Serge Belongie. 2019 · CVPR, DOI 10.1109/CVPR.2019.00949. [Class-Balanced Loss Based on Effective Number of Samples](https://openaccess.thecvf.com/content_CVPR_2019/html/Cui_Class-Balanced_Loss_Based_on_Effective_Number_of_Samples_CVPR_2019_paper.html)
+
+### L59
+
+Dong Zhuo, Wenzhao Zheng, Jiahe Guo, Yuqi Wu, Jie Zhou, Jiwen Lu. 2026 · ICLR per author release, 2025 author manuscript. [Streaming 4D Visual Geometry Transformer](https://arxiv.org/abs/2507.11539)
+
+### L60
+
+Ruicheng Wang, Sicheng Xu, Yue Dong, Yu Deng, Jianfeng Xiang, Zelong Lv, Guangzhong Sun, Xin Tong, Jiaolong Yang. 2025 · Author manuscript. [MoGe-2: Accurate Monocular Geometry with Metric Scale and Sharp Details](https://arxiv.org/abs/2507.02546)
 
 ## Technical specifications
 
