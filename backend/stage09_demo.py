@@ -279,9 +279,9 @@ def drill(root: Path) -> dict:
     root.mkdir()
     settings = Settings(root / "source", max_committed_bytes=FIXTURE_BYTES)
     built = build(settings, project_evaluation=True)
-    manifest, digest = create_backup(settings, root / "backup")
+    manifest, manifest_digest = create_backup(settings, root / "backup")
     restored = Settings(root / "restored", max_committed_bytes=FIXTURE_BYTES)
-    restored_manifest = restore_backup(root / "backup", restored.root, digest)
+    restored_manifest = restore_backup(root / "backup", restored.root, manifest_digest)
     service = Service(restored, ArtifactStore(restored.root, restored.max_artifact_bytes))
     verified = stage09_learning.verify(
         service, built.research.reader.token, built.research.scope, built.link
@@ -299,14 +299,14 @@ def drill(root: Path) -> dict:
         )
         if stored is None or stored[0].view != expected:
             raise RuntimeError("Restored scoped workspace projection differs")
-        entry, digest = stored
+        entry, projection_digest = stored
         if grant is built.control:
             source = entry.projected_source
             if source is None or source.projection.reference() != built.research_projection:
                 raise RuntimeError("Restored projection lost its exact research source")
             restored_views["control"] = entry.view
         else:
-            if digest != built.research_projection.sha256:
+            if projection_digest != built.research_projection.sha256:
                 raise RuntimeError("Restored research projection lost its exact artifact")
             restored_views["research"] = entry.view
     if (
@@ -320,7 +320,7 @@ def drill(root: Path) -> dict:
         "source": "authored_synthetic",
         "elapsed_seconds": round(monotonic() - started, 6),
         "resources": resource_snapshot(root).model_dump(),
-        "backup_manifest_sha256": digest,
+        "backup_manifest_sha256": manifest_digest,
         "restored_database_sha256": manifest.database.sha256,
         "restored_artifacts": len(manifest.blobs),
         "restored_bytes": manifest.bytes,

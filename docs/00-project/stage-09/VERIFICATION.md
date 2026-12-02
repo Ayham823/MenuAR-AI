@@ -51,6 +51,12 @@ Each accepted image records E01–E06 in execution order. A rejected image recor
 
 Exact-commit test results and measurements are recorded on [PR #169](https://github.com/Ayham823/MenuAR-AI/pull/169). The first local browser rerun exposed a Windows wait in the Git provenance subprocess while the preview held its shutdown pipe open. Git provenance now uses null stdin and a bounded timeout. The bounded replay is a local verification operation with cooperative limits; it offers no production performance or scientific acceptance evidence.
 
+## Backup manifest reporting correction
+
+The drill at `db31faa95ccc337df2d5a9b29f69c34c6be93a6f` used the correct SHA-256 when restoring the backup. A variable reused during workspace verification caused its JSON field `backup_manifest_sha256` to report the Control projection digest. The reporting fix keeps both digests separate. The regression hashes `backup/manifest.json` directly and confirms that the output differs from both stored workspace projection digests. [Reporting review](https://github.com/Ayham823/MenuAR-AI/pull/169#issuecomment-7350807680)
+
+The retained local manifest for run `35d37154088a427083b81bc71e2450b7` was independently hashed as `41e1ddeb47a9bca930831c7ead034b5f5418b2019b2ef12ac3921a060b5835d1`. Its previously reported value matched the stored Control projection. The earlier foundation run at `3287c7db8a50f1e2065d00155712ab4e41a1d6c7` had a correct local manifest digest. The affected hosted run published no manifest files as artifacts. Its prior values remain identified as projection digests, and fresh exact-commit manifest results are recorded separately. [Original hosted run](https://github.com/Ayham823/MenuAR-AI/actions/runs/46909236343) · [Corrected evidence](https://github.com/Ayham823/MenuAR-AI/pull/169)
+
 ## Open limitations and review
 
 | Risk or follow-up | Boundary |

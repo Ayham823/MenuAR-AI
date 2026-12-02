@@ -4,6 +4,7 @@ import json
 import secrets
 import unittest
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
@@ -216,9 +217,30 @@ class WorkerTests(unittest.TestCase):
 
 
 class IntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory = cls.enterClassContext(TemporaryDirectory())
+        cls.drill_root = Path(directory) / "drill"
+        cls.drill_result = demo.drill(cls.drill_root)
+
+    def test_backup_report_digest_matches_manifest_and_excludes_projections(self):
+        manifest = self.drill_root / "backup" / "manifest.json"
+        reported = self.drill_result["backup_manifest_sha256"]
+        self.assertEqual(reported, sha256(manifest.read_bytes()).hexdigest())
+
+        with transaction(Settings(self.drill_root / "restored").database) as connection:
+            projections = connection.execute(
+                """SELECT artifacts.sha256 FROM idempotency
+                   JOIN artifacts ON artifacts.scope_id=idempotency.scope_id
+                     AND artifacts.id=json_extract(idempotency.response_json, '$.id')
+                   WHERE operation=? AND key='registered'""",
+                (OPERATION,),
+            ).fetchall()
+        self.assertEqual(len(projections), 2)
+        self.assertNotIn(reported, [row["sha256"] for row in projections])
+
     def test_disposable_restore_replays_both_views_and_training_lineage(self):
-        with TemporaryDirectory() as directory:
-            result = demo.drill(Path(directory) / "drill")
+        result = self.drill_result
         self.assertGreater(result["restored_artifacts"], 60)
         self.assertTrue(result["restored_semantics"]["checkpoint_replayed"])
         self.assertTrue(result["restored_projection_lineage"])
