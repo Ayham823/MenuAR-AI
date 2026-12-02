@@ -1,0 +1,31 @@
+# Resource feasibility and risk register
+
+**Evidence date** 2 December 2026. The project baseline reported Intel Iris Xe, about 16 GB host RAM, Windows/WSL and no verified CUDA. Windows and Linux project CI verify the existing CPU foundation. No upstream project was installed or benchmarked. File-size checks apply to review material only. [Host baseline](../../00-project/stage-02/VERIFICATION.md) · [Dependencies and compatibility](DEPENDENCY-COMPATIBILITY.md)
+
+## Candidate resource envelopes
+
+| Candidate class | Source or author evidence | Local feasibility and storage/cost consideration |
+| --- | --- | --- |
+| Small classical, mesh, and metric utilities | OpenCV pose/quality operations, COLMAP sparse CPU feature path, Open3D CPU fusion, xatlas, TorchMetrics and Khronos validation have documented non-GPU paths or CPU primitives. | Candidate for later bounded CPU smoke fixtures. Resolution, image count, voxel volume, vertex count and browser memory are variables. Working RAM, install wheels, temporary reconstructions and output size remain unmeasured. |
+| Learned depth/spatial/food mask | Depth Pro has device selection and author GPU timing. MoGe’s pinned uv path uses a CUDA 13 wheel index. VGGT and StreamVGGT pin Torch 2.3.1 and differ from the project’s current lock. SAM 3 docs require CUDA and gated checkpoints. | A CPU option in code does not establish usable memory or time. Verify licenses and narrow checkpoint variants before later measurements. Stage 15 should account for model size, downloaded dependencies, cache/activation RAM and latency by image count. |
+| Prospective NBV | GenNBV README reports about 25 GB VRAM for standard simulation train/eval. BayesianNBV documents CPU fallback with PyTorch3D and CUDA-oriented setup. SCONE/MACARONS use neural occupancy/visibility or online learning. | Third-party default workloads exceed or are unverified on the current host. Later assess pinned scoring-only variants and small causal replay with common inputs. Prefer a transparent scalar or coverage fallback where needed. |
+| Gaussian and hybrid reconstruction | 3DGS author reports 24 GB training VRAM and lists a 14 GB pretrained resource bundle. SyncDreamer reports A100 40 GB tests and gives reduced-memory inference settings. TRELLIS.2 calls for at least 24 GB NVIDIA VRAM. Hunyuan reports 10/21/29 GB for shape, texture and combined respectively. | Not a validated local path. No checkpoint or entire sample corpus was acquired. Record artwork/cache/material/asset sizes separately. Inferred output still requires reference validation. |
+| Export and viewer | Blender and glTF I/O operate on files/configurations, validator and model-viewer use separate runtime stacks. Upstream model-viewer recommends WSL2 for Windows source builds. | Later bound textures, topology, file sizes and browser/GPU rendering. Physical endpoints need supported mobile device and controlled capture/placement. No assumption of universal device support. |
+| Training and RDLS | Small project-owned feature/head, class balancing, grouped replay and tensor metrics have plausible CPU paths. The registered synthetic training runner is local evidence for governance only. | Scout data counts, target preparation cost, checkpoint count/size, retention and deterministic resume. Real training feasibility, duration, quality and benchmark fairness remain open. |
+
+A later compute estimate can multiply approved runtime per attempt by expected attempts and a documented rate, then add storage and any transfer charges. Record provider, region, driver/instance type, rate date, storage lifetime, failed-run allowance and actual usage separately. Inputs are unmeasured and no monetary estimate, cloud access or cost approval was assumed in Stage 11.
+
+## Risks and decisions
+
+| Risk | Trigger and exposure | Proposed fallback or later check |
+| --- | --- | --- |
+| Rights or provenance gap | GPL/copyright exceptions, NC/SA, no confirmed grant, gated weights, template or unavailable code, unknown training/derivative terms. | Record exact artifacts and intended use. Resolve rights review before acquisition or execution. Replace with an independent method or defer. |
+| Host or ABI mismatch | GPU-only kernels, CUDA wheel index, legacy PyTorch/Python, OS-specific build and device APIs. | Keep canonical CPU lock. Narrow probe in separate isolated environment only when authorized. Preserve CPU primitives and pure reference comparators. |
+| Hidden evidence leaks | Native simulator/renderer receives geometry or future views that are inadmissible under runtime policies. | Use replay with delayed reveal and allowlist runtime observations. Keep independent measurements under governed Train/Validation/evaluation roles and Locked Test custody. |
+| Invalid physical dimensions | Incompatible axes, depth units, shape-only transforms or inferred generation obscure scale. | Require conversion fixtures, rigid alignment for metric scoring, physical references and abstention. Keep inferred content provenance. |
+| Resource or storage overrun | Large checkpoints/caches, dense voxel expansions, posterior candidates, repeated refinement or full video. | Calculate download, staging, cache, run and backup bounds before evaluation. Cap inputs/attempts and keep failed/negative cases. No paid work without authorization. |
+| Source execution mutates evidence | Food research shell scripts can remove input videos or intermediate databases and may fetch dependencies. | Read-only originals, disposable scratch copies and reviewed subprocesses. No code execution in Stage 11. |
+| Unsupported scientific comparison | Adaptation replaces original mechanism, uses different modalities or exceeds matched capture time. | Predeclare arms, rights/budget failures and fallback. Log version, parameters and excluded cases. Keep scoreability and matched distributions. |
+| Unresolved archive acceptance | Custody, independent restoration witnessing or separate physical/off-host backup remain unverified. | Preserve originals and archives under CR-001. Do not rely on synthetic recovery as acceptance of the legacy archive. |
+
+[Engine mapping](../../02-architecture/stage-11/ENGINE-INTEGRATION.md) · [Handoff](HANDOFF.md)

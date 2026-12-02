@@ -1,0 +1,55 @@
+# Reuse inventory and build options
+
+**Evidence date** 2 December 2026. Provisional classifications apply to the inspected version and current CPU envelope. Every candidate remains subject to rights, device and interoperability checks.
+
+| Project | Engines | Provisional class | Reusable unit and project-owned option |
+| --- | --- | --- | --- |
+| [U01](SOURCE-ASSESSMENT.md#u01) FoodSAM | E01/E05 | Adapter candidate | Food-component adapter experiment. Separate semantic fallback and SAM prompts. Verify bundle notices and avoid assuming frozen checkpoints have training rights. |
+| [U02](SOURCE-ASSESSMENT.md#u02) U²-Net | E01/E05 | Fine-tuning candidate | Possible small frozen baseline or a rights-approved fit. Prefer bounded saliency-to-food evaluation before fine-tuning. |
+| [U03](SOURCE-ASSESSMENT.md#u03) OpenCV | E01/E02/E04 | Direct reuse candidate | Use a pinned library adapter for calibrated boards, reprojection and lightweight quality features. Keep conversion and exposure policy project-owned. |
+| [U04](SOURCE-ASSESSMENT.md#u04) COLMAP | E02/E03/E04 | Adapter candidate | Separate job wrapper for sparse pose bootstrap. Retain database/artifact revisions, match failures and origin. Use known reference for units and CPU-friendly dense alternative when needed. |
+| [U05](SOURCE-ASSESSMENT.md#u05) Open3D | E02/E03/E05/E07 | Direct reuse candidate | CPU candidate for bounded accumulation, surface extraction and geometry measurements behind canonical revisions. Depth errors and arbitrary resizing must stay traceable. |
+| [U06](SOURCE-ASSESSMENT.md#u06) Depth Pro | E02/E04/E05 | Adapter candidate | Candidate frozen depth prior. Preserve boundary errors, calibration mismatch and food-domain uncertainty. A device-switch branch alone gives no usable runtime evidence. |
+| [U07](SOURCE-ASSESSMENT.md#u07) MoGe / MoGe-2 | E02/E04/E05 | Adapter candidate | Probe a frozen sensor-independent scale prior, compare to card input and an independent residual fusion head. Large encoders and hidden shape ambiguity limit transfer. |
+| [U08](SOURCE-ASSESSMENT.md#u08) MapAnything | E02/E03/E04 | Adapter candidate | Candidate for common sensor-stratum comparison. Keep a classical baseline with known scale and evaluate identical observable modality inputs. |
+| [U09](SOURCE-ASSESSMENT.md#u09) StreamVGGT | E02/E03/E05 | Algorithmic adaptation candidate | Borrow cache/revision design as a research mechanism. A measured CPU comparison can use explicit cached sparse state or RGB-D integration. |
+| [U10](SOURCE-ASSESSMENT.md#u10) VolETA++ | E01/E02/E03/E04/E06/E07 | Research reference | Study subset selection and calibrated volume steps. Isolate transformations and protect immutable inputs. Independent reference-backed rule is simpler than wholesale reuse. |
+| [U11](SOURCE-ASSESSMENT.md#u11) VolE | E02/E03/E04/E05 | Algorithmic adaptation candidate | Learn point-cloud registration and measured volume workflow. A guarded adapter should copy into scratch, verify locked input immutability and check closure. |
+| [U12](SOURCE-ASSESSMENT.md#u12) GenNBV | E03/E05/E06 | Research reference | Strong learning precedent and potential constrained adapter only after checking causal feature parity. Use task-specific or smaller learned fallback where simulator/compute fails. |
+| [U13](SOURCE-ASSESSMENT.md#u13) BayesianNBV | E03/E05/E06 | Algorithmic adaptation candidate | Candidate bounded geometric posterior utility with exact evidence boundary and cost. If infeasible compare a distinct visibility/uncertainty heuristic. |
+| [U14](SOURCE-ASSESSMENT.md#u14) SCONE | E03/E05/E06 | Algorithmic adaptation candidate | Use as learned coverage design reference or rights-cleared head. Compare single-gain utility before integrating five project-specific targets. |
+| [U15](SOURCE-ASSESSMENT.md#u15) MACARONS | E02/E03/E05/E06 | Research reference | Use published coverage mechanism to design an independent comparator. Adapt only if terms and shared-observation fit are resolved. |
+| [U16](SOURCE-ASSESSMENT.md#u16) FisherRF | E03/E05/E06/E07 | Research reference | Fisher-style uncertainty candidate under a matched render/compute budget where feasible. Prefer explicit visibility or calibrated uncertainty fallback if not. |
+| [U17](SOURCE-ASSESSMENT.md#u17) AL-3DGS | E02/E05/E06/E07 | Unresolved | Research reference only in practice until source appears. Independently specify a region-aware visibility comparator and label its differences. |
+| [U18](SOURCE-ASSESSMENT.md#u18) 3D Gaussian Splatting | E03/E05/E07 | Research reference | Rendering comparison or source reference. A splat representation is distinct from a watertight metric mesh. Compare downstream volume/mesh evidence independently. |
+| [U19](SOURCE-ASSESSMENT.md#u19) 2D Gaussian Splatting | E03/E05/E07 | Algorithmic adaptation candidate | Compare depth-to-mesh and postprocessing concepts with bounded native CPU fusion. Retain confidence and observed/inferred surface labels. |
+| [U20](SOURCE-ASSESSMENT.md#u20) SyncDreamer | E03/E05/E07 | Research reference | Study optional view completion for supporting T6–T8. Gate use with provenance and independent coverage/metric evaluation. Keep a measured-only release path. |
+| [U21](SOURCE-ASSESSMENT.md#u21) Blender | E03/E07/E08 | Adapter candidate | Use as an isolated versioned fixture generator and optional final mesh/bake worker. Compare deterministic known-size renders and save parameters. |
+| [U22](SOURCE-ASSESSMENT.md#u22) xatlas | E07 | Direct reuse candidate | Candidate UV-only utility. Use fixture topology, seam and atlas tests, preserve asset provenance and reject vertex mapping loss. |
+| [U23](SOURCE-ASSESSMENT.md#u23) Effective-number class-balanced loss | E01/E05/E06 | Independent reimplementation candidate | Supporting FAAR class-only baseline. Compare against uniform and difficulty-only sampling and avoid double weighting in replay. |
+| [U24](SOURCE-ASSESSMENT.md#u24) TorchMetrics | E01/E05 | Direct reuse candidate | Use small metric primitives or equivalent local functions behind versioned evidence. Treat image confidence and metric scale uncertainty as distinct. |
+| [U25](SOURCE-ASSESSMENT.md#u25) Avalanche | E05/E06 | Algorithmic adaptation candidate | Study reviewed offline experience replay and capability testing. Keep governed RDLS manifests and model registry. No automatic learning or promotion. |
+| [U26](SOURCE-ASSESSMENT.md#u26) model-viewer | E08 | Adapter candidate | Candidate research preview with guarded artifact URLs and 3D fallback. Physically validate placement and scale independently. |
+| [U27](SOURCE-ASSESSMENT.md#u27) Khronos glTF Validator | E07/E08 | Direct reuse candidate | Candidate read-only export validation on bounded assets. Document extension support and pair with independent mesh/material/device checks. |
+| [U28](SOURCE-ASSESSMENT.md#u28) MLflow Tracking | E05 | Research reference | Borrow versioned tracking patterns without creating a second canonical registry. Preserve run/attempt provenance and release review. |
+| [U29](SOURCE-ASSESSMENT.md#u29) DUSt3R | E02/E03/E05 | Research reference | Pairwise point-map and uncertainty baseline reference. A known-size calibrated classical track avoids training-data dependence and supplies a check. |
+| [U30](SOURCE-ASSESSMENT.md#u30) VGGT | E02/E03/E05 | Adapter candidate | Alternative frozen batch spatial baseline. Compare to StreamVGGT caching and sparse pose pipeline without labeling batch inference as incremental. |
+| [U31](SOURCE-ASSESSMENT.md#u31) SAM 3 | E01/E05 | Fine-tuning candidate | Possible frozen or small approved adaptation for component masks. More transparent alternatives are FoodSAM or lightweight saliency with review. |
+| [U32](SOURCE-ASSESSMENT.md#u32) MASt3R | E02/E03/E05 | Research reference | Research reference for robust matching, with bounded CPU classical feature/PnP alternative. |
+| [U33](SOURCE-ASSESSMENT.md#u33) TRELLIS.2 | E07 | Not suitable | Supporting generative reference only under current CPU envelope. Preserve measured-only reconstruction and avoid unsupported physical claims. |
+| [U34](SOURCE-ASSESSMENT.md#u34) Hunyuan3D 2.1 | E07 | Not suitable | Reference of optional material synthesis only. Resource and rights barriers preclude local direct reuse at this stage. |
+| [U35](SOURCE-ASSESSMENT.md#u35) VolETA | E01/E02/E03/E04/E07 | Research reference | Study food-scale and view/quality workflow. Implement a bounded capture/reconstruction test with accessible sources before comparison. |
+| [U36](SOURCE-ASSESSMENT.md#u36) Nutrition5k utilities | E01/E04/E05 | Research reference | Reference for grouping and mass/nutrition schemas. Independently implement higher-level evidence and preserve dish derivatives together. |
+| [U37](SOURCE-ASSESSMENT.md#u37) Khronos Blender glTF I/O | E07/E08 | Adapter candidate | Candidate controlled exporter. Check supported PBR, automatic transforms and metric mesh dimensions against the validator and physical device tests. |
+| [U38](SOURCE-ASSESSMENT.md#u38) PIQ / BRISQUE | E01/E05 | Adapter candidate | Compare against dependency-light OpenCV clarity/exposure and coverage rules. Keep quality features and independently labeled gain targets distinct. |
+| [U39](SOURCE-ASSESSMENT.md#u39) VolTex | E01/E02/E03/E04/E06/E07 | Research reference | Alternative retrospective baseline concept and simple quality cues. Independently implement non-destructive accounting and keep full capture cost. |
+| [U41](SOURCE-ASSESSMENT.md#u41) Size Matters | E02/E04/E05 | Unresolved | Strong T5 precedent. Design a reproducible independent small scale-residual baseline using approved reference measurements if a runnable release remains unavailable. |
+
+## Preliminary build versus reuse options
+
+1. Build project-owned T4 gain/cost prediction and T5 metric residual or fusion on selected general-purpose calibration, CPU geometry and evaluation primitives. Keep conversion, causality, uncertainty and independent references under MenuAR contracts.
+2. Use approved frozen spatial or segmentation backbones as replaceable adapters in a project-owned trained system. Preserve external model provenance and separate code, weight, training and distribution rights. Match observable inputs before comparing.
+3. Consider hybrid completion, texture or material refinement as a supporting option. Compare against observed-only outputs and keep generated regions inferred in evidence. Validate units and physical claims independently.
+4. Prefer independent fixed, geometry, coverage or scalar learned controls when native candidates lack access, rights or host feasibility. Document approximation limits and preserve negative evidence.
+
+No options have been selected. T4 retains five expected gains and capture cost. T5 retains independent physical references. T1–T3 remain study topics and T6–T8 supporting. RDLS governs versioned target generation and reviewed learning. [Integration](../../02-architecture/stage-11/ENGINE-INTEGRATION.md) · [RDLS](../../06-training/RESULT-DRIVEN-LEARNING.md) · [Handoff](HANDOFF.md)
