@@ -19,7 +19,15 @@ from ai.contracts.core import (
     Observation,
 )
 from ai.contracts.decision import DecisionInput
-from ai.contracts.evidence import ImageEvidence, ImageOutcome, ModelUse, RunLineage, RuntimeTrace
+from ai.contracts.evidence import (
+    EngineExecution,
+    ExecutionTrace,
+    ImageEvidence,
+    ImageOutcome,
+    ModelUse,
+    RunLineage,
+    RuntimeTrace,
+)
 from ai.contracts.reconstruction import (
     MetricInput,
     PreviewPhase,
@@ -121,16 +129,33 @@ def _validate_scope(records: Records) -> None:
         raise Fault(403, "fixture_worker_scope_forbidden")
 
 
-def _pins(records: Records, job_id: str, session: str):
-    _validate_scope(records)
+def _job(records: Records, job_id: str, session: str) -> dict:
     records.session(session, for_write=True)
     job = records.read("jobs", job_id)
     if job["session_id"] != session or job["created_by"] != records.identity:
         raise Fault(404, "not_found")
-    raw = records.read("config_versions", job["config_id"])
+    return job
+
+
+def _pins(records: Records, job_id: str, session: str):
+    _validate_scope(records)
+    job = _job(records, job_id, session)
+    plan = _load_plan(records, job["config_id"])
+    _check_job_plan(job, plan)
+    return plan
+
+
+def _check_job_plan(job: dict, plan) -> None:
+    if plan[3][EngineId.RECONSTRUCTION] != job["model_id"]:
+        raise Fault(422, "fixture_config_mismatch")
+
+
+def _load_plan(records: Records, config_id: str):
+    raw = records.read("config_versions", config_id)
     config = decode_packet("config.pin", raw["record"])
-    repository.verify_refs(records.connection, records.scope, config, records.store)
     data, _ = records.download(config.manifest.identifier)
+    if sha256(data).hexdigest() != config.manifest.sha256:
+        raise Fault(422, "fixture_config_mismatch")
     try:
         payload = json.loads(data)
     except (ValueError, RecursionError) as error:
@@ -145,16 +170,14 @@ def _pins(records: Records, job_id: str, session: str):
         or config.revision != 1
         or models.keys() != set(ENGINE_IDS)
         or not all(isinstance(identifier, str) for identifier in models.values())
-        or models[EngineId.RECONSTRUCTION] != job["model_id"]
         or data != canonical(config_document(models, profile)).encode("ascii")
     ):
         raise Fault(422, "fixture_config_mismatch")
     entries = {}
+    implementation_digest = sha256(canonical(implementation_document()).encode("ascii")).hexdigest()
     for engine in ENGINE_IDS:
         row = records.read("model_registrations", models[engine])
         entry = decode_packet("model.registration", row["record"])
-        repository.verify_refs(records.connection, records.scope, entry, records.store)
-        implementation, _ = records.download(entry.implementation.identifier)
         if (
             entry.engine is not engine
             or entry.key.identifier != adapter_name(engine, profile)
@@ -163,11 +186,62 @@ def _pins(records: Records, job_id: str, session: str):
             or entry.contract_version != V1
             or entry.devices != (ComputeDevice.CPU,)
             or entry.weights
-            or implementation != canonical(implementation_document()).encode("ascii")
+            or entry.implementation.sha256 != implementation_digest
         ):
             raise Fault(422, "fixture_model_mismatch")
         entries[engine] = entry
-    return config, entries
+    repository.verify_refs(
+        records.connection, records.scope, tuple(entries.values()), records.store
+    )
+    return raw["id"], config, entries, models
+
+
+def _execution(config_id, entries, registrations, executed):
+    return ExecutionTrace(
+        config_id,
+        tuple(
+            EngineExecution(
+                engine,
+                registrations[engine],
+                entries[engine].adapter_id,
+                entries[engine].contract_version,
+            )
+            for engine in executed
+        ),
+    ), tuple(
+        ModelUse(
+            entries[engine].key,
+            entries[engine].implementation,
+            Evidence.available(entries[engine].weights),
+        )
+        for engine in executed
+    )
+
+
+def _check_execution(record: ImageEvidence, config_id, config, entries, registrations) -> None:
+    lineage = record.lineage
+    expected = (
+        (EngineId.CAPTURE, EngineId.DECISION)
+        if record.outcome is ImageOutcome.REJECTED
+        else ENGINE_IDS
+    )
+    execution, uses = _execution(config_id, entries, registrations, expected)
+    if lineage.configuration != config or lineage.execution != execution or lineage.models != uses:
+        raise Fault(422, "fixture_engine_lineage_mismatch")
+
+
+def verify_executions(records: Records, images: tuple[ImageEvidence, ...]) -> None:
+    """Verify exact pins, sharing the registry read only within this transaction."""
+    plans = {}
+    for evidence in images:
+        job = _job(records, evidence.lineage.job_id, evidence.assessment.event.session_id)
+        config_id = job["config_id"]
+        if config_id not in plans:
+            plans[config_id] = _load_plan(records, config_id)
+        plan = plans[config_id]
+        _check_job_plan(job, plan)
+        _check_execution(evidence, *plan)
+    repository.verify_refs(records.connection, records.scope, images, records.store)
 
 
 def _capture(records: Records, command: dict):
@@ -332,7 +406,7 @@ class LocalWorker:
                 raise Fault(422, "fixture_environment_mismatch")
 
         def prepare(records):
-            config, _ = _pins(records, job, session)
+            _, config, _, _ = _pins(records, job, session)
             check_environment(records)
             _budget(started)
             result = _prepared(records, command, config)
@@ -357,11 +431,12 @@ class LocalWorker:
         )
 
         def process(records):
-            config, entries = _pins(records, job, session)
+            config_id, config, entries, registrations = _pins(records, job, session)
             check_environment(records)
             event, before, prior = _capture(records, command)
             pins = _refs(records, prepared)
             registry = ModelRegistry(tuple(entries.values()))
+            executed: list[EngineId] = []
 
             def invoke[I, O](contract, payload: I, apply: Callable[[I], O]) -> O:
                 _budget(started)
@@ -377,6 +452,7 @@ class LocalWorker:
                     context,
                     registry,
                 )
+                executed.append(contract.engine)
                 _budget(started)
                 return result.payload
 
@@ -404,6 +480,10 @@ class LocalWorker:
                             item, pins["checkpoint"], pins.get("geometry"), pins["checks"]
                         ),
                     )
+                    if self.reconstruct is not None:
+                        raise EngineExecutionError(
+                            EngineId.RECONSTRUCTION, job, "fixture_fault_hook_returned", False
+                        )
                     if (
                         update.after.checkpoint != pins["checkpoint"]
                         or update.after.geometry.value != pins.get("geometry")
@@ -436,6 +516,7 @@ class LocalWorker:
                     "image_id": image,
                     "status": reason,
                     "revision": revision,
+                    "fault_injected": self.reconstruct is not None,
                 }
 
             records.assess_image(session, image, record_packet("capture.assessment", assessment))
@@ -459,16 +540,17 @@ class LocalWorker:
                 else fixture.UNKNOWN,
                 fixture.UNKNOWN,
             )
-            entry = entries[EngineId.RECONSTRUCTION]
+            execution, models = _execution(config_id, entries, registrations, executed)
             lineage = RunLineage(
                 job,
                 attempt,
                 code_revision,
                 environment,
                 config,
-                (ModelUse(entry.key, entry.implementation, Evidence.available(())),),
+                models,
                 Evidence.unavailable("Capture precedes governed dataset registration"),
                 Evidence.unavailable("Capture precedes governed experiment registration"),
+                execution,
             )
             unavailable = Evidence.unavailable("Capability unavailable in the synthetic workflow")
             evidence = ImageEvidence(
@@ -495,7 +577,10 @@ class LocalWorker:
                 Evidence.available(decision),
                 Evidence.available(trace),
             )
-            row = records.add_evidence(session, record_packet("capture.image_evidence", evidence))
+            _check_execution(evidence, config_id, config, entries, registrations)
+            row = records.add_evidence(
+                session, record_packet("capture.image_evidence", evidence), trusted_execution=True
+            )
             _budget(started)
             return {
                 "job_id": job,
@@ -507,10 +592,11 @@ class LocalWorker:
             }
 
         def replay(records, saved):
-            _pins(records, job, session)
+            current = _pins(records, job, session)
             if "evidence_id" in saved:
                 row = records.read("evidence", saved["evidence_id"])
                 record = decode_packet("capture.image_evidence", row["record"])
+                _check_execution(record, *current)
                 repository.verify_refs(records.connection, records.scope, record, records.store)
             return saved
 

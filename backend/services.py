@@ -423,10 +423,12 @@ class Records:
         )
         return public_row(db.attempt(self.connection, self.scope, job_id, command["attempt"]))
 
-    def add_evidence(self, session, packet):
+    def add_evidence(self, session, packet, *, trusted_execution=False):
         self.session(session, for_write=True)
         record = decode_packet("capture.image_evidence", packet)
         lineage = record.lineage
+        if lineage.execution is not None and not trusted_execution:
+            raise Fault(403, "worker_execution_evidence_required")
         if any(correction.actor_id != self.identity for correction in record.corrections):
             raise Fault(403, "correction_actor_forbidden")
         if (
@@ -448,14 +450,17 @@ class Records:
         config = db.find(self.connection, "config_versions", self.scope, job["config_id"])
         model = db.find(self.connection, "model_registrations", self.scope, job["model_id"])
         pinned = decode_packet("model.registration", json.loads(model["record_json"]))
-        if lineage.configuration != decode_packet(
-            "config.pin", json.loads(config["record_json"])
-        ) or (
-            len(lineage.models) != 1
-            or lineage.models[0].model != pinned.key
-            or lineage.models[0].implementation != pinned.implementation
-            or (lineage.models[0].weights.value or ()) != pinned.weights
-        ):
+        if lineage.configuration != decode_packet("config.pin", json.loads(config["record_json"])):
+            raise Fault(422, "provenance_pin_mismatch")
+        if lineage.execution is None:
+            if (
+                len(lineage.models) != 1
+                or lineage.models[0].model != pinned.key
+                or lineage.models[0].implementation != pinned.implementation
+                or (lineage.models[0].weights.value or ()) != pinned.weights
+            ):
+                raise Fault(422, "provenance_pin_mismatch")
+        elif lineage.execution.configuration_id != job["config_id"]:
             raise Fault(422, "provenance_pin_mismatch")
         states = (record.before.value, record.after.value)
         for state in states:

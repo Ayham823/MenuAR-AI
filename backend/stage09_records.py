@@ -6,11 +6,15 @@ from typing import Annotated, Literal
 from pydantic import Field, ValidationError, model_validator
 
 from ai.contracts.core import ArtifactRef
+from backend.access import authenticate
 from backend.errors import Fault
 from backend.schemas import Command, Digest, IDField
 from backend.services import Records, Service
-from backend.stage09_worker import pin, upload_command
-from backend.wire import canonical
+from backend.settings import WorkspaceGrant
+from backend.stage09_learning import verify_evaluation
+from backend.stage09_worker import pin, upload_command, verify_executions
+from backend.wire import canonical, decode_packet
+from training.records import ResearchError
 
 OPERATION = "stage09.workspace.v1"
 Source = Literal["authored_synthetic"]
@@ -74,61 +78,116 @@ class IntegrationView(Command):
         return self
 
 
+class ArtifactPin(Command):
+    identifier: IDField
+    sha256: Digest
+
+    @classmethod
+    def from_ref(cls, ref: ArtifactRef) -> "ArtifactPin":
+        return cls(identifier=ref.identifier, sha256=ref.sha256)
+
+    def reference(self) -> ArtifactRef:
+        return ArtifactRef(self.identifier, self.sha256)
+
+
+class ProjectionSource(Command):
+    scope_id: IDField
+    identity_id: IDField
+    projection: ArtifactPin
+
+
 class StoredProjection(Command):
+    version: Literal[2]
     view: IntegrationView
-    projected_source_sha256: Digest | None = None
+    training_link: ArtifactPin | None = None
+    projected_source: ProjectionSource | None = None
+
+
+def _research_view(records: Records, capture: CaptureView, link: ArtifactPin) -> IntegrationView:
+    try:
+        verified = verify_evaluation(records, link.reference())
+    except ResearchError as error:
+        raise Fault(422, "fixture_evaluation_evidence_invalid") from error
+    origin = verified.link.origin
+    if (capture.session_id, capture.result_id) != (origin.session_id, origin.result_id):
+        raise Fault(422, "fixture_evaluation_result_mismatch")
+
+    def mae(scores):
+        return next(score.value for score in scores if score.metric == "mae")
+
+    return IntegrationView(
+        capture=capture,
+        evaluation=EvaluationView(
+            dataset_revision=verified.dataset_revision,
+            train_samples=verified.training_targets,
+            validation_samples=verified.validation_targets,
+            interrupted_epoch=verified.interrupted.epochs_completed,
+            completed_epoch=verified.completed.epochs_completed,
+            validation_mae_m=mae(verified.completed.validation),
+            baseline_mae_m=mae(verified.completed.baseline_validation),
+            evidence=verified.candidate.evidence_status,
+            promotion=verified.candidate.promotion,
+        ),
+        evaluation_source="research_scope",
+        research=ResearchPins(
+            dataset_id=verified.link.dataset.identifier,
+            experiment_id=verified.candidate.experiment.identifier,
+            candidate_id=verified.link.candidate.identifier,
+        ),
+    )
 
 
 def _publish(
     service: Service,
     token: str,
     scope: str,
-    projection: StoredProjection,
+    record: StoredProjection,
+    *,
+    source_grant: WorkspaceGrant | None = None,
 ) -> ArtifactRef:
-    body = projection.model_dump(mode="json")
+    body = record.model_dump(mode="json")
+
+    def check(records: Records):
+        if records.principal.role != "operator":
+            raise Fault(403, "fixture_workspace_forbidden")
+        _check_projection(records, record, source_grant)
 
     def write(records: Records) -> dict:
-        principal = records.principal
-        view = projection.view
-        is_control = (principal.audience, principal.purpose) == ("control", "administration")
-        if principal.role != "operator" or (
-            not is_control
-            and (principal.audience, principal.purpose) != ("research", "development")
-        ):
-            raise Fault(403, "fixture_workspace_forbidden")
-        if is_control:
-            if view.research is not None or (
-                view.evaluation is not None
-                and (
-                    view.evaluation_source != "authorized_synthetic_projection"
-                    or projection.projected_source_sha256 is None
-                )
-            ):
-                raise Fault(403, "fixture_projection_forbidden")
-        elif (
-            projection.projected_source_sha256 is not None
-            or view.evaluation_source != "research_scope"
-        ):
-            raise Fault(403, "fixture_projection_forbidden")
-        _check_view(records, view)
+        check(records)
         return records.upload(upload_command(canonical(body).encode("ascii")))
 
-    return pin(service.write(token, scope, OPERATION, "registered", body, write, private=True))
+    def replay(records: Records, saved: dict) -> dict:
+        check(records)
+        stored, ref = _read_registered(records)
+        if stored != record or ref != pin(saved):
+            raise Fault(422, "fixture_projection_mismatch")
+        return saved
+
+    return pin(
+        service.write(
+            token, scope, OPERATION, "registered", body, write, private=True, replay=replay
+        )
+    )
 
 
 def publish_research(
-    service: Service, token: str, scope: str, view: IntegrationView
-) -> ArtifactRef:
-    if view.evaluation_source != "research_scope":
-        raise Fault(403, "fixture_projection_forbidden")
-    return _publish(service, token, scope, StoredProjection(view=view))
+    service: Service, token: str, scope: str, capture: CaptureView, training_link: ArtifactRef
+) -> tuple[IntegrationView, ArtifactRef]:
+    link = ArtifactPin.from_ref(training_link)
+    view = service.read(
+        token, scope, lambda records: _research_view(records, capture, link), private=True
+    )
+    ref = _publish(
+        service, token, scope, StoredProjection(version=2, view=view, training_link=link)
+    )
+    return view, ref
 
 
 def publish_control(
     service: Service, token: str, scope: str, capture: CaptureView
 ) -> IntegrationView:
     view = IntegrationView(capture=capture)
-    _publish(service, token, scope, StoredProjection(view=view))
+    _publish(service, token, scope, StoredProjection(version=2, view=view))
     return view
 
 
@@ -148,25 +207,33 @@ def project_to_control(
         p = records.principal
         if (p.audience, p.purpose, p.role) != ("research", "development", "operator"):
             raise Fault(403, "fixture_projection_forbidden")
-        stored = read_projection_record(records)
-        if stored is None:
+        loaded = _read_registered(records)
+        if loaded is None:
             raise Fault(404, "not_found")
-        saved, digest = stored
-        if saved.view.evaluation is None or saved.view.evaluation_source != "research_scope":
-            raise Fault(403, "fixture_projection_forbidden")
-        return saved.view.evaluation, digest
+        saved, ref = loaded
+        _check_research_projection(records, saved)
+        return saved.view.evaluation, ProjectionSource(
+            scope_id=records.scope,
+            identity_id=records.identity,
+            projection=ArtifactPin.from_ref(ref),
+        )
 
-    evaluation, digest = service.read(*source, export, private=True)
+    evaluation, origin = service.read(*source, export, private=True)
     view = IntegrationView(
         capture=capture,
         evaluation=evaluation,
         evaluation_source="authorized_synthetic_projection",
     )
-    _publish(service, *destination, StoredProjection(view=view, projected_source_sha256=digest))
+    _publish(
+        service,
+        *destination,
+        StoredProjection(version=2, view=view, projected_source=origin),
+        source_grant=WorkspaceGrant(source[1], source[0]),
+    )
     return view
 
 
-def _check_capture(records: Records, capture: CaptureView) -> None:
+def _check_capture(records: Records, capture: CaptureView, *, verify_engines: bool = True) -> None:
     records.session(capture.session_id, for_write=True)
     job = records.read("jobs", capture.job_id)
     result = records.result(capture.result_id)
@@ -185,7 +252,7 @@ def _check_capture(records: Records, capture: CaptureView) -> None:
     config = records.read("config_versions", capture.config_id)
     rows = records.connection.execute(
         """SELECT i.sequence, i.status, e.after_revision, e.completeness, e.job_id,
-                  e.attempt, json_extract(e.record_json, '$.payload.outcome')
+                  e.attempt, json_extract(e.record_json, '$.payload.outcome'), e.record_json
            FROM images i JOIN evidence e
              ON e.scope_id=i.scope_id AND e.session_id=i.session_id AND e.image_id=i.id
            WHERE i.scope_id=? AND i.session_id=? ORDER BY i.sequence LIMIT 4""",
@@ -203,50 +270,106 @@ def _check_capture(records: Records, capture: CaptureView) -> None:
         for image in capture.images
     ]
     if (
-        [(*row[:4], *row[5:]) for row in rows] != expected
+        [(*row[:4], *row[5:7]) for row in rows] != expected
         or rows[1]["job_id"] != capture.job_id
         or result["revision"] != 2
         or model["model_key"] != capture.adapter
         or config["profile_id"] != capture.adapter
     ):
         raise Fault(422, "fixture_workspace_lineage_mismatch")
+    if verify_engines:
+        verify_executions(
+            records,
+            tuple(
+                decode_packet("capture.image_evidence", json.loads(row["record_json"]))
+                for row in rows
+            ),
+        )
 
 
-def _check_view(records: Records, view: IntegrationView) -> None:
-    _check_capture(records, view.capture)
-    if view.research is not None:
-        for identifier in (
-            view.research.dataset_id,
-            view.research.experiment_id,
-            view.research.candidate_id,
-        ):
-            records.download(identifier)
-
-
-def read_projection_record(records: Records) -> tuple[StoredProjection, str] | None:
+def _read_registered(records: Records) -> tuple[StoredProjection, ArtifactRef] | None:
     stored = records.connection.execute(
         """SELECT response_json FROM idempotency WHERE scope_id=? AND identity_id=? AND operation=? AND key='registered'""",
         (records.scope, records.identity, OPERATION),
     ).fetchone()
     if stored is None:
         return None
-    identifier = json.loads(stored[0])["id"]
-    data, _ = records.download(identifier)
-    digest = records.read("artifacts", identifier)["sha256"]
+    ref = pin(json.loads(stored[0]))
+    data, _ = records.download(ref.identifier)
+    if records.read("artifacts", ref.identifier)["sha256"] != ref.sha256:
+        raise Fault(422, "fixture_projection_mismatch")
     try:
-        stored_view = StoredProjection.model_validate_json(data)
+        return StoredProjection.model_validate_json(data), ref
     except ValidationError as error:
         raise Fault(503, "fixture_workspace_unavailable") from error
-    view = stored_view.view
-    is_control = records.principal.audience == "control"
-    if (is_control and view.research is not None) or (
-        not is_control and view.evaluation_source != "research_scope"
+
+
+def _check_research_projection(records: Records, stored: StoredProjection) -> None:
+    if stored.training_link is None or stored.projected_source is not None:
+        raise Fault(422, "fixture_projection_mismatch")
+    _check_capture(records, stored.view.capture, verify_engines=False)
+    expected = _research_view(records, stored.view.capture, stored.training_link)
+    if stored.view != expected:
+        raise Fault(422, "fixture_projection_mismatch")
+
+
+def _check_projection(
+    records: Records, stored: StoredProjection, source_grant: WorkspaceGrant | None
+) -> None:
+    audience = (records.principal.audience, records.principal.purpose)
+    if audience == ("research", "development"):
+        _check_research_projection(records, stored)
+        return
+    if audience != ("control", "administration"):
+        raise Fault(403, "fixture_workspace_forbidden")
+    view, origin = stored.view, stored.projected_source
+    if stored.training_link is not None or view.research is not None:
+        raise Fault(403, "fixture_projection_forbidden")
+    _check_capture(records, view.capture)
+    if origin is None:
+        if view.evaluation is not None:
+            raise Fault(422, "fixture_projection_mismatch")
+        return
+    # Use a separate server-held research grant only to reverify the exact authorized
+    # source. The Control principal and the browser receive no research records.
+    if (
+        source_grant is None
+        or origin.scope_id == records.scope
+        or source_grant.scope != origin.scope_id
     ):
         raise Fault(403, "fixture_projection_forbidden")
-    _check_view(records, view)
-    return stored_view, digest
+    principal = authenticate(records.connection, source_grant.token, origin.scope_id)
+    if (
+        (principal.audience, principal.purpose) != ("research", "development")
+        or principal.identity != origin.identity_id
+        or principal.role not in ("reader", "operator")
+    ):
+        raise Fault(403, "fixture_projection_forbidden")
+    source = Records(records.connection, principal, records.store, records.max_committed_bytes)
+    loaded = _read_registered(source)
+    if loaded is None or loaded[1] != origin.projection.reference():
+        raise Fault(422, "fixture_projection_mismatch")
+    _check_research_projection(source, loaded[0])
+    if (
+        view.evaluation_source != "authorized_synthetic_projection"
+        or view.evaluation != loaded[0].view.evaluation
+    ):
+        raise Fault(422, "fixture_projection_mismatch")
 
 
-def projection(records: Records) -> IntegrationView | None:
-    stored = read_projection_record(records)
+def read_projection_record(
+    records: Records, source_grant: WorkspaceGrant | None = None
+) -> tuple[StoredProjection, str] | None:
+    registered = _read_registered(records)
+    if registered is None:
+        return None
+    stored, ref = registered
+    _check_projection(records, stored, source_grant)
+    return stored, ref.sha256
+
+
+def projection(
+    records: Records, source_grant: WorkspaceGrant | None = None
+) -> IntegrationView | None:
+    stored = read_projection_record(records, source_grant)
     return None if stored is None else stored[0].view

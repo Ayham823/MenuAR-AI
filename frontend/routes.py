@@ -50,10 +50,16 @@ def overview(request: Request, platform: Platform) -> read_api.Overview:
 )
 def integration(request: Request, platform: Platform) -> IntegrationView | None:
     def guarded(records, _binding):
+        source_reader = None
+        if platform is Platform.CONTROL:
+            try:
+                source_reader = request.app.state.local_workspace.get(Platform.RESEARCH).grant
+            except Fault:
+                pass
         try:
-            return projection(records)
+            return projection(records, source_reader)
         except Fault as error:
-            if error.status in (404, 409):
+            if error.status in (401, 404, 409, 422):
                 raise Fault(503, "fixture_workspace_unavailable") from error
             raise
 

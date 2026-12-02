@@ -43,6 +43,14 @@ The Windows development-tree drill restored 93 artifacts, replayed all 12 target
 
 The first full Python run showed that PyTorch's lifetime peak RSS affected later worker checks when the earlier CPU smoke tests imported it into the test process. The same CPU-only and autograd assertions now run in bounded subprocesses, and the Stage 09 regression separately exercises the worker memory rejection. The worker cap was retained.
 
+## Final hardening
+
+The per-result TrainingLink is now a canonical registry binding. Research publication derives the evaluation and all visible pins from that link and the verified candidate. A read or export replays the checkpoint lineage, checks the registered interruption receipt against the exact resume checkpoint and recomputes the evaluation through the canonical runner. Schema-valid but wrong counts, scores, IDs or lineage fail the comparison. A Control projection must match the verified source and retain its exact registered digest. The separate server-held grant must still authenticate the recorded research identity when the aggregate is read. The restore drill rederives both views from the restored store and reports the result. [Technical review](https://github.com/Ayham823/MenuAR-AI/pull/169#issuecomment-7330552198)
+
+Each accepted image records E01–E06 in execution order. A rejected image records E01 and E06. The ordered model and implementation pins match the configuration and registrations, and the trusted worker is the only publisher of execution traces. The previous single-model Stage 05 evidence remains readable. The Stage 09 stored projection version changed to require the registered evidence link. Earlier disposable fixture projections cannot certify an evaluation and require a fresh fixture run. The workspace response stays version 1.
+
+Exact-commit test results and measurements are recorded on [PR #169](https://github.com/Ayham823/MenuAR-AI/pull/169). The first local browser rerun exposed a Windows wait in the Git provenance subprocess while the preview held its shutdown pipe open. Git provenance now uses null stdin and a bounded timeout. The bounded replay is a local verification operation with cooperative limits; it offers no production performance or scientific acceptance evidence.
+
 ## Open limitations and review
 
 | Risk or follow-up | Boundary |

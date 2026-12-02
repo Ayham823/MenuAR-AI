@@ -23,13 +23,10 @@ from backend.database import transaction
 from backend.operations import resource_snapshot
 from backend.services import Service
 from backend.settings import Settings, WorkspaceGrant
-from backend.stage06_archive import ScopedArchive
 from backend.stage09_records import (
     CaptureView,
-    EvaluationView,
     ImageView,
     IntegrationView,
-    ResearchPins,
     project_to_control,
     publish_control,
     publish_research,
@@ -47,8 +44,6 @@ from backend.stage09_worker import (
 )
 from backend.storage import ArtifactStore
 from backend.wire import canonical, record_packet
-from training.records import load
-from training.runner import Attempt
 from training.stage06_demo import provenance
 
 FIXTURE_BYTES = 4 * 1024**2
@@ -258,36 +253,9 @@ def build(settings: Settings, *, project_evaluation: bool = False) -> BuiltFixtu
             service, research.operator, research.scope, capture_view.result_id
         )
         link = ArtifactRef(**trained["link"])
-        verified = stage09_learning.verify(service, research.operator, research.scope, link)
-        attempt = trained["attempt"]
-        interrupted = load(
-            ScopedArchive(service, research.operator, research.scope),
-            ArtifactRef(**trained["interrupted_attempt"]),
-            "attempt",
-            Attempt,
+        research_view, research_pin = publish_research(
+            service, research.operator, research.scope, capture_view, link
         )
-        evaluation = EvaluationView(
-            dataset_revision=2,
-            train_samples=verified["training_targets"],
-            validation_samples=verified["validation_targets"],
-            interrupted_epoch=interrupted.epochs_completed,
-            completed_epoch=attempt["epochs_completed"],
-            validation_mae_m=attempt["validation"][0]["value"],
-            baseline_mae_m=attempt["baseline_validation"][0]["value"],
-            evidence=verified["candidate"]["evidence_status"],
-            promotion=verified["candidate"]["promotion"],
-        )
-        research_view = IntegrationView(
-            capture=capture_view,
-            evaluation=evaluation,
-            evaluation_source="research_scope",
-            research=ResearchPins(
-                dataset_id=trained["dataset"]["identifier"],
-                experiment_id=trained["experiment"]["identifier"],
-                candidate_id=trained["candidate_reference"]["identifier"],
-            ),
-        )
-        research_pin = publish_research(service, research.operator, research.scope, research_view)
         control_capture = capture(
             service, FixtureAPI(client, control), "stage09-wide-prism", interrupt=False
         )
@@ -318,20 +286,29 @@ def drill(root: Path) -> dict:
     verified = stage09_learning.verify(
         service, built.research.reader.token, built.research.scope, built.link
     )
+    restored_views = {}
     for grant, expected in (
         (built.research, built.research_view),
         (built.control, built.control_view),
     ):
-        stored = service.read(grant.reader.token, grant.scope, read_projection_record, private=True)
+        stored = service.read(
+            grant.reader.token,
+            grant.scope,
+            lambda records: read_projection_record(records, built.research.reader),
+            private=True,
+        )
         if stored is None or stored[0].view != expected:
             raise RuntimeError("Restored scoped workspace projection differs")
-        if (
-            grant is built.control
-            and stored[0].projected_source_sha256 != built.research_projection.sha256
-        ):
-            raise RuntimeError("Restored projection lost its research source digest")
-        if grant is built.research and stored[1] != built.research_projection.sha256:
-            raise RuntimeError("Restored research projection lost its exact artifact")
+        entry, digest = stored
+        if grant is built.control:
+            source = entry.projected_source
+            if source is None or source.projection.reference() != built.research_projection:
+                raise RuntimeError("Restored projection lost its exact research source")
+            restored_views["control"] = entry.view
+        else:
+            if digest != built.research_projection.sha256:
+                raise RuntimeError("Restored research projection lost its exact artifact")
+            restored_views["research"] = entry.view
     if (
         manifest != restored_manifest
         or sha256(restored.database.read_bytes()).hexdigest() != manifest.database.sha256
@@ -349,8 +326,9 @@ def drill(root: Path) -> dict:
         "restored_bytes": manifest.bytes,
         "restored_semantics": verified,
         "restored_projection_lineage": True,
-        "research": built.research_view.model_dump(mode="json"),
-        "control": built.control_view.model_dump(mode="json"),
+        "restored_evaluation_recomputed": True,
+        "research": restored_views["research"].model_dump(mode="json"),
+        "control": restored_views["control"].model_dump(mode="json"),
         "training_link": asdict(built.link),
     }
 

@@ -48,7 +48,7 @@ sequenceDiagram
     D->>S: Snapshot, restore and verify lineage
 ~~~
 
-Preparation binds one job to an image, parent revision, environment and code. It pins the staged artifacts before the processing transaction. Processing checks scope, pins and revision again. It commits assessment, optional revision and terminal evidence together. An adapter exception leaves the pending image and previous revision recoverable. Duplicate attempts return the original outcome after artifact checks, and a new attempt can resume processing.
+Preparation binds one job to an image, parent revision, environment and code. It pins the staged artifacts before the processing transaction. Processing checks scope, pins and revision again. It commits assessment, optional revision and terminal evidence together. An adapter exception leaves the pending image and previous revision recoverable. Duplicate attempts return the original outcome after artifact checks, and a new attempt can resume processing. Each completed image records the executed engine order, exact model registration and revision, adapter and contract version, implementation and weight pins, and exact configuration registration and manifest. The accepted path runs E01–E06. A rejection runs E01 and E06 only. The job's configured E03 remains a planned binding on rejection. Injected failures are separately labeled attempt outcomes, and a fault hook cannot publish success under a registered adapter identity.
 
 ## Engine and knowledge boundaries
 
@@ -73,7 +73,9 @@ Worker wall time and process peak RSS are measured. Image bytes, geometry, asses
 
 ## Read access
 
-The version 1 integration endpoint uses the same fixed server grants and exact browser context as prior workspace projections. Research and Control own separate identities, capture sessions and jobs. The trusted fixture operator must explicitly enable and authenticate both sides of the transfer. Control receives a fixed aggregate and retains the source SHA-256 behind the server boundary. Research identifiers, raw records and secrets stay out of the Control response.
+The version 1 integration endpoint uses the same fixed server grants and exact browser context as prior workspace projections. Research and Control own separate identities, capture sessions and jobs. The trusted fixture operator must explicitly enable and authenticate both sides of the transfer. The stored research projection binds the exact per-result registered TrainingLink. Publication and reads resolve its canonical dataset, experiment, both attempts and the checkpoint chain, replay the candidate and derive the two counts, epochs, scores and eligibility. The verifier checks the full stored view against that recomputation.
+
+Control receives a fixed aggregate. It keeps the exact research projection ID and SHA-256 and the authorized source identity behind the server boundary. On every read, a separate current server-held research grant must authenticate that exact source and reverify its evidence. The Control principal retains only its own permissions. Research identifiers, raw records, source digests and secrets stay out of the Control response. The disposable restore independently repeats this verification over the restored artifacts and registry before comparing the result with the source view.
 
 | Workspace | Implemented views |
 | --- | --- |

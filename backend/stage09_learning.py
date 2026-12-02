@@ -5,10 +5,10 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 
 from ai.contracts.core import ArtifactRef
-from backend import repository
+from backend.errors import Fault
 from backend.services import Records, Service
-from backend.stage06_archive import ScopedArchive
-from backend.stage09_worker import pin
+from backend.stage06_archive import ResearchReader, ScopedArchive
+from backend.stage09_worker import pin, verify_executions
 from backend.wire import canonical, decode_packet
 from training.metrics import IdentityBaseline
 from training.rdls import (
@@ -28,7 +28,15 @@ from training.rdls import (
     Unit,
 )
 from training.records import ResearchError, load, require, save
-from training.runner import Experiment, Runner
+from training.runner import (
+    CHECKPOINT_VERSION,
+    Attempt,
+    AttemptStart,
+    Candidate,
+    Checkpoint,
+    Experiment,
+    Runner,
+)
 from training.stage06_demo import fixture_entry, provenance, run_fixture_experiment
 
 SAMPLE = "capture-prism"
@@ -52,6 +60,21 @@ class TrainingLink:
     dataset: ArtifactRef
     bundle: ArtifactRef
     candidate: ArtifactRef
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedEvaluation:
+    link: TrainingLink
+    candidate: Candidate
+    interrupted: Attempt
+    completed: Attempt
+    dataset_revision: int
+    training_targets: int
+    validation_targets: int
+
+
+def _binding(result_id: str) -> str:
+    return f"stage09-training-{result_id}"
 
 
 def _current(records: Records, result_id: str) -> tuple[TrainingOrigin, float]:
@@ -82,7 +105,7 @@ def _current(records: Records, result_id: str) -> tuple[TrainingOrigin, float]:
     )
     state = decode_packet("reconstruction.state", records.read_revision(session, revision)["state"])
     require(tuple(shape["views"]) == state.accepted_image_ids, "geometry_capture_lineage_mismatch")
-    evidence = []
+    evidence, images = [], []
     rows = records.connection.execute(
         """SELECT id FROM evidence WHERE scope_id=? AND session_id=?
            ORDER BY coalesce(after_revision, 999), id LIMIT 4""",
@@ -92,8 +115,9 @@ def _current(records: Records, result_id: str) -> tuple[TrainingOrigin, float]:
     for row in rows:
         item = records.read("evidence", row[0])
         record = decode_packet("capture.image_evidence", item["record"])
-        repository.verify_refs(records.connection, records.scope, record, records.store)
+        images.append(record)
         evidence.append((item["id"], sha256(canonical(item["record"]).encode("ascii")).hexdigest()))
+    verify_executions(records, tuple(images))
     return TrainingOrigin(records.scope, session, result_id, revision, ref, tuple(evidence)), shape[
         "edge"
     ]
@@ -148,30 +172,39 @@ def train(service: Service, token: str, scope: str, result_id: str) -> dict:
         archive,
         "stage09_origin",
         origin,
-        binding=f"stage09-origin-{bundle.result_source.identifier}",
+        binding=f"stage09-origin-{origin.result_id}-{bundle.result_source.identifier}",
     )
     authored = tuple(
         fixture_entry(archive, i, Partition.TRAIN if i <= 7 else Partition.VALIDATION)
         for i in range(1, 12)
     )
-    parent = registry.register(Manifest(scope, "stage09-integration", 1, authored))
+    dataset_id = f"stage09-{result_id}"
+    parent = registry.register(Manifest(scope, dataset_id, 1, authored))
     entries = (*authored, Entry(SAMPLE, SAMPLE, Partition.TRAIN, bundle_ref))
-    data = registry.register(Manifest(scope, "stage09-integration", 2, entries, parent))
+    data = registry.register(Manifest(scope, dataset_id, 2, entries, parent))
     targets = registry.targets(data)
     analysis = save(archive, "analysis", Analysis(data, targets))
-    trained = run_fixture_experiment(archive, data, analysis, provenance(), "stage09-integration")
+    trained = run_fixture_experiment(archive, data, analysis, provenance(), dataset_id)
     candidate = ArtifactRef(**trained["candidate_reference"])
-    link = save(archive, "stage09_training", TrainingLink(origin, data, bundle_ref, candidate))
+    link = save(
+        archive,
+        "stage09_training",
+        TrainingLink(origin, data, bundle_ref, candidate),
+        binding=_binding(result_id),
+    )
     return {"link": asdict(link), "dataset": asdict(data), "analysis": asdict(analysis), **trained}
 
 
-def verify(service: Service, token: str, scope: str, link: ArtifactRef) -> dict:
-    archive = ScopedArchive(service, token, scope)
+def verify_evaluation(records: Records, link: ArtifactRef) -> VerifiedEvaluation:
+    archive = ResearchReader(records)
     record = load(archive, link, "stage09_training", TrainingLink)
-    origin, edge = _lookup(service, token, scope, record.origin.result_id)
+    origin, edge = _current(records, record.origin.result_id)
     require(origin == record.origin, "integration_result_lineage_mismatch")
+    require(archive.resolve(_binding(origin.result_id)) == link, "unregistered_training_link")
     bundle = load(archive, record.bundle, "bundle", Bundle)
-    origin_ref = archive.resolve(f"stage09-origin-{bundle.result_source.identifier}")
+    origin_ref = archive.resolve(
+        f"stage09-origin-{origin.result_id}-{bundle.result_source.identifier}"
+    )
     require(
         origin_ref is not None
         and load(archive, origin_ref, "stage09_origin", TrainingOrigin) == origin,
@@ -195,11 +228,57 @@ def verify(service: Service, token: str, scope: str, link: ArtifactRef) -> dict:
     candidate = Runner(archive, IdentityBaseline(), provenance()).verify_candidate(record.candidate)
     require(candidate.evidence_status == "ready_for_review", "integration_candidate_incomplete")
     experiment = load(archive, candidate.experiment, "experiment", Experiment)
-    require(experiment.dataset == record.dataset, "integration_experiment_dataset_mismatch")
+    dataset = load(archive, record.dataset, "dataset", Manifest)
+    require(
+        experiment.dataset == record.dataset
+        and experiment.run_id == dataset.dataset_id == f"stage09-{origin.result_id}",
+        "integration_experiment_dataset_mismatch",
+    )
+    completed = load(archive, candidate.attempt, "attempt", Attempt)
+    interruption = completed.resumed_from
+    require(interruption is not None, "stage09_interruption_required")
+    checkpoint = load(archive, interruption, "checkpoint", Checkpoint, version=CHECKPOINT_VERSION)
+    previous = archive.resolve(f"attempt-{checkpoint.attempt_id}")
+    start = archive.resolve(f"attempt-start-{checkpoint.attempt_id}")
+    require(previous is not None and start is not None, "stage09_interruption_unregistered")
+    interrupted = load(archive, previous, "attempt", Attempt)
+    started = load(archive, start, "attempt_start", AttemptStart)
+    # The candidate verifier already replayed this exact resume checkpoint.
+    require(
+        interrupted.attempt_id == checkpoint.attempt_id == started.attempt_id
+        and interrupted.attempt_id != completed.attempt_id
+        and interrupted.experiment == started.experiment == candidate.experiment
+        and interrupted.status == "interrupted"
+        and interrupted.reason == "fixture_interruption"
+        and interrupted.resumed_from is None
+        and started.resumed_from is None
+        and interrupted.checkpoint == interruption
+        and interrupted.epochs_completed == checkpoint.epoch == started.interrupt_after
+        and 0 < checkpoint.epoch < completed.epochs_completed,
+        "stage09_interruption_lineage_mismatch",
+    )
+    return VerifiedEvaluation(
+        record,
+        candidate,
+        interrupted,
+        completed,
+        dataset.revision,
+        sum(target.partition is Partition.TRAIN for target in targets),
+        sum(target.partition is Partition.VALIDATION for target in targets),
+    )
+
+
+def verify(service: Service, token: str, scope: str, link: ArtifactRef) -> dict:
+    try:
+        verified = service.read(
+            token, scope, lambda records: verify_evaluation(records, link), private=True
+        )
+    except Fault as error:
+        raise ResearchError(error.code) from error
     return {
-        "result_id": origin.result_id,
-        "training_targets": sum(target.partition is Partition.TRAIN for target in targets),
-        "validation_targets": sum(target.partition is Partition.VALIDATION for target in targets),
+        "result_id": verified.link.origin.result_id,
+        "training_targets": verified.training_targets,
+        "validation_targets": verified.validation_targets,
         "checkpoint_replayed": True,
-        "candidate": asdict(candidate),
+        "candidate": asdict(verified.candidate),
     }

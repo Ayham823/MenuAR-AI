@@ -35,7 +35,7 @@ from training.rdls import (
     Unit,
     ingest_manual_fixture,
 )
-from training.records import Archive, canonical, require, save
+from training.records import Archive, ResearchError, canonical, require, save
 from training.resources import peak_rss_bytes
 from training.runner import ALGORITHM, Config, Experiment, Runner
 
@@ -122,7 +122,16 @@ def fixture_entry(
 
 def provenance() -> tuple[str, str, str, str]:
     root = Path(__file__).resolve().parents[1]
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            timeout=10,
+        ).strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ResearchError("runtime_provenance_unavailable") from error
     paths = sorted((root / "training").glob("*.py")) + [root / "backend/stage06_archive.py"]
     digest = sha256()
     for path in paths:
