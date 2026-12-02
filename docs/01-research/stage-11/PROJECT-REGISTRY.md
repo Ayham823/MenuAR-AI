@@ -1,6 +1,6 @@
 # Verified project and component registry
 
-**Evidence date** 2 December 2026. 40 snapshots include 38 with source or implementation utilities and two with a README and/or license only. Latest published releases and pinned source commits are distinct. Activity dates are repository metadata. A dash indicates an unverified or inapplicable value.
+**Evidence date** 2 December 2026. 40 snapshots include 38 with source or implementation utilities and two with a README and/or license only. Latest published releases and pinned source commits are distinct. Activity dates are repository metadata. A dash indicates an unverified or inapplicable value. The versioned manifest contains all 270 recovered per-file receipts, byte counts, raw SHA-256 digests, verified Git blob IDs and separate access dispositions. [Source evidence manifest](SOURCE-EVIDENCE-MANIFEST.md)
 
 | ID | Official source | Commit | Commit UTC | Push UTC | Latest GitHub release | Engines | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
