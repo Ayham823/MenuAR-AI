@@ -12,7 +12,6 @@ from pathlib import Path
 from uuid import uuid4
 
 from backend.access import Principal, provision
-from backend.app import prepare
 from backend.database import transaction
 from backend.services import Service
 from backend.settings import Settings
@@ -135,7 +134,45 @@ def provenance() -> tuple[str, str, str, str]:
     return commit, digest.hexdigest(), lock, environment
 
 
+def run_fixture_experiment(
+    archive: Archive, data, analysis, runtime: tuple[str, str, str, str], name: str
+) -> dict:
+    """Run the authored CPU interruption, resume and candidate comparison."""
+    scope = archive.scope
+    runner = Runner(archive, IdentityBaseline(), runtime)
+    run_pin = runner.register(
+        Experiment(
+            scope,
+            name,
+            data,
+            analysis,
+            Config(17, 240, 0.15, 12, 45, 256 * 1024**2, 40),
+            ALGORITHM,
+            "identity-v1",
+            *runtime,
+        )
+    )
+    first_pin, first = runner.run(run_pin, interrupt_after=80)
+    require(
+        first.status == "interrupted" and first.checkpoint is not None,
+        "fixture_interruption_failed",
+    )
+    attempt_pin, attempt = runner.run(run_pin, resume=first.checkpoint)
+    require(attempt.status == "complete", "fixture_training_failed")
+    candidate_pin, candidate = runner.candidate(run_pin, attempt_pin)
+    return {
+        "experiment": asdict(run_pin),
+        "interrupted_attempt": asdict(first_pin),
+        "attempt_reference": asdict(attempt_pin),
+        "attempt": asdict(attempt),
+        "candidate_reference": asdict(candidate_pin),
+        "candidate": asdict(candidate),
+    }
+
+
 def demo(root: Path, *, research_grant: tuple[Principal, str] | None = None) -> dict:
+    from backend.app import prepare
+
     started = time.monotonic()
     require(
         not root.exists() and not root.is_symlink() and root.parent.is_dir(),
@@ -182,38 +219,13 @@ def demo(root: Path, *, research_grant: tuple[Principal, str] | None = None) -> 
     data = registry.register(Manifest(scope, "affine-fixture", 1, entries))
     analysis = save(archive, "analysis", Analysis(data, registry.targets(data)))
     runtime = provenance()
-    runner = Runner(archive, IdentityBaseline(), runtime)
-    run_pin = runner.register(
-        Experiment(
-            scope,
-            "cpu-synthetic-v1",
-            data,
-            analysis,
-            Config(17, 240, 0.15, 12, 45, 256 * 1024**2, 40),
-            ALGORITHM,
-            "identity-v1",
-            *runtime,
-        )
-    )
-    first_pin, first = runner.run(run_pin, interrupt_after=80)
-    require(
-        first.status == "interrupted" and first.checkpoint is not None,
-        "fixture_interruption_failed",
-    )
-    attempt_pin, attempt = runner.run(run_pin, resume=first.checkpoint)
-    require(attempt.status == "complete", "fixture_training_failed")
-    candidate_pin, candidate = runner.candidate(run_pin, attempt_pin)
+    experiment = run_fixture_experiment(archive, data, analysis, runtime, "cpu-synthetic-v1")
     return {
         "dataset": asdict(data),
         "analysis": asdict(analysis),
         "manual_analysis": asdict(review_pin),
         "manual_outcomes": [item.reason for item in quarantined],
-        "experiment": asdict(run_pin),
-        "interrupted_attempt": asdict(first_pin),
-        "attempt_reference": asdict(attempt_pin),
-        "attempt": asdict(attempt),
-        "candidate_reference": asdict(candidate_pin),
-        "candidate": asdict(candidate),
+        **experiment,
         "fixture_elapsed_s": time.monotonic() - started,
         "fixture_peak_rss_bytes": peak_rss_bytes(),
         "environment": runtime[-1],

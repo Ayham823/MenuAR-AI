@@ -57,13 +57,24 @@ def main() -> None:
         port = listener.getsockname()[1]
         origin = f"http://127.0.0.1:{port}"
         root = Path(temporary)
-        storage = Settings(root)
-        service = Service(storage, prepare(storage))
+        if "--stage09" in sys.argv:
+            from backend.stage09_demo import FIXTURE_BYTES, build
+
+            root = root / "integration"
+            storage = Settings(root, max_committed_bytes=FIXTURE_BYTES)
+            fixture = build(storage, project_evaluation=True)
+            research, control = fixture.research.reader, fixture.control.reader
+        else:
+            storage = Settings(root)
+            service = Service(storage, prepare(storage))
+            research = grant_fixture(service, Platform.RESEARCH)
+            control = grant_fixture(service, Platform.CONTROL)
         settings = Settings(
             root,
+            max_committed_bytes=storage.max_committed_bytes,
             workspace_origin=origin,
-            workspace_research=grant_fixture(service, Platform.RESEARCH),
-            workspace_control=grant_fixture(service, Platform.CONTROL),
+            workspace_research=research,
+            workspace_control=control,
         )
         server = uvicorn.Server(
             uvicorn.Config(

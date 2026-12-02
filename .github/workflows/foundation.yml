@@ -58,6 +58,8 @@ jobs:
           uv run --locked --no-sync python -m training.stage06_demo .local/stage06-ci
       - name: Verify the Stage 08 synthetic backup and restore drill
         run: uv run --locked --no-sync python -m backend.stage08_demo .local/stage08-ci
+      - name: Verify Stage 09 integrated workflow and restored lineage
+        run: uv run --locked --no-sync python -m backend.stage09_demo .local/stage09-ci
       - name: Report the tested versions
         run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -71,10 +73,10 @@ jobs:
       - name: Install Chromium on Windows
         if: runner.os == 'Windows'
         run: npm --prefix frontend run browser:install
-      - name: Verify the Stage 07 browser workspace
+      - name: Verify the Stage 07 and Stage 09 browser workspaces
         env:
           MENUAR_SCREENSHOTS: .local/stage07-ci-screenshots
-        run: uv run --locked --no-sync node --test frontend/tests/stage07.test.mjs
+        run: uv run --locked --no-sync node --test --test-concurrency=1 frontend/tests/stage07.test.mjs frontend/tests/stage09.test.mjs
 
   security:
     name: Locked-dependency and tracked-source scans

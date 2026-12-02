@@ -37,7 +37,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "studio",
                     "AI Studio",
-                    "Look up an authorized capture session. Reconstruction, capture guidance and scale estimates are unavailable.",
+                    "Review authorized capture and synthetic revision evidence. Real reconstruction, capture guidance and scale estimates remain unavailable.",
                     State.AVAILABLE,
                     "session",
                 ),
@@ -49,7 +49,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "compare",
                     "Model Comparison",
-                    "Future comparisons will use equivalent inputs and pinned baselines. Live model comparisons are unavailable.",
+                    "Review the synthetic identity baseline comparison. Live model comparisons remain unavailable.",
                     State.UNAVAILABLE,
                 ),
             ),
@@ -65,7 +65,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "experiments",
                     "Experiments & Evaluation",
-                    "Stage 06 runs a bounded synthetic scalar experiment locally. Experiment reports and checkpoints have no browser read service yet.",
+                    "Review the synthetic scalar experiment, checkpoint recovery and validation evidence.",
                 ),
                 Page(
                     "inspect",
@@ -142,7 +142,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "datasets",
                     "Dataset Registry",
-                    "The Stage 06 registry runs in scoped synthetic tooling. Cross-scope listings and Locked Test are unavailable here.",
+                    "Review the authorized synthetic dataset revision and partition counts. Locked Test remains under separate custody.",
                 ),
                 Page(
                     "rdls",
@@ -157,7 +157,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "experiments",
                     "Experiments & Evaluation",
-                    "Approved experiment, checkpoint and evaluation projections require a future reader with explicit scope and provenance.",
+                    "Review the authorized synthetic evaluation summary when the local fixture enables projection.",
                 ),
                 Page(
                     "evolution",
@@ -167,7 +167,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "compare",
                     "Model Comparison",
-                    "Future comparisons will pin inputs, baselines, metric definitions and resource observations. No comparable live runs are published here.",
+                    "Review the authorized synthetic identity baseline comparison. Live model comparisons remain unavailable.",
                     State.UNAVAILABLE,
                 ),
                 Page(
