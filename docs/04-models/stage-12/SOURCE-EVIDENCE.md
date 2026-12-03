@@ -1,6 +1,6 @@
 # Stage 12 source and metadata receipts
 
-**Version 1.0 · retrieved 3 December 2026 Asia/Jerusalem.** Model/code selection cutoff 2 December 2026 local. Dates in this manifest are UTC including on 2 December before midnight UTC. The records below are new Stage 12 bounded text or metadata observations. Stage 11 remains the historical source evidence with 270 verified raw receipts over 40 pinned repositories. [Stage 11 manifest](../../01-research/stage-11/SOURCE-EVIDENCE-MANIFEST.md) · [Stage 12 card and artifact metadata](CHECKPOINTS-AND-RIGHTS.md)
+**Version 1.0 · retrieved 3 December 2026 Asia/Jerusalem.** Model/code selection cutoff 2 December 2026 local. All retrieval timestamps are in UTC and fall on 3 December 2026. The records below are new Stage 12 bounded text or metadata observations. Stage 11 remains the historical source evidence with 270 verified raw receipts over 40 pinned repositories. [Stage 11 manifest](../../01-research/stage-11/SOURCE-EVIDENCE-MANIFEST.md) · [Stage 12 card and artifact metadata](CHECKPOINTS-AND-RIGHTS.md)
 
 **Counts** 5 newly pinned source repositories, 20 model catalog revisions, 112 successful text or metadata receipts, 13 unsuccessful requests and 30 source files matched to their Git tree blob IDs. K14 is the Depth Pro 2 family card with no weight binaries; its S/B/L/H+ and focal repositories are separately pinned.
 
