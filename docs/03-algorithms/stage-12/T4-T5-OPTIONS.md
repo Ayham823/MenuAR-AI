@@ -1,0 +1,31 @@
+# T4 and T5 architecture alternatives
+
+These proposals preserve the Stage 10 hypotheses and formulations. Assess compatibility and observable information before capacity comparisons. Freeze neither architecture, weights, thresholds nor comparator in Stage 12. [H-01–H-05 protocol](../../07-experiments/stage-10/PROTOCOL-PROPOSAL.md)
+
+## T4 FA-MONBV
+
+The scored state is the prefix of accepted images, partial geometry, calibrated or estimated camera evidence, supported scale evidence, component/texture evidence and uncertainty. Candidate poses encode relative position/orientation in a named contract frame, feasibility/movement and visibility proxies. No candidate RGB, future observation, hidden mesh or independent reference enters scoring. Log input availability by pose and modality. Keep rejected attempts and incomplete sessions in capture accounting.
+
+| Provisional approach | Representation and learning | Qualification |
+| --- | --- | --- |
+| Low-cost fixed and rule-based comparators | Food-guided fixed preset angles, random feasible view, transparent coverage and uncertainty scoring. Streaming fixed-target uses only frames already observed. | Keep full captured-stream cost and separate hindsight subset comparisons. Use the same starts, attempts, accepted images, time and decision information. |
+| Small scalar or single-objective head | Approved observable features and candidate transform to geometry, coverage or fixed scalar target. Fit from paired incremental updates; compare against the same reconstructor and model capacity where practical. | Establish a project-owned baseline and preserve independently scored per-gain diagnostics. Fit target weights on development evidence only. |
+| Shared encoder and five supervised heads | Reuse small geometric support features, optional frozen image embeddings and a pose embedding per candidate. Learn geometry, scale, texture, coverage and semantic gain with validity masks and per-head uncertainty. Subtract capture cost estimated from observable effort. | Compare linear/MLP versus multi-head variants and geometry-only or scale-head ablations. Test capacity, weighting sensitivity, category balance and reproducibility. The five outputs stay distinguishable where labels exist. |
+| Lightweight uncertainty or posterior comparison | Compare calibrated residual intervals or a small ensemble under the same inputs. Also consider Bayesian NBV, constrained GenNBV and GO-PRE adaptations only where the legitimate observation set and budget match. | Capture simulator ground truth and predictive renderer context must obey causal rules. If a strong learned baseline cannot qualify, use the Stage 11 fallback ladder and limit any conclusion to evaluated comparators. |
+| Incremental external state encoders | Compare hand-built sparse state, bounded depth fusion state and replaceable learned sequential features where rights and RAM allow. Wrap with revision and cache checks. | Enforce accepted-image history and cache invalidation. Keep final-batch geometry outside prospective ranking. Test drift and out-of-order inputs. |
+
+Training targets come from differences before and after an eligible candidate where separately acquired geometry, metric, appearance, coverage or semantics support the label. Report uncertainty, masked/unscorable targets, failures and noisy labels. Stop or request another view based on accepted evidence, expected marginal utility, risk, and the shared capture budget. Keep explicit alternatives for retake, calibration and abstention. Confirm H-01, H-02, H-04 and H-05 only with the required independent comparisons. [T4 formulation](../stage-10/FA-MONBV.md) · [Stage 11 comparator assessment](../../01-research/stage-11/COMPARATOR-ASSESSMENT.md)
+
+## T5 Learned Metric Scale
+
+| Provisional approach | Runtime inputs and output | Evidence boundary |
+| --- | --- | --- |
+| Reference-only | Known independently verified marker dimensions and calibrated poses into scale and uncertainty. | A marker visible to the model is a calibration input. It is not the separate truth for evaluated food dimensions. |
+| Frozen metric prior | MoGe-2, an eligible Depth Pro variant or MapAnything with identical permitted inputs. Estimate depth or scale and carry camera basis, valid mask and uncertainty. | Separate RGB-only, known reference, external pose and depth/stereo strata. Distinguish scale prediction from measurements. |
+| Project-owned residual | Learn a bounded log-scale correction conditioned on approved image/depth context and measured residual targets, with held-out dish calibration. | Study simple robust regression then small neural residual and heteroscedastic error. Mask absent sources. Preserve depth/unit error and independent reference uncertainty. |
+| Multi-source fusion | Normalize camera frame and units and fuse independent or correlated priors, including device depth, marker calibration, learned scale and relative multi-view geometry. | Record source lineage and correlations. Compare robust deterministic fusion to a learned confidence gate. Audit false certainty, sensor disagreement and cue removal. |
+| Abstention and recalibration | Use a validation-calibrated coverage–risk rule with reasons for missing, conflicting or out-of-distribution evidence. Request recalibration or output relative geometry. | Retain success and failure denominators, confidence and calibrated coverage, dimension/volume errors on accepted cases and domain/device shift. Avoid claiming usable absolute scale from a hidden prior. |
+
+Use an independent measurement or scan with traceable bias and precision. Compare dimensional errors per dish, absolute and relative signed volume error for comparable closed representations, uncertainty, abstention cost and held-out transfer. A scale-free similarity alignment may support a separate shape score. It must not erase metric error in a physical benchmark. [T5 formulation](../stage-10/LEARNED-METRIC-SCALE.md)
+
+Fit normalization and calibrators on eligible development splits, preserve immutable configurations and negative cases, and pass evidence only through governed RDLS. Locked Test remains separate custody and future evaluation only. Final model selection follows S15 evidence and S16/Gate 01.
