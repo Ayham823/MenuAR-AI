@@ -183,3 +183,14 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 
 .integration-image { display: grid; gap: .18rem; padding-block: .62rem; }
 .integration-image span { color: var(--muted); font-size: .875rem; }
+.integration-image.with-thumbnail {
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+
+.with-thumbnail img {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  image-rendering: pixelated;
+}

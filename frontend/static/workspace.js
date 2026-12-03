@@ -267,6 +267,15 @@ async function loadIntegration(section) {
       ];
       images.replaceChildren(...capture.images.map((image) => {
         const item = element("li", undefined, "integration-image");
+                if (platform === "research") {
+          const thumb = document.createElement("img");
+          thumb.src = `/workspace-static/demo-thumbs/view-${image.sequence}.png`;
+          thumb.alt = `Synthetic capture, view ${image.sequence}`;
+          thumb.width = 96;
+          thumb.height = 72;
+          item.classList.add("with-thumbnail");
+          item.append(thumb);
+        }
         item.append(
           element("strong", "Image " + image.sequence + " · " + fixtureOutcomes[image.outcome]),
           element("span", [image.revision && "Revision " + image.revision,
@@ -328,4 +337,72 @@ for (const section of document.querySelectorAll("[data-operations]")) {
 for (const section of document.querySelectorAll("[data-integration]")) {
   section.querySelector("[data-refresh]").addEventListener("click", () => loadIntegration(section));
   loadIntegration(section);
+}
+const studio = document.querySelector('[data-integration="capture"]');
+if (platform === "research" && studio) {
+  const seen = new Set();
+  const label = element("label", "Try a photo to check for duplicates ");
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = "image/*";
+
+  const message = element("p", "");
+  message.setAttribute("role", "status");
+  label.append(picker);
+  studio.after(label, message);
+
+  picker.addEventListener("change", async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    picker.disabled = true;
+
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      const key = new Uint8Array(digest).join(",");
+
+      message.textContent = seen.has(key)
+        ? "Duplicate file. Try another angle."
+        : "New file. Passed the duplicate check.";
+
+      const lighting = await checkLighting(file);
+seen.add(key);
+message.textContent += " " + lighting;
+    } catch {
+      message.textContent = "Could not read this file. Try again.";
+    } finally {
+      picker.value = "";
+      picker.disabled = false;
+    }
+  });
+}
+async function checkLighting(file) {
+  const size = 32;
+  const bitmap = await createImageBitmap(file, { resizeWidth: size, resizeHeight: size });
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  try {
+    ctx.drawImage(bitmap, 0, 0);
+  } finally {
+    bitmap.close();
+  }
+
+  const pixels = ctx.getImageData(0, 0, size, size).data;
+  let total = 0;
+  let weight = 0;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3] / 255;
+    const brightness = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+    total += brightness * alpha;
+    weight += alpha;
+  }
+
+  if (weight === 0) return "No visible pixels. Choose another photo.";
+
+  const score = Math.round(total / weight);
+  if (score < 35) return `Very dark (${score}/255). Try more light.`;
+  if (score > 225) return `Very bright (${score}/255). Try softer light.`;
+  return `Lighting check passed (${score}/255).`;
 }
