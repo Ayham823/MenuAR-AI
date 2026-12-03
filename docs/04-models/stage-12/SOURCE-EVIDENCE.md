@@ -1,8 +1,8 @@
 # Stage 12 source and metadata receipts
 
-**Version 1.0 · retrieved 3 December 2026 Asia/Jerusalem.** Model/code selection cutoff 2 December 2026 local. All retrieval timestamps are in UTC and fall on 3 December 2026. The records below are new Stage 12 bounded text or metadata observations. Stage 11 remains the historical source evidence with 270 verified raw receipts over 40 pinned repositories. [Stage 11 manifest](../../01-research/stage-11/SOURCE-EVIDENCE-MANIFEST.md) · [Stage 12 card and artifact metadata](CHECKPOINTS-AND-RIGHTS.md)
+**Version 1.1 · retrieved 3 December 2026 Asia/Jerusalem.** Model/code selection cutoff 2 December 2026 local. All retrieval timestamps are in UTC and fall on 3 December 2026. The records below are new Stage 12 bounded text or metadata observations. Stage 11 remains the historical source evidence with 270 verified raw receipts over 40 pinned repositories. [Stage 11 manifest](../../01-research/stage-11/SOURCE-EVIDENCE-MANIFEST.md) · [Stage 12 card and artifact metadata](CHECKPOINTS-AND-RIGHTS.md)
 
-**Counts** 5 newly pinned source repositories, 20 model catalog revisions, 112 successful text or metadata receipts, 13 unsuccessful requests and 30 source files matched to their Git tree blob IDs. K14 is the Depth Pro 2 family card with no weight binaries; its S/B/L/H+ and focal repositories are separately pinned.
+**Counts** 5 newly pinned source repositories, 20 model catalog revisions, 112 successful text or metadata receipts, 13 unsuccessful requests and 30 source files matched to their Git tree blob IDs. K14 is the Depth Pro 2 family card with no weight binaries; the S, B, L, H+ and focal models have separate catalog pins. The H+ model's repository identifier is `apple/DepthPro2-H` (K19). The [published benchmark supplement](#published-benchmark-receipts) adds seven successful primary document receipts, for 119 successful receipts across the two passes.
 
 The SHA-256 is over original response bytes. A repository text link resolves to an exact source commit and its Git blob ID. Content version for model cards and configurations is the checkpoint repository commit. The pinned catalog or recorded public-listing SHA is distinct from model blob IDs. Activity counts and other mutable API fields may change the API response digest on refetch. Use the committed extracted artifact metadata and revision as the durable model evidence. No source bodies, weights or datasets are committed.
 
@@ -168,3 +168,19 @@ These are excluded from the successful count. Public model cards/catalogs can ex
 ## Recheck without loading models
 
 A reviewer can request only the listed text/config and metadata HTTPS paths, use binary response bodies, compare exact byte counts and compute SHA-256 without transformations. For GitHub text, use the pinned commit tree and compare its blob ID or use git hash-object --no-filters on the downloaded bytes. Match model repository revision and listed file bytes/digests via the official API; do not fetch model file contents for this static review. Record unavailable, changed or gated responses separately. The Stage 11 manifest contains its own offline verification recipe.
+
+## Published benchmark receipts
+
+Seven new successful primary-source HTTP reads were verified for the revision. P01 and P03–P07 are versioned arXiv HTML. P02 is the official CVPR proceedings PDF. The pinned VGGT arXiv v1 text corroborates the two reported pose rows from the proceedings. The unneeded v2 HTML probe did not resolve in the search interface and carries no receipt. The original 112 successful receipts, 30 blob cross-checks, 13 request failures and 20 catalog pins are preserved above. The pinned N01 README and N04 README and model license are covered by those original receipts. [Published benchmark matrix](PUBLISHED-BENCHMARKS.md)
+
+| ID | Versioned raw response | Evidence locator | Retrieved UTC | Bytes | Raw SHA-256 |
+| --- | --- | --- | --- | ---: | --- |
+| P01 | [sam3.html](https://arxiv.org/html/2511.16719v1) | Tables 1, 25–26 and 29–30, §§5–6 and Apps. C.4.2, E–F | 2026-12-03T21:10:28Z | 1,812,316 | `f0c67b0c541d803c09227135798e1c5b5c811fcba367cdd872b57133d2c2649e` |
+| P02 | [vggt.pdf](https://openaccess.thecvf.com/content/CVPR2025/papers/Wang_VGGT_Visual_Geometry_Grounded_Transformer_CVPR_2025_paper.pdf) | Table 1 and Sections 3.4, 4.1 (printed pp. 5297–5298) | 2026-12-03T21:10:33Z | 2,171,365 | `b2e33f1040badf274373ad810c6ac0c272597195427ac6a0f171d5933b639a0e` |
+| P03 | [depth-pro-2.html](https://arxiv.org/html/2611.26603v1) | Tables 1, 13–15 and Apps. C, E.4 and F.2–F.3 | 2026-12-03T21:10:32Z | 1,362,448 | `d006064726aec05f112c87f3b341c2cf2d10217c3d3a180d6b5c02e10d9faeea` |
+| P04 | [moge-2.html](https://arxiv.org/html/2507.02546v1) | §4.1 and Tables B.3–B.4 | 2026-12-03T21:10:32Z | 1,166,916 | `016f08ddf58c743e0c829745c3cfd60482cc03050ede153cfee98d5ae6c4b698` |
+| P05 | [gennbv.html](https://arxiv.org/html/2402.16174v1) | Table 1, Section 4.1 and Appendix A.2 | 2026-12-03T21:10:34Z | 247,733 | `ab64475da7f42aa1a14cd9bf5286820da3c753b4b7f7c7a2a723d34a28ee9535` |
+| P06 | [foodsam.html](https://arxiv.org/html/2308.05938v1) | Tables I and IV, §§IV-A–C | 2026-12-03T21:10:34Z | 170,312 | `fd030d7d2482776f16eaa399fd5499c3ae04da9a3be47237d6ac648ab184f1af` |
+| P07 | [vggt.html](https://arxiv.org/html/2503.11651v1) | Table 1 and Sections 3.4, 4.1 search and table text | 2026-12-03T21:10:34Z | 439,557 | `91364779531edb1adc1b6cc6e49fc848d4b278a06207c7d80d2339e46fb5dadd` |
+
+To repeat a read, request the exact linked HTML or PDF over HTTPS, keep its original bytes without fetching embedded media or executing scripts, and compare the byte count and SHA-256. For example, run `Get-FileHash -Algorithm SHA256 -LiteralPath <saved-document>` or `sha256sum <saved-document>` on the saved response. Read the specified table and protocol to verify values and assumptions. The digest covers the retrieved representation. If arXiv re-renders a pinned HTML version, retain both observations and compare the specified content before reporting a mismatch. No raw publications, checkpoint files or datasets are committed.
