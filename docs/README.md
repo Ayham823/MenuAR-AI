@@ -20,3 +20,5 @@ Project scope and Stage 01 and Stage 02 evidence belong in `00-project/`. The re
 | `14-failure-analysis/` | Failures, limitations and recovery findings |
 | `15-reproducibility/` | Installation, re-run and restoration evidence |
 | `16-final-report/` | Final report and delivery material |
+
+The [CR-017 engineering readiness index](00-project/cr-017/README.md) tracks current multi-device development and review evidence.

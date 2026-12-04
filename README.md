@@ -15,16 +15,18 @@ uv run --locked --no-sync ruff format --check .
 uv run --locked --no-sync python -m unittest discover -s tests -v
 ```
 
-Verification uses synthetic fixtures for the CPU environment, AI contracts, backend, training and browser workspaces. The [frontend runbook](frontend/README.md) explains how to open the three Stage 07 workspaces locally and run the browser checks.
+Verification uses synthetic fixtures for the CPU environment, AI contracts, backend, training and browser workspaces. The [frontend runbook](frontend/README.md) covers the two active local platforms, Research & AI and Master Control Center, and all 15 Stage 07 and Stage 09 browser checks. Restaurant, public QR, and product account development remain deferred under CR-010.
 
 ## Project layout
 
 | Directory | Ownership boundary |
 | --- | --- |
-| `ai/`, `capture/` | Planned AI interfaces and guided capture |
-| `backend/`, `frontend/` | Canonical development API and Stage 07 workspace shells |
-| `datasets/`, `training/`, `evaluation/` | Dataset and reference manifests, future training and evaluation |
+| `ai/`, `capture/` | Versioned engine contracts, synthetic adapters, and guided capture planning |
+| `backend/`, `frontend/` | Canonical development API, scoped storage, and the two local workspaces |
+| `datasets/`, `training/`, `evaluation/` | Dataset and reference contracts, synthetic training/evaluation, and future research plans |
 | `tests/`, `configs/`, `scripts/` | Verification, environment profiles and engineering utilities |
 | `docs/` | Reference, project and evidence documentation in the [WorkStages structure](docs/README.md) |
 
 Read the [contribution workflow](CONTRIBUTING.md) and [Stage 02 verification](docs/00-project/stage-02/VERIFICATION.md) before review. Earlier implementation remains historical material in the legacy checkout and Git history.
+
+See the [CR-017 engineering runbook](docs/00-project/cr-017/DEVELOPMENT.md) for locked local verification and independent device setup.

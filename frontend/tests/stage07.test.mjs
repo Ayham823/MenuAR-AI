@@ -1,54 +1,25 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import axe from "axe-core";
-import { chromium } from "playwright";
 
-const repo = fileURLToPath(new URL("../../", import.meta.url));
+import { startWorkspaceFixture } from "./workspace-fixture.mjs";
+
 const api = "/api/v1/workspace";
 const desktop = { width: 1440, height: 1000 };
 const mobile = { width: 390, height: 844 };
-let browser;
-let processHandle;
-let fixture;
+let browser, fixture;
 
 before(async () => {
-  processHandle = spawn(process.env.MENUAR_TEST_PYTHON || "python", ["-m", "frontend.demo", "--stdio-shutdown"], {
-    cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
-  });
-  const lines = createInterface({ input: processHandle.stdout });
-  const [result] = await Promise.race([
-    once(lines, "line"),
-    once(processHandle, "exit").then(([code]) => { throw new Error("Fixture exited during setup (" + code + ")"); }),
-    wait(15000, undefined, { ref: false }).then(() => { throw new Error("Fixture timed out"); }),
-  ]);
-  fixture = JSON.parse(result);
-  lines.close();
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if (await fetch(fixture.origin + "/health/ready").then((response) => response.ok).catch(() => false)) break;
-    if (attempt === 79) throw new Error("Fixture server never became ready");
-    await wait(125);
-  }
-  browser = await chromium.launch({ executablePath: process.env.MENUAR_BROWSER_EXECUTABLE });
+  fixture = await startWorkspaceFixture("stage07");
+  browser = fixture.browser;
 });
 
 after(async () => {
-  try {
-    await browser?.close();
-  } finally {
-    if (processHandle && processHandle.exitCode === null && processHandle.signalCode === null) {
-      const exited = once(processHandle, "exit");
-      processHandle.stdin.end();
-      await Promise.race([exited, wait(3000, undefined, { ref: false }).then(() => processHandle.kill())]);
-    }
-  }
+  await fixture?.stop();
 });
 
 async function withPage(callback, viewport = desktop) {

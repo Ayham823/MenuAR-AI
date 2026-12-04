@@ -43,6 +43,20 @@ backups/
 *.sqlite
 *.sqlite3
 *.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Local MenuAR recovery packages. Keep unrelated release fixtures visible.
+/MenuAR-AI_COMPLETE_BACKUP_*.7z
+/PRIVATE-WORKSPACE.7z
+/MenuAR-AI-legacy-stage02.tar
 outputs/
 
 # Logs and temporary files
