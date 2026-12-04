@@ -60,6 +60,8 @@ jobs:
         run: uv run --locked --no-sync python -m backend.stage08_demo .local/stage08-ci
       - name: Verify Stage 09 integrated workflow and restored lineage
         run: uv run --locked --no-sync python -m backend.stage09_demo .local/stage09-ci
+      - name: Verify and measure the Stage 14 authored fixture pipeline
+        run: uv run --locked --no-sync python -m backend.dataset_cli demo .local/stage14-ci
       - name: Report the tested versions
         run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
