@@ -32,10 +32,19 @@ class SourceProfile:
     receipt: str
 
 
+BLENDER_SOURCE = SourceProfile(
+    "menuar-blender",
+    "blender-geometry-v1",
+    Origin.SYNTHETIC,
+    Rights.APPROVED,
+    "project_authored_geometric_development",
+)
+
 SOURCES = (
     SourceProfile(
         "menuar-authored", "pnm-planes-v1", Origin.SYNTHETIC, Rights.APPROVED, "fixture_recipe"
     ),
+    BLENDER_SOURCE,
     SourceProfile(
         "nutrition5k", "documentation-pinned", Origin.EXTERNAL, Rights.UNKNOWN, SOURCE_RECEIPTS
     ),
@@ -220,7 +229,8 @@ class DatasetEntry:
         identifier(self.sample_id)
         identifier(self.family)
         require(
-            self.partition in (DatasetPartition.TRAIN, DatasetPartition.VALIDATION),
+            self.partition
+            in (DatasetPartition.TRAIN, DatasetPartition.VALIDATION, DatasetPartition.DEVELOPMENT),
             "partition_forbidden",
         )
         require(
@@ -265,7 +275,7 @@ class DatasetVersion:
     runtime: RuntimePins
     entries: tuple[DatasetEntry, ...]
     statistics: Statistics
-    rdls_manifest: ArtifactRef
+    rdls_manifest: ArtifactRef | None
 
     def __post_init__(self) -> None:
         identifier(self.scope)
