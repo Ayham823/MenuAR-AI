@@ -103,16 +103,27 @@ def _bytes(path: Path, limit: int) -> bytes:
 
 
 def _write_new(path: Path, payload: bytes) -> None:
+    if path.name.casefold().endswith(".pending"):
+        raise Fault(422, "exchange_reserved_output_name")
     if path.parent.is_symlink() or path.parent.is_junction() or not path.parent.is_dir():
         raise Fault(422, "exchange_output_parent_invalid")
+    if os.path.lexists(path):
+        raise Fault(409, "exchange_output_exists")
+    stage = path.parent / f".exchange-{uuid4().hex}.pending"
     try:
-        with path.open("xb") as handle:
+        with stage.open("xb") as handle:
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
+        # Same-directory hard linking publishes the completed file atomically and
+        # fails if another writer has already claimed the destination.
+        os.link(stage, path)
         sync_directory(path.parent)
+        stage.unlink()
     except FileExistsError as error:
         raise Fault(409, "exchange_output_exists") from error
+    except OSError as error:
+        raise Fault(503, "exchange_output_unavailable") from error
 
 
 def _policy(item: ExchangeItem) -> None:
@@ -124,6 +135,35 @@ def _policy(item: ExchangeItem) -> None:
         acceptable = {("manifest", "application/json")}
     if (item.artifact.kind, item.artifact.media_type) not in acceptable:
         raise Fault(422, "exchange_role_media_mismatch")
+
+
+def _json_object(payload: bytes) -> dict:
+    document = json.loads(payload.decode("utf-8"))
+    if not isinstance(document, dict):
+        raise ValueError("expected object")
+    canonical(document)
+    return document
+
+
+def _glb_envelope(payload: bytes) -> None:
+    if (
+        len(payload) < 20
+        or payload[:8] != b"glTF\x02\x00\x00\x00"
+        or int.from_bytes(payload[8:12], "little") != len(payload)
+    ):
+        raise ValueError("invalid GLB header")
+    json_size = int.from_bytes(payload[12:16], "little")
+    json_end = 20 + json_size
+    if not json_size or json_size % 4 or json_end > len(payload) or payload[16:20] != b"JSON":
+        raise ValueError("invalid GLB JSON chunk")
+    asset = _json_object(payload[20:json_end]).get("asset")
+    if not isinstance(asset, dict) or asset.get("version") != "2.0":
+        raise ValueError("invalid GLB asset version")
+    if json_end != len(payload):
+        remainder = payload[json_end:]
+        binary_size = int.from_bytes(remainder[:4], "little")
+        if binary_size % 4 or len(remainder) != 8 + binary_size or remainder[4:8] != b"BIN\x00":
+            raise ValueError("invalid GLB BIN chunk")
 
 
 def _verify_items(packet: Packet) -> None:
@@ -142,21 +182,18 @@ def _verify_items(packet: Packet) -> None:
             or sha256(payload).hexdigest() != item.artifact.sha256
         ):
             raise Fault(422, "exchange_artifact_pin_mismatch")
-        if item.role == "geometry":
-            if (
-                len(payload) < 20
-                or payload[:8] != b"glTF\x02\x00\x00\x00"
-                or int.from_bytes(payload[8:12], "little") != len(payload)
-            ):
-                raise Fault(422, "exchange_invalid_glb_envelope")
-        else:
-            try:
-                document = json.loads(payload.decode("utf-8"))
-                if not isinstance(document, dict):
-                    raise ValueError("expected object")
-                canonical(document)
-            except (ValueError, RecursionError) as error:
-                raise Fault(422, "exchange_invalid_json_artifact") from error
+        try:
+            if item.role == "geometry":
+                _glb_envelope(payload)
+            else:
+                _json_object(payload)
+        except (ValueError, RecursionError) as error:
+            reason = (
+                "exchange_invalid_glb_envelope"
+                if item.role == "geometry"
+                else "exchange_invalid_json_artifact"
+            )
+            raise Fault(422, reason) from error
 
 
 def export_exchange(
@@ -281,6 +318,8 @@ def import_exchange(
     service.read(token, scope, _operator, private=True)
     digest = None
     try:
+        if source.name.casefold().endswith(".pending"):
+            raise Fault(422, "exchange_unpublished_input")
         raw = _bytes(source, MAX_PACKET_BYTES)
         digest = sha256(raw).hexdigest()
         if not re.fullmatch(r"[a-f0-9]{64}", approved_digest) or digest != approved_digest:

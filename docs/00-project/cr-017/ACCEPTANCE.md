@@ -2,7 +2,7 @@
 
 **Status: pending physical acceptance.** The restored Windows host is the one available physical computer for these runs. The local regression creates two independently initialized stores and exercises both exchange directions, lineage verification, replays, denial, conflict and restoration to an empty path. It cannot establish cross-device acceptance.
 
-The owner or responsible operator records evidence from at least two distinct authorized physical computers. This is a minimum verification requirement. Use synthetic material only and record device labels rather than serials, names or credentials.
+Run the [two-host command guide and synthetic fixture generator](TWO-HOST-DRILL.md) after both devices are authorized. The owner or responsible operator records evidence from at least two distinct authorized physical computers. This is a minimum verification requirement. Use synthetic material only and record device labels rather than serials, names or credentials.
 
 | Required evidence | Host A | Host B |
 | --- | --- | --- |

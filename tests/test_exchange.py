@@ -7,12 +7,14 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from backend.access import Principal, provision
 from backend.app import prepare
 from backend.database import transaction
 from backend.errors import Fault
 from backend.exchange import (
+    MAX_PACKET_BYTES,
     Packet,
     Selection,
     SelectionManifest,
@@ -20,13 +22,15 @@ from backend.exchange import (
     export_exchange,
     import_exchange,
 )
+from backend.exchange_fixture import generate, verify
 from backend.services import Service
 from backend.settings import Settings
 
 SENDER = "1" * 32
 SOURCE = "2" * 32
 RECIPIENT = "3" * 32
-RECEIVERS = {"4" * 32: "b" * 32, "5" * 32: "c" * 32}
+RECEIVER = "4" * 32
+RECEIVERS = {RECEIVER: "b" * 32, "5" * 32: "c" * 32}
 TOKEN = "a" * 32
 DATA = b'{"origin":"authored synthetic fixture","version":1}'
 EXPORT_ID = "6" * 32
@@ -252,6 +256,179 @@ class ExchangeTests(unittest.TestCase):
         )
         self.assertEqual(receipt["items"][1]["sha256"], command["sha256"])
         self.assertEqual(self.blob_count(), 2)
+
+    def test_incorrect_recipient_scope_rejects_even_with_approved_digest(self):
+        wrong, digest = self.change_packet(lambda p: p.update(recipient_scope="f" * 32))
+        with self.assertRaisesRegex(Fault, "exchange_scope_or_sender_denied"):
+            self.receive(path=wrong, approved_digest=digest)
+        self.assertEqual(self.blob_count(), 0)
+        self.assertEqual(wrong.read_bytes()[:1], b"{")
+
+    def test_locked_test_control_and_restaurant_cannot_export_or_import(self):
+        forbidden = (
+            ("control", "locked_test", "custodian"),
+            ("control", "administration", "administrator"),
+            ("restaurant", "restaurant", "operator"),
+        )
+        for audience, purpose, role in forbidden:
+            with self.subTest(purpose=purpose):
+                settings = Settings(self.directory / purpose)
+                service = Service(settings, prepare(settings))
+                with transaction(settings.database, write=True) as connection:
+                    provision(
+                        connection,
+                        Principal(RECEIVER, RECIPIENT, audience, purpose, role),
+                        self.operator,
+                    )
+                output = self.directory / f"{purpose}-denied.json"
+                reason = "forbidden" if audience == "restaurant" else "exchange_operator_required"
+                with self.assertRaisesRegex(Fault, reason):
+                    export_exchange(service, self.operator, RECIPIENT, self.spec, output)
+                with self.assertRaisesRegex(Fault, reason):
+                    self.receive(service=service)
+                self.assertFalse(output.exists())
+                self.assertEqual(self.blob_count(service), 0)
+                self.assertEqual(list((settings.root / "quarantine").iterdir()), [])
+
+    def test_role_and_media_type_mismatches_fail_before_publication(self):
+        cases = (
+            ("geometry", "manifest", "application/json"),
+            ("manifest", "manifest", "application/octet-stream"),
+            ("experiment_receipt", "image", "image/png"),
+        )
+        for index, (role, kind, media) in enumerate(cases):
+            with self.subTest(role=role, kind=kind, media=media):
+
+                def mismatch(packet):
+                    item = packet["items"][0]
+                    item["role"] = role
+                    item["artifact"].update(kind=kind, media_type=media)
+
+                bad, digest = self.change_packet(mismatch, f"mismatch-{index}.json")
+                with self.assertRaisesRegex(Fault, "exchange_role_media_mismatch"):
+                    self.receive(path=bad, approved_digest=digest)
+        self.assertEqual(self.blob_count(), 0)
+
+    def test_malformed_json_and_glb_artifacts_are_rejected_with_matching_pins(self):
+        scene = b'{"asset":{"version":"2.0"}}'
+        scene += b" " * (-len(scene) % 4)
+        header = b"glTF" + (2).to_bytes(4, "little") + (20 + len(scene)).to_bytes(4, "little")
+        cases = (
+            ("manifest", b'{"incomplete":', "exchange_invalid_json_artifact"),
+            ("manifest", b"[]", "exchange_invalid_json_artifact"),
+            ("geometry", b"not a GLB", "exchange_invalid_glb_envelope"),
+            (
+                "geometry",
+                header + (len(scene) + 4).to_bytes(4, "little") + b"JSON" + scene,
+                "exchange_invalid_glb_envelope",
+            ),
+            (
+                "geometry",
+                header + len(scene).to_bytes(4, "little") + b"BIN\x00" + scene,
+                "exchange_invalid_glb_envelope",
+            ),
+        )
+        for index, (role, payload, fault) in enumerate(cases):
+            with self.subTest(index=index):
+
+                def repin(packet):
+                    item = packet["items"][0]
+                    item.update(role=role, size_bytes=len(payload))
+                    artifact = item["artifact"]
+                    if role == "geometry":
+                        artifact.update(kind="reconstruction", media_type="model/gltf-binary")
+                    artifact.update(
+                        content_b64=base64.b64encode(payload).decode("ascii"),
+                        sha256=sha256(payload).hexdigest(),
+                    )
+
+                bad, digest = self.change_packet(repin, f"malformed-{index}.json")
+                with self.assertRaisesRegex(Fault, fault):
+                    self.receive(path=bad, approved_digest=digest)
+        self.assertEqual(self.blob_count(), 0)
+
+    def test_over_limit_packet_is_rejected_before_digest_validation(self):
+        source = self.directory / "oversized.json"
+        with source.open("xb") as handle:
+            handle.truncate(MAX_PACKET_BYTES + 1)
+        with self.assertRaisesRegex(Fault, "exchange_input_limit"):
+            self.receive(path=source)
+        self.assertEqual(source.stat().st_size, MAX_PACKET_BYTES + 1)
+        self.assertEqual(self.blob_count(), 0)
+
+    def test_later_item_conflict_rolls_back_and_canonical_recovery_quarantines_orphan(self):
+        existing = self.receive()
+        old_blobs = set((self.receiver.settings.root / "blobs").iterdir())
+        row = grant_writer(self.source, SOURCE, TOKEN, "fresh-first", b'{"distinct":true}')
+        new = Selection(artifact_id=row["id"], role="manifest", lineage=(self.pin,))
+        old = self.spec.items[0].model_copy(
+            update={"lineage": (self.pin.model_copy(update={"sha256": "f" * 64}),)}
+        )
+        conflict = self.spec.model_copy(update={"export_id": "d" * 32, "items": (new, old)})
+        path = self.directory / "second-item-conflict.json"
+        approved = export_exchange(self.source, TOKEN, SOURCE, conflict, path)
+        with self.assertRaisesRegex(Fault, "exchange_artifact_conflict"):
+            self.receive(path=path, approved_digest=approved["sha256"])
+        self.assertEqual(self.blob_count(), 1)
+        with transaction(self.receiver.settings.database, write=True) as connection:
+            self.assertEqual(
+                connection.execute("SELECT count(*) FROM idempotency").fetchone()[0], 2
+            )
+            (orphan,) = set((self.receiver.settings.root / "blobs").iterdir()) - old_blobs
+            self.assertEqual(orphan.read_bytes(), b'{"distinct":true}')
+            recovery = self.receiver.store.recover(connection)
+        self.assertEqual(recovery["quarantined"], 1)
+        self.assertEqual(set((self.receiver.settings.root / "blobs").iterdir()), old_blobs)
+        quarantine = self.receiver.settings.root / "quarantine"
+        self.assertEqual(
+            list(quarantine.glob(f"*-{orphan.name}"))[0].read_bytes(), b'{"distinct":true}'
+        )
+        self.assertEqual(self.receive(), existing)
+
+    def test_interrupted_export_keeps_pending_evidence_and_safely_retries(self):
+        path = self.directory / "interrupted.json"
+        with patch("backend.exchange.os.fsync", side_effect=OSError("simulated interruption")):
+            with self.assertRaisesRegex(Fault, "exchange_output_unavailable"):
+                export_exchange(self.source, TOKEN, SOURCE, self.spec, path)
+        self.assertFalse(path.exists())
+        (pending,) = self.directory.glob(".exchange-*.pending")
+        evidence = pending.read_bytes()
+        self.assertTrue(evidence)
+        with self.assertRaisesRegex(Fault, "exchange_unpublished_input"):
+            self.receive(path=pending, approved_digest=sha256(evidence).hexdigest())
+        receipt = export_exchange(self.source, TOKEN, SOURCE, self.spec, path)
+        self.assertEqual(sha256(path.read_bytes()).hexdigest(), receipt["sha256"])
+        self.assertEqual(pending.read_bytes(), evidence)
+        with self.assertRaisesRegex(Fault, "exchange_output_exists"):
+            export_exchange(self.source, TOKEN, SOURCE, self.spec, path)
+        self.assertEqual(path.read_bytes(), evidence)
+        self.assertEqual(
+            self.receive(path=path, approved_digest=receipt["sha256"])["packet_sha256"],
+            receipt["sha256"],
+        )
+
+    def test_generated_fixture_receipt_requires_committed_artifacts_at_the_pinned_head(self):
+        selection = generate(
+            self.source,
+            TOKEN,
+            SOURCE,
+            RECIPIENT,
+            "rehearsal",
+            self.directory / "fixture-spec.json",
+            export_id="e" * 32,
+        )
+        packet = self.directory / "fixture.json"
+        approved = export_exchange(self.source, TOKEN, SOURCE, selection, packet)
+        with self.assertRaisesRegex(Fault, "fixture_receipt_missing"):
+            verify(self.receiver, self.operator, RECIPIENT, packet, approved["sha256"])
+        received = self.receive(path=packet, approved_digest=approved["sha256"])
+        self.assertEqual(
+            verify(self.receiver, self.operator, RECIPIENT, packet, approved["sha256"]),
+            received,
+        )
+        self.assertEqual(
+            {item["role"] for item in received["items"]}, {"research_evidence", "geometry"}
+        )
 
     def test_git_ignores_only_local_database_and_archive_patterns(self):
         repo = Path(__file__).resolve().parents[1]
