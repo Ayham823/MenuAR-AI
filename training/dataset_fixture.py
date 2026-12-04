@@ -1,4 +1,4 @@
-"""Deterministic authored planar fixtures with no renderer or external data dependency."""
+"""Deterministic authored raster and camera-contract fixtures, without reprojection truth."""
 
 from dataclasses import asdict
 from hashlib import sha256
@@ -53,6 +53,8 @@ def fixture(
         session = Frame(group, FrameKind.SESSION, LengthUnit.METRE)
         fx = 20.0
         columns = round(width_m * fx / (z_mm / 1000))
+        # The shifted masks exercise raster correspondence within each view.
+        # Their offsets are authored independently of the camera translations.
         for view in range(2):
             identifier = f"{group}-view-{view}"
             camera = Frame(identifier, FrameKind.CAMERA, LengthUnit.METRE)

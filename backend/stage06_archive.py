@@ -108,7 +108,10 @@ class ResearchReader:
         self.scope = records.scope
 
     def resolve(self, key: str) -> ArtifactRef | None:
-        row = _bound_row(self._records, REGISTRY, key)
+        return self.bound_artifact(REGISTRY, key)
+
+    def bound_artifact(self, operation: str, key: str) -> ArtifactRef | None:
+        row = _bound_row(self._records, operation, key)
         return None if row is None else ArtifactRef(row["id"], row["sha256"])
 
     def get(self, reference: ArtifactRef) -> bytes:

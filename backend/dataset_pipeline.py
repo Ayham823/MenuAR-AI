@@ -1,7 +1,8 @@
 """Transactional, synthetic-only Stage 14 dataset intake and reporting."""
 
 import stat
-from dataclasses import asdict
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 
@@ -10,9 +11,9 @@ from ai.contracts.core import ArtifactRef, ContractError
 from ai.contracts.evidence import DatasetPartition, DatasetPin
 from ai.contracts.spatial import DepthKind, DepthRef, LengthUnit
 from backend.errors import Fault
-from backend.stage06_archive import ResearchReader, ResearchWriter
+from backend.stage06_archive import OPERATION, ResearchReader, ResearchWriter
 from training import rdls
-from training.dataset_fixture import INDEX, AuthoredPlanes, batch_bytes
+from training.dataset_fixture import INDEX, AuthoredPlanes, batch_bytes, fixture
 from training.dataset_ingest import (
     CAMERA_SCHEMA,
     DATASET_SCHEMA,
@@ -24,7 +25,9 @@ from training.dataset_ingest import (
     DatasetVersion,
     RuntimePins,
     Sample,
+    SampleInput,
     SourceAdapter,
+    SourceProfile,
     Statistics,
     source_profile,
 )
@@ -34,11 +37,12 @@ from training.dataset_media import (
     RGB_MIME,
     MediaReview,
 )
-from training.dataset_split import NEAR_PROFILE, GroupedSample, assign_groups
+from training.dataset_split import NEAR_PROFILE, GroupedSample, Split, assign_groups
 from training.records import MAX_RECORD_BYTES, ResearchError, canonical, decode, load, require, save
 
 MEDIA_OPERATION = "stage14-authored-media"
 BATCH_OPERATION = "stage14-authored-batch"
+LINEAGE_SCHEMA = "stage14.lineage"
 _ADAPTERS: dict[str, SourceAdapter] = {"menuar-authored": AuthoredPlanes()}
 
 
@@ -88,12 +92,19 @@ def _key(dataset_id: str, revision: int) -> str:
     return f"stage14-{dataset_id}-{revision}"
 
 
-def _registered(archive: ResearchReader, pin: ArtifactRef) -> DatasetVersion:
+def _lineage_key(dataset_id: str, revision: int) -> str:
+    return f"stage14-lineage-{dataset_id}-{revision}"
+
+
+def _registered(
+    archive: ResearchReader, pin: ArtifactRef, dataset_id: str, revision: int, *, as_parent=False
+) -> DatasetVersion:
     version = load(archive, pin, DATASET_SCHEMA, DatasetVersion)
     require(
-        version.scope == archive.scope
-        and archive.resolve(_key(version.dataset_id, version.revision)) == pin,
-        "unregistered_fixture_dataset",
+        (version.scope, version.dataset_id, version.revision)
+        == (archive.scope, dataset_id, revision)
+        and archive.resolve(_key(dataset_id, revision)) == pin,
+        "fixture_parent_mismatch" if as_parent else "unregistered_fixture_dataset",
     )
     require(
         version.source == source_profile(version.source.source_id, version.source.version)
@@ -103,41 +114,21 @@ def _registered(archive: ResearchReader, pin: ArtifactRef) -> DatasetVersion:
     return version
 
 
-def _history(archive: ResearchReader, batch: Batch) -> tuple[DatasetVersion, ...]:
-    history = []
-    pin = batch.parent
-    expected = batch.revision - 1
-    while pin is not None:
-        version = _registered(archive, pin)
-        require(
-            version.dataset_id == batch.dataset_id
-            and version.revision == expected
-            and version.source.source_id == batch.source_id
-            and version.source.version == batch.source_version
-            and version.validation_percent == batch.validation_percent,
-            "fixture_parent_mismatch",
-        )
-        history.append(version)
-        pin = version.parent
-        expected -= 1
-    return tuple(history)
+def _adapter(source: SourceProfile) -> SourceAdapter:
+    adapter = _ADAPTERS.get(source.source_id)
+    require(adapter is not None and adapter.profile == source, "dataset_adapter_unavailable")
+    return adapter
 
 
-def _sample_payload(archive: ResearchWriter, raw, data, review: MediaReview) -> Sample:
-    def media(file, kind, mime):
-        return archive.publish(
-            MEDIA_OPERATION,
-            f"{kind}-{file.sha256}",
-            data[file.sha256],
-            kind,
-            mime,
-        )
-
-    rgb = media(raw.rgb, "image", RGB_MIME)
-    mask = media(raw.mask, "evidence", RASTER_MIME)
-    depth = media(raw.depth, "evidence", RASTER_MIME)
-    validity = media(raw.validity, "evidence", RASTER_MIME)
-    calibration = save(archive, CAMERA_SCHEMA, raw.calibration)
+def _normalize(
+    raw: SampleInput,
+    review: MediaReview,
+    calibration: ArtifactRef,
+    rgb: ArtifactRef,
+    mask: ArtifactRef,
+    depth: ArtifactRef,
+    validity: ArtifactRef,
+) -> Sample:
     intrinsics = raw.calibration.intrinsics(calibration)
     observed = (
         review.foreground_width_px
@@ -170,9 +161,21 @@ def _sample_payload(archive: ResearchWriter, raw, data, review: MediaReview) -> 
     )
 
 
-def _rdls_entry(archive, sample: Sample, partition: DatasetPartition, source) -> rdls.Entry:
-    provenance = rdls.Source(
-        archive.scope,
+MEDIA_ROLES = (("image", RGB_MIME), *(("evidence", RASTER_MIME),) * 3)
+
+
+def _sample_payload(archive: ResearchWriter, raw, data, review: MediaReview) -> Sample:
+    media = tuple(
+        archive.publish(MEDIA_OPERATION, f"{kind}-{file.sha256}", data[file.sha256], kind, mime)
+        for file, (kind, mime) in zip(raw.files(), MEDIA_ROLES, strict=True)
+    )
+    calibration = save(archive, CAMERA_SCHEMA, raw.calibration)
+    return _normalize(raw, review, calibration, *media)
+
+
+def _rdls_source(scope: str, sample: Sample, source: SourceProfile) -> rdls.Source:
+    return rdls.Source(
+        scope,
         sample.sample_id,
         sample.family,
         source.origin,
@@ -180,7 +183,21 @@ def _rdls_entry(archive, sample: Sample, partition: DatasetPartition, source) ->
         "MenuAR authored analytic plane fixture",
         source.version,
     )
-    source_pin = save(archive, "fixture_source", provenance)
+
+
+def _pairing(input_digest: str, normalized: ArtifactRef) -> str:
+    return sha256(
+        canonical(
+            {
+                "profile": "stage14-exact-sample-v1",
+                "input_sha256": input_digest,
+                "normalized": asdict(normalized),
+            }
+        )
+    ).hexdigest()
+
+
+def _rdls_bundle(sample: Sample, source: ArtifactRef, pairing: str) -> rdls.Bundle:
     supported = sample.observable_width_m is not None
     frame = sample.pose.session.identifier
     observation = rdls.Length(
@@ -190,19 +207,49 @@ def _rdls_entry(archive, sample: Sample, partition: DatasetPartition, source) ->
         rdls.Support.OBSERVED if supported else rdls.Support.UNKNOWN,
     )
     reference = rdls.Reference(
-        source_pin,
-        sample.sample_id,
+        source,
+        pairing,
         rdls.ReferenceKind.SYNTHETIC,
         rdls.Length(sample.authored_width_m, rdls.Unit.M, frame, rdls.Support.OBSERVED),
     )
+    return rdls.Bundle(sample.sample_id, source, pairing, observation, reference, "identity")
+
+
+def _rdls_entry(archive, sample: Sample, entry: DatasetEntry, source, input_digest) -> rdls.Entry:
+    source_pin = save(archive, "fixture_source", _rdls_source(archive.scope, sample, source))
     bundle = save(
         archive,
         "bundle",
-        rdls.Bundle(
-            sample.sample_id, source_pin, sample.sample_id, observation, reference, "identity"
-        ),
+        _rdls_bundle(sample, source_pin, _pairing(input_digest, entry.normalized)),
     )
-    return rdls.Entry(sample.sample_id, sample.family, rdls.Partition(partition.value), bundle)
+    return rdls.Entry(
+        sample.sample_id, sample.family, rdls.Partition(entry.partition.value), bundle
+    )
+
+
+def _split(
+    batch: Batch, reviews: tuple[MediaReview, ...], history: tuple[GroupedSample, ...]
+) -> Split:
+    current = tuple(
+        GroupedSample(row.sample_id, row.family, review.image_digest, review.perceptual_hash)
+        for row, review in zip(batch.samples, reviews, strict=True)
+    )
+    return assign_groups(current, history, batch.seed, batch.validation_percent)
+
+
+def _portable_digest(batch: Batch, source: SourceProfile, split: Split) -> str:
+    return sha256(
+        canonical(
+            {
+                "source": asdict(source),
+                "entries": [
+                    {"sample": asdict(row), "partition": partition.value}
+                    for row, partition in zip(batch.samples, split.partitions, strict=True)
+                ],
+                "duplicates": NEAR_PROFILE,
+            }
+        )
+    ).hexdigest()
 
 
 def _statistics(batch, data, reviews, split) -> Statistics:
@@ -227,46 +274,212 @@ def _statistics(batch, data, reviews, split) -> Statistics:
     )
 
 
-def _verify_sample(records, archive, entry: DatasetEntry) -> Sample:
-    sample = load(archive, entry.normalized, SAMPLE_SCHEMA, Sample)
-    require(
-        (sample.sample_id, sample.family, sample.rgb.sha256, sample.perceptual_hash)
-        == (entry.sample_id, entry.family, entry.rgb_sha256, entry.perceptual_hash),
-        "fixture_sample_lineage_mismatch",
-    )
-    calibration = load(archive, sample.intrinsics.calibration, CAMERA_SCHEMA, Calibration)
-    require(
-        sample.intrinsics == calibration.intrinsics(sample.intrinsics.calibration)
-        and sample.pose == calibration.pose
-        and sample.depth.camera == sample.pose.camera
-        and sample.foreground.registered_image == sample.depth.registered_image == sample.rgb
-        and sample.foreground.grid == sample.depth.grid == sample.intrinsics.grid,
-        "fixture_sample_registration_mismatch",
-    )
-    specs = (
-        (sample.rgb, "image", RGB_MIME),
-        (sample.foreground.raster, "evidence", RASTER_MIME),
-        (sample.depth.raster, "evidence", RASTER_MIME),
-        (sample.depth.validity_mask, "evidence", RASTER_MIME),
-    )
-    for pin, kind, mime in specs:
-        row = records.read("artifacts", pin.identifier)
+def _record(archive: ResearchReader, pin: ArtifactRef, schema: str, kind: type):
+    require(archive.bound_artifact(OPERATION, pin.sha256) == pin, "fixture_record_binding_mismatch")
+    return load(archive, pin, schema, kind)
+
+
+def _read_samples(records, archive, batch: Batch, entries: tuple[DatasetEntry, ...]):
+    require(len(entries) == len(batch.samples), "fixture_sample_lineage_mismatch")
+    values, payloads = [], {}
+    for raw, entry in zip(batch.samples, entries, strict=True):
+        sample = _record(archive, entry.normalized, SAMPLE_SCHEMA, Sample)
         require(
-            (row["sha256"], row["kind"], row["media_type"]) == (pin.sha256, kind, mime),
-            "fixture_media_lineage_mismatch",
+            (entry.sample_id, entry.family, entry.rgb_sha256)
+            == (raw.sample_id, raw.family, raw.rgb.sha256),
+            "fixture_sample_lineage_mismatch",
         )
-        records.download(pin.identifier)
-    return sample
+        calibration = _record(archive, sample.intrinsics.calibration, CAMERA_SCHEMA, Calibration)
+        require(calibration == raw.calibration, "fixture_calibration_lineage_mismatch")
+        media = (
+            sample.rgb,
+            sample.foreground.raster,
+            sample.depth.raster,
+            sample.depth.validity_mask,
+        )
+        for pin, expected, (kind, mime) in zip(media, raw.files(), MEDIA_ROLES, strict=True):
+            row = records.read("artifacts", pin.identifier)
+            require(
+                pin.sha256 == expected.sha256
+                and (row["sha256"], row["kind"], row["media_type"], row["size_bytes"])
+                == (expected.sha256, kind, mime, expected.size_bytes)
+                and archive.bound_artifact(MEDIA_OPERATION, f"{kind}-{expected.sha256}") == pin,
+                "fixture_media_lineage_mismatch",
+            )
+            if pin.sha256 not in payloads:
+                payloads[pin.sha256], _ = records.download(pin.identifier)
+        values.append((sample, media))
+    return values, payloads
 
 
-def _report(records, archive, pin: ArtifactRef, version: DatasetVersion, *, detailed=False) -> dict:
-    samples = [_verify_sample(records, archive, entry) for entry in version.entries]
-    targets = rdls.DatasetRegistry(archive).targets(version.rdls_manifest)
+def _verify_rdls(
+    archive: ResearchReader,
+    version: DatasetVersion,
+    samples: tuple[Sample, ...],
+    parent: ArtifactRef | None,
+    exact: bool,
+) -> tuple[rdls.Target, ...]:
+    manifest = load(archive, version.rdls_manifest, "dataset", rdls.Manifest)
     require(
-        [(target.sample_id, target.partition.value) for target in targets]
-        == [(entry.sample_id, entry.partition.value) for entry in version.entries],
-        "fixture_rdls_lineage_mismatch",
+        (manifest.scope, manifest.dataset_id, manifest.revision, manifest.parent)
+        == (version.scope, f"s14-{version.dataset_id}", version.revision, parent)
+        and len(manifest.entries) == len(samples),
+        "fixture_rdls_manifest_mismatch",
     )
+    expected_targets = []
+    for entry, sample, linked in zip(version.entries, samples, manifest.entries, strict=True):
+        require(
+            (linked.sample_id, linked.dish_group, linked.partition.value)
+            == (entry.sample_id, entry.family, entry.partition.value),
+            "fixture_rdls_lineage_mismatch",
+        )
+        bundle = _record(archive, linked.bundle, "bundle", rdls.Bundle)
+        provenance = _record(archive, bundle.result_source, "fixture_source", rdls.Source)
+        require(
+            provenance == _rdls_source(archive.scope, sample, version.source),
+            "fixture_rdls_source_mismatch",
+        )
+        pairing = _pairing(version.input_sha256, entry.normalized) if exact else sample.sample_id
+        require(
+            bundle == _rdls_bundle(sample, bundle.result_source, pairing),
+            "fixture_rdls_bundle_mismatch",
+        )
+        observed = sample.observable_width_m
+        reference = sample.authored_width_m if observed is not None else None
+        expected_targets.append(
+            rdls.Target(
+                linked.sample_id,
+                linked.partition,
+                observed,
+                reference,
+                observed - reference if reference is not None else None,
+                "missing_observation" if observed is None else None,
+                linked.bundle,
+                bundle.result_source,
+                None,
+                bundle.result_length.support,
+            )
+        )
+    targets = rdls.DatasetRegistry(archive).targets(version.rdls_manifest)
+    require(targets == tuple(expected_targets), "fixture_rdls_target_mismatch")
+    return targets
+
+
+@dataclass(frozen=True, slots=True)
+class _Verified:
+    version: DatasetVersion
+    exact: bool
+    samples: tuple[Sample, ...]
+    targets: tuple[rdls.Target, ...]
+    groups: tuple[GroupedSample, ...]
+    legacy_revisions: tuple[int, ...]
+
+
+def _verify_snapshot(
+    records,
+    archive: ResearchReader,
+    pin: ArtifactRef,
+    version: DatasetVersion,
+    parent: _Verified | None,
+) -> _Verified:
+    lineage = archive.resolve(_lineage_key(version.dataset_id, version.revision))
+    if lineage is not None:
+        require(
+            load(archive, lineage, LINEAGE_SCHEMA, ArtifactRef) == pin,
+            "fixture_lineage_manifest_mismatch",
+        )
+    if parent is not None:
+        require(
+            (version.source, version.validation_percent)
+            == (parent.version.source, parent.version.validation_percent),
+            "fixture_parent_mismatch",
+        )
+    batch, _ = fixture(
+        version.scope,
+        version.dataset_id,
+        seed=version.seed,
+        validation_percent=version.validation_percent,
+        revision=version.revision,
+        parent=version.parent,
+    )
+    require(
+        sha256(batch_bytes(batch)).hexdigest() == version.input_sha256,
+        "fixture_input_digest_mismatch",
+    )
+    values, payloads = _read_samples(records, archive, batch, version.entries)
+    reviews = _adapter(version.source).prepare(batch, payloads)
+    history = parent.groups if parent is not None else ()
+    split = _split(batch, reviews, history)
+    require(
+        split.partitions == tuple(entry.partition for entry in version.entries),
+        "fixture_split_mismatch",
+    )
+    groups = dict.fromkeys(history)
+    samples = []
+    for raw, entry, review, (sample, media) in zip(
+        batch.samples,
+        version.entries,
+        reviews,
+        values,
+        strict=True,
+    ):
+        require(
+            sample == _normalize(raw, review, sample.intrinsics.calibration, *media)
+            and entry.perceptual_hash == review.perceptual_hash,
+            "fixture_normalized_sample_mismatch",
+        )
+        samples.append(sample)
+        groups[
+            GroupedSample(
+                entry.sample_id,
+                entry.family,
+                entry.rgb_sha256,
+                entry.perceptual_hash,
+                entry.partition,
+            )
+        ] = None
+    require(
+        _portable_digest(batch, version.source, split) == version.portable_content_sha256,
+        "fixture_portable_digest_mismatch",
+    )
+    require(
+        _statistics(batch, payloads, reviews, split) == version.statistics,
+        "fixture_statistics_mismatch",
+    )
+    samples = tuple(samples)
+    targets = _verify_rdls(
+        archive,
+        version,
+        samples,
+        parent.version.rdls_manifest if parent is not None else None,
+        lineage is not None,
+    )
+    legacy = parent.legacy_revisions if parent is not None else ()
+    if lineage is None:
+        legacy += (version.revision,)
+    return _Verified(version, lineage is not None, samples, targets, tuple(groups), legacy)
+
+
+def _verify_chain(
+    records,
+    archive: ResearchReader,
+    pin: ArtifactRef,
+    dataset_id: str,
+    revision: int,
+    *,
+    as_parent=False,
+) -> _Verified:
+    version = _registered(archive, pin, dataset_id, revision, as_parent=as_parent)
+    parent = (
+        _verify_chain(records, archive, version.parent, dataset_id, revision - 1, as_parent=True)
+        if version.parent is not None
+        else None
+    )
+    return _verify_snapshot(records, archive, pin, version, parent)
+
+
+def _report(pin: ArtifactRef, verified: _Verified, *, detailed=False) -> dict:
+    version = verified.version
     pins = [
         asdict(DatasetPin(pin, partition))
         for partition in (DatasetPartition.TRAIN, DatasetPartition.VALIDATION)
@@ -283,16 +496,23 @@ def _report(records, archive, pin: ArtifactRef, version: DatasetVersion, *, deta
         "dataset_pins": pins,
         "statistics": asdict(version.statistics),
         "rdls_manifest": asdict(version.rdls_manifest),
-        "rdls_eligible_fixture_targets": sum(target.error_m is not None for target in targets),
+        "lineage_profile": "exact_normalized_sample" if verified.exact else "legacy_sample_id",
+        "legacy_lineage_revisions": list(verified.legacy_revisions),
+        "rdls_eligible_fixture_targets": sum(
+            target.error_m is not None for target in verified.targets
+        ),
     }
     if detailed:
         report["samples"] = [
             {
                 "partition": entry.partition.value,
                 "record": asdict(entry.normalized),
+                "rdls_target": asdict(target),
                 **asdict(sample),
             }
-            for entry, sample in zip(version.entries, samples, strict=True)
+            for entry, sample, target in zip(
+                version.entries, verified.samples, verified.targets, strict=True
+            )
         ]
     return report
 
@@ -306,14 +526,26 @@ def inspect_dataset(
         archive = ResearchReader(records)
         pin = archive.resolve(_key(dataset_id, revision))
         require(pin is not None, "fixture_dataset_not_found")
-        return _report(records, archive, pin, _registered(archive, pin), detailed=detailed)
+        return _report(
+            pin, _verify_chain(records, archive, pin, dataset_id, revision), detailed=detailed
+        )
 
     return service.read(token, scope, inspect, private=True)
 
 
-def ingest(service, token, scope, directory: Path, runtime: RuntimePins) -> dict:
+def ingest(
+    service,
+    token,
+    scope,
+    directory: Path,
+    runtime: RuntimePins,
+    *,
+    verify_runtime: Callable[[], None] | None = None,
+) -> dict:
     """Validate all inputs before writing, then commit version and both registries atomically."""
     service.read(token, scope, _operator, private=True)
+    if verify_runtime is not None:
+        verify_runtime()
     digest = None
     try:
         require(
@@ -325,8 +557,7 @@ def ingest(service, token, scope, directory: Path, runtime: RuntimePins) -> dict
         batch = decode(raw, INPUT_SCHEMA, Batch)
         require(batch.scope == scope, "fixture_scope_mismatch")
         source = source_profile(batch.source_id, batch.source_version)
-        adapter = _ADAPTERS.get(batch.source_id)
-        require(adapter is not None and adapter.profile == source, "dataset_adapter_unavailable")
+        adapter = _adapter(source)
         require(raw == batch_bytes(batch), "fixture_input_not_canonical")
         payloads = _payloads(directory, batch)
         reviews = adapter.prepare(batch, payloads)
@@ -344,85 +575,72 @@ def ingest(service, token, scope, directory: Path, runtime: RuntimePins) -> dict
             archive = ResearchReader(records)
             pin = archive.resolve(key)
             require(pin is not None, "fixture_dataset_not_found")
-            existing = _registered(archive, pin)
+            verified = _verify_chain(records, archive, pin, batch.dataset_id, batch.revision)
             require(
-                (existing.input_sha256, existing.runtime) == (digest, runtime),
+                (verified.version.input_sha256, verified.version.runtime) == (digest, runtime),
                 "fixture_revision_conflict",
             )
-            return _report(records, archive, pin, existing)
+            result = _report(pin, verified)
+            if verify_runtime is not None:
+                verify_runtime()
+            return result
 
         def publish(records):
             _operator(records)
             archive = ResearchWriter(records)
             if archive.resolve(key) is not None:
                 return replay(records, None)
-            history = _history(archive, batch)
-            past, verified = {}, set()
-            for version in history:
-                for entry in version.entries:
-                    item = GroupedSample(
-                        entry.sample_id,
-                        entry.family,
-                        entry.rgb_sha256,
-                        entry.perceptual_hash,
-                        entry.partition,
-                    )
-                    if entry.normalized not in verified:
-                        _verify_sample(records, archive, entry)
-                        verified.add(entry.normalized)
-                    past.setdefault(item, None)
-            current = tuple(
-                GroupedSample(
-                    row.sample_id, row.family, review.image_digest, review.perceptual_hash
+            parent = (
+                _verify_chain(
+                    records,
+                    archive,
+                    batch.parent,
+                    batch.dataset_id,
+                    batch.revision - 1,
+                    as_parent=True,
                 )
-                for row, review in zip(batch.samples, reviews, strict=True)
+                if batch.parent is not None
+                else None
             )
-            split = assign_groups(current, tuple(past), batch.seed, batch.validation_percent)
+            if parent is not None:
+                require(
+                    (parent.version.source, parent.version.validation_percent)
+                    == (source, batch.validation_percent),
+                    "fixture_parent_mismatch",
+                )
+            split = _split(batch, reviews, parent.groups if parent is not None else ())
             entries, rdls_entries = [], []
             for spec, review, partition in zip(
                 batch.samples, reviews, split.partitions, strict=True
             ):
                 sample = _sample_payload(archive, spec, payloads, review)
                 pin = save(archive, SAMPLE_SCHEMA, sample)
-                entries.append(
-                    DatasetEntry(
-                        spec.sample_id,
-                        spec.family,
-                        partition,
-                        pin,
-                        sample.rgb.sha256,
-                        sample.perceptual_hash,
-                    )
+                entry = DatasetEntry(
+                    spec.sample_id,
+                    spec.family,
+                    partition,
+                    pin,
+                    sample.rgb.sha256,
+                    sample.perceptual_hash,
                 )
-                rdls_entries.append(_rdls_entry(archive, sample, partition, source))
+                entries.append(entry)
+                rdls_entries.append(_rdls_entry(archive, sample, entry, source, digest))
             rdls_pin = rdls.DatasetRegistry(archive).register(
                 rdls.Manifest(
                     scope,
                     f"s14-{batch.dataset_id}",
                     batch.revision,
                     tuple(rdls_entries),
-                    history[0].rdls_manifest if history else None,
+                    parent.version.rdls_manifest if parent is not None else None,
                 )
             )
-            portable = sha256(
-                canonical(
-                    {
-                        "source": asdict(source),
-                        "entries": [
-                            {"sample": asdict(row), "partition": partition.value}
-                            for row, partition in zip(batch.samples, split.partitions, strict=True)
-                        ],
-                        "duplicates": NEAR_PROFILE,
-                    }
-                )
-            ).hexdigest()
             manifest = DatasetVersion(
                 scope,
                 batch.dataset_id,
                 batch.revision,
                 batch.parent,
                 digest,
-                portable,
+                _portable_digest(batch, source, split),
                 source,
                 batch.seed,
                 batch.validation_percent,
@@ -433,7 +651,17 @@ def ingest(service, token, scope, directory: Path, runtime: RuntimePins) -> dict
                 rdls_pin,
             )
             pin = save(archive, DATASET_SCHEMA, manifest, binding=key)
-            return _report(records, archive, pin, manifest)
+            save(
+                archive,
+                LINEAGE_SCHEMA,
+                pin,
+                binding=_lineage_key(batch.dataset_id, batch.revision),
+            )
+            stored = _registered(archive, pin, batch.dataset_id, batch.revision)
+            result = _report(pin, _verify_snapshot(records, archive, pin, stored, parent))
+            if verify_runtime is not None:
+                verify_runtime()
+            return result
 
         return service.write(
             token,

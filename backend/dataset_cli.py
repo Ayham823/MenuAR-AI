@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import platform
+import stat
 import subprocess
 import sys
 import tracemalloc
@@ -28,34 +29,60 @@ from training.dataset_fixture import generate
 from training.dataset_ingest import SOURCES, RuntimePins
 from training.records import ResearchError, require
 
+_RUNTIME_PATHS = (
+    "backend",
+    "training",
+    "ai",
+    "pyproject.toml",
+    "uv.lock",
+    "frontend/package-lock.json",
+    ".github/workflows/foundation.yml",
+)
 
-def runtime_pins() -> RuntimePins:
-    repo = Path(__file__).resolve().parents[1]
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-    status = subprocess.check_output(
-        [
-            "git",
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--",
-            "backend",
-            "training",
-            "ai",
-            "uv.lock",
-            "frontend/package-lock.json",
-        ],
-        cwd=repo,
-        text=True,
+
+def runtime_pins(repo: Path | None = None) -> RuntimePins:
+    repo = repo if repo is not None else Path(__file__).resolve().parents[1]
+
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(["git", *args], cwd=repo)
+
+    revision = git("rev-parse", "--verify", "HEAD").decode("ascii").strip()
+    require(
+        not git("status", "--porcelain=v1", "--untracked-files=all", "--", *_RUNTIME_PATHS),
+        "fixture_runtime_checkout_has_changes",
     )
-    require(not status, "fixture_runtime_checkout_has_changes")
-    return RuntimePins(
-        revision,
-        sha256(subprocess.check_output(["git", "show", "HEAD:uv.lock"], cwd=repo)).hexdigest(),
-        sha256(
-            subprocess.check_output(["git", "show", "HEAD:frontend/package-lock.json"], cwd=repo)
-        ).hexdigest(),
+    index = git("ls-files", "-v", "-z", "--", *_RUNTIME_PATHS)
+    require(
+        all(entry.startswith(b"H ") for entry in index.split(b"\x00") if entry),
+        "fixture_runtime_unverified_index",
     )
+
+    def lock_digest(path: str) -> str:
+        committed = git("show", f"{revision}:{path}")
+        file = repo / path
+        require(
+            stat.S_ISREG(file.lstat().st_mode) and not file.is_junction(),
+            "fixture_runtime_lock_changed",
+        )
+        with file.open("rb") as handle:
+            # Allow checkout CRLF conversion while bounding the local read.
+            working = handle.read(2 * len(committed) + 1)
+        require(
+            working.replace(b"\r\n", b"\n") == committed.replace(b"\r\n", b"\n"),
+            "fixture_runtime_lock_changed",
+        )
+        return sha256(committed).hexdigest()
+
+    pins = RuntimePins(revision, lock_digest("uv.lock"), lock_digest("frontend/package-lock.json"))
+    require(
+        git("rev-parse", "--verify", "HEAD").decode("ascii").strip() == revision,
+        "fixture_runtime_identity_changed",
+    )
+    return pins
+
+
+def _verify_runtime(expected: RuntimePins) -> None:
+    require(runtime_pins() == expected, "fixture_runtime_identity_changed")
 
 
 def _service(settings: Settings) -> Service:
@@ -65,6 +92,10 @@ def _service(settings: Settings) -> Service:
 
 
 def demo(root: Path, runtime: RuntimePins) -> dict:
+    def verify():
+        _verify_runtime(runtime)
+
+    verify()
     wall, cpu = perf_counter(), process_time()
     tracemalloc.start()
     try:
@@ -81,10 +112,11 @@ def demo(root: Path, runtime: RuntimePins) -> dict:
         directory = root / "input"
         generate(directory, scope, "planes", seed=17)
         start = perf_counter()
-        first = ingest(service, token, scope, directory, runtime)
+        first = ingest(service, token, scope, directory, runtime, verify_runtime=verify)
         ingest_seconds = perf_counter() - start
         require(
-            first == ingest(service, token, scope, directory, runtime), "fixture_replay_mismatch"
+            first == ingest(service, token, scope, directory, runtime, verify_runtime=verify),
+            "fixture_replay_mismatch",
         )
         archive = root / "backup"
         manifest, digest = create_backup(settings, archive)
@@ -97,6 +129,7 @@ def demo(root: Path, runtime: RuntimePins) -> dict:
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
+    verify()
     return {
         **first,
         "scope": scope,
@@ -165,10 +198,18 @@ def main() -> None:
         elif args.command == "demo":
             result = demo(args.root, runtime_pins())
         else:
+            runtime = runtime_pins()
             service = _service(Settings(args.root))
             token = os.environ.get("MENUAR_ACCESS_TOKEN", "")
             if args.command == "ingest":
-                result = ingest(service, token, args.scope, args.directory, runtime_pins())
+                result = ingest(
+                    service,
+                    token,
+                    args.scope,
+                    args.directory,
+                    runtime,
+                    verify_runtime=lambda: _verify_runtime(runtime),
+                )
             else:
                 result = inspect_dataset(
                     service,
@@ -178,6 +219,7 @@ def main() -> None:
                     args.revision,
                     detailed=args.samples,
                 )
+            _verify_runtime(runtime)
     except (Fault, ResearchError, ContractError, BackupError, ValueError) as error:
         print(error.code if isinstance(error, Fault) else error, file=sys.stderr)
         raise SystemExit(1) from None
