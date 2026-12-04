@@ -69,9 +69,10 @@ class BlenderAdmission:
 class AuthoredBlender:
     profile = BLENDER_SOURCE
 
-    def __init__(self, proof: FamilyProof, supporting: dict[str, bytes]):
+    def __init__(self, proof: FamilyProof, supporting: dict[str, bytes], *, authorize=None):
         self.proof = proof
         self.supporting = supporting
+        self.authorize = authorize
 
     def prepare(self, batch: Batch, payloads: dict[str, bytes]) -> tuple[MediaReview, ...]:
         job = self.proof.job()
@@ -92,7 +93,14 @@ class AuthoredBlender:
                 name: (payloads if name in LAYERS else self.supporting)[pin.sha256]
                 for name, pin in zip(VIEW_FILES, receipt.files, strict=True)
             }
-            actual, review = verify_view(scene, camera, self.proof.renderer, raw)
+            attempt = None
+            if self.proof.execution is not None:
+                attempt = next(
+                    row.nonce
+                    for row in self.proof.execution.attempts
+                    if row.camera_id == camera.camera_id
+                )
+            actual, review = verify_view(scene, camera, self.proof.renderer, raw, attempt=attempt)
             require(actual == receipt, "blender_validation_receipt_mismatch")
             reviews.append(review)
         return tuple(reviews)

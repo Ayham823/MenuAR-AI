@@ -116,19 +116,12 @@ def render(scene, camera, objects, spec, output):
     scene.render.filepath = str(output / "preview.png")
     if bpy.ops.render.render(write_still=True) != {"FINISHED"}:
         raise RuntimeError("Blender RGB render did not finish")
-    image = bpy.data.images.load(str(output / "preview.png"), check_existing=False)
-    image.colorspace_settings.name = "Non-Color"
-    if tuple(image.size) != (width, height) or image.channels not in (3, 4):
-        raise RuntimeError("Unexpected Blender RGB dimensions or channels")
-    channels = image.channels
-    pixels = image.pixels[:]
-    rgb = bytearray()
-    for y in range(height):
-        for x in range(width):
-            i = ((height - y - 1) * width + x) * channels
-            rgb.extend(round(255 * max(0, min(1, c))) for c in pixels[i : i + 3])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from training.blender_png import decode_rgb
+
+    with (output / "preview.png").open("rb") as handle:
+        rgb = decode_rgb(handle.read(256 * 1024 + 1), width, height)
     raster(output / "rgb.ppm", rgb, width, height, rgb=True)
-    bpy.data.images.remove(image)
 
     evaluated = bpy.context.evaluated_depsgraph_get()
     rotation = camera.matrix_world.to_3x3()
@@ -178,6 +171,7 @@ def render(scene, camera, objects, spec, output):
         evaluated_obj.to_mesh_clear()
     return {
         "version": bpy.app.version_string,
+        "attempt": spec["attempt"],
         "engine": scene.render.engine,
         "device": scene.cycles.device,
         "threads": scene.render.threads,

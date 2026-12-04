@@ -195,6 +195,13 @@ class GeometryTests(unittest.TestCase):
                 {**data, "instances.pgm": _pnm("P5", 255, bytes(IMAGE_SIZE**2))},
             )
 
+    def test_valid_png_must_match_exact_ppm_rgb_bytes(self):
+        scene, camera, data = _oracle_view("convex", 0)
+        rgb = data["rgb.ppm"]
+        modified = rgb[:-1] + bytes((rgb[-1] ^ 1,))
+        with self.assertRaisesRegex(ResearchError, "blender_rgb_mismatch"):
+            verify_view(scene, camera, TEST_PROFILE, {**data, "rgb.ppm": modified})
+
     def test_camera_projection_and_worker_profile_forgery_fail(self):
         scene, camera, data = _oracle_view("convex", 0)
         for key, change, reason in (
@@ -275,6 +282,7 @@ class AdapterTests(unittest.TestCase):
                 [row["partition"] for row in first["dataset_pins"]], [DatasetPartition.DEVELOPMENT]
             )
             self.assertIsNone(first["rdls_manifest"])
+            self.assertEqual(first["blender_evidence_class"], "simulated_oracle")
             self.assertEqual(first["rdls_eligible_fixture_targets"], 0)
             with self.assertRaisesRegex(Fault, "idempotency_conflict"):
                 ingest(

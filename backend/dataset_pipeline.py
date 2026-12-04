@@ -396,6 +396,7 @@ class _Verified:
     groups: tuple[GroupedSample, ...]
     legacy_revisions: tuple[int, ...]
     blender_admission: ArtifactRef | None
+    blender_evidence_class: str | None
 
 
 def _verify_snapshot(
@@ -431,6 +432,8 @@ def _verify_snapshot(
             and version.validation_percent == batch.validation_percent,
             "blender_development_lineage",
         )
+        if blender.proof.execution is not None:
+            require(blender.proof.execution.runtime == version.runtime, "blender_attempt_runtime")
         digest = blender_input_digest(batch, blender.proof)
     else:
         batch, _ = fixture(
@@ -502,7 +505,20 @@ def _verify_snapshot(
     if lineage is None:
         legacy += (version.revision,)
     return _Verified(
-        version, lineage is not None, samples, targets, tuple(groups), legacy, blender_pin
+        version,
+        lineage is not None,
+        samples,
+        targets,
+        tuple(groups),
+        legacy,
+        blender_pin,
+        (
+            "actual_blender_verified_family"
+            if blender.proof.execution is not None
+            else "simulated_oracle"
+        )
+        if blender is not None
+        else None,
     )
 
 
@@ -554,6 +570,7 @@ def _report(pin: ArtifactRef, verified: _Verified, *, detailed=False) -> dict:
     }
     if verified.blender_admission is not None:
         report["blender_admission"] = asdict(verified.blender_admission)
+        report["blender_evidence_class"] = verified.blender_evidence_class
         scene = scene_for(version.entries[0].family)
         report["authored_geometry"] = verify_mesh(scene, mesh_for(scene))
     if detailed:
@@ -618,6 +635,14 @@ def ingest(
         adapter = _adapter(source, blender)
         require(raw == batch_bytes(batch), "fixture_input_not_canonical")
         payloads = _payloads(directory, batch)
+        if blender is not None and blender.proof.execution is not None:
+            require(
+                blender.authorize is not None
+                and verify_runtime is not None
+                and blender.proof.execution.runtime == runtime,
+                "blender_trusted_execution_required",
+            )
+            blender.authorize()
         reviews = adapter.prepare(batch, payloads)
         if blender is not None:
             digest = blender_input_digest(batch, blender.proof)

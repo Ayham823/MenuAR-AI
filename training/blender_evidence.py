@@ -1,13 +1,11 @@
 """Authored Blender output verification, independent of the renderer process."""
 
 import json
-import struct
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 
 from training.blender_geometry import (
     DISCLOSED_VIEWS,
-    IMAGE_SIZE,
     PROFILE,
     REGISTRY_VERSION,
     Mesh,
@@ -18,7 +16,8 @@ from training.blender_geometry import (
     ray_hit,
     verify_mesh,
 )
-from training.dataset_ingest import SHA256, FilePin
+from training.blender_png import decode_rgb
+from training.dataset_ingest import SHA256, FilePin, RuntimePins
 from training.dataset_media import MediaReview, inspect_media, read_pnm
 from training.records import canonical, finite, require
 
@@ -42,6 +41,7 @@ class RendererProfile:
     executable_sha256: str
     worker_sha256: str
     profile: str = PROFILE
+    archive_sha256: str | None = None
 
     def __post_init__(self) -> None:
         parts = self.version.split(".")
@@ -53,7 +53,8 @@ class RendererProfile:
                 SHA256.fullmatch(v) is not None
                 for v in (self.executable_sha256, self.worker_sha256)
             )
-            and self.profile == PROFILE,
+            and self.profile == PROFILE
+            and (self.archive_sha256 is None or SHA256.fullmatch(self.archive_sha256) is not None),
             "blender_runtime_profile",
         )
 
@@ -73,6 +74,46 @@ class ViewProof:
 
 
 @dataclass(frozen=True, slots=True)
+class AttemptProof:
+    number: int
+    nonce: str
+    camera_id: str
+    held: bool
+    view_sha256: str
+    wall_s: float
+    cpu_s: float
+    memory_bytes: int
+    scratch_bytes: int
+    free_bytes: int
+
+    def __post_init__(self) -> None:
+        require(
+            1 <= self.number <= 32
+            and len(self.nonce) == 32
+            and all(c in "0123456789abcdef" for c in self.nonce)
+            and SHA256.fullmatch(self.view_sha256) is not None
+            and finite(self.wall_s)
+            and 0 < self.wall_s <= 300
+            and finite(self.cpu_s)
+            and self.cpu_s > 0
+            and 0 < self.memory_bytes <= 6 * 1024**3
+            and 0 < self.scratch_bytes <= 2 * 1024**3
+            and self.free_bytes >= 5 * 1024**3,
+            "blender_attempt_measurement",
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionProof:
+    runtime: RuntimePins
+    attempts: tuple[AttemptProof, ...]
+
+
+def view_digest(view: ViewProof) -> str:
+    return sha256(canonical(asdict(view))).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
 class FamilyProof:
     family: str
     seed: int
@@ -80,6 +121,7 @@ class FamilyProof:
     job_sha256: str
     held_manifest_sha256: str
     disclosed: tuple[ViewProof, ...]
+    execution: ExecutionProof | None = None
 
     def __post_init__(self) -> None:
         require(
@@ -99,6 +141,21 @@ class FamilyProof:
             == tuple(camera.camera_id for camera in job.cameras if not camera.held),
             "blender_disclosed_camera_scope",
         )
+        if self.execution is not None:
+            attempts = self.execution.attempts
+            require(
+                self.renderer.archive_sha256 is not None
+                and len({row.nonce for row in attempts}) == len(job.cameras)
+                and tuple(row.number for row in attempts)
+                == tuple(sorted({row.number for row in attempts}))
+                and tuple((row.camera_id, row.held) for row in attempts)
+                == tuple((camera.camera_id, camera.held) for camera in job.cameras)
+                and tuple(row.view_sha256 for row in attempts if not row.held)
+                == tuple(view_digest(view) for view in self.disclosed),
+                "blender_attempt_lineage",
+            )
+        else:
+            require(self.renderer.archive_sha256 is None, "blender_actual_receipt_required")
         return job
 
 
@@ -127,16 +184,21 @@ def _maximum_error(actual, expected, reason: str) -> float:
     return max(abs(a - b) for a, b in zip(actual, expected, strict=True))
 
 
-def _observations(data: bytes, scene, camera, renderer: RendererProfile) -> tuple[float, float]:
+def _observations(
+    data: bytes, scene, camera, renderer: RendererProfile, attempt: str | None
+) -> tuple[float, float]:
     require(len(data) <= 64 * 1024, "blender_observed_size")
     try:
         observed = json.loads(data)
     except (ValueError, RecursionError) as error:
         raise ValueError("blender_observed_invalid") from error
+    keys = {"version", "engine", "device", "threads", "origin", "axes", "projections", "meshes"}
+    if attempt is not None:
+        keys.add("attempt")
     require(
         isinstance(observed, dict)
-        and observed.keys()
-        == {"version", "engine", "device", "threads", "origin", "axes", "projections", "meshes"}
+        and observed.keys() == keys
+        and observed.get("attempt") == attempt
         and isinstance(observed["version"], str)
         and observed["version"].partition(" ")[0] == renderer.version
         and observed["engine"] == "CYCLES"
@@ -200,18 +262,8 @@ def _observations(data: bytes, scene, camera, renderer: RendererProfile) -> tupl
     ]
 
 
-def _preview(data: bytes):
-    require(
-        len(data) >= 33
-        and data[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
-        and struct.unpack(">IIBBBBB", data[16:29]) == (IMAGE_SIZE, IMAGE_SIZE, 8, 2, 0, 0, 0)
-        and data.endswith(b"\x00\x00\x00\x00IEND\xaeB`\x82"),
-        "blender_preview_png",
-    )
-
-
 def verify_view(
-    scene, camera, renderer: RendererProfile, data: dict[str, bytes]
+    scene, camera, renderer: RendererProfile, data: dict[str, bytes], *, attempt: str | None = None
 ) -> tuple[ViewProof, MediaReview]:
     require(data.keys() == set(VIEW_FILES), "blender_view_inventory")
     pins = tuple(file_pin(data[name]) for name in VIEW_FILES)
@@ -245,8 +297,11 @@ def verify_view(
             expected_foreground += bool(expected_label)
             maximum = max(maximum, error)
     require(expected_foreground >= 4, "blender_insufficient_visible_anchors")
-    projection_error, volume = _observations(data["observed.json"], scene, camera, renderer)
-    _preview(data["preview.png"])
+    projection_error, volume = _observations(
+        data["observed.json"], scene, camera, renderer, attempt
+    )
+    rgb = read_pnm(data["rgb.ppm"], channels=3, maximum=255)
+    require(decode_rgb(data["preview.png"], width, height) == rgb.pixels, "blender_rgb_mismatch")
     return ViewProof(
         camera.camera_id, pins, count, review.quality.foreground, maximum, projection_error, volume
     ), review
