@@ -1,6 +1,6 @@
 # Multi-view capture, calibration and independent measurements
 
-Use this design after Stage 14 authorization and an approved readiness checklist. It defines how a future operator would collect comparable observations of stable food states and how a separate operator would qualify physical references. Proposed settings and measurement examples require later review.
+Use this design after Stage 14 authorization and an approved readiness checklist. It defines how a future operator would collect comparable observations of stable food states and how a separate operator would qualify physical references. Proposed settings and measurement examples require later review. [Candidate views, equipment, stopping rules and resource scenarios](OPERATIONAL-SCENARIOS.md)
 
 ## Multi-view capture
 

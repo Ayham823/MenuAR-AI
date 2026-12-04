@@ -1,55 +1,24 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
-import { setTimeout as wait } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import axe from "axe-core";
-import { chromium } from "playwright";
 
-const repo = fileURLToPath(new URL("../../", import.meta.url));
+import { startWorkspaceFixture } from "./workspace-fixture.mjs";
+
 const api = "/api/v1/workspace";
 const desktop = { width: 1440, height: 1000 };
 const mobile = { width: 390, height: 844 };
-let browser, service, origin;
+let browser, fixture, origin;
 
 before(async () => {
-  service = spawn(process.env.MENUAR_TEST_PYTHON || "python", ["-m", "frontend.demo", "--stage09", "--stdio-shutdown"], {
-    cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
-  });
-  const lines = createInterface({ input: service.stdout });
-  try {
-    const [data] = await Promise.race([
-      once(lines, "line"),
-      once(service, "exit").then(([code]) => { throw new Error("Integration fixture exited (" + code + ")"); }),
-      wait(60000, undefined, { ref: false }).then(() => { throw new Error("Integration fixture timed out"); }),
-    ]);
-    origin = JSON.parse(data).origin;
-  } finally {
-    lines.close();
-  }
-  for (let attempt = 0; attempt < 80; attempt++) {
-    if (await fetch(origin + "/health/ready").then((r) => r.ok).catch(() => false)) break;
-    if (attempt === 79) throw new Error("Integration preview did not become ready");
-    await wait(125);
-  }
-  browser = await chromium.launch({ executablePath: process.env.MENUAR_BROWSER_EXECUTABLE });
+  fixture = await startWorkspaceFixture("stage09");
+  ({ browser, origin } = fixture);
 });
 
 after(async () => {
-  try {
-    await browser?.close();
-  } finally {
-    if (service && service.exitCode === null && service.signalCode === null) {
-      const exit = once(service, "exit");
-      service.stdin.end();
-      await Promise.race([exit, wait(3000, undefined, { ref: false }).then(() => service.kill())]);
-    }
-  }
+  await fixture?.stop();
 });
 
 async function visit(callback, viewport = desktop) {

@@ -32,8 +32,10 @@ Run a single process and open its configured address directly. The workspace req
 uv run --locked --no-sync python -m unittest discover -s tests -v
 npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
 npm --prefix frontend run browser:install
-uv run --locked --no-sync node --test frontend/tests/stage07.test.mjs
+uv run --locked --no-sync npm --prefix frontend test
 ```
+
+The npm command runs all 15 Stage 07 and Stage 09 checks serially. The CI command uses the same suites and order. Set `MENUAR_TEST_PYTHON` to an absolute locked Python executable if PATH is ambiguous. The fixture prints phase timings and resource counters to stderr. Capture them on failure and keep the failing exit code.
 
 On Ubuntu, `npm --prefix frontend run browser:install:linux` installs browser system dependencies. `MENUAR_BROWSER_EXECUTABLE` can point to an existing Chromium binary. Set `MENUAR_SCREENSHOTS` to an absolute output directory to capture both workspaces, the stale-context recovery view, and Control Center Monitoring at desktop and mobile sizes.
 
