@@ -82,6 +82,22 @@ class ArtifactStore:
             raise OSError("invalid artifact contents")
         return data
 
+    def quarantine_notice(self, data: bytes) -> None:
+        """Preserve a small rejection receipt without importing the rejected input."""
+        if not 0 < len(data) <= 4096:
+            raise ValueError("invalid quarantine notice size")
+        staging = self._directory("staging")
+        quarantine = self._directory("quarantine")
+        identifier = uuid4().hex
+        stage = staging / identifier
+        with stage.open("xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(stage, quarantine / f"notice-{identifier}.json")
+        sync_directory(quarantine)
+        sync_directory(staging)
+
     def recover(self, connection: sqlite3.Connection) -> dict[str, int]:
         """Call under the same SQLite write lock used by publication."""
         expected = {

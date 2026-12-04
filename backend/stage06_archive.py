@@ -6,6 +6,7 @@ from hashlib import sha256
 from ai.contracts.core import ArtifactRef
 from backend.errors import Fault
 from backend.services import Records, Service
+from backend.wire import canonical
 from training.records import MAX_RECORD_BYTES, ResearchError, require
 
 OPERATION = "stage06-synthetic-record"
@@ -48,12 +49,7 @@ class ScopedArchive:
         require(type(data) is bytes and 0 < len(data) <= MAX_RECORD_BYTES, "record_too_large")
         digest = sha256(data).hexdigest()
         binding = key if key is not None else digest
-        command = {
-            "kind": "manifest",
-            "media_type": "application/json",
-            "sha256": digest,
-            "content_b64": b64encode(data).decode("ascii"),
-        }
+        command = _upload_command(data, digest=digest)
 
         def replay(records, row):
             self._authorize(records)
@@ -136,3 +132,56 @@ class ResearchReader:
 
     def bind(self, key: str, data: bytes) -> ArtifactRef:
         raise ResearchError("read_only_archive")
+
+
+def _upload_command(
+    data: bytes, *, digest: str, kind: str = "manifest", media_type: str = "application/json"
+):
+    return {
+        "kind": kind,
+        "media_type": media_type,
+        "sha256": digest,
+        "content_b64": b64encode(data).decode("ascii"),
+    }
+
+
+class ResearchWriter(ResearchReader):
+    """Research archive writes that participate in the caller's one transaction."""
+
+    def __init__(self, records: Records):
+        super().__init__(records)
+        records.principal.permit(write=True, private=True)
+
+    def put(self, data: bytes, *, key: str | None = None) -> ArtifactRef:
+        return self._record(OPERATION, key, data)
+
+    def bind(self, key: str, data: bytes) -> ArtifactRef:
+        return self._record(REGISTRY, key, data)
+
+    def _record(self, operation: str, key: str | None, data: bytes) -> ArtifactRef:
+        require(type(data) is bytes and 0 < len(data) <= MAX_RECORD_BYTES, "record_too_large")
+        return self.publish(operation, key, data, "manifest", "application/json")
+
+    def publish(
+        self, operation: str, key: str | None, data: bytes, kind: str, media_type: str
+    ) -> ArtifactRef:
+        records = self._records
+        digest = sha256(data).hexdigest()
+        binding = digest if key is None else key
+        row = _bound_row(records, operation, binding)
+        if row is None:
+            command = _upload_command(data, digest=digest, kind=kind, media_type=media_type)
+            row = records.upload(command)
+            fingerprint = sha256(canonical(command).encode("ascii")).hexdigest()
+            records.connection.execute(
+                "INSERT INTO idempotency VALUES (?, ?, ?, ?, ?, ?)",
+                (records.scope, records.identity, operation, binding, fingerprint, canonical(row)),
+            )
+        else:
+            require(
+                (row["sha256"], row["kind"], row["media_type"]) == (digest, kind, media_type),
+                "research_revision_conflict",
+            )
+            stored, _ = records.download(row["id"])
+            require(stored == data, "artifact_digest_mismatch")
+        return ArtifactRef(row["id"], row["sha256"])
