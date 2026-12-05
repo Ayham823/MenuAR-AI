@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 from contextlib import closing, contextmanager
@@ -19,7 +20,7 @@ APPROVED_VERSION = "4.5.17"
 APPROVED_BYTES = 398351060
 
 
-def verify_private(root: Path, *, create_acl: bool = False) -> None:
+def verify_private(root: Path) -> None:
     require(
         root.is_dir() and not root.is_symlink() and not root.is_junction(), "blender_private_root"
     )
@@ -31,23 +32,17 @@ $ErrorActionPreference='Stop'
 $p=$env:MENUAR_PRIVATE_ROOT
 $s=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $a=Get-Acl -LiteralPath $p
-if ($env:MENUAR_SET_PRIVATE -eq '1') {
-  $a.SetAccessRuleProtection($true,$false)
-  foreach($r in @($a.Access)) { $a.RemoveAccessRuleSpecific($r) }
-  $rule=[System.Security.AccessControl.FileSystemAccessRule]::new(
-      $s, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-  $a.SetAccessRule($rule)
-  Set-Acl -LiteralPath $p -AclObject $a
-  $a=Get-Acl -LiteralPath $p
-}
 $rules=@($a.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))
 if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $s.Value -or
     $rules[0].AccessControlType -ne 'Allow' -or
     ($rules[0].InheritanceFlags -band 3) -ne 3) { throw 'private ACL verification failed' }
 """
-    env = dict(os.environ, MENUAR_PRIVATE_ROOT=str(root), MENUAR_SET_PRIVATE=str(int(create_acl)))
+    env = dict(os.environ, MENUAR_PRIVATE_ROOT=str(root))
+    # PowerShell 5 cannot load the PowerShell 7 modules listed by its parent.
+    env = {key: value for key, value in env.items() if key.casefold() != "psmodulepath"}
+    shell = shutil.which("pwsh.exe") or "powershell.exe"
     result = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+        [shell, "-NoProfile", "-NonInteractive", "-Command", script],
         env=env,
         capture_output=True,
         timeout=20,
@@ -92,6 +87,9 @@ class AttemptLedger:
         self.path = path
         with self.write() as db:
             db.execute("CREATE TABLE IF NOT EXISTS active (owner TEXT NOT NULL)")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS run_roots (owner TEXT PRIMARY KEY, path TEXT UNIQUE NOT NULL)"
+            )
             db.execute("""CREATE TABLE IF NOT EXISTS attempts (
                 number INTEGER PRIMARY KEY, nonce TEXT UNIQUE NOT NULL, camera TEXT NOT NULL,
                 held INTEGER NOT NULL, job TEXT NOT NULL, owner TEXT NOT NULL,
@@ -118,6 +116,27 @@ class AttemptLedger:
         finally:
             with self.write() as db:
                 db.execute("DELETE FROM active WHERE owner=?", (owner,))
+
+    def run_roots(self) -> tuple[Path, ...]:
+        with self.write() as db:
+            require(
+                db.execute("""SELECT 1 FROM attempts LEFT JOIN run_roots USING(owner)
+                               WHERE run_roots.owner IS NULL LIMIT 1""").fetchone()
+                is None,
+                "blender_previous_runs_unaccounted",
+            )
+            return tuple(
+                Path(row[0]) for row in db.execute("SELECT path FROM run_roots ORDER BY path")
+            )
+
+    def register_root(self, owner: str, root: Path) -> None:
+        with self.write() as db:
+            require(
+                db.execute("SELECT owner FROM active").fetchone() == (owner,), "blender_pilot_lease"
+            )
+            db.execute(
+                "INSERT INTO run_roots VALUES (?,?)", (owner, str(root.resolve(strict=True)))
+            )
 
     def reserve(self, owner: str, camera: str, held: bool, job: str) -> tuple[int, str]:
         with self.write() as db:

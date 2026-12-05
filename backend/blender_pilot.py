@@ -8,7 +8,6 @@ import shutil
 import stat
 import subprocess
 import sys
-from contextlib import nullcontext
 from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
@@ -21,14 +20,12 @@ from backend.app import prepare
 from backend.backup import create_backup, restore_backup
 from backend.blender_authority import Approval, AttemptLedger, verify_private
 from backend.blender_runtime import (
-    WORKER,
+    aggregate_bytes,
     capacity,
     discover,
-    executable_digest,
     host_memory,
     qualify,
     run_view,
-    tree_bytes,
 )
 from backend.database import transaction
 from backend.dataset_cli import _service, _verify_runtime, runtime_pins
@@ -144,7 +141,7 @@ def _camera_svg(job) -> bytes:
 
 
 def plan(root: Path, seed: int) -> dict:
-    root.mkdir(mode=0o700)
+    root.mkdir(mode=0o777 if os.name == "nt" else 0o700)
     references = {}
     for scene in SCENES:
         mesh = mesh_for(scene)
@@ -219,6 +216,7 @@ def _family(
     approval=None,
     ledger=None,
     owner=None,
+    run_roots=(),
 ) -> dict:
     require(
         approval is not None and ledger is not None and owner is not None,
@@ -229,10 +227,10 @@ def _family(
     job = build_job(name, seed, asdict(renderer))
     metrics = verify_mesh(scene, mesh)
     family = retained_root / name
-    family.mkdir(mode=0o700)
-    (family / "disclosed").mkdir(mode=0o700)
+    family.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+    (family / "disclosed").mkdir(mode=0o777 if os.name == "nt" else 0o700)
     held = family / "held-private"
-    held.mkdir(mode=0o700)
+    held.mkdir(mode=0o777 if os.name == "nt" else 0o700)
     verify_private(held)
     specification = job_bytes(job)
     job_digest = sha256(specification).hexdigest()
@@ -243,7 +241,7 @@ def _family(
     for index, camera in enumerate(job.cameras):
         capacity(scratch_root)
         work = scratch_root / camera.camera_id
-        work.mkdir(mode=0o700)
+        work.mkdir(mode=0o777 if os.name == "nt" else 0o700)
         spec = work / "spec.json"
         _verify_runtime(pins)
         approval.verify_identity()
@@ -274,17 +272,20 @@ def _family(
             ),
         )
         try:
-            usage = run_view(executable, spec, work, retained_root, scratch_root)
+            usage = run_view(
+                executable, spec, work, retained_root, scratch_root, run_roots=run_roots
+            )
             ledger.transition(nonce, rendered=True)
             data = _read_view(work / "output")
             view, _ = verify_view(scene, camera, renderer, data, attempt=nonce)
             require(
-                tree_bytes(retained_root) + sum(map(len, data.values())) <= OUTPUT_LIMIT
+                aggregate_bytes(run_roots, "retained") + sum(map(len, data.values()))
+                <= OUTPUT_LIMIT
                 and shutil.disk_usage(family).free - sum(map(len, data.values())) >= DISK_RESERVE,
                 "blender_persistent_output_budget",
             )
             target = (held if camera.held else family / "disclosed") / camera.camera_id
-            target.mkdir(mode=0o700)
+            target.mkdir(mode=0o777 if os.name == "nt" else 0o700)
             if camera.held:
                 verify_private(target)
             for path, raw in data.items():
@@ -372,7 +373,7 @@ def _family(
     authorize()
     reserve = 32 * 1024**2 + 8 * sum(sum(map(len, files.values())) for files in disclosed.values())
     require(
-        tree_bytes(retained_root) + reserve <= OUTPUT_LIMIT
+        aggregate_bytes(run_roots, "retained") + reserve <= OUTPUT_LIMIT
         and shutil.disk_usage(family).free - reserve >= DISK_RESERVE,
         "blender_admission_disk_budget",
     )
@@ -380,8 +381,8 @@ def _family(
     authorize()
     _write(family / "manifest.json", family_bytes(proof))
     _write(family / "resources.json", canonical(observations))
-    require(tree_bytes(retained_root) <= OUTPUT_LIMIT, "blender_retained_limit")
-    require(tree_bytes(scratch_root) <= SCRATCH_LIMIT, "blender_scratch_limit")
+    require(aggregate_bytes(run_roots, "retained") <= OUTPUT_LIMIT, "blender_retained_limit")
+    require(aggregate_bytes(run_roots, "scratch") <= SCRATCH_LIMIT, "blender_scratch_limit")
     require(shutil.disk_usage(family).free >= DISK_RESERVE, "blender_minimum_free_disk")
     return {
         "family": name,
@@ -402,39 +403,57 @@ def pilot(
     root: Path, explicit: Path | None, seed: int, all_families: bool, *, receipt: Path | None = None
 ) -> dict:
     executable = discover(explicit)
-    root = root.absolute()
+    require(receipt is not None, "blender_official_approval_required")
+    root = root.resolve()
     host = capacity(root.parent, reserve_scratch=True)
     pins = runtime_pins()
-    approval = Approval(receipt, executable) if receipt is not None else None
-    renderer = approval.profile if approval else qualify(executable)
-    ledger = AttemptLedger(approval.ledger) if approval else None
+    approval = Approval(receipt, executable)
+    renderer = approval.profile
+    ledger = AttemptLedger(approval.ledger)
     registry = SCENES if all_families else SCENES[:1]
-    require(len(registry) * 8 <= MAX_VIEWS, "blender_view_budget")
-    root.mkdir(mode=0o700)
-    if approval:
-        verify_private(root, create_acl=True)
-    scratch, retained = root / "scratch", root / "retained"
-    scratch.mkdir(mode=0o700)
-    retained.mkdir(mode=0o700)
-    _write(
-        root / "started.json",
-        canonical({"runtime": asdict(pins), "renderer": asdict(renderer), "host": host}),
-    )
-    families = []
-    try:
-        with ledger.lease() if ledger is not None else nullcontext() as owner:
+    with ledger.lease() as owner:
+        prior = ledger.run_roots()
+        require(
+            ledger.counts()["attempted"] + len(registry) * 8 <= MAX_VIEWS,
+            "blender_cumulative_attempt_budget",
+        )
+        require(
+            not any(root.is_relative_to(path) or path.is_relative_to(root) for path in prior),
+            "blender_nested_run_root",
+        )
+        require(
+            aggregate_bytes(prior, "scratch") < SCRATCH_LIMIT
+            and aggregate_bytes(prior, "retained") < OUTPUT_LIMIT,
+            "blender_aggregate_storage_budget",
+        )
+        # On Windows inherit the verified parent's DACL. Python's special 0700
+        # directory creation can install a different DACL on a fresh directory.
+        if os.name == "nt":
+            verify_private(root.parent)
+        root.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        verify_private(root)
+        ledger.register_root(owner, root)
+        run_roots = (*prior, root)
+        scratch, retained = root / "scratch", root / "retained"
+        scratch.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        retained.mkdir(mode=0o777 if os.name == "nt" else 0o700)
+        _write(
+            root / "started.json",
+            canonical(
+                {
+                    "runtime": asdict(pins),
+                    "renderer": asdict(renderer),
+                    "host": host,
+                    "previous_roots": len(prior),
+                }
+            ),
+        )
+        families = []
+        try:
             for scene in registry:
                 _verify_runtime(pins)
-                if ledger is None:
-                    result = _family(
-                        executable, renderer, scene.family, seed, scratch, retained, pins
-                    )
-                else:
-                    require(
-                        ledger.counts()["attempted"] + 8 <= MAX_VIEWS,
-                        "blender_cumulative_attempt_budget",
-                    )
-                    result = _family(
+                families.append(
+                    _family(
                         executable,
                         renderer,
                         scene.family,
@@ -445,43 +464,40 @@ def pilot(
                         approval=approval,
                         ledger=ledger,
                         owner=owner,
+                        run_roots=run_roots,
                     )
-                families.append(result)
-        _verify_runtime(pins)
-        require(
-            executable_digest(executable) == renderer.executable_sha256
-            and executable_digest(WORKER) == renderer.worker_sha256,
-            "blender_renderer_identity_changed",
-        )
-        result = {
-            "status": "rendered_and_verified",
-            "host": host,
-            "renderer": asdict(renderer),
-            "runtime": asdict(pins),
-            "families": families,
-            "cumulative_counts": ledger.counts() if ledger else None,
-            "rendered_views": sum(family["rendered_views"] for family in families),
-            "scratch_bytes": tree_bytes(scratch),
-            "retained_bytes": tree_bytes(retained),
-            "free_disk_bytes": shutil.disk_usage(root).free,
-            "enforcement": "single-worker with 100 ms resource polling, no OS memory or disk quota",
-        }
-        _write(root / "pilot.json", canonical(result))
-        return result
-    except (Fault, OSError, ValueError, subprocess.SubprocessError) as error:
-        _write(
-            root / "failure.json",
-            canonical(
-                {
-                    "status": "partial" if families else "failed",
-                    "error": type(error).__name__,
-                    "detail": str(error),
-                    "verified_families": [row["family"] for row in families],
-                    "cumulative_counts": ledger.counts() if ledger else None,
-                }
-            ),
-        )
-        raise
+                )
+            _verify_runtime(pins)
+            approval.verify_identity()
+            result = {
+                "status": "rendered_and_verified",
+                "host": host,
+                "renderer": asdict(renderer),
+                "runtime": asdict(pins),
+                "families": families,
+                "cumulative_counts": ledger.counts(),
+                "rendered_views": sum(family["rendered_views"] for family in families),
+                "scratch_bytes": aggregate_bytes(run_roots, "scratch"),
+                "retained_bytes": aggregate_bytes(run_roots, "retained"),
+                "free_disk_bytes": shutil.disk_usage(root).free,
+                "enforcement": "single-worker with 100 ms resource polling, no OS memory or disk quota",
+            }
+            _write(root / "pilot.json", canonical(result))
+            return result
+        except (Fault, OSError, ValueError, subprocess.SubprocessError) as error:
+            _write(
+                root / "failure.json",
+                canonical(
+                    {
+                        "status": "partial" if families else "failed",
+                        "error": type(error).__name__,
+                        "detail": str(error),
+                        "verified_families": [row["family"] for row in families],
+                        "cumulative_counts": ledger.counts(),
+                    }
+                ),
+            )
+            raise
 
 
 def main() -> None:

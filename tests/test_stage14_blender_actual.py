@@ -7,6 +7,7 @@ import zlib
 from pathlib import Path
 
 from backend.blender_authority import AttemptLedger
+from backend.blender_runtime import aggregate_bytes
 from training.blender_png import SIGNATURE, decode_rgb
 from training.records import ResearchError
 
@@ -43,6 +44,24 @@ class ActualBoundaryTests(unittest.TestCase):
         ):
             with self.subTest(length=len(obj)), self.assertRaises(ValueError):
                 decode_rgb(obj, 2, 1)
+
+    def test_previous_run_storage_is_aggregated_without_discarding_attempts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = AttemptLedger(root / "ledger.sqlite3")
+            for name, kept in (("prior", b"old"), ("current", b"fresh")):
+                run = root / name
+                run.mkdir()
+                (run / "retained").mkdir()
+                (run / "scratch").mkdir()
+                (run / "retained" / "receipt").write_bytes(kept)
+                (run / "scratch" / "log").write_bytes(b"trace")
+                with ledger.lease() as owner:
+                    ledger.register_root(owner, run)
+                    ledger.reserve(owner, "convex-v00", False, "job")
+            self.assertEqual(aggregate_bytes(ledger.run_roots(), "retained"), 8)
+            self.assertEqual(aggregate_bytes(ledger.run_roots(), "scratch"), 10)
+            self.assertEqual(ledger.counts()["attempted"], 2)
 
     def test_durable_budget_counts_failed_attempts_across_runs(self):
         with tempfile.TemporaryDirectory() as tmp:

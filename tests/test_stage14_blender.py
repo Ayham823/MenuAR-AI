@@ -312,13 +312,27 @@ class WorkerLimitsTests(unittest.TestCase):
                 pilot(root, Path(tmp) / "missing/blender.exe", 17, True)
             self.assertFalse(root.exists())
 
+    def test_missing_approval_prevents_run_root_creation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "pilot"
+            with patch("backend.blender_pilot.discover", return_value=Path(tmp) / "blender.exe"):
+                with self.assertRaisesRegex(ResearchError, "blender_official_approval_required"):
+                    pilot(root, None, 17, True)
+            self.assertFalse(root.exists())
+
     def test_first_family_failure_stops_expand(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "pilot"
             with (
                 patch("backend.blender_pilot.discover", return_value=Path(tmp) / "blender.exe"),
                 patch("backend.blender_pilot.capacity", return_value={}),
-                patch("backend.blender_pilot.qualify", return_value=TEST_PROFILE),
+                patch(
+                    "backend.blender_pilot.Approval",
+                    return_value=SimpleNamespace(
+                        profile=TEST_PROFILE, ledger=Path(tmp) / "ledger.sqlite3"
+                    ),
+                ),
+                patch("backend.blender_pilot.verify_private"),
                 patch("backend.blender_pilot.runtime_pins", return_value=TEST_RUNTIME),
                 patch("backend.blender_pilot._verify_runtime"),
                 patch(
@@ -327,7 +341,7 @@ class WorkerLimitsTests(unittest.TestCase):
                 ) as run,
             ):
                 with self.assertRaisesRegex(ResearchError, "first_family_failed"):
-                    pilot(root, None, 17, True)
+                    pilot(root, None, 17, True, receipt=Path(tmp) / "approval.json")
             self.assertEqual(run.call_count, 1)
             self.assertEqual(run.call_args.args[2], "convex")
             self.assertTrue((root / "failure.json").exists())

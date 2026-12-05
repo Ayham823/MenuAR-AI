@@ -204,6 +204,27 @@ def tree_bytes(path: Path) -> int:
     return size
 
 
+def aggregate_bytes(roots: tuple[Path, ...], bucket: str) -> int:
+    require(bucket in ("retained", "scratch"), "blender_storage_bucket")
+    total = 0
+    for root in roots:
+        require(
+            root.is_dir()
+            and not root.is_symlink()
+            and not root.is_junction()
+            and root.resolve() == root,
+            "blender_previous_run_unavailable",
+        )
+        path = root / bucket
+        if path.exists() or path.is_symlink() or path.is_junction():
+            require(
+                path.is_dir() and not path.is_symlink() and not path.is_junction(),
+                "blender_unsafe_scratch_entry",
+            )
+            total += tree_bytes(path)
+    return total
+
+
 def capacity(root: Path, *, reserve_scratch: bool = False) -> dict:
     total, available = host_memory()
     free = shutil.disk_usage(root).free
@@ -219,10 +240,17 @@ def capacity(root: Path, *, reserve_scratch: bool = False) -> dict:
 
 
 def run_view(
-    executable: Path, specification: Path, scratch: Path, retained: Path, scratch_budget: Path
+    executable: Path,
+    specification: Path,
+    scratch: Path,
+    retained: Path,
+    scratch_budget: Path,
+    *,
+    run_roots: tuple[Path, ...] = (),
 ) -> Usage:
     """Poll output, memory and wall limits. A violation terminates the owned child."""
-    require(tree_bytes(retained) < OUTPUT_LIMIT, "blender_retained_limit")
+    retained_bytes = aggregate_bytes(run_roots, "retained") if run_roots else tree_bytes(retained)
+    require(retained_bytes < OUTPUT_LIMIT, "blender_retained_limit")
     require(shutil.disk_usage(scratch).free >= DISK_RESERVE, "blender_insufficient_disk")
     output = scratch / "output"
     output.mkdir()
@@ -296,7 +324,12 @@ def run_view(
                         else:
                             maximum_memory = max(memory, maximum_memory)
                             cpu = max(cpu, sampled_cpu)
-                    maximum_scratch = max(maximum_scratch, tree_bytes(scratch_budget))
+                    scratch_size = (
+                        aggregate_bytes(run_roots, "scratch")
+                        if run_roots
+                        else tree_bytes(scratch_budget)
+                    )
+                    maximum_scratch = max(maximum_scratch, scratch_size)
                     free = shutil.disk_usage(scratch).free
                     require(maximum_memory <= MEMORY_LIMIT, "blender_worker_memory_limit")
                     require(maximum_scratch <= SCRATCH_LIMIT, "blender_worker_scratch_limit")
