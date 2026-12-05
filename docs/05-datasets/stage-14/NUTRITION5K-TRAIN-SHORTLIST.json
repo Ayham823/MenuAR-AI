@@ -7,26 +7,6 @@
   "authorized_operation": null,
   "verified_independent_physical_plates": 0,
   "publisher_train_index_evidence": {
-    "rgb_train_ids.txt": {
-      "sha256": "efd34a682b5483b01e6bd0a7c1267efec28440a8194985f9d3817d8ebc8169bd",
-      "generation": "1623822481294985",
-      "bytes": 64944,
-      "data_etag": "\"61b137949e36be56c928d569b27d56f9\"",
-      "list_count": 4059,
-      "candidate_members": [
-        "dish_1556572657",
-        "dish_1556573514",
-        "dish_1556575014",
-        "dish_1556575083",
-        "dish_1556575124",
-        "dish_1556575273",
-        "dish_1556575386",
-        "dish_1556575446",
-        "dish_1556575499",
-        "dish_1556575558",
-        "dish_1556575700"
-      ]
-    },
     "depth_train_ids.txt": {
       "sha256": "d9702b71ade32b012fcb272f1f58b1d19178acd4536eccc651857760eab4bc30",
       "generation": "1623822481330817",
@@ -34,36 +14,64 @@
       "data_etag": "\"a6f9008103a0de460e10355c88299bf1\"",
       "list_count": 2758,
       "candidate_members": [
-        "dish_1556572657",
-        "dish_1556573514",
-        "dish_1556575014",
-        "dish_1556575083",
-        "dish_1556575124",
-        "dish_1556575273",
-        "dish_1556575386",
-        "dish_1556575446",
-        "dish_1556575499",
-        "dish_1556575558",
-        "dish_1556575700"
-      ]
+        "dish_1558544427",
+        "dish_1559319826",
+        "dish_1560270537",
+        "dish_1560961012",
+        "dish_1561654707",
+        "dish_1562686492",
+        "dish_1563389042",
+        "dish_1564073641",
+        "dish_1564761388",
+        "dish_1565711083",
+        "dish_1566488905",
+        "dish_1567525637"
+      ],
+      "publisher_md5_base64": "pvkAgQOg3kYOEDVciCmb8Q==",
+      "publisher_crc32c_base64": "SBPwsA=="
+    },
+    "rgb_train_ids.txt": {
+      "sha256": "efd34a682b5483b01e6bd0a7c1267efec28440a8194985f9d3817d8ebc8169bd",
+      "generation": "1623822481294985",
+      "bytes": 64944,
+      "data_etag": "\"61b137949e36be56c928d569b27d56f9\"",
+      "list_count": 4059,
+      "candidate_members": [
+        "dish_1558544427",
+        "dish_1559319826",
+        "dish_1560270537",
+        "dish_1560961012",
+        "dish_1561654707",
+        "dish_1562686492",
+        "dish_1563389042",
+        "dish_1564073641",
+        "dish_1564761388",
+        "dish_1565711083",
+        "dish_1566488905",
+        "dish_1567525637"
+      ],
+      "publisher_md5_base64": "YbE3lJ42vlbJKNVpsn1W+Q==",
+      "publisher_crc32c_base64": "0J8ebA=="
     }
   },
   "publisher_companion_csv_catalogue": [
     {
       "name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
       "generation": "1623822481670671",
-      "size": "2206282",
-      "etag": "CI+Ey5G6m/ECEAE=",
-      "md5Hash": "fZNsOz9wqH/TY8+gz5KYvA==",
-      "crc32c": "LxXtjw=="
+      "size_bytes": 2206282,
+      "data_endpoint_etag": "\"7d936c3b3f70a87fd363cfa0cf9298bc\"",
+      "publisher_md5_base64": "fZNsOz9wqH/TY8+gz5KYvA==",
+      "publisher_crc32c_base64": "LxXtjw==",
+      "verified_payload_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960"
     },
     {
       "name": "nutrition5k_dataset/metadata/dish_metadata_cafe2.csv",
       "generation": "1623822481309779",
-      "size": "101817",
-      "etag": "CNOAtZG6m/ECEAE=",
-      "md5Hash": "Z3hWHvTaHKVLnaB0f5gZjw==",
-      "crc32c": "DU1BVg=="
+      "size_bytes": 101817,
+      "data_endpoint_etag": "\"6778561ef4da1ca54b9da0747f98198f\"",
+      "publisher_md5_base64": "Z3hWHvTaHKVLnaB0f5gZjw==",
+      "publisher_crc32c_base64": "DU1BVg==",
+      "verified_payload_sha256": "ef9f800d7b9c2e7e9a9e7cda5cbb4cfe51c760a8c1af4c05786ccf051bf5d77d"
     }
   ],
   "candidate_total_bytes": 6441788,
@@ -448,10 +456,208 @@
     "source_bytes_max": 5000000000
   },
   "missing": [
-    "publisher or custodian-verified physical plate ancestry",
-    "verified matching per-dish metadata row SHA-256s",
+    "authoritative physical plate ancestry for qualification of independent groups",
     "object-specific quarantine-only scope and custody approval",
     "independent subsequent qualification and current development approval"
   ],
-  "media_bodies_acquired": 0
+  "media_bodies_acquired": 0,
+  "verified_metadata_rows_by_scan": {
+    "dish_1558544427": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "02212ceb26304f87d5f4594c8909802a0ed50feb6dd0b57f636c07e5bd8e5908",
+      "line_bytes": 127,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1559319826": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "944aae974a8790d575b5c1d29610f906ab3e275681110190e0aaaee789c5a85a",
+      "line_bytes": 122,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1560270537": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "94bf794173bac8eefb00330761e1230fc6e2eceb1b09c01b81af8e2126903bc7",
+      "line_bytes": 120,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1560961012": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "cefe6e5ac65f9eb82de7315bff27ed38bf4dee52479e35f27cc113d0e4021dee",
+      "line_bytes": 209,
+      "ingredient_records": 2,
+      "leading_columns": 6,
+      "columns": 20,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1561654707": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "7171beb227d334fe55313b5d1dd705cd3e04327761f765b11e26c6ad96768e0a",
+      "line_bytes": 131,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1562686492": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "39081cfa78564529680e52cb4ddf728b317332f933f3c7a65864ee08443b3208",
+      "line_bytes": 136,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1563389042": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "e222f976d91981674e2e7ae667c8ed855e06b0a6b9c4bcc911497ec38d5f20d3",
+      "line_bytes": 323,
+      "ingredient_records": 4,
+      "leading_columns": 6,
+      "columns": 34,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1564073641": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "86db5865f928d902ad053710857cf1f445abb69d76cc51e2b1404b48b7aab490",
+      "line_bytes": 204,
+      "ingredient_records": 2,
+      "leading_columns": 6,
+      "columns": 20,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1564761388": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "ebc816ab92e6b4ab35cc9d6d33903c98089bc566237c33820ecb8f20feb8353c",
+      "line_bytes": 124,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1565711083": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "2e88bc1fed27ffb14f5c2727677976a8d365678d0a779bef6a4fcc361a5ea52e",
+      "line_bytes": 123,
+      "ingredient_records": 1,
+      "leading_columns": 6,
+      "columns": 13,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1566488905": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "71d45d635a349d2610950ba6108eb6e3acc36c5be4868432074f1fb0a2e13f4b",
+      "line_bytes": 206,
+      "ingredient_records": 2,
+      "leading_columns": 6,
+      "columns": 20,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    },
+    "dish_1567525637": {
+      "publisher_csv_name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "publisher_csv_generation": "1623822481670671",
+      "publisher_csv_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+      "line_sha256": "ed8bc4788ed6dec06ecf22680bb904f4dc4c56788497b846063a5213d31bcc5b",
+      "line_bytes": 615,
+      "ingredient_records": 8,
+      "leading_columns": 6,
+      "columns": 62,
+      "unmatched_columns": 0,
+      "line_ending": "LF",
+      "adapter_validated": true
+    }
+  },
+  "plate_grouping_investigation": {
+    "result": "authoritative_scan_to_plate_map_not_located_in_reviewed_release",
+    "publisher_readmes": [
+      {
+        "name": "nutrition5k_dataset/README",
+        "generation": "1623822481220372",
+        "sha256": "8c16918ba399a7351f4acc89cc6f819cee93289bbb0b05f6eae12fb2d1d8a9aa"
+      },
+      {
+        "name": "nutrition5k_dataset/dish_ids/README",
+        "generation": "1623822481288760",
+        "sha256": "5110e71f40fef2e5732897d4f5f34d146253ec11caaa07f466bd4faf322fb4b1"
+      }
+    ],
+    "inspected_catalogue_prefixes": [
+      "",
+      "metadata/",
+      "dish_ids/",
+      "dish_ids/splits/"
+    ],
+    "sources": [
+      "https://github.com/google-research-datasets/Nutrition5k/blob/c1f80d7227568cd2e3e8dd6ea214f6b08d5cccf1/README.md",
+      "https://openaccess.thecvf.com/content/CVPR2021/supplemental/Thames_Nutrition5k_Towards_Automatic_CVPR_2021_supplemental.pdf"
+    ],
+    "note": "The publisher describes related incremental scans, provides preparation and split information, and does not identify physical plate groups for these rows in the reviewed records. No independence follows from scan identifiers, ingredient counts, or dates."
+  },
+  "exploratory_proposal": {
+    "status": "pending_explicit_scoped_authorization",
+    "scan_ids": [
+      "dish_1558544427",
+      "dish_1562686492",
+      "dish_1567525637"
+    ],
+    "object_count": 6,
+    "maximum_transfer_bytes": 1639098,
+    "custody": "private_quarantine_only",
+    "scientific_grouping": "one_provisional_cohort_ancestry_unresolved",
+    "allowed_purpose_proposed": "overhead_RGB_and_raw_depth_transport_decode_and_grid_checks",
+    "canonical_admission_proposed": false,
+    "publisher_test_or_model_use_proposed": false
+  }
 }

@@ -74,10 +74,23 @@ def _nutrition(raw: bytes, group: str) -> dict:
         len(row) >= 7 and row[0] == group and DISH.fullmatch(group),
         "nutrition5k_dish_mapping",
     )
-    count = int(row[6])
-    require(1 <= count <= 32 and len(row) == 7 + count * 7, "nutrition5k_ingredient_count")
+    # The pinned publisher CSV starts ingredients at column seven. Earlier
+    # reviewed companion rows may include the explicit count described in the README.
+    if INGREDIENT.fullmatch(row[6]) is not None:
+        first_ingredient = 6
+        count = (len(row) - first_ingredient) // 7
+    else:
+        first_ingredient = 7
+        try:
+            count = int(row[6])
+        except ValueError as error:
+            raise ResearchError("nutrition5k_ingredient_count") from error
+    require(
+        1 <= count <= 32 and len(row) == first_ingredient + count * 7,
+        "nutrition5k_ingredient_count",
+    )
     ingredients = []
-    for start in range(7, len(row), 7):
+    for start in range(first_ingredient, len(row), 7):
         code, name, grams, kcal, fat, carb, protein = row[start : start + 7]
         require(INGREDIENT.fullmatch(code) is not None, "nutrition5k_ingredient_id")
         ingredients.append(
