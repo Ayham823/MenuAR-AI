@@ -13,7 +13,7 @@ MAX_BATCH_BYTES = 4 * 1024 * 1024
 
 RGB_MIME = "image/x-portable-pixmap"
 RASTER_MIME = "image/x-portable-graymap"
-DIMENSIONS = re.compile(rb"([1-9][0-9]{0,2}) ([1-9][0-9]{0,2})")
+DIMENSIONS = re.compile(rb"([1-9][0-9]{0,3}) ([1-9][0-9]{0,3})")
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,9 +22,16 @@ class Raster:
     pixels: bytes
 
 
-def read_pnm(data: bytes, *, channels: int, maximum: int) -> Raster:
+def read_pnm(
+    data: bytes,
+    *,
+    channels: int,
+    maximum: int,
+    axis: int = MAX_AXIS,
+    byte_limit: int = MAX_MEDIA_BYTES,
+) -> Raster:
     """Read the strict binary P6/P5 subset, with size checked before inspecting pixels."""
-    require(0 < len(data) <= MAX_MEDIA_BYTES, "fixture_media_size")
+    require(0 < len(data) <= byte_limit, "fixture_media_size")
     fields = data.split(b"\n", 3)
     require(len(fields) == 4, "fixture_media_header")
     magic, dimensions, depth, pixels = fields
@@ -36,7 +43,7 @@ def read_pnm(data: bytes, *, channels: int, maximum: int) -> Raster:
         "fixture_media_header",
     )
     width, height = map(int, size.groups())
-    require(9 <= width <= MAX_AXIS and 8 <= height <= MAX_AXIS, "fixture_grid_limit")
+    require(9 <= width <= axis and 8 <= height <= axis, "fixture_grid_limit")
     sample_bytes = 1 if maximum <= 255 else 2
     require(len(pixels) == width * height * channels * sample_bytes, "fixture_media_length")
     return Raster(ImageGrid(width, height), pixels)
@@ -114,6 +121,21 @@ def inspect_media(image: bytes, mask: bytes, depth: bytes, validity: bytes, metr
         max(values) * metres if values else None,
         tuple(flags),
     )
+    columns = {index % width for index in filled}
+    rows = {index // width for index in filled}
+    plane = {depths[index] for index in filled}
+    return MediaReview(
+        rgb.grid,
+        sha256(image).hexdigest(),
+        luma_signature(luma, width, height),
+        quality,
+        max(columns) - min(columns) + 1 if columns else 0,
+        next(iter(plane)) if len(plane) == 1 else None,
+        (min(columns), min(rows), max(columns) + 1, max(rows) + 1) if filled else None,
+    )
+
+
+def luma_signature(luma, width: int, height: int) -> str:
     signature = 0
     for y in range(8):
         row = (y * (height - 1) // 7) * width
@@ -121,15 +143,4 @@ def inspect_media(image: bytes, mask: bytes, depth: bytes, validity: bytes, metr
             left = luma[row + x * (width - 1) // 8]
             right = luma[row + (x + 1) * (width - 1) // 8]
             signature = (signature << 1) | (left > right)
-    columns = {index % width for index in filled}
-    rows = {index // width for index in filled}
-    plane = {depths[index] for index in filled}
-    return MediaReview(
-        rgb.grid,
-        sha256(image).hexdigest(),
-        f"{signature:016x}",
-        quality,
-        max(columns) - min(columns) + 1 if columns else 0,
-        next(iter(plane)) if len(plane) == 1 else None,
-        (min(columns), min(rows), max(columns) + 1, max(rows) + 1) if filled else None,
-    )
+    return f"{signature:016x}"
