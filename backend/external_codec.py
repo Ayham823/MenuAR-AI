@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
@@ -14,11 +16,12 @@ from threading import Event, Thread
 from time import monotonic
 
 from backend.blender_runtime import _Monitor, host_memory
+from backend.dataset_cli import _verify_runtime, runtime_pins
+from backend.dataset_pipeline import _read_file
 from backend.external_acquire import _regular, regular_directory
-from backend.external_registry import source_manifest
 from training.external_dataset import NATIVE_ITEM_BYTES, digest
 from training.external_native import CONVERSION, MAX_FRAMES, Conversion, FramePin
-from training.records import canonical, decode, require
+from training.records import MAX_RECORD_BYTES, canonical, decode, require
 
 TOOL_APPROVAL = "stage14.external-decoder-tool"
 MAX_PIXELS = 1920 * 1080
@@ -83,9 +86,10 @@ def _digest_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _run(args, cwd, until, max_out) -> tuple[bytes, bytes]:
+def _run(args, cwd, until, max_out, *, readings=None) -> tuple[bytes, bytes]:
     """Bound both output streams, elapsed time and sampled direct-child memory."""
     require(monotonic() < until, "external_decoder_timeout")
+    peak, cpu = 0, 0.0
     child = subprocess.Popen(
         args,
         cwd=cwd,
@@ -128,13 +132,18 @@ def _run(args, cwd, until, max_out) -> tuple[bytes, bytes]:
             require(not overflow.is_set(), "external_decoder_output_limit")
             require(not failed.is_set(), "external_decoder_pipe")
             require(monotonic() < until, "external_decoder_timeout")
-            require(monitor is None or monitor.sample()[0] <= MAX_RSS, "external_decoder_memory")
+            if monitor is not None:
+                used, seconds = monitor.sample()
+                peak, cpu = max(peak, used), max(cpu, seconds)
+                require(peak <= MAX_RSS, "external_decoder_memory")
             overflow.wait(0.02)
         for thread in workers:
             thread.join(timeout=max(0, until - monotonic()))
         require(not any(thread.is_alive() for thread in workers), "external_decoder_timeout")
         require(not overflow.is_set(), "external_decoder_output_limit")
         require(not failed.is_set() and child.returncode == 0, "external_decoder_failed")
+        if readings is not None:
+            readings.append((peak, cpu))
         return bytes(buffers[0]), bytes(buffers[1])
     finally:
         if child.poll() is None:
@@ -300,6 +309,7 @@ def convert(
     kind: str,
     color: str,
     frames: int,
+    receipt_runtime=None,
 ) -> Conversion:
     require(sha256(approval).hexdigest() == trusted, "external_untrusted_decoder")
     policy = decode(approval, TOOL_APPROVAL, ToolPolicy)
@@ -337,10 +347,20 @@ def convert(
             "external_decoder_identity",
         )
 
+    started = monotonic()
+    readings = []
+    if receipt_runtime is not None:
+        _verify_runtime(receipt_runtime)
     verify()
     until = monotonic() + 60
+
+    def run(args, cwd, deadline, limit):
+        if receipt_runtime is None:
+            return _run(args, cwd, deadline, limit)
+        return _run(args, cwd, deadline, limit, readings=readings)
+
     for path in (ffmpeg, ffprobe):
-        version, _ = _run([str(path), "-version"], destination.parent, until, 32768)
+        version, _ = run([str(path), "-version"], destination.parent, until, 32768)
         fields = version.splitlines()[0].split() if version.splitlines() else []
         require(
             len(fields) > 2 and fields[2].decode("ascii") == policy.release,
@@ -367,7 +387,7 @@ def convert(
         *demux,
     ]
     verify()
-    probe, _ = _run(
+    probe, _ = run(
         [str(ffprobe), "-v", "error", *common, "-show_streams", "-of", "json", "-i", local.name],
         destination,
         until,
@@ -379,9 +399,9 @@ def convert(
     filters = [f"scale=in_color_matrix={space}:in_range={extent}:out_range=full", "format=rgb24"]
     if ORIENT[orientation - 1]:
         filters.append(ORIENT[orientation - 1])
-    filters.append("showinfo")
+    filters.extend((f"trim=end_frame={frames}", "showinfo"))
     verify()
-    pixels, details = _run(
+    pixels, details = run(
         [
             str(ffmpeg),
             "-nostdin",
@@ -453,8 +473,30 @@ def convert(
         color,
         tuple(pins),
     )
+    payload = canonical({"schema": CONVERSION, "version": 1, "payload": asdict(proof)})
     with (destination / "conversion.json").open("xb") as f:
-        f.write(canonical({"schema": CONVERSION, "version": 1, "payload": asdict(proof)}))
+        f.write(payload)
+    if receipt_runtime is not None:
+        from backend.external_codec_evidence import EXECUTION, Execution
+
+        _verify_runtime(receipt_runtime)
+        verify()
+        require(len(readings) == 4, "external_decoder_execution_observations")
+        execution = Execution(
+            raw_hash,
+            sha256(payload).hexdigest(),
+            trusted,
+            receipt_runtime,
+            datetime.now(UTC).replace(microsecond=0).isoformat(),
+            platform.platform(),
+            round(monotonic() - started, 6),
+            max(x[0] for x in readings),
+            round(sum(x[1] for x in readings), 6),
+            sum((destination / f"frame-{i:02d}.ppm").stat().st_size for i in range(count)),
+        )
+        envelope = canonical({"schema": EXECUTION, "version": 1, "payload": asdict(execution)})
+        with (destination / "execution.json").open("xb") as f:
+            f.write(envelope)
     return proof
 
 
@@ -475,11 +517,12 @@ def main():
             args.destination,
             args.ffmpeg,
             args.ffprobe,
-            source_manifest(args.approval),
+            _read_file(args.approval, MAX_RECORD_BYTES),
             os.environ.get("MENUAR_EXTERNAL_DECODER_SHA256", ""),
             kind=args.kind,
             color=args.color,
             frames=args.frames,
+            receipt_runtime=runtime_pins(),
         )
     except (ValueError, OSError, subprocess.SubprocessError):
         parser.exit(1, "external_decoder_rejected\n")

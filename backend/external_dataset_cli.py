@@ -18,7 +18,8 @@ from uuid import uuid4
 from zipfile import ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from zlib import compress, crc32
 
-from ai.contracts.core import ContractError
+from ai.contracts.core import ArtifactRef, ContractError
+from ai.contracts.evidence import DatasetPartition, DatasetPin
 from backend.access import Principal, provision
 from backend.app import prepare
 from backend.backup import BackupError, create_backup, restore_backup
@@ -26,6 +27,8 @@ from backend.database import transaction
 from backend.dataset_cli import _service, _verify_runtime, runtime_pins
 from backend.errors import Fault
 from backend.external_authority import CurrentCustody
+from backend.external_codec_evidence import DecoderEvidence
+from backend.external_quarantine import BootstrapEvidence, bootstrap
 from backend.external_registry import (
     SourceApproval,
     _qualify,
@@ -33,6 +36,7 @@ from backend.external_registry import (
     inspect,
     qualify,
     source_manifest,
+    use_dataset_pin,
 )
 from backend.services import Service
 from backend.settings import Settings
@@ -259,18 +263,35 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo")
     demo.add_argument("root", type=Path)
-    for name in ("acquire", "qualify", "report"):
+    for name in ("acquire", "qualify", "report", "authorize-use", "bootstrap"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--store", type=Path, required=True)
         cmd.add_argument("--scope", required=True)
-        cmd.add_argument("--custody", type=Path, required=True)
+        if name != "bootstrap":
+            cmd.add_argument("--custody", type=Path, required=True)
         if name == "report":
             cmd.add_argument("dataset")
             cmd.add_argument("revision", type=int)
+        elif name == "authorize-use":
+            cmd.add_argument("artifact_id")
+            cmd.add_argument("manifest_sha256")
+        elif name == "bootstrap":
+            cmd.add_argument("plan", type=Path)
+            cmd.add_argument("quarantine", type=Path)
         else:
             cmd.add_argument("manifest", type=Path)
             cmd.add_argument("staging", type=Path)
             cmd.add_argument("--approval", type=Path, required=True)
+            if name == "qualify":
+                cmd.add_argument(
+                    "--decoder-evidence", nargs=2, type=Path, metavar=("POLICY", "EXECUTION_LEDGER")
+                )
+                cmd.add_argument(
+                    "--bootstrap-evidence",
+                    nargs=3,
+                    type=Path,
+                    metavar=("PLAN", "ACQUISITION", "REVIEW"),
+                )
     args = parser.parse_args()
     try:
         runtime = runtime_pins()
@@ -282,22 +303,69 @@ def main() -> None:
             result = rehearsal(args.root, runtime, verify)
         else:
             service = _service(Settings(args.store, max_artifact_bytes=NATIVE_ITEM_BYTES))
-            custody = CurrentCustody(
-                source_manifest(args.custody),
-                os.environ.get("MENUAR_EXTERNAL_CUSTODY_SHA256", ""),
+            custody = (
+                None
+                if args.command == "bootstrap"
+                else CurrentCustody(
+                    source_manifest(args.custody),
+                    os.environ.get("MENUAR_EXTERNAL_CUSTODY_SHA256", ""),
+                )
             )
             token = os.environ.get("MENUAR_ACCESS_TOKEN", "")
-            if args.command == "report":
+            if args.command == "bootstrap":
+                receipt = bootstrap(
+                    service,
+                    token,
+                    args.scope,
+                    source_manifest(args.plan),
+                    os.environ.get("MENUAR_EXTERNAL_BOOTSTRAP_PLAN_SHA256", ""),
+                    args.quarantine,
+                    runtime,
+                    verify,
+                )
+                result = {
+                    "status": "checksum_verified_quarantine_only",
+                    "objects": len(receipt.objects),
+                    "plan_sha256": receipt.plan_sha256,
+                }
+            elif args.command == "authorize-use":
+                pin = DatasetPin(
+                    ArtifactRef(args.artifact_id, args.manifest_sha256),
+                    DatasetPartition.DEVELOPMENT,
+                )
+                result = use_dataset_pin(
+                    service,
+                    token,
+                    args.scope,
+                    pin,
+                    custody=custody,
+                    action=lambda _: {"status": "authorized_development_use"},
+                )
+            elif args.command == "report":
                 result = inspect(
                     service, token, args.scope, args.dataset, args.revision, custody=custody
                 )
             else:
                 manifest = source_manifest(args.manifest)
+                decoder = getattr(args, "decoder_evidence", None)
+                checksum_bootstrap = getattr(args, "bootstrap_evidence", None)
                 approval = SourceApproval(
                     source_manifest(args.approval),
                     os.environ.get("MENUAR_EXTERNAL_APPROVAL_SHA256", ""),
                     custody=custody,
                     decoder_digest=os.environ.get("MENUAR_EXTERNAL_DECODER_SHA256"),
+                    decoder_evidence=DecoderEvidence(
+                        *(source_manifest(path) for path in decoder),
+                        os.environ.get("MENUAR_EXTERNAL_DECODER_EXECUTION_SHA256", ""),
+                    )
+                    if decoder
+                    else None,
+                    bootstrap_evidence=BootstrapEvidence(
+                        *(source_manifest(path) for path in checksum_bootstrap),
+                        os.environ.get("MENUAR_EXTERNAL_BOOTSTRAP_REVIEW_SHA256", ""),
+                    )
+                    if checksum_bootstrap
+                    else None,
                 )
                 if args.command == "acquire":
                     acquire(service, token, args.scope, manifest, approval, args.staging, verify)

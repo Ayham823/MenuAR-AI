@@ -82,7 +82,7 @@ def authority(subset, raw, *, previous=(), expiry="2026-01-03", operations=("dow
     accepted = envelope(APPROVAL, asdict(approval))
     pin = sha256(accepted).hexdigest()
     policy = current_policy(
-        subset, (*previous, CustodyRule(pin, False, ("audit", "retain", "screen")))
+        subset, (*previous, CustodyRule(pin, False, ("audit", "develop", "retain", "screen")))
     )
     return SourceApproval(accepted, pin, test_only=True, custody=policy)
 
@@ -328,7 +328,7 @@ class NativeAuthorityTests(unittest.TestCase):
         data = envelope(APPROVAL, approval["payload"])
         trusted = sha256(data).hexdigest()
         custody = current_policy(
-            self.native, (CustodyRule(trusted, False, ("audit", "retain", "screen")),)
+            self.native, (CustodyRule(trusted, False, ("audit", "develop", "retain", "screen")),)
         )
         grant = SourceApproval(data, trusted, True, custody)
         with self.assertRaisesRegex(ResearchError, "external_cumulative_stage_budget"):
@@ -360,7 +360,9 @@ class NativeAuthorityTests(unittest.TestCase):
                 packet(later),
                 expiry="2026-03-01",
                 previous=(
-                    CustodyRule(self.grant.trusted_digest, False, ("audit", "retain", "screen")),
+                    CustodyRule(
+                        self.grant.trusted_digest, False, ("audit", "develop", "retain", "screen")
+                    ),
                 ),
             )
             result = self.accept(later, data, approved, self.root / "second-acquisition")
@@ -416,7 +418,9 @@ class NativeAuthorityTests(unittest.TestCase):
 
         pin = ArtifactRef(**initial["dataset_pin"]["manifest"])
         next_manifest, data = plan(self.scope, parent=pin, later=True)
-        first_rule = CustodyRule(self.grant.trusted_digest, False, ("audit", "retain", "screen"))
+        first_rule = CustodyRule(
+            self.grant.trusted_digest, False, ("audit", "develop", "retain", "screen")
+        )
         report = self.accept(
             next_manifest,
             data,
@@ -431,7 +435,9 @@ class NativeAuthorityTests(unittest.TestCase):
         self.assertEqual(report["statistics"]["historical_cohorts_screened"], 1)
         conflict, data = plan(self.scope, dataset="conflicting-split", split="publisher_validation")
         second = CustodyRule(
-            report["authorization"]["approval_sha256"], False, ("audit", "retain", "screen")
+            report["authorization"]["approval_sha256"],
+            False,
+            ("audit", "develop", "retain", "screen"),
         )
         with self.assertRaisesRegex(ResearchError, "fixture_partition_leakage"):
             self.accept(
