@@ -4,6 +4,7 @@ import json
 import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from time import monotonic
@@ -17,17 +18,21 @@ from backend.external_acquire import _acquire_approved, read_deliveries, regular
 from backend.external_authority import (
     QUALIFIED,
     TEST_PROFILE,
+    CurrentCustody,
     SourceApproval,
     admission_status,
     record_admission,
+    require_custody,
 )
+from backend.external_codec_evidence import DecoderEvidence, archived_evidence, conversion_payloads
+from backend.external_quarantine import BootstrapEvidence, archived_bootstrap
 from backend.stage06_archive import REGISTRY, ResearchReader, ResearchWriter
 from training.dataset_ingest import RuntimePins
 from training.dataset_split import NEAR_PROFILE, GroupedSample, assign_groups
 from training.external_dataset import Approval, Subset, portable_digest
 from training.external_media import normalize
 from training.external_native import NativeSubset, decode_manifest, normalized_group
-from training.records import MAX_RECORD_BYTES, canonical, load, require, save
+from training.records import MAX_RECORD_BYTES, ResearchError, canonical, load, require, save
 
 DATASET = "stage14.external-dataset"
 GROUP = "stage14.external-group"
@@ -165,7 +170,7 @@ def _read_existing(records, archive, pin, custody, operation):
         else None
     )
     require(len(version.groups) == len(subset.groups), "external_group_correspondence")
-    restored = []
+    restored, conversions = [], []
     for group, group_pin in zip(subset.groups, version.groups, strict=True):
         row = load(archive, group_pin, GROUP, GroupRecord)
         require(
@@ -192,9 +197,24 @@ def _read_existing(records, archive, pin, custody, operation):
                 "external_media_correspondence",
             )
             data[a.delivery, a.member] = raw
+        conversions.extend(
+            data[a.delivery, a.member] for a in group.assets if a.role == "decoded-receipt"
+        )
         normalized = _normalize_group(subset, group, data)
         require(portable_digest(normalized) == row.normalized_sha256, "external_normalized_digest")
         restored.append(normalized)
+    if status is not None:
+        receipt, _ = status
+        if conversions:
+            archived_evidence(archive, pin).verify(
+                subset,
+                conversions,
+                receipt.rights_receipt_sha256,
+                test_only=version.profile == TEST_PROFILE,
+                admitted_at=datetime.fromisoformat(receipt.admitted_at_utc),
+            )
+        if version.profile == QUALIFIED and subset.source == "nutrition5k":
+            archived_bootstrap(archive, pin).verify(subset, manifest, version.approval.sha256)
     return version, subset, tuple(restored), status
 
 
@@ -333,9 +353,45 @@ def _inspect(records, pin, profile, custody=None):
             "approval_sha256": receipt.configured_approval_sha256,
             "operation": receipt.operation,
         }
-        if state != "active":
+        eligible = state == "active" and _development_allowed(custody, subset, receipt)
+        result["authorization"]["development_allowed"] = eligible
+        if not eligible:
             result.pop("dataset_pin", None)
     return result
+
+
+def _development_allowed(custody, subset, receipt):
+    try:
+        return not require_custody(
+            custody, subset, receipt.configured_approval_sha256, "develop"
+        ).withdrawn
+    except ResearchError as error:
+        if str(error) != "external_custody_denied":
+            raise
+        return False
+
+
+def use_dataset_pin(service, token, scope, pin: DatasetPin, *, custody: CurrentCustody, action):
+    """Authorize a cached pin in the same scoped read transaction as development use."""
+    require(pin.partition is RESEARCH_READ, "external_development_partition_required")
+
+    def read(records):
+        archive = ResearchReader(records)
+        version = load(archive, pin.manifest, DATASET, Version)
+        require(
+            version.profile == QUALIFIED and version.approval is not None,
+            "external_development_profile",
+        )
+        raw = archive.get(version.source_manifest)
+        subset = decode_manifest(raw)
+        _binding(archive, pin.manifest, version, subset)
+        _, state = admission_status(archive, pin.manifest, version, subset, raw, custody, "develop")
+        require(state == "active", "external_development_authority_inactive")
+        _read_existing(records, archive, pin.manifest, custody, "develop")
+        # Only the verified version is passed to the trusted in-process consumer.
+        return action(version)
+
+    return service.read(token, scope, read, private=True)
 
 
 def inspect(
@@ -392,6 +448,25 @@ def _qualify(
     try:
         payloads = read_deliveries(staging, subset, until)
         groups = _normalized(subset, payloads)
+        if approval is not None:
+            conversions = conversion_payloads(subset, payloads)
+            if conversions:
+                require(
+                    isinstance(approval.decoder_evidence, DecoderEvidence),
+                    "external_decoder_evidence_missing",
+                )
+                approval.decoder_evidence.verify(
+                    subset,
+                    conversions,
+                    grant.rights_receipt_sha256,
+                    test_only=approval.test_only,
+                )
+            if not approval.test_only and subset.source == "nutrition5k":
+                require(
+                    isinstance(approval.bootstrap_evidence, BootstrapEvidence),
+                    "external_bootstrap_qualification_required",
+                )
+                approval.bootstrap_evidence.verify(subset, manifest, approval.trusted_digest)
     except (OSError, ValueError, BadZipFile) as error:
         try:
             service.store.quarantine_notice(
@@ -471,6 +546,11 @@ def _qualify(
         if approval is not None:
             freshness()
             record_admission(archive, pin, version, approval, grant)
+            if conversions:
+                approval.decoder_evidence.archive(archive, pin)
+            if not approval.test_only and subset.source == "nutrition5k":
+                approval.bootstrap_evidence.archive(archive, pin)
+
         _inspect(records, pin, profile, custody)
         freshness()
         return asdict(pin)

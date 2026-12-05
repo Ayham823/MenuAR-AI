@@ -1,0 +1,457 @@
+{
+  "schema": "stage14.external-selection-review",
+  "version": 1,
+  "source": "nutrition5k",
+  "status": "blocked_pending_physical_plate_mapping_and_rights",
+  "observation_utc_date": "2026-12-05",
+  "authorized_operation": null,
+  "verified_independent_physical_plates": 0,
+  "publisher_train_index_evidence": {
+    "rgb_train_ids.txt": {
+      "sha256": "efd34a682b5483b01e6bd0a7c1267efec28440a8194985f9d3817d8ebc8169bd",
+      "generation": "1623822481294985",
+      "bytes": 64944,
+      "data_etag": "\"61b137949e36be56c928d569b27d56f9\"",
+      "list_count": 4059,
+      "candidate_members": [
+        "dish_1556572657",
+        "dish_1556573514",
+        "dish_1556575014",
+        "dish_1556575083",
+        "dish_1556575124",
+        "dish_1556575273",
+        "dish_1556575386",
+        "dish_1556575446",
+        "dish_1556575499",
+        "dish_1556575558",
+        "dish_1556575700"
+      ]
+    },
+    "depth_train_ids.txt": {
+      "sha256": "d9702b71ade32b012fcb272f1f58b1d19178acd4536eccc651857760eab4bc30",
+      "generation": "1623822481330817",
+      "bytes": 44128,
+      "data_etag": "\"a6f9008103a0de460e10355c88299bf1\"",
+      "list_count": 2758,
+      "candidate_members": [
+        "dish_1556572657",
+        "dish_1556573514",
+        "dish_1556575014",
+        "dish_1556575083",
+        "dish_1556575124",
+        "dish_1556575273",
+        "dish_1556575386",
+        "dish_1556575446",
+        "dish_1556575499",
+        "dish_1556575558",
+        "dish_1556575700"
+      ]
+    }
+  },
+  "publisher_companion_csv_catalogue": [
+    {
+      "name": "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv",
+      "generation": "1623822481670671",
+      "size": "2206282",
+      "etag": "CI+Ey5G6m/ECEAE=",
+      "md5Hash": "fZNsOz9wqH/TY8+gz5KYvA==",
+      "crc32c": "LxXtjw=="
+    },
+    {
+      "name": "nutrition5k_dataset/metadata/dish_metadata_cafe2.csv",
+      "generation": "1623822481309779",
+      "size": "101817",
+      "etag": "CNOAtZG6m/ECEAE=",
+      "md5Hash": "Z3hWHvTaHKVLnaB0f5gZjw==",
+      "crc32c": "DU1BVg=="
+    }
+  ],
+  "candidate_total_bytes": 6441788,
+  "distinct_scan_id_dates": 12,
+  "candidate_scans": [
+    {
+      "scan_id": "dish_1558544427",
+      "timestamp_derived_utc_calendar_day": "2019-05-22",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1558544427/rgb.png",
+          "generation": "1623824464993174",
+          "size_bytes": 435193,
+          "catalogue_etag": "CJa3p8PBm/ECEAE=",
+          "data_endpoint_etag": "\"a9c5776f5d7aa22b6aff81c81fc5770e\"",
+          "publisher_md5_base64": "qcV3b116oitq/4HIH8V3Dg==",
+          "publisher_crc32c_base64": "QU4H1Q==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1558544427/depth_raw.png",
+          "generation": "1623824464919861",
+          "size_bytes": 190725,
+          "catalogue_etag": "CLX6osPBm/ECEAE=",
+          "data_endpoint_etag": "\"6fe0bd9b4300c0dd11d2f1f64850ee4e\"",
+          "publisher_md5_base64": "b+C9m0MAwN0R0vH2SFDuTg==",
+          "publisher_crc32c_base64": "qh2HOw==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1559319826",
+      "timestamp_derived_utc_calendar_day": "2019-05-31",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1559319826/rgb.png",
+          "generation": "1623824485470535",
+          "size_bytes": 420917,
+          "catalogue_etag": "CMeiic3Bm/ECEAE=",
+          "data_endpoint_etag": "\"10c1c6e235f33abe8e0b438ddde834a6\"",
+          "publisher_md5_base64": "EMHG4jXzOr6OC0ON3eg0pg==",
+          "publisher_crc32c_base64": "lVviOQ==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1559319826/depth_raw.png",
+          "generation": "1623824485403573",
+          "size_bytes": 197373,
+          "catalogue_etag": "CLWXhc3Bm/ECEAE=",
+          "data_endpoint_etag": "\"dd8f09307d5bb7e7f4df0e411e1b37b6\"",
+          "publisher_md5_base64": "3Y8JMH1bt+f03w5BHhs3tg==",
+          "publisher_crc32c_base64": "1p1prg==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1560270537",
+      "timestamp_derived_utc_calendar_day": "2019-06-11",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1560270537/rgb.png",
+          "generation": "1623824488355832",
+          "size_bytes": 394943,
+          "catalogue_etag": "CPivuc7Bm/ECEAE=",
+          "data_endpoint_etag": "\"0fb06e9f6d1b583611b95f39a9b57d26\"",
+          "publisher_md5_base64": "D7Bun20bWDYRuV85qbV9Jg==",
+          "publisher_crc32c_base64": "YknplQ==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1560270537/depth_raw.png",
+          "generation": "1623824488343868",
+          "size_bytes": 177606,
+          "catalogue_etag": "CLzSuM7Bm/ECEAE=",
+          "data_endpoint_etag": "\"26a2061c1becff30aa16a1e01c4dfc10\"",
+          "publisher_md5_base64": "JqIGHBvs/zCqFqHgHE38EA==",
+          "publisher_crc32c_base64": "ax4GYw==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1560961012",
+      "timestamp_derived_utc_calendar_day": "2019-06-19",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1560961012/rgb.png",
+          "generation": "1623824492010525",
+          "size_bytes": 344654,
+          "catalogue_etag": "CJ24mNDBm/ECEAE=",
+          "data_endpoint_etag": "\"355ce238675036765a41233b08086905\"",
+          "publisher_md5_base64": "NVziOGdQNnZaQSM7CAhpBQ==",
+          "publisher_crc32c_base64": "8SJY/g==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1560961012/depth_raw.png",
+          "generation": "1623824491933035",
+          "size_bytes": 180745,
+          "catalogue_etag": "COvak9DBm/ECEAE=",
+          "data_endpoint_etag": "\"dc77559282bf0988d6827fed9606cb33\"",
+          "publisher_md5_base64": "3HdVkoK/CYjWgn/tlgbLMw==",
+          "publisher_crc32c_base64": "Kn8NBA==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1561654707",
+      "timestamp_derived_utc_calendar_day": "2019-06-27",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1561654707/rgb.png",
+          "generation": "1623824464929004",
+          "size_bytes": 481376,
+          "catalogue_etag": "COzBo8PBm/ECEAE=",
+          "data_endpoint_etag": "\"204f35dc9adb1a647e4076be033e26e5\"",
+          "publisher_md5_base64": "IE813JrbGmR+QHa+Az4m5Q==",
+          "publisher_crc32c_base64": "tlY4jA==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1561654707/depth_raw.png",
+          "generation": "1623824464951508",
+          "size_bytes": 166531,
+          "catalogue_etag": "CNTxpMPBm/ECEAE=",
+          "data_endpoint_etag": "\"ef85cd1b4e9c815cdb48ec10568bace5\"",
+          "publisher_md5_base64": "74XNG06cgVzbSOwQVous5Q==",
+          "publisher_crc32c_base64": "sM4G4w==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1562686492",
+      "timestamp_derived_utc_calendar_day": "2019-07-09",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1562686492/rgb.png",
+          "generation": "1623824490557489",
+          "size_bytes": 236551,
+          "catalogue_etag": "CLHgv8/Bm/ECEAE=",
+          "data_endpoint_etag": "\"62964753ad857c9a8abf211723e3618c\"",
+          "publisher_md5_base64": "YpZHU62FfJqKvyEXI+NhjA==",
+          "publisher_crc32c_base64": "+wh3Gw==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1562686492/depth_raw.png",
+          "generation": "1623824490571048",
+          "size_bytes": 187127,
+          "catalogue_etag": "CKjKwM/Bm/ECEAE=",
+          "data_endpoint_etag": "\"3f80edf9957fd9a878f7b10c8b93e1b9\"",
+          "publisher_md5_base64": "P4Dt+ZV/2ah497EMi5PhuQ==",
+          "publisher_crc32c_base64": "tORfMg==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1563389042",
+      "timestamp_derived_utc_calendar_day": "2019-07-17",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1563389042/rgb.png",
+          "generation": "1623824492505495",
+          "size_bytes": 313934,
+          "catalogue_etag": "CJfTttDBm/ECEAE=",
+          "data_endpoint_etag": "\"5574e349a38e86c39bf4cf22deb6e7cf\"",
+          "publisher_md5_base64": "VXTjSaOOhsOb9M8i3rbnzw==",
+          "publisher_crc32c_base64": "86m8Hg==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1563389042/depth_raw.png",
+          "generation": "1623824492471577",
+          "size_bytes": 193137,
+          "catalogue_etag": "CJnKtNDBm/ECEAE=",
+          "data_endpoint_etag": "\"a04941b766b77fa759026f12a33c3644\"",
+          "publisher_md5_base64": "oElBt2a3f6dZAm8Sozw2RA==",
+          "publisher_crc32c_base64": "YVkD6g==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1564073641",
+      "timestamp_derived_utc_calendar_day": "2019-07-25",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1564073641/rgb.png",
+          "generation": "1623824487751964",
+          "size_bytes": 248340,
+          "catalogue_etag": "CJzClM7Bm/ECEAE=",
+          "data_endpoint_etag": "\"243abbd6e62ffc48ac07ce909286711a\"",
+          "publisher_md5_base64": "JDq71uYv/EisB86QkoZxGg==",
+          "publisher_crc32c_base64": "5rLWaA==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1564073641/depth_raw.png",
+          "generation": "1623824487735258",
+          "size_bytes": 197719,
+          "catalogue_etag": "CNq/k87Bm/ECEAE=",
+          "data_endpoint_etag": "\"d8e2055ccf92d059d42304424b1168bb\"",
+          "publisher_md5_base64": "2OIFXM+S0FnUIwRCSxFouw==",
+          "publisher_crc32c_base64": "etGhYA==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1564761388",
+      "timestamp_derived_utc_calendar_day": "2019-08-02",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1564761388/rgb.png",
+          "generation": "1623824470070941",
+          "size_bytes": 280338,
+          "catalogue_etag": "CJ2t3cXBm/ECEAE=",
+          "data_endpoint_etag": "\"329ba95a72add87c2bac7861c8400d76\"",
+          "publisher_md5_base64": "MpupWnKt2HwrrHhhyEANdg==",
+          "publisher_crc32c_base64": "PmkROw==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1564761388/depth_raw.png",
+          "generation": "1623824470125971",
+          "size_bytes": 189145,
+          "catalogue_etag": "CJPb4MXBm/ECEAE=",
+          "data_endpoint_etag": "\"5d69930fbd8198394e3f0dd4eb766699\"",
+          "publisher_md5_base64": "XWmTD72BmDlOPw3U63ZmmQ==",
+          "publisher_crc32c_base64": "niVwjQ==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1565711083",
+      "timestamp_derived_utc_calendar_day": "2019-08-13",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1565711083/rgb.png",
+          "generation": "1623824478807105",
+          "size_bytes": 307937,
+          "catalogue_etag": "CMHI8snBm/ECEAE=",
+          "data_endpoint_etag": "\"28f896979fe1923fb82dd88a19796bbe\"",
+          "publisher_md5_base64": "KPiWl5/hkj+4LdiKGXlrvg==",
+          "publisher_crc32c_base64": "a5d7aA==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1565711083/depth_raw.png",
+          "generation": "1623824478776496",
+          "size_bytes": 188635,
+          "catalogue_etag": "CLDZ8MnBm/ECEAE=",
+          "data_endpoint_etag": "\"8d90a8757a3883a268fa1455139f10fe\"",
+          "publisher_md5_base64": "jZCodXo4g6Jo+hRVE58Q/g==",
+          "publisher_crc32c_base64": "ogUw3A==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1566488905",
+      "timestamp_derived_utc_calendar_day": "2019-08-22",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1566488905/rgb.png",
+          "generation": "1623824466511188",
+          "size_bytes": 320009,
+          "catalogue_etag": "CNSKhMTBm/ECEAE=",
+          "data_endpoint_etag": "\"3f7f892971817d48628ba584bd9f11cc\"",
+          "publisher_md5_base64": "P3+JKXGBfUhii6WEvZ8RzA==",
+          "publisher_crc32c_base64": "JbkBOQ==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1566488905/depth_raw.png",
+          "generation": "1623824466473583",
+          "size_bytes": 199351,
+          "catalogue_etag": "CO/kgcTBm/ECEAE=",
+          "data_endpoint_etag": "\"25204a5f2415f49a41943139cbd6be9a\"",
+          "publisher_md5_base64": "JSBKXyQV9JpBlDE5y9a+mg==",
+          "publisher_crc32c_base64": "bTmS8g==",
+          "local_sha256": null
+        }
+      ]
+    },
+    {
+      "scan_id": "dish_1567525637",
+      "timestamp_derived_utc_calendar_day": "2019-09-03",
+      "both_publisher_train_indexes_verified": true,
+      "physical_plate_id": null,
+      "metadata_row_sha256": null,
+      "objects": [
+        {
+          "role": "rgb",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1567525637/rgb.png",
+          "generation": "1623824448703288",
+          "size_bytes": 384656,
+          "catalogue_etag": "CLiWxbvBm/ECEAE=",
+          "data_endpoint_etag": "\"1251855c122f5d884458ed49e73919c7\"",
+          "publisher_md5_base64": "ElGFXBIvXYhEWO1J5zkZxw==",
+          "publisher_crc32c_base64": "9ros2Q==",
+          "local_sha256": null
+        },
+        {
+          "role": "depth",
+          "name": "nutrition5k_dataset/imagery/realsense_overhead/dish_1567525637/depth_raw.png",
+          "generation": "1623824448647463",
+          "size_bytes": 204846,
+          "catalogue_etag": "CKfiwbvBm/ECEAE=",
+          "data_endpoint_etag": "\"bb7322f9d7a0cb7a1d982afc08dc3196\"",
+          "publisher_md5_base64": "u3Mi+degy3odmCr8CNwxlg==",
+          "publisher_crc32c_base64": "X59EOw==",
+          "local_sha256": null
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "physical_plates_min": 10,
+    "physical_plates_max": 20,
+    "source_bytes_max": 5000000000
+  },
+  "missing": [
+    "publisher or custodian-verified physical plate ancestry",
+    "verified matching per-dish metadata row SHA-256s",
+    "object-specific quarantine-only scope and custody approval",
+    "independent subsequent qualification and current development approval"
+  ],
+  "media_bodies_acquired": 0
+}

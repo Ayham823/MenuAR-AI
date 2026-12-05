@@ -1,0 +1,49 @@
+# Stage 14 qualified intake
+
+Stage 14 remains open. This increment starts at merged main `6a7da89029fe843dcfcf10979c5bb1d38436d5d9`. The authoritative work stages separate physical dishes and derivatives by partition and require origin documentation. The latest independent review adds distinct tool, acquisition, qualification and development-use decisions. [Independent review](https://github.com/Ayham823/MenuAR-AI/pull/184#issuecomment-7437257016) · [Existing intake runbook](EXTERNAL-NATIVE-HARDENING.md)
+
+## Authored portable decoder qualification
+
+The workspace owner authorized preparation and execution of a trusted portable decoder on authored inputs. The selected Windows x64 Gyan FFmpeg 9.1 essentials ZIP has 119,467,219 bytes and SHA-256 `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd`. The matching provider checksum and GitHub release asset metadata were verified before extracting the two executables and license into a private, single-identity ACL directory. This is the Windows provider linked by FFmpeg. It builds static FFmpeg libraries and imports Windows system and Universal CRT DLLs. The private runtime inventory records the actual import and build lists. No PATH, driver, registry or dependency changes were required. [FFmpeg download providers](https://ffmpeg.org/download.html) · [Versioned provider release](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [Provider SHA-256](https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip.sha256)
+
+| Executable | Version | SHA-256 |
+| --- | --- | --- |
+| FFmpeg | `9.1-essentials_build-www.gyan.dev` | `ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07` |
+| FFprobe | `9.1-essentials_build-www.gyan.dev` | `df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08` |
+
+Run these commands only with the scope-approved workspace-local portable tools and exact authored fixture policy. The first command reconstructs tiny JPEG and H.264 inputs. The second requires their exact hashes in the separately pinned policy. Each output path must be new.
+
+```text
+uv run --locked --no-sync python -m backend.stage14_decoder_demo prepare PORTABLE_FFMPEG FFMPEG_SHA256 FRESH_AUTHORED_INPUT_DIR
+uv run --locked --no-sync python -m backend.stage14_decoder_demo verify FRESH_RESULT_DIR AUTHORED_INPUT_DIR PORTABLE_FFMPEG PORTABLE_FFPROBE APPROVED_POLICY APPROVED_POLICY_SHA256
+```
+
+The authored JPEG has a fixed four-color grid and EXIF orientation 6. Expected destination pixels are checked against the original authored color grid and explicit clockwise coordinate transform. The authored H.264 clip has four lossless 4:4:4 frames with a known 5 Hz frame clock, limited-range BT.709 samples and no automatic rotation. The verifier asks for three frames and compares decoded RGB against an independent YCbCr conversion and expected 0, 200000 and 400000 microsecond PTS. The rehearsal also covers truncated JPEG and MP4 inputs and an image above the pixel geometry limit. Failures preserve attempted material but publish no success receipt.
+
+The decoder applies a 60-second worker deadline, 512 MiB sampled per-child memory threshold, 128 MiB allocation cap, fixed local demuxers, one decode/filter thread, pixel bounds and bounded output/diagnostics. The first implementation's FFmpeg 9.1 trace processed a fourth frame in the filter despite an output cap of three. Explicit filter trimming now binds the timing evidence to the same selected frames as RGB. These controls are application-level. Independent acceptance is limited to the tested host/build and fixture profiles.
+
+Each successful conversion emits `conversion.json` and `execution.json` in addition to the original and PPM derivatives. The execution receipt pins input, conversion, tool policy, Git and lock identities, completion UTC, platform, sampled memory/CPU and elapsed time. Admission archives the actual tool policy and a separately custodian-pinned execution ledger, with the conversion correspondence and rights scope. Restored inspection checks the archived chain without invoking the decoder. The host and custodian who control the independent ledger pin are the trust boundary. The chain supplies reproducible local evidence and no remote attestation. Only separately scoped source-authorized tool policies are eligible for publisher data.
+
+## Development authorization and historical inspection
+
+Current custody grants `retain`, `audit`, `screen` and `develop` independently. Retention is required by the other three operations. Current `audit` can report past decisions and recompute recovery evidence. A report only returns a development-capable publisher pin when current custody also grants `develop` and the original approval is active. Historical reports on expired or withdrawn admissions omit the reusable pin. Use `use_dataset_pin` for in-process consumers. It checks the publisher profile, current scope and development authority, expiry and preserved original/derived evidence in a scoped transaction before invoking the consumer. The `authorize-use` CLI has the same gate and returns only an authorization decision. Generic artifact download continues to deny access to custodied media.
+
+## Nutrition5k source status
+
+The storage inventory records 12 more varied scan candidates selected from the intersection of the official RGB and depth train indexes. The two generation-pinned public training indexes were verified against the publisher MD5 and CRC32C, and receipt SHA-256s are recorded. For the candidate media, only catalogue metadata and data-endpoint HEAD were read. Those responses matched publisher generations and object sizes and recorded strong ETags. A different UTC day inferred from each scan identifier reduces selection clustering. It provides no proof of physical plate independence. The authors describe assigning unique scan IDs to each incremental addition to a single plate and do not supply a physical plate mapping in the pinned documentation. The companion dish CSV catalogue records identify versions, including expected fields and generation. Matching scoped per-dish rows and physical-plate mapping still require authoritative source/custodian records. Preserve the existing public CC BY 4.0 licence evidence, exact attribution and an operation-specific review of use, retention and custody. [Training-only shortlist and catalogue evidence](NUTRITION5K-TRAIN-SHORTLIST.json) · [Publisher description and terms](https://github.com/google-research-datasets/Nutrition5k/blob/c1f80d7227568cd2e3e8dd6ea214f6b08d5cccf1/README.md) · [Publisher supplemental method](https://openaccess.thecvf.com/content/CVPR2021/supplemental/Thames_Nutrition5k_Towards_Automatic_CVPR_2021_supplemental.pdf)
+
+There is currently no pinned quarantine plan for 10–20 independently mapped plates and no qualification decision for one. No publisher RGB, depth, video or full archive was acquired. FoodKit stays on hold until an authorized subset fits the existing 5 GB transfer cap.
+
+## Two-stage checksum bootstrap
+
+1. A named operator and source custodian prepare a separately approved `stage14.nutrition5k-quarantine-plan` v1 envelope. It pins exact scope, authorised acquirer, custody, release, receipt digests for rights, physical plate mapping, train membership and host qualification, expiry, resource ceilings, and 10–20 verified independently mapped publisher-train plate groups. Each group names one scan and an exact matched metadata-row SHA-256, raw depth and RGB pins. Each media pin identifies size, publisher generation, strong endpoint ETag and publisher MD5 and/or CRC32C. Shortlist evidence does not authorize this operation.
+2. The independent configuration supplies `MENUAR_EXTERNAL_BOOTSTRAP_PLAN_SHA256`. The `bootstrap` command verifies the operator, plan and host against that pin before opening a fresh private quarantine. It requests only the two exact generation-pinned GCS objects per dish, checks response identity/length, checks publisher integrity, then calculates the local SHA-256. It retains interrupted and failed material in quarantine and creates a completion receipt only after all items pass. Objects cannot be published to the registry by this command.
+3. A separate named reviewer verifies the original plan, acquisition receipt, candidate metadata correspondence, object bytes and matching v2 source manifest. Supply independent `MENUAR_EXTERNAL_BOOTSTRAP_REVIEW_SHA256` for the v1 qualification receipt, binding the exact acquisition, final manifest and ordinary source approval SHA-256. Stage the matching local files from quarantine in accordance with the custody decision. Qualification checks both receipts and the exact dispatch of source files and persists both for historical restore/reuse checks. The normal admission and current development gate remain active.
+
+```text
+uv run --locked --no-sync python -m backend.external_dataset_cli bootstrap APPROVED_PLAN FRESH_QUARANTINE --store PRIVATE_STORE --scope SCOPE_ID
+uv run --locked --no-sync python -m backend.external_dataset_cli qualify MANIFEST APPROVED_STAGE --approval QUALIFICATION_APPROVAL --custody CURRENT_CUSTODY --bootstrap-evidence APPROVED_PLAN ACQUISITION_RECEIPT INDEPENDENT_REVIEW --store PRIVATE_STORE --scope SCOPE_ID
+uv run --locked --no-sync python -m backend.external_dataset_cli authorize-use ARTIFACT_ID MANIFEST_SHA256 --custody CURRENT_CUSTODY --store PRIVATE_STORE --scope SCOPE_ID
+```
+
+For publisher-native decoding if later authorized, qualification also takes `--decoder-evidence DECODER_POLICY PINNED_EXECUTION_LEDGER` with separate `MENUAR_EXTERNAL_DECODER_SHA256` and `MENUAR_EXTERNAL_DECODER_EXECUTION_SHA256`. Follow current custody rules during recovery, preserve original inputs, and use fresh restore roots. Keep the exhausted 32-attempt Blender budget, existing held-view restrictions, and open CR-017 obligations.

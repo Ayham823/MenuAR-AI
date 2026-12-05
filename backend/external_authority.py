@@ -36,9 +36,10 @@ class CustodyRule:
         digest(self.approval_sha256)
         require(
             self.operations == tuple(sorted(set(self.operations)))
-            and set(self.operations) <= {"audit", "screen", "retain"}
+            and set(self.operations) <= {"audit", "develop", "screen", "retain"}
             and (
-                not {"audit", "screen"}.intersection(self.operations) or "retain" in self.operations
+                not {"audit", "develop", "screen"}.intersection(self.operations)
+                or "retain" in self.operations
             ),
             "external_custody_operations",
         )
@@ -83,6 +84,8 @@ class SourceApproval:
     test_only: bool = False
     custody: CurrentCustody | None = None
     decoder_digest: str | None = None
+    decoder_evidence: object | None = None
+    bootstrap_evidence: object | None = None
 
     @property
     def profile(self) -> str:
