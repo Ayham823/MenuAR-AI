@@ -16,11 +16,27 @@ APPROVAL = "stage14.external-approval"
 MAX_DOWNLOAD_BYTES = 5_000_000_000
 MAX_ITEM_BYTES = 1024**2
 MAX_SUBSET_BYTES = 64 * MAX_ITEM_BYTES
+NATIVE_ITEM_BYTES = 8 * MAX_ITEM_BYTES
+NATIVE_SUBSET_BYTES = 256 * MAX_ITEM_BYTES
 MAX_ENTRIES = 128
 SAFE_COMPONENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
 RELEASE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,95}")
 RESERVED = re.compile(r"(?i:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])")
-ASSET_ROLES = frozenset(("rgb", "depth", "mask", "camera", "metadata", "video", "mesh", "points"))
+ASSET_ROLES = frozenset(
+    (
+        "rgb",
+        "depth",
+        "mask",
+        "camera",
+        "metadata",
+        "video",
+        "mesh",
+        "points",
+        "jpeg",
+        "mp4",
+        "decoded-receipt",
+    )
+)
 SOURCE_LIMITS = {"nutrition5k": (10, 20), "foodkit": (4, 6)}
 SOURCE_HOSTS = {
     "nutrition5k": ("storage.googleapis.com",),
@@ -131,6 +147,7 @@ class Group:
         roles = [a.role for a in self.assets]
         require(
             len(set(roles)) == len(roles)
+            and not {"jpeg", "mp4", "decoded-receipt"}.intersection(roles)
             and "metadata" in roles
             and {"rgb", "video"}.intersection(roles)
             and (not {"mask", "depth", "camera"}.intersection(roles) or "rgb" in roles),
@@ -146,6 +163,10 @@ class Group:
 
 @dataclass(frozen=True, slots=True)
 class Subset:
+    profiles = ADAPTERS
+    item_limit = MAX_ITEM_BYTES
+    subset_limit = MAX_SUBSET_BYTES
+
     scope: str
     dataset_id: str
     revision: int
@@ -166,7 +187,7 @@ class Subset:
             "external_revision_parent",
         )
         require(
-            ADAPTERS.get(self.source) == self.adapter and RELEASE.fullmatch(self.release),
+            self.profiles.get(self.source) == self.adapter and RELEASE.fullmatch(self.release),
             "external_adapter_unavailable",
         )
         ids = [g.group_id for g in self.groups]
@@ -186,8 +207,8 @@ class Subset:
             len(files) <= MAX_ENTRIES
             and set(links) == files.keys()
             and len(set(links)) == len(links)
-            and all(f.size <= MAX_ITEM_BYTES for f in files.values())
-            and sum(f.size for f in files.values()) <= MAX_SUBSET_BYTES,
+            and all(f.size <= self.item_limit for f in files.values())
+            and sum(f.size for f in files.values()) <= self.subset_limit,
             "external_exact_asset_set",
         )
         for delivery in self.deliveries:
@@ -248,7 +269,7 @@ class Approval:
         )
         require(
             0 < self.download_bytes <= MAX_DOWNLOAD_BYTES
-            and 0 < self.extracted_bytes <= MAX_SUBSET_BYTES
+            and 0 < self.extracted_bytes <= NATIVE_SUBSET_BYTES
             and 0 < self.files <= MAX_ENTRIES
             and 0 < self.seconds <= 3600
             and self.free_disk_reserve_bytes >= 2**30,
@@ -260,7 +281,15 @@ class Approval:
         )
 
 
-def authorize(subset: Subset, approval: Approval, manifest: bytes, operation: str, today: date):
+def authorize(
+    subset: Subset,
+    approval: Approval,
+    manifest: bytes,
+    operation: str,
+    today: date,
+    *,
+    test_only: bool = False,
+):
     require(
         (approval.scope, approval.source, approval.release, approval.custody)
         == (subset.scope, subset.source, subset.release, subset.custody)
@@ -272,13 +301,23 @@ def authorize(subset: Subset, approval: Approval, manifest: bytes, operation: st
     lower, upper = SOURCE_LIMITS[subset.source]
     catalog = next(s for s in SOURCES if s.source_id == subset.source)
     require(
-        lower <= len(subset.groups) <= upper
-        and (subset.source != "foodkit" or subset.release == catalog.version)
-        and subset.release not in ("documentation-pinned", "payload-unresolved", "fixture-v1"),
+        (test_only and subset.release == "authored-authority-v1")
+        or (
+            not test_only
+            and lower <= len(subset.groups) <= upper
+            and (subset.source != "foodkit" or subset.release == catalog.version)
+            and subset.release
+            not in (
+                "documentation-pinned",
+                "payload-unresolved",
+                "fixture-v1",
+                "authored-authority-v1",
+            )
+        ),
         "external_release_or_group_count",
     )
     if operation == "download":
-        require(all(d.url for d in subset.deliveries), "external_missing_locator")
+        require(any(d.url for d in subset.deliveries), "external_missing_locator")
     files = subset.files()
     require(
         max(len(files), len(subset.deliveries)) <= approval.files

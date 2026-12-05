@@ -148,8 +148,10 @@ class Records:
         )
         return self.read("artifacts", identifier)
 
-    def download(self, identifier):
+    def download(self, identifier, *, external_custody=False):
         row = db.find(self.connection, "artifacts", self.scope, identifier)
+        if row["media_type"] == "application/vnd.menuar.external-media" and not external_custody:
+            raise Fault(403, "external_custody_required")
         return self.store.read(identifier, row["sha256"], row["size_bytes"]), row["media_type"]
 
     def create_session(self, command):

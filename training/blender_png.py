@@ -25,11 +25,23 @@ def decode_rgb(data: bytes, width: int, height: int) -> bytes:
     return decode_pixels(data, width, height, bits=8, color=2)
 
 
-def decode_pixels(data: bytes, width: int, height: int, *, bits: int, color: int) -> bytes:
+def decode_pixels(
+    data: bytes,
+    width: int,
+    height: int,
+    *,
+    bits: int,
+    color: int,
+    axis: int = 640,
+    byte_limit: int = 1024**2,
+) -> bytes:
     """Decode the strict non-interlaced RGB8, gray8 or gray16 subset."""
-    _check(0 < width <= 640 and 0 < height <= 640, "blender_png_dimensions")
+    _check(
+        0 < width <= axis and 0 < height <= axis and width * height <= 1920 * 1080,
+        "blender_png_dimensions",
+    )
     _check((bits, color) in ((8, 2), (8, 0), (16, 0)), "blender_png_profile")
-    _check(data.startswith(SIGNATURE) and 33 <= len(data) <= 1024**2, "blender_preview_png")
+    _check(data.startswith(SIGNATURE) and 33 <= len(data) <= byte_limit, "blender_preview_png")
     pixel_bytes = 3 if color == 2 else bits // 8
     pos, count, header, ended, idat_ended = 8, 0, False, False, False
     compressed = bytearray()

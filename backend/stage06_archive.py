@@ -185,6 +185,8 @@ class ResearchWriter(ResearchReader):
                 (row["sha256"], row["kind"], row["media_type"]) == (digest, kind, media_type),
                 "research_revision_conflict",
             )
-            stored, _ = records.download(row["id"])
+            stored, _ = records.download(
+                row["id"], external_custody=operation == "stage14-external-media"
+            )
             require(stored == data, "artifact_digest_mismatch")
         return ArtifactRef(row["id"], row["sha256"])

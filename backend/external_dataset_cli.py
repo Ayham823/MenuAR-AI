@@ -25,6 +25,7 @@ from backend.backup import BackupError, create_backup, restore_backup
 from backend.database import transaction
 from backend.dataset_cli import _service, _verify_runtime, runtime_pins
 from backend.errors import Fault
+from backend.external_authority import CurrentCustody
 from backend.external_registry import (
     SourceApproval,
     _qualify,
@@ -35,7 +36,16 @@ from backend.external_registry import (
 )
 from backend.services import Service
 from backend.settings import Settings
-from training.external_dataset import ADAPTERS, MANIFEST, Asset, Delivery, File, Group, Subset
+from training.external_dataset import (
+    ADAPTERS,
+    MANIFEST,
+    NATIVE_ITEM_BYTES,
+    Asset,
+    Delivery,
+    File,
+    Group,
+    Subset,
+)
 from training.external_media import CAMERA_RECORD, FOODKIT_RECORD
 from training.records import ResearchError, canonical, require
 
@@ -253,6 +263,7 @@ def main() -> None:
         cmd = commands.add_parser(name)
         cmd.add_argument("--store", type=Path, required=True)
         cmd.add_argument("--scope", required=True)
+        cmd.add_argument("--custody", type=Path, required=True)
         if name == "report":
             cmd.add_argument("dataset")
             cmd.add_argument("revision", type=int)
@@ -270,15 +281,23 @@ def main() -> None:
         if args.command == "demo":
             result = rehearsal(args.root, runtime, verify)
         else:
-            service = _service(Settings(args.store))
+            service = _service(Settings(args.store, max_artifact_bytes=NATIVE_ITEM_BYTES))
+            custody = CurrentCustody(
+                source_manifest(args.custody),
+                os.environ.get("MENUAR_EXTERNAL_CUSTODY_SHA256", ""),
+            )
             token = os.environ.get("MENUAR_ACCESS_TOKEN", "")
             if args.command == "report":
-                result = inspect(service, token, args.scope, args.dataset, args.revision)
+                result = inspect(
+                    service, token, args.scope, args.dataset, args.revision, custody=custody
+                )
             else:
                 manifest = source_manifest(args.manifest)
                 approval = SourceApproval(
                     source_manifest(args.approval),
                     os.environ.get("MENUAR_EXTERNAL_APPROVAL_SHA256", ""),
+                    custody=custody,
+                    decoder_digest=os.environ.get("MENUAR_EXTERNAL_DECODER_SHA256"),
                 )
                 if args.command == "acquire":
                     acquire(service, token, args.scope, manifest, approval, args.staging, verify)

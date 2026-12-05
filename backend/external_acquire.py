@@ -9,10 +9,11 @@ from pathlib import Path
 from struct import unpack
 from time import monotonic
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from training.external_dataset import Approval, Delivery, File, Subset, path_parts
-from training.records import require
+from training.records import canonical, require
 
 CHUNK = 64 * 1024
 
@@ -91,7 +92,102 @@ def _one_header(response, name: str) -> str | None:
     return values[0] if values else None
 
 
-def _one_delivery(root: Path, delivery: Delivery, opener, until: float, reserve: int) -> None:
+def _prefix(path, into, until):
+    with path.open("rb") as stream:
+        while block := stream.read(CHUNK):
+            _deadline(until)
+            into.update(block)
+    return into
+
+
+def _checkpoint(root, delivery, path, until):
+    file = delivery.file
+    size = _regular(path, maximum=file.size)
+    marker = root / "_resume" / f"{file.name}.json"
+    require(
+        os.path.lexists(marker) and _regular(marker, maximum=1024) > 0,
+        "external_resume_checkpoint_missing",
+    )
+    state = _prefix(path, sha256(), until)
+    expected = _checkpoint_bytes(delivery, size, state.hexdigest())
+    require(marker.read_bytes() == expected, "external_resume_checkpoint_mismatch")
+    return state, size
+
+
+def _checkpoint_bytes(delivery, size, digest):
+    return canonical(
+        {
+            "entity": delivery.strong_etag,
+            "file_sha256": delivery.file.sha256,
+            "prefix_bytes": size,
+            "prefix_sha256": digest,
+        }
+    )
+
+
+def _save_checkpoint(root, delivery, size, digest):
+    directory = root / "_resume"
+    temp = directory / f"pending-{uuid4().hex}"
+    marker = directory / f"{delivery.file.name}.json"
+    with temp.open("xb") as handle:
+        handle.write(_checkpoint_bytes(delivery, size, digest))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temp, marker)
+
+
+def _inventory(root, subset, until):
+    files = {d.file.name: d for d in subset.deliveries}
+    partial = root / "_partial"
+    quarantine = root / "_quarantine"
+    resume = root / "_resume"
+    shapes = {
+        root: set(files)
+        | {"_partial", "_quarantine", "_resume", "manifest.sha256", "acquisition.lock"},
+        partial: set(files),
+        quarantine: {f"{d.file.sha256}.rejected" for d in files.values()},
+        resume: {f"{name}.json" for name in files},
+    }
+    unique = {}
+    for folder, expected in shapes.items():
+        regular_directory(folder)
+        for item in folder.iterdir():
+            require(item.name in expected, "external_untracked_staging_entry")
+            if folder == root and item.name in {
+                "_partial",
+                "_quarantine",
+                "_resume",
+                "acquisition.lock",
+            }:
+                continue
+            if folder == resume or item.name == "manifest.sha256":
+                _regular(item, maximum=1024)
+                continue
+            size = _regular(
+                item,
+                maximum=max(d.file.size for d in files.values())
+                if folder == quarantine
+                else (files[item.name].file.size),
+            )
+            stat = item.lstat()
+            require(stat.st_ino > 0, "external_staging_identity")
+            unique[stat.st_dev, stat.st_ino] = size
+    remaining = 0
+    for name, delivery in files.items():
+        file = delivery.file
+        if os.path.lexists(root / name):
+            _verify(root / name, file, until)
+        elif os.path.lexists(partial / name):
+            _, confirmed = _checkpoint(root, delivery, partial / name, until)
+            remaining += file.size - confirmed
+        elif delivery.url is not None:
+            remaining += file.size
+    return sum(unique.values()), remaining
+
+
+def _one_delivery(
+    root: Path, delivery: Delivery, opener, until: float, reserve: int, *, checkpoint=False
+) -> None:
     file = delivery.file
     ready = root / file.name
     # Temporary names live below dedicated directories, away from approved object names.
@@ -104,7 +200,12 @@ def _one_delivery(root: Path, delivery: Delivery, opener, until: float, reserve:
     if os.path.lexists(ready):
         _verify(ready, file, until)
         return
-    offset = _regular(partial, maximum=file.size) if os.path.lexists(partial) else 0
+    state, offset = sha256(), 0
+    if os.path.lexists(partial):
+        if checkpoint:
+            state, offset = _checkpoint(root, delivery, partial, until)
+        else:
+            offset = _regular(partial, maximum=file.size)
     if offset < file.size:
         require(shutil.disk_usage(root).free >= reserve + file.size - offset, "external_free_disk")
         headers = {"Accept-Encoding": "identity", "If-Match": delivery.strong_etag}
@@ -126,19 +227,25 @@ def _one_delivery(root: Path, delivery: Delivery, opener, until: float, reserve:
             with partial.open("ab" if os.path.lexists(partial) else "xb") as writer:
                 require(writer.tell() == offset, "external_partial_changed")
                 remaining = file.size - offset
-                while remaining:
-                    _deadline(until)
-                    block = remote.read1(min(CHUNK, remaining))
-                    require(
-                        bool(block) and len(block) <= remaining, "external_interrupted_transfer"
-                    )
-                    require(
-                        shutil.disk_usage(root).free >= reserve + len(block), "external_free_disk"
-                    )
-                    writer.write(block)
-                    remaining -= len(block)
-                writer.flush()
-                os.fsync(writer.fileno())
+                try:
+                    while remaining:
+                        _deadline(until)
+                        block = remote.read1(min(CHUNK, remaining))
+                        require(
+                            bool(block) and len(block) <= remaining, "external_interrupted_transfer"
+                        )
+                        require(
+                            shutil.disk_usage(root).free >= reserve + len(block),
+                            "external_free_disk",
+                        )
+                        writer.write(block)
+                        state.update(block)
+                        remaining -= len(block)
+                finally:
+                    writer.flush()
+                    os.fsync(writer.fileno())
+                    if checkpoint:
+                        _save_checkpoint(root, delivery, file.size - remaining, state.hexdigest())
     try:
         _verify(partial, file, until)
     except ValueError as error:
@@ -152,12 +259,18 @@ def _one_delivery(root: Path, delivery: Delivery, opener, until: float, reserve:
     os.link(partial, ready)
 
 
-def _acquire_approved(root: Path, subset: Subset, approval: Approval, preflight) -> None:
+def _acquire_approved(
+    root: Path, subset: Subset, approval: Approval, preflight, *, opener=None
+) -> None:
     until = monotonic() + approval.seconds
     require(
-        not {"_partial", "_quarantine", "acquisition.lock", "manifest.sha256"}.intersection(
-            d.file.name.casefold() for d in subset.deliveries
-        ),
+        not {
+            "_partial",
+            "_quarantine",
+            "_resume",
+            "acquisition.lock",
+            "manifest.sha256",
+        }.intersection(d.file.name.casefold() for d in subset.deliveries),
         "external_reserved_staging_name",
     )
     regular_directory(root.parent)
@@ -175,10 +288,27 @@ def _acquire_approved(root: Path, subset: Subset, approval: Approval, preflight)
             require(len(list(root.iterdir())) == 1, "external_acquisition_root_not_empty")
             with marker.open("xb") as handle:
                 handle.write(expected)
-        opener = build_opener(ProxyHandler({}), _NoRedirect())
+        for name in ("_partial", "_quarantine", "_resume"):
+            (root / name).mkdir(exist_ok=True)
+        occupied, remaining = _inventory(root, subset, until)
+        require(occupied + remaining <= approval.download_bytes, "external_cumulative_stage_budget")
+        require(
+            shutil.disk_usage(root).free >= approval.free_disk_reserve_bytes + remaining,
+            "external_free_disk",
+        )
+        if opener is None:
+            opener = build_opener(ProxyHandler({}), _NoRedirect())
         for delivery in subset.deliveries:
             preflight()
-            _one_delivery(root, delivery, opener, until, approval.free_disk_reserve_bytes)
+            if delivery.url is not None:
+                _one_delivery(
+                    root, delivery, opener, until, approval.free_disk_reserve_bytes, checkpoint=True
+                )
+        occupied, remaining = _inventory(root, subset, until)
+        require(
+            remaining == 0 and occupied <= approval.download_bytes,
+            "external_cumulative_stage_budget",
+        )
 
 
 def _zip_assets(path: Path, delivery: Delivery, until: float) -> dict[str, bytes]:

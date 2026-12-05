@@ -12,7 +12,7 @@ from ai.contracts.spatial import CameraPose, Frame, FrameKind, LengthUnit, Mat3,
 from training.blender_png import SIGNATURE, decode_pixels
 from training.dataset_ingest import Calibration
 from training.dataset_media import luma_signature, read_pnm
-from training.external_dataset import MAX_ITEM_BYTES, Group, stable_ancestor
+from training.external_dataset import MAX_ITEM_BYTES, NATIVE_ITEM_BYTES, Group, stable_ancestor
 from training.records import ResearchError, decode, require
 
 FOODKIT_RECORD = "stage14.foodkit-subset-mapping"
@@ -134,19 +134,24 @@ def _foodkit(raw: bytes, group: str) -> FoodKitMapping:
     return record
 
 
-def _raster(raw: bytes, role: str) -> tuple[int, int, bytes]:
+def _raster(raw: bytes, role: str, *, native=False) -> tuple[int, int, bytes]:
+    axis, byte_limit = (1920, NATIVE_ITEM_BYTES) if native else (640, MAX_ITEM_BYTES)
     color, bits = {"rgb": (2, 8), "mask": (0, 8), "depth": (0, 16)}[role]
     if raw.startswith(SIGNATURE):
         require(len(raw) >= 33, "external_invalid_png")
         w, h = unpack_from(">II", raw, 16)
         require(w >= 9 and h >= 8, "external_grid_size")
-        return w, h, decode_pixels(raw, w, h, bits=bits, color=color)
+        return (
+            w,
+            h,
+            decode_pixels(raw, w, h, bits=bits, color=color, axis=axis, byte_limit=byte_limit),
+        )
     raster = read_pnm(
         raw,
         channels=3 if color == 2 else 1,
         maximum=2**bits - 1,
-        axis=640,
-        byte_limit=MAX_ITEM_BYTES,
+        axis=axis,
+        byte_limit=byte_limit,
     )
     return raster.grid.width_px, raster.grid.height_px, raster.pixels
 
@@ -266,7 +271,9 @@ def _geometry(raw: bytes, role: str, unit: LengthUnit) -> dict:
     )
 
 
-def normalize(source: str, group: Group, assets: dict[str, bytes], *, fixture=False) -> dict:
+def normalize(
+    source: str, group: Group, assets: dict[str, bytes], *, fixture=False, native=False
+) -> dict:
     require(
         stable_ancestor(source, group.group_id) in group.ancestors, "external_identity_ancestry"
     )
@@ -281,7 +288,7 @@ def normalize(source: str, group: Group, assets: dict[str, bytes], *, fixture=Fa
         references="authored_format_example" if fixture else "publisher_reported_unqualified",
     )
     if "rgb" in assets:
-        w, h, pixels = _raster(assets["rgb"], "rgb")
+        w, h, pixels = _raster(assets["rgb"], "rgb", native=native)
         quality, signature = _image_quality(w, h, pixels)
         result.update(rgb=quality, signatures=[signature])
         if "camera" in assets:
@@ -292,12 +299,12 @@ def normalize(source: str, group: Group, assets: dict[str, bytes], *, fixture=Fa
             requires_human_review=True,
         )
         if "mask" in assets:
-            mw, mh, labels = _raster(assets["mask"], "mask")
+            mw, mh, labels = _raster(assets["mask"], "mask", native=native)
             classes = food.mask_labels if food is not None else (0, 255)
             require((mw, mh) == (w, h) and set(labels) <= set(classes), "external_mask_alignment")
             result["annotation"]["pixel_counts"] = {str(x): labels.count(x) for x in classes}
         if "depth" in assets:
-            dw, dh, depth = _raster(assets["depth"], "depth")
+            dw, dh, depth = _raster(assets["depth"], "depth", native=native)
             require((dw, dh) == (w, h), "external_depth_alignment")
             values = [x for (x,) in iter_unpack(">H", depth) if x]
             if food is None:

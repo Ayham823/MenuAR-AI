@@ -13,7 +13,7 @@ MAX_BATCH_BYTES = 4 * 1024 * 1024
 
 RGB_MIME = "image/x-portable-pixmap"
 RASTER_MIME = "image/x-portable-graymap"
-DIMENSIONS = re.compile(rb"([1-9][0-9]{0,2}) ([1-9][0-9]{0,2})")
+DIMENSIONS = re.compile(rb"([1-9][0-9]{0,3}) ([1-9][0-9]{0,3})")
 
 
 @dataclass(frozen=True, slots=True)

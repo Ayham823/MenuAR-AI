@@ -1,0 +1,35 @@
+{
+  "schema": "stage14.external-selection-review",
+  "version": 1,
+  "status": "blocked_pending_source_evidence",
+  "authorized_operation": null,
+  "maximum_download_bytes": 5000000000,
+  "maximum_portable_artifact_bytes": 8388608,
+  "maximum_portable_subset_bytes": 268435456,
+  "maximum_asset_records": 128,
+  "verified_physical_groups": [],
+  "approved_deliveries": [],
+  "source": "foodkit",
+  "recommended_groups": 4,
+  "minimum_groups": 4,
+  "maximum_groups": 6,
+  "publisher_doi": "10.6084/m9.figshare.31158847.v1",
+  "metadata_observed_utc_date": "2026-12-05",
+  "metadata_endpoint": "https://api.figshare.com/v2/articles/31158847/versions/1",
+  "published_listing": {
+    "archives": 1,
+    "figshare_file_id": 61402003,
+    "name": "FoodKit_dataset.zip",
+    "listed_archive_bytes": 9401102652,
+    "listed_archive_md5": "a1b3bdc6f24c39df459b45c9dc8f2c49",
+    "admissible": false
+  },
+  "distinct_subset_deliverable": null,
+  "required_evidence": [
+    "separately_permitted_object_level_inventory",
+    "capture_camera_segmentation_and_measurement_pairing",
+    "exact_package_or_objects_with_size_and_SHA256",
+    "operation_specific_rights_and_custody",
+    "approved_decoder_where_needed"
+  ]
+}
