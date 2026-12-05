@@ -76,6 +76,16 @@ def prepare(executable: Path, trusted_executable: str, root: Path) -> None:
         frames.extend(bytes([110]) * (WIDTH * HEIGHT))
         frames.extend(bytes([150]) * (WIDTH * HEIGHT))
     _file(root, "fixture.yuv", frames)
+    color = (
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-color_range",
+        "tv",
+    )
     ff(
         "-f",
         "rawvideo",
@@ -85,6 +95,7 @@ def prepare(executable: Path, trusted_executable: str, root: Path) -> None:
         "64x48",
         "-framerate",
         "5",
+        *color,
         "-i",
         "fixture.yuv",
         "-an",
@@ -96,18 +107,36 @@ def prepare(executable: Path, trusted_executable: str, root: Path) -> None:
         "0",
         "-pix_fmt",
         "yuv444p",
-        "-colorspace",
-        "bt709",
-        "-color_primaries",
-        "bt709",
-        "-color_trc",
-        "bt709",
-        "-color_range",
-        "tv",
+        *color,
         "-movflags",
         "+faststart",
         "authored.mp4",
     )
+    # Explicitly verify the encoded fixture preserves the authored input samples.
+    require(_digest_file(executable) == trusted_executable, "external_decoder_identity")
+    decoded = subprocess.check_output(
+        [
+            str(executable),
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-i",
+            "authored.mp4",
+            "-frames:v",
+            "4",
+            "-c:v",
+            "rawvideo",
+            "-pix_fmt",
+            "yuv444p",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ],
+        cwd=root,
+        timeout=30,
+    )
+    require(decoded == frames, "external_h264_fixture_not_lossless")
     _file(root, "truncated.mp4", (root / "authored.mp4").read_bytes()[:250])
     _file(root, "wide.ppm", b"P6\n1936 8\n255\n" + bytes([60]) * 1936 * 8 * 3)
     ff("-i", "wide.ppm", "-frames:v", "1", "-c:v", "mjpeg", "-pix_fmt", "yuvj444p", "wide.jpg")
