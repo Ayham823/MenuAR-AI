@@ -494,6 +494,16 @@ class QualificationTests(unittest.TestCase):
                 _nutrition_assets(group.group_id, 0),
             )
 
+    def test_fixture_archive_pins_reproduce_in_distinct_roots(self):
+        first = self.root / "first-archive"
+        second = self.root / "second-archive"
+        self.assertEqual(
+            authored_subset(first, self.scope, "foodkit"),
+            authored_subset(second, self.scope, "foodkit"),
+        )
+        for left in first.iterdir():
+            self.assertEqual(left.read_bytes(), (second / left.name).read_bytes())
+
     def test_archive_bytes_match_input_manifest(self):
         result = read_deliveries(self.staging, self.subset, monotonic() + 15)
         self.assertEqual(len(result), len(self.subset.files()))

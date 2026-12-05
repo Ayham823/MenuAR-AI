@@ -30,6 +30,7 @@ Use the existing locked CPU environment from a clean checkout and choose a new l
 
 ```text
 uv sync --locked
+uv run --locked --no-sync python -c "from pathlib import Path; Path('.local').mkdir(exist_ok=True)"
 uv run --locked --no-sync python -m backend.external_dataset_cli demo .local/stage14-external-rehearsal
 uv run --locked --no-sync python -m unittest discover -s tests -p test_stage14_external.py -v
 ```

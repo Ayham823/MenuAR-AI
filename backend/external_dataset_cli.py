@@ -15,7 +15,7 @@ from secrets import token_urlsafe
 from struct import pack
 from time import perf_counter, process_time
 from uuid import uuid4
-from zipfile import ZIP_STORED, BadZipFile, ZipFile
+from zipfile import ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from zlib import compress, crc32
 
 from ai.contracts.core import ContractError
@@ -147,7 +147,10 @@ def authored_subset(root: Path, scope: str, source: str) -> bytes:
             payload = BytesIO()
             with ZipFile(payload, "w", compression=ZIP_STORED) as arc:
                 for role, data in sorted(raw.items()):
-                    arc.writestr(f"{group}/{role}.asset", data)
+                    member = ZipInfo(f"{group}/{role}.asset")
+                    member.create_system = 3  # Consistent ZIP metadata across operating systems.
+                    member.external_attr = 0o100600 << 16
+                    arc.writestr(member, data)
             assets = [Asset(role, name, f"{group}/{role}.asset") for role in sorted(raw)]
             blob = payload.getvalue()
             (root / name).write_bytes(blob)
