@@ -17,6 +17,7 @@ class GroupedSample:
     image_digest: str
     perceptual_hash: str
     partition: DatasetPartition | None = None
+    ancestors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,7 @@ class Split:
     components: int
     exact_pairs: int
     near_pairs: int
+    component_keys: tuple[str, ...] = ()
 
 
 def assign_groups(
@@ -32,6 +34,8 @@ def assign_groups(
     history: tuple[GroupedSample, ...],
     seed: int,
     validation_percent: int,
+    *,
+    count_history_matches: bool = False,
 ) -> Split:
     rows = current + history
     parents = list(range(len(rows)))
@@ -44,14 +48,21 @@ def assign_groups(
 
     exact, near = 0, 0
     hashes = [int(row.perceptual_hash, 16) for row in rows]
+    ancestors = [frozenset(row.ancestors) for row in rows]
     for i, row in enumerate(rows):
         for j in range(i):
             other = rows[j]
             same = row.image_digest == other.image_digest
             similar = (hashes[i] ^ hashes[j]).bit_count() <= NEAR_DISTANCE
-            if same or similar or row.family == other.family or row.sample_id == other.sample_id:
+            if (
+                same
+                or similar
+                or row.family == other.family
+                or row.sample_id == other.sample_id
+                or ancestors[i].intersection(ancestors[j])
+            ):
                 parents[root(i)] = root(j)
-            if i < len(current):
+            if i < len(current) or (count_history_matches and j < len(current)):
                 exact += same
                 near += similar and not same
     components = {}
@@ -79,4 +90,11 @@ def assign_groups(
         assigned[group] = (
             DatasetPartition.VALIDATION if index < desired - already else DatasetPartition.TRAIN
         )
-    return Split(tuple(assigned[root(i)] for i in range(len(current))), len(active), exact, near)
+    keys = {group: min(row.sample_id for row in components[group]) for group in active}
+    return Split(
+        tuple(assigned[root(i)] for i in range(len(current))),
+        len(active),
+        exact,
+        near,
+        tuple(keys[root(i)] for i in range(len(current))),
+    )
