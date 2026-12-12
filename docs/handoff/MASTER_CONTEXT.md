@@ -1,0 +1,12 @@
+# Master context — authoritative index
+
+Mission: reconstruct real food from multiple real images, guide capture, incrementally update a reconstruction, estimate physical scale with uncertainty, and deliver an evidence-qualified 3D/AR asset. Do not invent unseen food as observed truth.
+
+- [Scope](../00-project/PROJECT_SCOPE.md), [Master](../00-project/references/MenuAR_AI_Master.docx), [WorkStages](../00-project/references/MenuAR_AI_WorkStages.docx), [unified plan](../00-project/CR-007-UNIFIED-EXECUTION-PLAN.md) govern requirements, 35 stages, dependencies and seven gates. Approved CRs govern later scope clarification.
+- Engines: E01 capture/food, E02 spatial, E03 incremental reconstruction, E04 metric, E05 quality/evidence, E06 adaptive decision, E07 final high-fidelity, E08 true-scale AR. Provisional modular hybrid design; select models using Stage 15 evidence and Stage 16 decision. [Architecture](../02-architecture/stage-04/ARCHITECTURE.md).
+- Core T4 [FA-MONBV](../03-algorithms/stage-10/FA-MONBV.md): geometry, scale, texture, coverage, semantics gains minus capture cost; T5 [learned metric scale](../03-algorithms/stage-10/LEARNED-METRIC-SCALE.md). T1–T3 study, T6–T8 supporting including FAAR. [RDLS](../06-training/RESULT-DRIVEN-LEARNING.md) is reference-aware infrastructure, not automatic self-training. [Training targets](../05-datasets/stage-13/TRAINING-TARGETS.md) govern independent references and before/after gains.
+- Real data primary; authored Blender controls supplement. Distinguish observed/inferred/unknown, missing truth from failed predictions, and development from independent Locked Test. Never treat generated views or teacher outputs as measured truth.
+- [CR-008](https://github.com/Ayham823/MenuAR-AI/issues/160): manual external GPT/Claude results only, governed import; no direct provider APIs. [CR-010](https://github.com/Ayham823/MenuAR-AI/issues/165): Research & AI Platform and Master Control Center active; commercial and account features deferred. Future RT-AGC, unified food-aware multi-task research and startup directions are not current commitments.
+- [Documentation map](../README.md) indexes research, models, data, training, evidence and all other domains. [Status](../../PROJECT_STATUS.md) and [queue](../../NEXT_WORK.md) link live evidence.
+
+This is deliberately a navigational summary, not a duplicate Master or replacement for the original references.
