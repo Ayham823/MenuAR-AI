@@ -15,7 +15,7 @@ from backend.access import ID, authenticate
 from backend.database import SCHEMA_VERSION, transaction
 from backend.errors import Fault
 from backend.evidence_policy import check_spatial, structurally_complete, successful
-from backend.storage import COMPARATOR_MEDIA
+from backend.storage import COMPARATOR_MEDIA, SPATIAL_STUDY_MEDIA
 from backend.wire import canonical, decode_packet, record_packet
 
 
@@ -123,6 +123,8 @@ class Records:
     def upload(self, command):
         if command["media_type"] == COMPARATOR_MEDIA:
             raise Fault(403, "comparator_custody_required")
+        if command["media_type"] == SPATIAL_STUDY_MEDIA:
+            raise Fault(403, "spatial_study_custody_required")
         try:
             data = base64.b64decode(command["content_b64"], validate=True)
         except (binascii.Error, ValueError) as error:
@@ -140,6 +142,16 @@ class Records:
         return self._publish(
             data, "reconstruction", COMPARATOR_MEDIA, digest, comparator_limit=limit
         )
+
+    def publish_spatial_study(self, data: bytes):
+        principal = self.principal
+        if (principal.audience, principal.purpose, principal.role) != (
+            "research",
+            "development",
+            "operator",
+        ):
+            raise Fault(403, "spatial_study_scope_forbidden")
+        return self._publish(data, "evidence", SPATIAL_STUDY_MEDIA, sha256(data).hexdigest())
 
     def _publish(self, data, kind, media, digest, *, comparator_limit=None):
         if (
@@ -174,6 +186,8 @@ class Records:
         row = db.find(self.connection, "artifacts", self.scope, identifier)
         if row["media_type"] == COMPARATOR_MEDIA:
             raise Fault(403, "comparator_custody_required")
+        if row["media_type"] == SPATIAL_STUDY_MEDIA:
+            raise Fault(403, "spatial_study_custody_required")
         if row["media_type"] == "application/vnd.menuar.external-media" and not external_custody:
             raise Fault(403, "external_custody_required")
         return self.store.read(identifier, row["sha256"], row["size_bytes"]), row["media_type"]

@@ -11,6 +11,7 @@ from backend.access import ID
 from backend.errors import Fault
 
 COMPARATOR_MEDIA = "application/vnd.menuar.p02-comparator-glb"
+SPATIAL_STUDY_MEDIA = "application/vnd.menuar.p03-spatial-study"
 MAX_COMPARATOR_BYTES = 16 * 1024**2
 
 

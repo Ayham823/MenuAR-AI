@@ -36,6 +36,11 @@ class CalibratedImage:
 class CloudTrack:
     pixels: tuple[Pixel, ...]
     point: SparsePoint
+    view_indices: tuple[int, ...] = ()
+
+    @property
+    def views(self) -> tuple[int, ...]:
+        return self.view_indices or tuple(range(len(self.pixels)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,13 +97,7 @@ def _features(image):
     return tuple((float(u), float(v)) for u, v in zip(x, y, strict=True)), descriptors
 
 
-def match_features(first, second) -> tuple[tuple[Pixel, Pixel], ...]:
-    """Match distinct Harris corners by mutual normalized patch distance and ambiguity."""
-    left, a = _features(first)
-    right, b = _features(second)
-    if min(len(left), len(right)) < 2:
-        return ()
-    scores = torch.cdist(a, b).square()
+def _match(scores, left, right):
     distances, indexes = scores.topk(2, dim=1, largest=False)
     back = scores.argmin(dim=0)
     return tuple(
@@ -106,6 +105,15 @@ def match_features(first, second) -> tuple[tuple[Pixel, Pixel], ...]:
         for i, j in enumerate(indexes[:, 0].tolist())
         if float(distances[i, 0]) < 0.64 * float(distances[i, 1]) and int(back[j]) == i
     )
+
+
+def match_features(first, second) -> tuple[tuple[Pixel, Pixel], ...]:
+    """Match distinct Harris corners by mutual normalized patch distance and ambiguity."""
+    left, a = _features(first)
+    right, b = _features(second)
+    if min(len(left), len(right)) < 2:
+        return ()
+    return _match(torch.cdist(a, b).square(), left, right)
 
 
 def _homogeneous(points):
@@ -300,37 +308,9 @@ def _resection_error(camera, points, expected):
 
 
 def refine_cloud(cloud, image, observations, *, threshold_px: float = 2.0, seed: int = 0):
-    """Register one additional view, refining only tracks verified in all three images."""
-    _threshold(threshold_px)
-    require(len(cloud.images) == 2, "increment requires a two-view base cloud")
-    images = (*cloud.images, image)
-    _distinct(images)
-    require(6 <= len(observations) <= MAX_FEATURES, "increment requires 6–256 track matches")
-    indices, current = zip(*observations, strict=True)
-    require(
-        len(set(indices)) == len(indices)
-        and len(set(current)) == len(current)
-        and all(type(i) is int and 0 <= i < len(cloud.tracks) for i in indices),
-        "increment requires distinct existing tracks and pixels",
-    )
-    world = _tensor([cloud.tracks[i].point.position for i in indices])
-    normalized = image.normalized(current)
-    focal = max(image.intrinsics.fx_px, image.intrinsics.fy_px)
-    camera, accepted = _robust(
-        (world, normalized), 6, _resection, _resection_error, threshold_px / focal, seed
-    )
-    pose = _pose(image, cloud.poses[0].session, camera[:, :3], camera[:, 3])
-    poses = (*cloud.poses, pose)
-    selected = accepted.nonzero().flatten().tolist()
-    seen = [indices[x] for x in selected]
-    pixels = (
-        tuple(cloud.tracks[k].pixels[0] for k in seen),
-        tuple(cloud.tracks[k].pixels[1] for k in seen),
-        tuple(current[x] for x in selected),
-    )
-    verified = _verified_tracks(images, poses, pixels, threshold_px)
-    require(len(verified) >= 6, "increment failed three-view verification")
-    tracks = list(cloud.tracks)
-    for offset, track in verified.items():
-        tracks[seen[offset]] = track
-    return SparseCloud(images, poses, tuple(tracks))
+    """Extend the established sparse-cloud entry point with another calibrated view."""
+    from ai.incremental import extend_cloud
+
+    return extend_cloud(
+        cloud, image, observations, threshold_px=threshold_px, seed=seed, adjust=False
+    ).cloud

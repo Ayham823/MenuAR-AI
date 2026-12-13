@@ -27,6 +27,13 @@ uv run --locked --no-sync python -m backend.triposr_comparator --recover-job JOB
 
 The existing Ubuntu WSL2 guest passed a read-only bubblewrap probe for absent host mounts and Windows interop, loopback-only networking, and read-only root with bounded scratch inside the worker namespace. Its current cgroup exposed six CPU slots and unlimited memory and swap. Execution requires a separately approved, verified host. [WSL configuration reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
 
+After separate approval of the control-only WSL2 scope, run the authored probe from Windows PowerShell. It uses a transient user service and checks cgroup readback, the isolated namespace, and a separate short watchdog exercise. The existing inference host gate still requires a separately released runtime and host. [systemd resource controls](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control)
+
+~~~powershell
+Get-Content -LiteralPath scripts/wsl2_control_probe.py -Raw |
+  wsl.exe --distribution Ubuntu --cd / --exec /usr/bin/python3 -I - --approved-control-only
+~~~
+
 ### P03 authored sparse reconstruction
 
 `ai.multiview` uses the locked CPU Torch runtime, the E02 camera frames and intrinsics, and existing sparse-point lineage. It matches bounded grayscale patches, estimates a calibrated two-view pose, triangulates and rejects geometrically inconsistent points, and registers one additional calibrated image against existing tracks. Updated points retain all three original and calibration pins. P03 uses a one-baseline scene gauge. Real images, real-world measurements, and adaptive capture require separate evidence. The patch matcher assumes rectified, consistently oriented images with modest viewpoint and appearance changes.
@@ -36,6 +43,14 @@ uv run --locked --no-sync python -m ai.multiview_fixture .local/p03-authored
 ~~~
 
 Create the parent directory first and use a fresh output path. The fixture produces three authored PNGs, two PLY clouds, a visual report and independent analytic error measurements with file digests.
+
+### Incremental private study
+
+`uv run --locked --no-sync python -m backend.spatial_study_demo` starts a loopback Research & AI authored study. Open the printed origin plus study path. Supply a fresh directory argument to retain the local study store. The browser check uses `uv run --locked --no-sync npm --prefix frontend test`.
+
+For released food, `uv run --locked --no-sync python -m backend.spatial_study path/to/reviewed-release.json` reads an exact SHA-256 in `MENUAR_P03_APPROVED_SHA256` and the existing scope operator credential from the local vault. The release binds 4–8 ordered originals and their rectified pinhole calibration. Use an RGB8 or grayscale8 PNG with verified calibration, or release a specifically pinned rectified PNG derivative alongside its original. The study records accepted revisions, rejected views, source pins and estimated camera poses. Gauge and physical scale remain distinct.
+
+The locked CPU matcher supports bounded patch rotations, scales and exposure differences. Consider a separately qualified [SIFT](https://docs.opencv.org/4.x/da/df5/tutorial_py_sift_intro.html) profile for stronger scale or rotation changes and [ORB](https://docs.opencv.org/4.x/d1/d89/tutorial_py_orb.html) as a lower-cost comparator. Performance on calibrated food remains pending. The next-view heuristic ranks six candidate poses by angular gap, weak tracks and visible sparse support. It leaves full FA-MONBV utility and unseen surfaces unknown.
 
 Focused checks use authored GLB bytes, fixture pose observations, and a test double at the offline inference boundary.
 
