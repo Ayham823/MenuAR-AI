@@ -183,3 +183,8 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 
 .integration-image { display: grid; gap: .18rem; padding-block: .62rem; }
 .integration-image span { color: var(--muted); font-size: .875rem; }
+.integration-image.with-thumbnail { grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; }
+.integration-image.with-thumbnail img { grid-row: span 2; width: clamp(3.5rem, 13vw, 6rem); height: auto; image-rendering: pixelated; }
+[data-capture-diagnostics] { display: grid; gap: .45rem; }
+[data-capture-diagnostics][hidden] { display: none; }
+[data-capture-diagnostics] input { max-width: 100%; }

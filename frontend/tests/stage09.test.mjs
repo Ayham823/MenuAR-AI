@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { crc32, deflateSync } from "node:zlib";
 
 import axe from "axe-core";
 
@@ -34,6 +36,37 @@ async function visit(callback, viewport = desktop) {
 const binding = (page) => page.locator('meta[name="workspace-context"]').getAttribute("content");
 const report = (page) => page.locator("[data-integration]");
 const ready = (page) => report(page).locator("[data-integration-details]").waitFor();
+const diagnostics = (page) => page.locator("[data-capture-diagnostics]");
+
+function pngChunk(type, payload = Buffer.alloc(0)) {
+  const named = Buffer.concat([Buffer.from(type, "ascii"), payload]);
+  const size = Buffer.alloc(4);
+  const crc = Buffer.alloc(4);
+  size.writeUInt32BE(payload.length);
+  crc.writeUInt32BE(crc32(named));
+  return Buffer.concat([size, named, crc]);
+}
+
+function localPNG(pixels, { width = pixels.length, description, scanline, compressed } = {}) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  header[9] = 6;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk("IHDR", header),
+    ...(description ? [pngChunk("tEXt", Buffer.concat([Buffer.from([100, 0]), Buffer.from(description)]))] : []),
+    pngChunk("IDAT", compressed ?? deflateSync(Buffer.from(scanline ?? [0, ...pixels.flat()]))),
+    pngChunk("IEND"),
+  ]);
+}
+
+async function choosePNG(page, buffer, name = "local.png", mimeType = "image/png") {
+  await diagnostics(page).getByLabel("PNG image").setInputFiles({ name, mimeType, buffer });
+}
+
+const expectDiagnostic = (page, line) => diagnostics(page).getByText(line, { exact: true }).waitFor();
 
 test("both workspaces show canonical synthetic evidence and only research exposes research pins", async () => {
   await visit(async (page) => {
@@ -85,6 +118,123 @@ test("integration suppresses malformed data and clears records on stale context"
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
     assert.equal(await report(page).count(), 0);
+  });
+});
+
+test("authored thumbnails match session sequence and missing previews preserve scoped evidence", async () => {
+  await visit(async (page) => {
+    await page.goto("/ai/studio");
+    await ready(page);
+    const research = await binding(page);
+    const headers = { "X-Workspace-Context": research };
+    const response = await page.request.get(api + "/research/integration", { headers });
+    const { capture } = await response.json();
+    const endpoint = api + "/research/integration/thumbnails/" + capture.session_id;
+    const previews = await page.request.get(endpoint, { headers });
+    assert.equal(previews.status(), 200);
+    assert.equal(previews.headers()["cache-control"], "no-store");
+    const images = await previews.json();
+    assert.deepEqual(Object.keys(images), ["1", "2", "3"]);
+    const digests = [
+      "f94c66f181574c4ab0145ccd7c38e92862cf4150356a5092fd19dd27bd819de2",
+      "6d13ac0a0d5aa57c82a7a06fb3dcf08a219a0d1f018deff05e4fa7da352dc1a6",
+      "b1744d3c3bdaafb294dbeb9710dcda8f1f8e99c3ae73299b620543145defcafd",
+    ];
+    for (const sequence of [1, 2, 3]) {
+      const row = report(page).locator('[data-capture-sequence="' + sequence + '"]');
+      const image = row.getByRole("img", { name: "Authored fixture image " + sequence });
+      await image.waitFor();
+      assert.deepEqual(await image.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [8, 6]);
+      assert.equal(createHash("sha256").update(Buffer.from(images[sequence], "base64")).digest("hex"), digests[sequence - 1]);
+    }
+    assert.equal((await page.request.get(endpoint)).status(), 409);
+    assert.equal((await page.request.get(endpoint.replace(capture.session_id, "0".repeat(32)), { headers })).status(), 404);
+
+    await page.route("**" + endpoint, (route) => route.fulfill({ json: { 1: images[1], 3: "A".repeat(33) } }));
+    await page.reload();
+    await ready(page);
+    await report(page).getByRole("img", { name: "Authored fixture image 1" }).waitFor();
+    assert.equal(await report(page).getByRole("img").count(), 1);
+    await report(page).getByText("Image 3 · Rejected", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+    await page.goto("/control/training");
+    await ready(page);
+    assert.equal(await diagnostics(page).count(), 0);
+    assert.equal(await report(page).getByRole("img").count(), 0);
+    const control = await binding(page);
+    assert.equal((await page.request.get(endpoint, { headers: { "X-Workspace-Context": control } })).status(), 409);
+  }, mobile);
+});
+
+test("local PNG diagnostics validate decoded pixels, alpha, exact duplicates and resource bounds", async () => {
+  await visit(async (page) => {
+    await page.goto("/ai/studio");
+    await ready(page);
+    await diagnostics(page).waitFor();
+    const posted = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET") posted.push(request.method());
+    });
+    const gray = [[128, 128, 128, 255]];
+    const grayResult = "Mean luma 128.0/255. Dark 0.0%, bright 0.0%. Non-opaque pixels 0.0%.";
+    await choosePNG(page, localPNG(gray));
+    await expectDiagnostic(page, "Exact file bytes are new in this tab. " + grayResult);
+    await choosePNG(page, localPNG(gray), "renamed.png");
+    await expectDiagnostic(page, "Exact file bytes match a recent image. " + grayResult);
+    await choosePNG(page, localPNG(gray, { description: "Same pixels and different file bytes." }));
+    await expectDiagnostic(page, "Exact file bytes are new in this tab. " + grayResult);
+
+    await choosePNG(page, localPNG([[0, 0, 0, 255], [255, 255, 255, 255]], {
+      scanline: [1, 0, 0, 0, 255, 255, 255, 255, 0],
+    }));
+    await expectDiagnostic(page, "Exact file bytes are new in this tab. Mean luma 127.5/255. Dark 50.0%, bright 50.0%. Non-opaque pixels 0.0%.");
+    await choosePNG(page, localPNG([[255, 255, 255, 0]]));
+    await expectDiagnostic(page, "Exact file bytes are new in this tab. No visible pixels to measure. Non-opaque pixels 100.0%.");
+
+    const crcMismatch = localPNG(gray);
+    crcMismatch[crcMismatch.length - 1] ^= 1;
+    for (const invalid of [Buffer.from("not a PNG"), crcMismatch,
+      localPNG(gray, { compressed: Buffer.from([1, 2, 3]) }),
+      localPNG(gray, { scanline: [0, 1, 2, 3, 4, 5] })]) {
+      await choosePNG(page, invalid);
+      await expectDiagnostic(page, "Choose a valid, non-animated 8-bit PNG.");
+    }
+    await choosePNG(page, localPNG(gray), "wrong-type.png", "image/jpeg");
+    await expectDiagnostic(page, "Choose a valid, non-animated 8-bit PNG.");
+    await choosePNG(page, localPNG(gray, { width: 1025 }));
+    await expectDiagnostic(page, "Image dimensions exceed the 1024 × 1024 pixel limit.");
+    await choosePNG(page, Buffer.alloc(2 * 1024 * 1024 + 1));
+    await expectDiagnostic(page, "PNG files must be at most 2 MiB.");
+    await choosePNG(page, localPNG(gray));
+    await expectDiagnostic(page, "Exact file bytes match a recent image. " + grayResult);
+    assert.deepEqual(posted, []);
+  });
+});
+
+test("pending local PNG results and thumbnails are discarded when Research authorization changes", async () => {
+  await visit(async (page) => {
+    await page.addInitScript(() => {
+      const digest = SubtleCrypto.prototype.digest;
+      SubtleCrypto.prototype.digest = async function (...args) {
+        await new Promise((resolve) => { window.releaseImageDigest = resolve; });
+        return digest.call(this, ...args);
+      };
+    });
+    await page.goto("/ai/studio");
+    await ready(page);
+    await report(page).getByRole("img", { name: "Authored fixture image 1" }).waitFor();
+    await choosePNG(page, localPNG([[128, 128, 128, 255]]));
+    await page.waitForFunction(() => typeof window.releaseImageDigest === "function");
+    await page.route("**" + api + "/research/context", (route) => route.fulfill({
+      status: 409, json: { error: { code: "workspace_context_changed" } },
+    }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+    await page.evaluate(() => window.releaseImageDigest());
+    assert.equal(await diagnostics(page).count(), 0);
+    assert.equal(await report(page).count(), 0);
+    assert.equal(await page.getByText("Exact file bytes", { exact: false }).count(), 0);
   });
 });
 

@@ -1,11 +1,14 @@
 """Versioned allowlisted projections of the disposable integration run."""
 
 import json
+from base64 import b64encode
+from hashlib import sha256
 from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
 from ai.contracts.core import ArtifactRef
+from ai.stage09_fixture import fixture_png
 from backend.access import authenticate
 from backend.errors import Fault
 from backend.schemas import Command, Digest, IDField
@@ -373,3 +376,42 @@ def projection(
 ) -> IntegrationView | None:
     stored = read_projection_record(records, source_grant)
     return None if stored is None else stored[0].view
+
+
+def fixture_thumbnails(records: Records, session_id: str) -> dict[int, str]:
+    """Return exact authored originals from the current Research fixture only."""
+    if (records.principal.audience, records.principal.purpose) != ("research", "development"):
+        raise Fault(403, "fixture_workspace_forbidden")
+    view = projection(records)
+    if (
+        view is None
+        or view.capture.session_id != session_id
+        or view.capture.adapter != "stage09-prism"
+    ):
+        raise Fault(404, "fixture_thumbnails_unavailable")
+    rows = records.connection.execute(
+        """SELECT sequence, original_id FROM images
+           WHERE scope_id=? AND session_id=? AND sequence BETWEEN 1 AND 3
+           ORDER BY sequence""",
+        (records.scope, session_id),
+    )
+    thumbnails = {}
+    for sequence, identifier in rows:
+        expected = fixture_png(sequence)
+        try:
+            artifact = records.read("artifacts", identifier)
+            if (
+                artifact["kind"],
+                artifact["media_type"],
+                artifact["sha256"],
+                artifact["size_bytes"],
+            ) != ("image", "image/png", sha256(expected).hexdigest(), len(expected)):
+                continue
+            body, _ = records.download(identifier)
+        except Fault as error:
+            if error.status not in (404, 409):
+                raise
+            continue
+        if body == expected:
+            thumbnails[sequence] = b64encode(body).decode("ascii")
+    return thumbnails
