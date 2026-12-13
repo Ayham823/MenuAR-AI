@@ -19,9 +19,20 @@ assert not Path('/mnt/c').exists() and not Path('/mnt/wsl').exists()
 assert not any(key in os.environ for key in ('WSL_INTEROP', 'WSL_DISTRO_NAME'))
 assert all(' - 9p ' not in line and ' - drvfs ' not in line
            for line in Path('/proc/self/mountinfo').read_text().splitlines())
+status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines())
+assert int(status['CapEff'].strip(), 16) == 0 and status['NoNewPrivs'].strip() == '1'
 assert {name for _, name in socket.if_nameindex()} == {'lo'}
 with socket.socket() as client:
     assert client.connect_ex(('192.0.2.1', 9)) in (errno.ENETUNREACH, errno.EHOSTUNREACH)
+try:
+    # AF_VSOCK is Linux family 40. A network namespace alone is insufficient
+    # evidence that the guest cannot create sockets to the Windows host.
+    bridge = socket.socket(getattr(socket, 'AF_VSOCK', 40), socket.SOCK_STREAM)
+except OSError as error:
+    assert error.errno in (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.EACCES, errno.EPERM)
+else:
+    bridge.close()
+    raise AssertionError('WSL2 guest-to-host socket creation is still available')
 assert os.statvfs('/').f_flag & os.ST_RDONLY
 tmp = os.statvfs('/tmp')
 assert tmp.f_blocks * tmp.f_frsize == 1024**2

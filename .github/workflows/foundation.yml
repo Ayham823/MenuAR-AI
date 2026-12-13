@@ -80,7 +80,7 @@ jobs:
       - name: Verify the Stage 07, Stage 09 and authored spatial-study browser workspaces
         env:
           MENUAR_SCREENSHOTS: .local/stage07-ci-screenshots
-        run: uv run --locked --no-sync npm --prefix frontend test
+        run: uv run --locked --no-sync node --test --test-concurrency=1 frontend/tests/stage07.test.mjs frontend/tests/stage09.test.mjs frontend/tests/spatial-study.test.mjs
 
   security:
     name: Locked-dependency and tracked-source scans

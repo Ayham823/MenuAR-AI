@@ -46,7 +46,7 @@ Create the parent directory first and use a fresh output path. The fixture produ
 
 ### Incremental private study
 
-`uv run --locked --no-sync python -m backend.spatial_study_demo` starts a loopback Research & AI authored study. Open the printed origin plus study path. Supply a fresh directory argument to retain the local study store. The browser check uses `uv run --locked --no-sync npm --prefix frontend test`.
+`uv run --locked --no-sync python -m backend.spatial_study_demo` starts a loopback Research & AI authored study. Open the printed origin plus study path. Supply a fresh directory argument to retain the local study store. To run the browser checks locally, use `npm --prefix frontend test` with the locked Python environment active or its interpreter set in `MENUAR_TEST_PYTHON`.
 
 For released food, `uv run --locked --no-sync python -m backend.spatial_study path/to/reviewed-release.json` reads an exact SHA-256 in `MENUAR_P03_APPROVED_SHA256` and the existing scope operator credential from the local vault. The release binds 4–8 ordered originals and their rectified pinhole calibration. Use an RGB8 or grayscale8 PNG with verified calibration, or release a specifically pinned rectified PNG derivative alongside its original. The study records accepted revisions, rejected views, source pins and estimated camera poses. Gauge and physical scale remain distinct.
 
