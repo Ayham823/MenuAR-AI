@@ -1,6 +1,6 @@
 # MenuAR AI — technical status and evidence
 
-> **Development paused.** See [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision and readable status. This is a reference record only: do not claim, execute or merge work until the owner explicitly resumes development. Preserve existing work and all research scope.
+> **Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
 
 Snapshot: 13 December 2026 (Asia/Jerusalem). The shared P01–P03 engineering baseline is `f62cd5b0315dc576fc500e2b383e22d2702eea88`, the main merge of [PR #195](https://github.com/Ayham823/MenuAR-AI/pull/195). Start from the current verified main in an independent checkout and use a separate task branch. Check live Issues, PRs and CI first. See [START_HERE](docs/handoff/START_HERE.md) and [NEXT_WORK](NEXT_WORK.md).
 
@@ -19,11 +19,13 @@ Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MAS
 
 ## Current integrated result — engineering only
 
+Organization merge #196: `0c126dc20086738d030541a067d581ab95c96128`. Candidate #199 combines student work from #197 and #198; its exact-head CI [49165845391](https://github.com/Ayham823/MenuAR-AI/actions/runs/49165845391) succeeded, but no independent human review was recorded at this snapshot. It is not included in the accepted baseline. Refresh live GitHub before use. See the [results catalog](docs/handoff/RESULTS_CATALOG.md).
+
 - Shared code and source baseline: [main](https://github.com/Ayham823/MenuAR-AI/tree/main) at `f62cd5b0315dc576fc500e2b383e22d2702eea88`, merged through [#195](https://github.com/Ayham823/MenuAR-AI/pull/195).
 - Verified hosted [main CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49155649924): 291 Python tests and 16 browser checks per operating system, plus recovery and security checks. This is not a food accuracy measurement.
 - Working: authored calibrated sparse reconstruction, incremental track growth, private research visualization and an initial next-view heuristic. Real-food reconstruction, dense food mesh, physical scale, trained food-specific models and verified AR remain unproven in the integrated prototype.
 - Open contributor work: #187 needs corrections; #194 preserves negative authored results. Neither is merged. The organization PR does not change application code.
-- Current operation state: development paused; no implementation or acquisition authorized.
+- Current operation state: limited resumption per #189; real data, model execution and training remain separately gated.
 
 ## Evidence from the preceding baseline
 - [Hosted CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/47547237806): Windows/Ubuntu passed locked checks, 272 Python and 15 Chromium checks per runner, security and authored recovery. This is engineering fixture evidence, not accuracy on real food.

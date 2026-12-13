@@ -1,17 +1,17 @@
 # Pending work / العمل المتبقي
 
-**Development paused — organization only.** The [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) controls resumption. This page is a proposed queue, not assignments, operational releases, or a new roadmap. No code, real capture, acquisition, model execution, training, merge or stage advancement until the owner explicitly resumes and the relevant operation is approved.
+**Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
 
-## Before any resumption
+## Before any additional operation
 
 | Decision | Condition |
 | --- | --- |
-| Approve the organization | Review the documentation-only PR; no automatic merge. |
+| Approve the organization | Organization #196 merged; review new changes separately. |
 | Confirm team roles | Confirm named leads, independent reviewers and custodians. See [team and project map](docs/handoff/MASTER_CONTEXT.md). |
 | Refresh the shared baseline | Use current verified main; retain all unmerged work and independent local stores. |
 | Confirm scope | The official current stage is data collection and qualification (S14). The real-food prototype is a separately bounded engineering milestone, not authority to skip stages. |
 
-## First practical results after explicit resumption
+## First practical results within the limited approved scope
 
 | Work | State / prerequisite |
 | --- | --- |

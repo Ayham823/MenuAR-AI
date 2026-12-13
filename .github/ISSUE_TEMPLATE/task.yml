@@ -1,0 +1,26 @@
+name: Scoped task
+description: Coordinate one engineering, research or review task
+title: "[Task] "
+labels: ["kind:task", "status:todo"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal, stage and scope
+      description: Link Project Home, relevant stage, exact baseline and allowed operation.
+    validations:
+      required: true
+  - type: textarea
+    id: ownership
+    attributes:
+      label: Owner, reviewer and dependencies
+      description: Check existing branches and PRs. Do not assign another student's work without coordination.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Acceptance and evidence
+      description: Expected tests, reproducible outputs, limitations, applicable release and rights. Never paste private payloads or credentials.
+    validations:
+      required: true

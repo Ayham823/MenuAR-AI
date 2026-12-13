@@ -16,7 +16,7 @@ def render(context, receipt):
     panels = []
     for side, revision in (("Before", before), ("After", after)):
         panels.append(f'''<section class="panel">
-        <h2>{side} · Revision {revision}</h2>
+        <h2 id="p03-{side.lower()}-title">{side} · Revision {revision}</h2>
         <canvas id="p03-{side.lower()}" width="480" height="360" hidden
           aria-label="{side} point cloud and camera positions"></canvas>
         <p id="p03-{side.lower()}-metrics"></p>
@@ -34,13 +34,19 @@ def render(context, receipt):
       <p role="status" id="p03-status">Checking the research workspace.</p>
       <div id="p03-views" hidden>
         <p>{len(receipt["captures"])} captured images, {len(receipt["rejected_views"])} rejected views.</p>
+        <label for="p03-revision">Accepted revision to compare with the initial pair</label>
+        <select id="p03-revision"></select>
+        <p id="p03-selection" role="status"></p>
         <button class="button button--secondary" type="button" id="p03-rotate">Rotate both clouds</button>
         <div class="dashboard-grid">{"".join(panels)}</div>
-        <p>Teal points have verified support from the newest view. Purple markers show estimated cameras.</p>
+        <p>Teal points have support from the newest view. Purple markers and lines show estimated
+        camera positions and forward directions.</p>
+        <p>Reprojection error compares fitted tracks with their image observations in pixels.</p>
+        <h2>Capture attempts</h2><ol id="p03-attempts"></ol>
         <h2>Source images</h2><div id="p03-originals"></div>
         <h2>Next-view candidates</h2>
         <p>Prioritizes angular coverage and weak tracks with sufficient projected overlap.
-          Surface visibility, unobserved regions and full FA-MONBV utility are unknown.</p>
+          Surface coverage, registration success and full FA-MONBV utility are unknown.</p>
         <ol id="p03-candidates"></ol>
       </div>
       <script type="module" src="/workspace-static/spatial-study.js"></script>

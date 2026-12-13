@@ -3,6 +3,9 @@ const status = document.getElementById("p03-status");
 const panel = document.getElementById("p03-views");
 const originals = document.getElementById("p03-originals");
 const candidates = document.getElementById("p03-candidates");
+const attempts = document.getElementById("p03-attempts");
+const picker = document.getElementById("p03-revision");
+const selection = document.getElementById("p03-selection");
 const rootURL = "/api/v1/workspace/research";
 const base = rootURL + "/spatial-studies/" + root.dataset.study;
 const options = {headers: {"X-Workspace-Context": root.dataset.context}, cache: "no-store"};
@@ -27,6 +30,9 @@ function clear() {
   for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   originals.replaceChildren();
   candidates.replaceChildren();
+  attempts.replaceChildren();
+  picker.replaceChildren();
+  selection.replaceChildren();
   for (const canvas of panel.querySelectorAll("canvas")) canvas.width = canvas.width;
   for (const side of ["before", "after"]) document.getElementById("p03-" + side + "-metrics").replaceChildren();
   status.textContent = "The spatial study is unavailable in this workspace.";
@@ -35,21 +41,32 @@ function clear() {
 function draw(canvas, cloud, basis, angle) {
   const ctx = canvas.getContext("2d");
   const c = Math.cos(angle), s = Math.sin(angle);
-  const points = cloud.tracks.map((t) => [t.position, t.view_indices.includes(cloud.revision - 1), false]);
-  for (const pose of cloud.poses) points.push([pose.translation, false, true]);
-  const plotted = points.map(([p, latest, camera]) => {
+  const zoom = Math.min(canvas.width, canvas.height) * 0.77;
+  function project(p) {
     const [x, y, z] = p.map((v, i) => (v - basis.centre[i]) / basis.span);
     const sideways = x * c + z * s, depth = z * c - x * s;
-    return {x: sideways, y: y * 0.95 - depth * 0.31, depth, latest, camera};
-  }).sort((a, b) => b.depth - a.depth);
+    return {x: canvas.width / 2 + sideways * zoom,
+      y: canvas.height / 2 - (y * 0.95 - depth * 0.31) * zoom, depth};
+  }
+  const points = cloud.tracks.map((track) => ({...project(track.position),
+    latest: track.view_indices.includes(cloud.revision - 1)}));
+  const cameras = cloud.poses.map((pose) => ({...project(pose.translation), direction: project(
+    pose.translation.map((value, i) => value + 0.11 * basis.span * pose.rotation[i][2]))}));
+  const plotted = [...points, ...cameras].sort((a, b) => b.depth - a.depth);
   ctx.fillStyle = "#13212a";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const zoom = Math.min(canvas.width, canvas.height) * 0.77;
+  ctx.strokeStyle = "#dfb0ff";
+  ctx.lineWidth = 2;
   for (const p of plotted) {
-    ctx.fillStyle = p.camera ? "#dfb0ff" : p.latest ? "#60e3c3" : "#a3afb7";
+    if (p.direction) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.direction.x, p.direction.y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = p.direction ? "#dfb0ff" : p.latest ? "#60e3c3" : "#a3afb7";
     ctx.beginPath();
-    ctx.arc(canvas.width / 2 + p.x * zoom, canvas.height / 2 - p.y * zoom, p.camera ? 5 : 2.4,
-      0, Math.PI * 2);
+    ctx.arc(p.x, p.y, p.direction ? 5 : 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
   canvas.hidden = false;
@@ -65,8 +82,42 @@ function bounds(...clouds) {
   };
 }
 
+function metrics(revision) {
+  const errors = revision.tracks.flatMap((track) => track.reprojection_px).sort((a, b) => a - b);
+  const midpoint = Math.floor(errors.length / 2);
+  const median = errors.length % 2 ? errors[midpoint] : (errors[midpoint - 1] + errors[midpoint]) / 2;
+  const reprojection = errors.length ? median.toFixed(2) + " px median reprojection error" :
+    "No reprojection error available";
+  return revision.tracks.length + " inferred points · " + revision.poses.length + " estimated cameras · " +
+    revision.new_tracks + " new tracks · " + revision.rejected_observations + " rejected observations · " + reprojection;
+}
+
+function listItem(text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  return item;
+}
+
+function showEvidence(receipt, revision) {
+  const accepted = new Set(revision.views.map((view) => view.identifier));
+  const rejected = new Map(receipt.rejected_views.map((row) => [row.image_id, row.reason]));
+  attempts.replaceChildren(...receipt.captures.map(({capture_id}, index) => {
+    let result = "Not included in this revision";
+    if (accepted.has(capture_id)) result = "Registered in this revision";
+    else if (rejected.has(capture_id)) result = "Rejected by reconstruction · " + rejected.get(capture_id);
+    return listItem("Image " + (index + 1) + " · " + result);
+  }));
+  const usable = revision.next_views.filter((row) => row.heuristic_score !== null);
+  candidates.replaceChildren(...usable.map((row, index) => listItem(
+    (index === 0 ? "Suggested next view · " : "") + row.candidate.identifier + " · " +
+    row.visible_support + " projected sparse points · " + (row.angular_gap * 180 / Math.PI).toFixed(1) +
+    "° from the nearest registered direction · heuristic score " + row.heuristic_score.toFixed(3),
+  )));
+  if (!usable.length) candidates.append(listItem("No candidate passed the sparse overlap check."));
+}
+
 try {
-  const [receipt, before, after] = await Promise.all([
+  const [receipt, before, latest] = await Promise.all([
     request(base).then((r) => r.json()),
     request(base + "/revisions/" + root.dataset.before).then((r) => r.json()),
     request(base + "/revisions/" + root.dataset.after).then((r) => r.json()),
@@ -74,17 +125,17 @@ try {
   const sources = await Promise.all(receipt.captures.map((image) =>
     request(base + "/images/" + image.capture_id).then((r) => r.blob())));
   await checkAccess();
-  const basis = bounds(before, after);
+  const basis = bounds(before, latest);
+  let after = latest;
   let angle = 0.55;
+  let requestNumber = 0;
   function render() {
     if (!valid) return;
     for (const [name, revision] of [["before", before], ["after", after]]) {
       const canvas = document.getElementById("p03-" + name);
       canvas.style.maxWidth = "100%";
       draw(canvas, revision, basis, angle);
-      document.getElementById("p03-" + name + "-metrics").textContent =
-        revision.tracks.length + " inferred points · " + revision.poses.length + " estimated cameras · " +
-        revision.new_tracks + " new tracks · " + revision.rejected_observations + " rejected observations";
+      document.getElementById("p03-" + name + "-metrics").textContent = metrics(revision);
     }
   }
   render();
@@ -101,23 +152,38 @@ try {
     image.width = 138;
     originals.append(image, " ");
   });
-  const usable = after.next_views.filter((row) => row.heuristic_score !== null);
-  for (const row of usable) {
-    const item = document.createElement("li");
-    item.textContent = row.candidate.identifier + " · " + row.visible_support +
-        " projected sparse points · heuristic score " + row.heuristic_score.toFixed(3);
-    candidates.append(item);
-  }
-  if (!usable.length) {
-    const item = document.createElement("li");
-    item.textContent = "No candidate passed the sparse overlap check.";
-    candidates.append(item);
-  }
+  picker.replaceChildren(...receipt.revisions.map(({revision}) =>
+    new Option("Revision " + revision, String(revision))));
+  picker.value = String(latest.revision);
+  picker.disabled = receipt.revisions.length < 2;
+  showEvidence(receipt, latest);
+  picker.addEventListener("change", async () => {
+    const version = Number(picker.value);
+    const current = ++requestNumber;
+    selection.textContent = "Loading revision " + version + "…";
+    try {
+      const next = version === latest.revision ? latest : version === before.revision ? before :
+        await request(base + "/revisions/" + version).then((r) => r.json());
+      await checkAccess();
+      if (!valid || current !== requestNumber) return;
+      if (next.revision !== version) throw new Error("Study revision mismatch");
+      after = next;
+      document.getElementById("p03-after-title").textContent = "After · Revision " + version;
+      render();
+      showEvidence(receipt, next);
+      selection.textContent = "Showing revision " + version + ".";
+    } catch {
+      if (current === requestNumber) clear();
+    }
+  });
   panel.hidden = false;
   status.textContent = before.revision === after.revision
     ? "Only the initial pair qualified. No later reconstruction revision is available."
     : "Validated reconstruction revisions and source images loaded.";
   window.addEventListener("focus", () => checkAccess().catch(clear));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && valid) void checkAccess().catch(clear);
+  });
   window.addEventListener("pagehide", clear, {once: true});
 } catch {
   clear();

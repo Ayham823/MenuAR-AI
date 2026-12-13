@@ -23,7 +23,43 @@ test("Research & AI clears authored results when retention or the research grant
     assert.ok(await page.locator("#p03-candidates li").count() > 0);
     const points = async (side) => Number((await page.locator("#p03-" + side + "-metrics").textContent())
       .match(/^(\d+) inferred points/)[1]);
-    assert.ok(await points("after") > await points("before"));
+    const latestCount = await points("after");
+    assert.ok(latestCount > await points("before"));
+    assert.match(await page.locator("#p03-after-metrics").textContent(), /\d+\.\d{2} px median reprojection error/);
+    const revisions = page.getByLabel("Accepted revision to compare with the initial pair");
+    const attempts = page.locator("#p03-attempts");
+    assert.deepEqual(await revisions.locator("option").allTextContents(),
+      ["Revision 2", "Revision 3", "Revision 4", "Revision 5"]);
+    await revisions.selectOption("3");
+    await page.getByText("Showing revision 3.", { exact: true }).waitFor();
+    await page.getByRole("heading", {name: "After · Revision 3"}).waitFor();
+    assert.ok(await points("after") < latestCount);
+    await attempts.getByText("Image 3 · Registered in this revision", {exact: true}).waitFor();
+    await attempts.getByText("Image 4 · Not included in this revision", {exact: true}).waitFor();
+    const study = fixture.studyPath.split("/").at(-1);
+    const thirdRevision = "**/api/v1/workspace/research/spatial-studies/" + study + "/revisions/3";
+    const {promise: deferred, resolve: release} = Promise.withResolvers();
+    await page.route(thirdRevision, async (route) => {
+      await deferred;
+      await route.continue();
+    });
+    await revisions.selectOption("2");
+    await page.getByText("Showing revision 2.", {exact: true}).waitFor();
+    const arrived = page.waitForRequest((request) => request.url().endsWith("/revisions/3"));
+    const completed = page.waitForResponse((response) => response.url().endsWith("/revisions/3"));
+    try {
+      await revisions.selectOption("3");
+      await arrived;
+      await revisions.selectOption("5");
+      await page.getByText("Showing revision 5.", {exact: true}).waitFor();
+    } finally {
+      release();
+    }
+    await completed;
+    await page.unrouteAll({behavior: "wait"});
+    await page.getByRole("heading", {name: "After · Revision 5"}).waitFor();
+    await attempts.getByText("Image 5 · Registered in this revision", {exact: true}).waitFor();
+    assert.equal(await points("after"), latestCount);
     const after = page.locator("#p03-after");
     const pixels = await after.evaluate((canvas) => canvas.toDataURL());
     await page.getByRole("button", {name: "Rotate both clouds"}).click();
@@ -42,7 +78,6 @@ test("Research & AI clears authored results when retention or the research grant
       await page.unroute(route);
     }
 
-    const study = fixture.studyPath.split("/").at(-1);
     await expectCleared("**/api/v1/workspace/research/spatial-studies/" + study, 404);
     await page.reload();
     await page.getByText("Validated reconstruction revisions and source images loaded.").waitFor();
