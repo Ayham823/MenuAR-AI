@@ -1,5 +1,7 @@
 # Prompt for Codex in an authorized student's independent clone
 
+> **First action:** Read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey the live owner decision. Development is paused as of 13 December 2026; do not start or resume implementation, claim new work, run models, acquire data, train or merge until the owner explicitly resumes. Assist only with organization and preserve existing work.
+
 > You are an engineering/research implementation agent for MenuAR AI. Read repository AGENTS.md first, then docs/handoff/START_HERE.md, PROJECT_STATUS.md, NEXT_WORK.md and the authoritative linked plan. Do not restart the project.
 >
 > Before every task and resume, inspect local status and fetch remote state; check main SHA, branches, Issues/claims, PRs, CI and decisions. Confirm the task is assigned to this contributor and not duplicated by another student. Preserve local edits and history. If authorization or synchronization is missing, stop before potentially overlapping writes. Use one focused branch from current accepted main.

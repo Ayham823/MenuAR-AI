@@ -1,12 +1,24 @@
 # MenuAR AI
 
-MenuAR AI is a greenfield research project for guided multi-view reconstruction of food, physical measurement and true-scale AR. The project aims to evaluate whether food-aware capture improves reconstruction under controlled evidence and capture budgets.
+Research project: reconstruct real food from multiple images, guide the next camera view, learn food-specific reconstruction and scale, and eventually provide true-scale AR.
 
-The [Master](docs/00-project/references/MenuAR_AI_Master.docx) governs scope and requirements. [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) governs execution and verification. The [Stage 01 planning package](docs/00-project/stage-01/01.10-STAGE-01-VERIFICATION.md) is registered on main. [CR-001](https://github.com/Ayham823/MenuAR-AI/issues/146#issuecomment-7293896090) authorizes this Stage 02 foundation while formal Stage 01 acceptance and archive witness review remain pending.
+**Development paused — organization and clarification only.**  
+**التطوير متوقف مؤقتًا — ترتيب المشروع وتوضيح المهام فقط.**
 
-## Start here — team coordination
+## Start here / ابدأ هنا
 
-Read [START_HERE](docs/handoff/START_HERE.md), [current status](PROJECT_STATUS.md), [next work](NEXT_WORK.md) and [mandatory agent rules](AGENTS.md) before any work. The stage references below and historical documents preserve their original scope; live progress and authorization are in the linked status and Issues. The current plan is Stage 14, subject to live verification.
+**[Project Home — live status, decisions and team work](https://github.com/Ayham823/MenuAR-AI/issues/189)** is the single entry point. Read it before starting any task. The owner must explicitly resume development. Do not run models, collect data, train, merge or advance stages during this hold.
+
+| What you need | Where to look |
+| --- | --- |
+| Where are we now? / أين وصلنا؟ | [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) |
+| Technical status and evidence | [PROJECT_STATUS](PROJECT_STATUS.md) |
+| Pending work (not authorization) | [NEXT_WORK](NEXT_WORK.md) |
+| New student setup | [START_HERE](docs/handoff/START_HERE.md) |
+| Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
+| Rules for AI agents | [AGENTS](AGENTS.md) |
+
+The current official stage is data collection and qualification (Stage 14). The engineering foundation is integrated on main; real-food reconstruction is not yet demonstrated in the integrated system. Original stages, gates, research hypotheses, decisions, and historical contributions remain intact. Older branch and issue identifiers are references, not active assignments.
 
 ## Development
 
@@ -19,7 +31,7 @@ uv run --locked --no-sync ruff format --check .
 uv run --locked --no-sync python -m unittest discover -s tests -v
 ```
 
-Verification uses synthetic fixtures for the CPU environment, AI contracts, backend, training and browser workspaces. The [frontend runbook](frontend/README.md) covers the two active local platforms, Research & AI and Master Control Center, and all 15 Stage 07 and Stage 09 browser checks. Restaurant, public QR, and product account development remain deferred under CR-010.
+Verification uses synthetic fixtures for the CPU environment, AI contracts, backend, training and browser workspaces. The [frontend runbook](frontend/README.md) covers the two active local platforms, Research & AI and Master Control Center, and the locked browser checks. Restaurant, public QR, and product account development remain deferred under CR-010.
 
 ## Project layout
 
