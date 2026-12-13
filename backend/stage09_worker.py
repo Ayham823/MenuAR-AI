@@ -1,8 +1,10 @@
 """Bounded synchronous worker for the authored Stage 09 capture protocol."""
 
 import json
+import re
 from base64 import b64encode
 from collections.abc import Callable
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from time import monotonic
@@ -13,7 +15,6 @@ from ai.contracts.core import (
     V1,
     ArtifactRef,
     Availability,
-    Envelope,
     Evidence,
     Knowledge,
     Observation,
@@ -43,12 +44,14 @@ from ai.engine import (
     QUALITY,
     RECONSTRUCTION,
     SPATIAL,
+    AdapterFault,
     EngineContext,
     EngineExecutionError,
-    execute,
+    EngineRun,
 )
 from ai.registry import ComputeDevice, ConfigPin, EngineId, ModelRegistry
 from backend import repository
+from backend.engine_artifacts import pinned_bytes, verify_outputs
 from backend.errors import Fault
 from backend.operations import CostRequest, log_event, require_local_cpu
 from backend.services import Records, Service
@@ -67,6 +70,8 @@ ATTEMPT = "stage09.attempt.v1"
 MAX_ATTEMPTS = 3
 WORK_SECONDS = 10
 MAX_PEAK_RSS = 256 * 1024**2
+FIXTURE_CARD = {"purpose": "authored_synthetic", "weights": [], "quality_claim": None}
+FIXTURE_TERMS = {"rights": "project-authored fixture", "physical_ground_truth": False}
 
 
 def upload_command(data: bytes, *, kind: str = "manifest", mime: str = "application/json") -> dict:
@@ -83,9 +88,16 @@ def pin(row: dict) -> ArtifactRef:
 
 
 def implementation_document() -> dict:
+    root = Path(__file__).resolve().parents[1]
     return {
         path.name: sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-        for path in (Path(__file__), Path(fixture.__file__))
+        for path in (
+            Path(__file__),
+            Path(fixture.__file__),
+            root / "ai/engine.py",
+            root / "backend/engine_artifacts.py",
+            root / "backend/artifact_formats.py",
+        )
     }
 
 
@@ -153,9 +165,7 @@ def _check_job_plan(job: dict, plan) -> None:
 def _load_plan(records: Records, config_id: str):
     raw = records.read("config_versions", config_id)
     config = decode_packet("config.pin", raw["record"])
-    data, _ = records.download(config.manifest.identifier)
-    if sha256(data).hexdigest() != config.manifest.sha256:
-        raise Fault(422, "fixture_config_mismatch")
+    data = pinned_bytes(records, config.manifest, kind="manifest", media="application/json")
     try:
         payload = json.loads(data)
     except (ValueError, RecursionError) as error:
@@ -189,6 +199,12 @@ def _load_plan(records: Records, config_id: str):
             or entry.implementation.sha256 != implementation_digest
         ):
             raise Fault(422, "fixture_model_mismatch")
+        if any(
+            pinned_bytes(records, ref, kind="manifest", media="application/json")
+            != canonical(expected).encode("ascii")
+            for ref, expected in ((entry.card, FIXTURE_CARD), (entry.usage_terms, FIXTURE_TERMS))
+        ):
+            raise Fault(422, "fixture_model_provenance_mismatch")
         entries[engine] = entry
     repository.verify_refs(
         records.connection, records.scope, tuple(entries.values()), records.store
@@ -287,54 +303,121 @@ def _capture(records: Records, command: dict):
     return event, state, prior
 
 
+def _checks_document(event):
+    return {
+        "schema": "menuar.synthetic-capture-checks.v1",
+        "input": event.original.sha256,
+        "grid": [fixture.GRID.width_px, fixture.GRID.height_px],
+        "authored_admission": event.sequence != fixture.FIXTURE_VIEWS,
+    }
+
+
+def _checkpoint_document(event, state):
+    return {
+        "schema": "menuar.synthetic-revision.v1",
+        "session": event.session_id,
+        "revision": state.revision + 1,
+        "parent": state.checkpoint.identifier if state.checkpoint else None,
+        "image": event.original.sha256,
+    }
+
+
+def _geometry_document(event, state, profile):
+    return {
+        "schema": "menuar.synthetic-geometry.v1",
+        "unit": "authored_unit",
+        "primitive": "prism",
+        "edge": FIXTURE_PROFILES[profile][0],
+        "views": [*state.accepted_image_ids, event.image_id],
+    }
+
+
 def _prepared(records: Records, command: dict, config: ConfigPin) -> dict:
     event, state, _ = _capture(records, command)
-    checks = _put(
-        records,
-        {
-            "schema": "menuar.synthetic-capture-checks.v1",
-            "input": event.original.sha256,
-            "grid": [fixture.GRID.width_px, fixture.GRID.height_px],
-            "authored_admission": event.sequence != fixture.FIXTURE_VIEWS,
-        },
-        kind="evidence",
-    )
-    refs = {"checks": checks}
+    refs = {"checks": _put(records, _checks_document(event), kind="evidence")}
     if event.sequence != fixture.FIXTURE_VIEWS:
-        mask = pin(
+        refs["mask"] = pin(
             records.upload(
                 upload_command(
                     fixture.fixture_png(event.sequence, mask=True), mime="image/png", kind="image"
                 )
             )
         )
-        refs.update(
-            mask=mask,
-            checkpoint=_put(
-                records,
-                {
-                    "schema": "menuar.synthetic-revision.v1",
-                    "session": event.session_id,
-                    "revision": state.revision + 1,
-                    "parent": state.checkpoint.identifier if state.checkpoint else None,
-                    "image": event.original.sha256,
-                },
-            ),
-        )
-        # Two authored fixture views exercise the existing contract minimum.
+        refs["checkpoint"] = _put(records, _checkpoint_document(event, state))
         if state.revision >= 1:
             refs["geometry"] = _put(
-                records,
-                {
-                    "schema": "menuar.synthetic-geometry.v1",
-                    "unit": "authored_unit",
-                    "primitive": "prism",
-                    "edge": FIXTURE_PROFILES[config.profile_id][0],
-                    "views": [*state.accepted_image_ids, event.image_id],
-                },
-                kind="reconstruction",
+                records, _geometry_document(event, state, config.profile_id), kind="reconstruction"
             )
     return {role: {"id": ref.identifier, "sha256": ref.sha256} for role, ref in refs.items()}
+
+
+def _match_fixture(records, ref, kind, expected, media="application/json"):
+    try:
+        data = pinned_bytes(records, ref, kind=kind, media=media)
+    except Fault as error:
+        if error.status not in {403, 404, 409, 422}:
+            raise
+        raise AdapterFault("engine_artifact_unverified") from error
+    if data != expected:
+        raise AdapterFault("fixture_artifact_content_mismatch")
+
+
+def _engine_receipt(run, registrations, *, skipped, failed):
+    steps = []
+    for engine in EngineId:
+        if engine in run.steps:
+            step = run.steps[engine]
+            entry = step.entry
+            assert entry is not None
+            detail = {
+                "engine": engine.value,
+                "status": "failed" if step.error_code else "succeeded",
+                "registration_id": registrations[engine],
+                "adapter_id": entry.adapter_id,
+                "contract_version": asdict(entry.contract_version),
+                "model": asdict(entry.key),
+                "implementation": asdict(entry.implementation),
+                "card": asdict(entry.card),
+                "usage_terms": asdict(entry.usage_terms),
+                "weights": [asdict(ref) for ref in entry.weights],
+            }
+            if step.error_code:
+                detail["reason"] = (
+                    step.error_code
+                    if re.fullmatch("[a-z][a-z0-9_]{0,63}", step.error_code)
+                    else "adapter_error"
+                )
+                detail["retryable"] = step.retryable
+        else:
+            detail = {
+                "engine": engine.value,
+                "status": "not_run",
+                "reason": (
+                    "fixture_provider_unavailable"
+                    if engine not in ENGINE_IDS
+                    else "upstream_failure"
+                    if failed
+                    else skipped
+                ),
+            }
+        steps.append(detail)
+    return steps
+
+
+def read_attempt(records: Records, job: str, attempt: int) -> dict:
+    row = dict(repository.attempt(records.connection, records.scope, job, attempt))
+    if row["created_by"] != records.identity:
+        return row
+    stored = records.connection.execute(
+        """SELECT response_json FROM idempotency
+           WHERE scope_id = ? AND identity_id = ? AND operation = ? AND key = ?""",
+        (records.scope, records.identity, ATTEMPT, f"{job}.{attempt}"),
+    ).fetchone()
+    if stored is not None:
+        receipt = json.loads(stored[0])
+        if "engine_steps" in receipt:
+            row["execution_receipt"] = receipt
+    return row
 
 
 def _refs(records: Records, prepared: dict) -> dict[str, ArtifactRef]:
@@ -435,32 +518,100 @@ class LocalWorker:
             check_environment(records)
             event, before, prior = _capture(records, command)
             pins = _refs(records, prepared)
-            registry = ModelRegistry(tuple(entries.values()))
-            executed: list[EngineId] = []
+            run = EngineRun(ModelRegistry(tuple(entries.values())))
 
-            def invoke[I, O](contract, payload: I, apply: Callable[[I], O]) -> O:
+            def verify(output):
+                verify_outputs(records, output)
+
+            def verify_capture(output):
+                verify(output)
+                masks = tuple(mask.raster for mask in output.masks.value or ())
+                expected_masks = (pins["mask"],) if "mask" in pins else ()
+                if (
+                    output.admission_checks.value != pins["checks"]
+                    or masks != expected_masks
+                    or output.preprocessed.value is not None
+                    or (output.assessment.disposition is CaptureDisposition.ACCEPTED)
+                    != bool(expected_masks)
+                ):
+                    raise AdapterFault("fixture_capture_artifact_mismatch")
+                _match_fixture(
+                    records,
+                    pins["checks"],
+                    "evidence",
+                    canonical(_checks_document(event)).encode("ascii"),
+                )
+                if "mask" in pins:
+                    _match_fixture(
+                        records,
+                        pins["mask"],
+                        "image",
+                        fixture.fixture_png(event.sequence, mask=True),
+                        media="image/png",
+                    )
+
+            def verify_reconstruction(output):
+                verify(output)
+                if self.reconstruct is not None:
+                    raise AdapterFault("fixture_fault_hook_returned")
+                if (
+                    output.after.checkpoint != pins["checkpoint"]
+                    or output.after.geometry.value != pins.get("geometry")
+                    or output.after.preview_criteria_evidence
+                    != (pins["checks"] if "geometry" in pins else None)
+                ):
+                    raise AdapterFault("fixture_revision_artifact_mismatch")
+                _match_fixture(
+                    records,
+                    pins["checkpoint"],
+                    "manifest",
+                    canonical(_checkpoint_document(event, before)).encode("ascii"),
+                )
+                if "geometry" in pins:
+                    _match_fixture(
+                        records,
+                        pins["geometry"],
+                        "reconstruction",
+                        canonical(_geometry_document(event, before, config.profile_id)).encode(
+                            "ascii"
+                        ),
+                    )
+
+            def invoke[I, O](contract, payload: I, apply: Callable[[I], O], validate=verify) -> O:
                 _budget(started)
                 entry = entries[contract.engine]
                 adapter = fixture.FixtureAdapter(
                     contract.engine, entry.adapter_id, entry.implementation, apply
                 )
                 context = EngineContext(job, entry.key, config, ComputeDevice.CPU)
-                result = execute(
-                    contract,
-                    Envelope(contract.input_schema, V1, payload),
-                    adapter,
-                    context,
-                    registry,
-                )
-                executed.append(contract.engine)
+                result = run.invoke(contract, payload, adapter, context, verify_output=validate)
                 _budget(started)
-                return result.payload
+                return result
+
+            def receipt(status: str, number: int, *, failed=False, skipped=None) -> dict:
+                return {
+                    "job_id": job,
+                    "attempt": attempt,
+                    "image_id": image,
+                    "status": status,
+                    "revision": number,
+                    "evidence_class": "authored_synthetic",
+                    "code_revision": code_revision,
+                    "environment": asdict(environment),
+                    "configuration_id": config_id,
+                    "configuration": asdict(config),
+                    "device": ComputeDevice.CPU.value,
+                    "engine_steps": _engine_receipt(
+                        run, registrations, skipped=skipped, failed=failed
+                    ),
+                }
 
             try:
                 screen = invoke(
                     CAPTURE,
                     event,
                     lambda item: fixture.screen(item, pins["checks"], pins.get("mask")),
+                    verify_capture,
                 )
                 rejected = screen.assessment.disposition is CaptureDisposition.REJECTED
                 spatial = update = metric = quality = None
@@ -479,23 +630,8 @@ class LocalWorker:
                         lambda item: selected(
                             item, pins["checkpoint"], pins.get("geometry"), pins["checks"]
                         ),
+                        verify_reconstruction,
                     )
-                    if self.reconstruct is not None:
-                        raise EngineExecutionError(
-                            EngineId.RECONSTRUCTION, job, "fixture_fault_hook_returned", False
-                        )
-                    if (
-                        update.after.checkpoint != pins["checkpoint"]
-                        or update.after.geometry.value != pins.get("geometry")
-                        or update.after.preview_criteria_evidence
-                        != (pins["checks"] if pins.get("geometry") is not None else None)
-                    ):
-                        raise EngineExecutionError(
-                            EngineId.RECONSTRUCTION,
-                            job,
-                            "fixture_revision_artifact_mismatch",
-                            False,
-                        )
                     metric = invoke(METRIC, MetricInput(update, ()), fixture.metric)
                     quality = invoke(
                         QUALITY,
@@ -510,15 +646,11 @@ class LocalWorker:
             except EngineExecutionError as error:
                 records.add_attempt(job, {"attempt": attempt, "status": "failed"})
                 reason = "interrupted" if error.retryable else "adapter_failure"
-                return {
-                    "job_id": job,
-                    "attempt": attempt,
-                    "image_id": image,
-                    "status": reason,
-                    "revision": revision,
+                return receipt(reason, revision, failed=True) | {
                     "fault_injected": self.reconstruct is not None,
                 }
 
+            check_environment(records)
             records.assess_image(session, image, record_packet("capture.assessment", assessment))
             if update is not None:
                 records.add_revision(
@@ -540,7 +672,7 @@ class LocalWorker:
                 else fixture.UNKNOWN,
                 fixture.UNKNOWN,
             )
-            execution, models = _execution(config_id, entries, registrations, executed)
+            execution, models = _execution(config_id, entries, registrations, tuple(run.steps))
             lineage = RunLineage(
                 job,
                 attempt,
@@ -582,17 +714,18 @@ class LocalWorker:
                 session, record_packet("capture.image_evidence", evidence), trusted_execution=True
             )
             _budget(started)
-            return {
-                "job_id": job,
-                "attempt": attempt,
-                "image_id": image,
-                "status": "rejected" if rejected else "applied",
-                "revision": update.after.revision if update else revision,
-                "evidence_id": row["id"],
-            }
+            return receipt(
+                "rejected" if rejected else "applied",
+                update.after.revision if update else revision,
+                skipped="capture_rejected" if rejected else None,
+            ) | {"evidence_id": row["id"]}
 
         def replay(records, saved):
             current = _pins(records, job, session)
+            check_environment(records)
+            persisted = repository.attempt(records.connection, records.scope, job, attempt)
+            if (persisted["status"] == "succeeded") != ("evidence_id" in saved):
+                raise Fault(409, "engine_receipt_status_mismatch")
             if "evidence_id" in saved:
                 row = records.read("evidence", saved["evidence_id"])
                 record = decode_packet("capture.image_evidence", row["record"])
@@ -610,5 +743,5 @@ class LocalWorker:
             private=True,
             replay=replay,
         )
-        log_event("stage09_worker_receipt", **result)
+        log_event("stage09_worker_receipt", job_id=job, attempt=attempt, status=result["status"])
         return result

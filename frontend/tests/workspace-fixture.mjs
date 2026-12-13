@@ -32,7 +32,9 @@ export async function startWorkspaceFixture(stage) {
   const explicit = Boolean(process.env.MENUAR_TEST_PYTHON);
   diagnose("select_interpreter", { selection: explicit ? "explicit" : "path" });
   const python = process.env.MENUAR_TEST_PYTHON || "python";
-  const args = ["-m", "frontend.demo", "--stdio-shutdown", "--fixture-diagnostics"];
+  const args = stage === "p03"
+    ? ["-m", "backend.spatial_study_demo"]
+    : ["-m", "frontend.demo", "--stdio-shutdown", "--fixture-diagnostics"];
   if (stage === "stage09") args.push("--stage09");
   const child = spawn(python, args, {
     cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
@@ -79,12 +81,15 @@ export async function startWorkspaceFixture(stage) {
         once(lines, "line"),
         exited.then(({ code, signal }) => { throw new Error("fixture exited before origin (" + (code ?? signal) + ")"); }),
       ]),
-      stage === "stage09" ? 120_000 : 45_000,
+      stage === "stage07" ? 45_000 : 120_000,
       stage + " fixture did not announce its origin before the startup deadline",
     );
-    const { origin } = JSON.parse(line);
+    const { origin, study_path: studyPath } = JSON.parse(line);
     if (typeof origin !== "string" || !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin)) {
       throw new Error("invalid fixture origin");
+    }
+    if (stage === "p03" && !/^\/ai\/studio\/spatial-studies\/[a-f0-9]{32}$/.test(studyPath)) {
+      throw new Error("invalid authored spatial study path");
     }
     diagnose("origin");
     const deadline = performance.now() + 10_000;
@@ -107,7 +112,7 @@ export async function startWorkspaceFixture(stage) {
       executablePath: process.env.MENUAR_BROWSER_EXECUTABLE, timeout: 30_000,
     });
     diagnose("browser_ready", { browser_version: browser.version() });
-    return { browser, origin, stop };
+    return { browser, origin, studyPath, stop };
   } catch (error) {
     try {
       await stop();

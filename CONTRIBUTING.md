@@ -1,5 +1,7 @@
 # Contributing to MenuAR AI
 
+Read [AGENTS.md](AGENTS.md), [current status](PROJECT_STATUS.md), [next work](NEXT_WORK.md) and the [team collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md). Before each new or resumed task, synchronize GitHub, check other contributors' work and confirm a non-overlapping owner-assigned task and independent reviewer.
+
 ## Work and review
 
 Create a focused branch from the current accepted `main`. Link the task or decision, describe the requirement, and include test evidence and known limitations in the PR. Record review against the exact head commit. Release and stage exit follow the governing acceptance criteria. A change that affects scope, evaluation or preservation follows the registered change-control process.

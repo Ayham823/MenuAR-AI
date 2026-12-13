@@ -10,6 +10,10 @@ from uuid import uuid4
 from backend.access import ID
 from backend.errors import Fault
 
+COMPARATOR_MEDIA = "application/vnd.menuar.p02-comparator-glb"
+SPATIAL_STUDY_MEDIA = "application/vnd.menuar.p03-spatial-study"
+MAX_COMPARATOR_BYTES = 16 * 1024**2
+
 
 def sync_directory(path: Path) -> None:
     if os.name == "posix":
@@ -48,8 +52,11 @@ class ArtifactStore:
             raise Fault(422, "invalid_artifact_id")
         return self._directory("blobs") / identifier
 
-    def publish(self, identifier: str, data: bytes, expected: str) -> None:
-        if not 0 < len(data) <= self.limit:
+    def publish(
+        self, identifier: str, data: bytes, expected: str, *, comparator_limit=None
+    ) -> None:
+        limit = self._limit(comparator_limit)
+        if not 0 < len(data) <= limit:
             raise Fault(422, "invalid_artifact_size")
         if sha256(data).hexdigest() != expected:
             raise Fault(422, "artifact_digest_mismatch")
@@ -61,24 +68,35 @@ class ArtifactStore:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        self._verified(stage, expected, len(data))
+        self._verified(stage, expected, len(data), limit)
         os.replace(stage, final)
         sync_directory(final.parent)
         sync_directory(stage.parent)
 
-    def read(self, identifier: str, expected: str, size: int) -> bytes:
+    def _limit(self, comparator_limit):
+        if comparator_limit is None:
+            return self.limit
+        if type(comparator_limit) is not int or not 0 < comparator_limit <= MAX_COMPARATOR_BYTES:
+            raise ValueError("invalid comparator blob limit")
+        return comparator_limit
+
+    def read(self, identifier: str, expected: str, size: int, *, comparator_limit=None) -> bytes:
         try:
-            return self._verified(self._blob(identifier), expected, size)
+            return self._verified(
+                self._blob(identifier), expected, size, self._limit(comparator_limit)
+            )
         except OSError as error:
             raise Fault(409, "artifact_unavailable") from error
 
-    def _verified(self, path: Path, expected: str, size: int) -> bytes:
+    def _verified(self, path: Path, expected: str, size: int, limit: int) -> bytes:
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or path.is_junction() or info.st_size != size:
             raise OSError("invalid artifact entry")
+        if not 0 < size <= limit:
+            raise OSError("invalid artifact size")
         with path.open("rb") as handle:
-            data = handle.read(self.limit + 1)
-        if len(data) != size or len(data) > self.limit or sha256(data).hexdigest() != expected:
+            data = handle.read(size + 1)
+        if len(data) != size or sha256(data).hexdigest() != expected:
             raise OSError("invalid artifact contents")
         return data
 
@@ -101,8 +119,10 @@ class ArtifactStore:
     def recover(self, connection: sqlite3.Connection) -> dict[str, int]:
         """Call under the same SQLite write lock used by publication."""
         expected = {
-            row["id"]: (row["sha256"], row["size_bytes"])
-            for row in connection.execute("SELECT id, sha256, size_bytes FROM artifacts")
+            row["id"]: (row["sha256"], row["size_bytes"], row["media_type"])
+            for row in connection.execute(
+                "SELECT id, sha256, size_bytes, media_type FROM artifacts"
+            )
         }
         counters = {"quarantined": 0, "unavailable": 0, "skipped": 0}
         quarantine = self._directory("quarantine")
@@ -118,9 +138,10 @@ class ArtifactStore:
                 counters["quarantined"] += 1
             sync_directory(directory)
         sync_directory(quarantine)
-        for identifier, (digest, size) in expected.items():
+        for identifier, (digest, size, media) in expected.items():
             try:
-                self.read(identifier, digest, size)
+                limit = MAX_COMPARATOR_BYTES if media == COMPARATOR_MEDIA else None
+                self.read(identifier, digest, size, comparator_limit=limit)
             except Fault:
                 counters["unavailable"] += 1
         return counters

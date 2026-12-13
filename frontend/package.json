@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=1 tests/stage07.test.mjs tests/stage09.test.mjs",
+    "test": "node --test --test-concurrency=1 tests/stage07.test.mjs tests/stage09.test.mjs tests/spatial-study.test.mjs",
     "browser:install": "playwright install chromium",
     "browser:install:linux": "playwright install --with-deps chromium"
   },

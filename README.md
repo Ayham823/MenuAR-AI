@@ -4,6 +4,10 @@ MenuAR AI is a greenfield research project for guided multi-view reconstruction 
 
 The [Master](docs/00-project/references/MenuAR_AI_Master.docx) governs scope and requirements. [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) governs execution and verification. The [Stage 01 planning package](docs/00-project/stage-01/01.10-STAGE-01-VERIFICATION.md) is registered on main. [CR-001](https://github.com/Ayham823/MenuAR-AI/issues/146#issuecomment-7293896090) authorizes this Stage 02 foundation while formal Stage 01 acceptance and archive witness review remain pending.
 
+## Start here — team coordination
+
+Read [START_HERE](docs/handoff/START_HERE.md), [current status](PROJECT_STATUS.md), [next work](NEXT_WORK.md) and [mandatory agent rules](AGENTS.md) before any work. The stage references below and historical documents preserve their original scope; live progress and authorization are in the linked status and Issues. The current plan is Stage 14, subject to live verification.
+
 ## Development
 
 Use x86-64 Windows or Linux/WSL with Python 3.12 and uv 0.13.0. The lockfile installs the CPU-only PyTorch wheel and the pinned quality tool. See the [environment setup](docs/00-project/stage-02/ENVIRONMENT.md) for bootstrap and the separate development, testing and future training profiles.

@@ -28,7 +28,7 @@ from ai.contracts.reconstruction import (
     ReconstructionUpdate,
 )
 from ai.contracts.spatial import SpatialInput, SpatialResult
-from ai.registry import ComputeDevice, ConfigPin, EngineId, ModelKey, ModelRegistry
+from ai.registry import ComputeDevice, ConfigPin, EngineId, ModelKey, ModelRegistry, RegistryEntry
 
 InputContra = TypeVar("InputContra", contravariant=True)
 OutputCo = TypeVar("OutputCo", covariant=True)
@@ -69,14 +69,20 @@ class EngineContract[Input, Output]:
     output_type: type[Output]
     related: Callable[[Input, Output], bool]
     version: ContractVersion = V1
+    operation: str | None = None
 
     @property
     def input_schema(self) -> str:
-        return f"{self.engine.lower()}.input"
+        return f"{self.schema_prefix}.input"
 
     @property
     def output_schema(self) -> str:
-        return f"{self.engine.lower()}.output"
+        return f"{self.schema_prefix}.output"
+
+    @property
+    def schema_prefix(self) -> str:
+        engine = self.engine.lower()
+        return f"{engine}.{self.operation}" if self.operation is not None else engine
 
 
 CAPTURE = EngineContract(
@@ -165,6 +171,8 @@ def execute[Input, Output](
     adapter: EngineAdapter[Input, Output],
     context: EngineContext,
     registry: ModelRegistry,
+    *,
+    verify_output: Callable[[Output], None] | None = None,
 ) -> Envelope[Output]:
     if type(request) is not Envelope:
         raise CompatibilityError("request must be a Python contract envelope")
@@ -204,4 +212,57 @@ def execute[Input, Output](
         raise EngineExecutionError(
             contract.engine, context.job_id, "invalid_adapter_output", False
         ) from error
+    if verify_output is not None:
+        try:
+            verify_output(result)
+        except AdapterFault as error:
+            raise EngineExecutionError(
+                contract.engine, context.job_id, error.code, error.retryable
+            ) from error
+        except (ValueError, OSError) as error:
+            raise EngineExecutionError(
+                contract.engine, context.job_id, "artifact_verification_failed", False
+            ) from error
     return Envelope(contract.output_schema, contract.version, result)
+
+
+@dataclass(frozen=True, slots=True)
+class EngineStep:
+    entry: RegistryEntry | None
+    error_code: str | None = None
+    retryable: bool = False
+
+
+class EngineRun:
+    """Collect the provider outcomes of one attempt through the existing engine boundary."""
+
+    def __init__(self, registry: ModelRegistry) -> None:
+        self.registry = registry
+        self.steps: dict[EngineId, EngineStep] = {}
+
+    def invoke[Input, Output](
+        self,
+        contract: EngineContract[Input, Output],
+        payload: Input,
+        adapter: EngineAdapter[Input, Output],
+        context: EngineContext,
+        *,
+        verify_output: Callable[[Output], None],
+    ) -> Output:
+        entry = None
+        require(contract.engine not in self.steps, "engine already invoked in this attempt")
+        request = Envelope(contract.input_schema, contract.version, payload)
+        try:
+            entry = self.registry.resolve(context.model)
+            result = execute(
+                contract, request, adapter, context, self.registry, verify_output=verify_output
+            )
+        except CompatibilityError as error:
+            code = "incompatible_engine_binding"
+            self.steps[contract.engine] = EngineStep(entry, code)
+            raise EngineExecutionError(contract.engine, context.job_id, code, False) from error
+        except EngineExecutionError as error:
+            self.steps[contract.engine] = EngineStep(entry, error.code, error.retryable)
+            raise
+        self.steps[contract.engine] = EngineStep(entry)
+        return result.payload

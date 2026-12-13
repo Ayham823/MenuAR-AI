@@ -34,12 +34,15 @@ from backend.stage09_records import (
 )
 from backend.stage09_worker import (
     ENGINE_IDS,
+    FIXTURE_CARD,
+    FIXTURE_TERMS,
     LocalWorker,
     adapter_name,
     config_document,
     environment_document,
     implementation_document,
     pin,
+    read_attempt,
     upload_command,
 )
 from backend.storage import ArtifactStore
@@ -102,8 +105,8 @@ class CaptureSetup:
 def configure(api: FixtureAPI, profile: str) -> CaptureSetup:
     session = api.request("POST", "/sessions", {"label": "Stage 09 synthetic workflow"})["id"]
     impl = api.artifact(implementation_document())
-    card = api.artifact({"purpose": "authored_synthetic", "weights": [], "quality_claim": None})
-    terms = api.artifact({"rights": "project-authored fixture", "physical_ground_truth": False})
+    card = api.artifact(FIXTURE_CARD)
+    terms = api.artifact(FIXTURE_TERMS)
     model_ids = {}
     for engine in ENGINE_IDS:
         name = adapter_name(engine, profile)
@@ -279,10 +282,28 @@ def drill(root: Path) -> dict:
     root.mkdir()
     settings = Settings(root / "source", max_committed_bytes=FIXTURE_BYTES)
     built = build(settings, project_evaluation=True)
+    job = built.research_view.capture.job_id
+
+    def receipts(service):
+        return service.read(
+            built.research.reader.token,
+            built.research.scope,
+            lambda records: tuple(
+                read_attempt(records, job, attempt)["execution_receipt"] for attempt in (1, 2)
+            ),
+            private=True,
+        )
+
+    source_attempts = receipts(
+        Service(settings, ArtifactStore(settings.root, settings.max_artifact_bytes))
+    )
     manifest, manifest_digest = create_backup(settings, root / "backup")
     restored = Settings(root / "restored", max_committed_bytes=FIXTURE_BYTES)
     restored_manifest = restore_backup(root / "backup", restored.root, manifest_digest)
     service = Service(restored, ArtifactStore(restored.root, restored.max_artifact_bytes))
+    restored_attempts = receipts(service)
+    if restored_attempts != source_attempts:
+        raise RuntimeError("Restored engine receipts differ")
     verified = stage09_learning.verify(
         service, built.research.reader.token, built.research.scope, built.link
     )
@@ -326,6 +347,14 @@ def drill(root: Path) -> dict:
         "restored_bytes": manifest.bytes,
         "restored_semantics": verified,
         "restored_projection_lineage": True,
+        "restored_engine_attempts": [
+            {
+                "attempt": row["attempt"],
+                "status": row["status"],
+                "engine_status": {step["engine"]: step["status"] for step in row["engine_steps"]},
+            }
+            for row in restored_attempts
+        ],
         "restored_evaluation_recomputed": True,
         "research": restored_views["research"].model_dump(mode="json"),
         "control": restored_views["control"].model_dump(mode="json"),

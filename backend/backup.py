@@ -16,7 +16,7 @@ from backend.database import MIGRATIONS, SCHEMA_VERSION, transaction
 from backend.errors import Fault
 from backend.schemas import Command, Digest, IDField
 from backend.settings import Settings
-from backend.storage import ArtifactStore, sync_directory
+from backend.storage import SPATIAL_STUDY_MEDIA, ArtifactStore, sync_directory
 
 MAX_BYTES = 64 * 1024**2
 MAX_DATABASE_BYTES = 16 * 1024**2
@@ -77,6 +77,20 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def _inventory(connection: sqlite3.Connection) -> tuple[BlobPin, ...]:
+    if (
+        connection.execute(
+            "SELECT 1 FROM idempotency WHERE operation = 'p02.triposr.claim.v1' LIMIT 1"
+        ).fetchone()
+        is not None
+    ):
+        raise BackupError("backup_comparator_custody_forbidden")
+    if (
+        connection.execute(
+            "SELECT 1 FROM artifacts WHERE media_type = ? LIMIT 1", (SPATIAL_STUDY_MEDIA,)
+        ).fetchone()
+        is not None
+    ):
+        raise BackupError("backup_spatial_study_custody_forbidden")
     if connection.execute(
         """SELECT 1 FROM scopes WHERE
            (audience, purpose) NOT IN (('research','development'),('control','administration'))

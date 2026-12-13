@@ -8,8 +8,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from backend.errors import Fault
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
+from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, projection
-from frontend import read_api, views
+from backend.triposr_comparator import owned_asset, owned_receipt
+from frontend import comparator, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import Platform, pages, platform_root
 
@@ -142,6 +144,108 @@ def research_session(request: Request, session_id: PathID) -> Response:
     if response.status_code != 200:
         return response
     return RedirectResponse(f"/ai/studio?record={session_id}", status_code=307, headers=UI_HEADERS)
+
+
+@ui.get("/ai/studio/comparators/{job_id}")
+def comparator_view(request: Request, job_id: PathID) -> HTMLResponse:
+    try:
+        context, receipt = read(
+            request,
+            Platform.RESEARCH,
+            lambda records, binding: (binding.context, owned_receipt(records, job_id)),
+            require_context=False,
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    return HTMLResponse(
+        comparator.render(context, receipt),
+        headers={
+            **UI_HEADERS,
+            "Content-Security-Policy": UI_HEADERS["Content-Security-Policy"].replace(
+                "img-src 'self'", "img-src 'self' blob:"
+            ),
+        },
+    )
+
+
+@api.get("/research/comparators/{job_id}/status", status_code=204, openapi_extra=CONTEXT_PARAMETER)
+def comparator_status(request: Request, job_id: PathID) -> Response:
+    receipt = read(
+        request, Platform.RESEARCH, lambda records, _binding: owned_receipt(records, job_id)
+    )
+    if receipt["status"] != "succeeded":
+        raise Fault(404, "comparator_asset_unavailable")
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@api.get("/research/comparators/{job_id}/{asset}", openapi_extra=CONTEXT_PARAMETER)
+def comparator_asset(request: Request, job_id: PathID, asset: Literal["input", "mesh"]):
+    body, media = read(
+        request,
+        Platform.RESEARCH,
+        lambda records, _binding: owned_asset(
+            records,
+            job_id,
+            asset,
+            profile_limit=request.app.state.service.settings.comparator_limit(records.scope),
+        ),
+    )
+    return Response(body, media_type=media)
+
+
+@ui.get("/ai/studio/spatial-studies/{study_id}")
+def spatial_study_view(request: Request, study_id: PathID) -> HTMLResponse:
+    try:
+        context, receipt = read(
+            request,
+            Platform.RESEARCH,
+            lambda records, binding: (binding.context, owned_study(records, study_id)),
+            require_context=False,
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    return HTMLResponse(
+        spatial_study.render(context, receipt),
+        headers={
+            **UI_HEADERS,
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": UI_HEADERS["Content-Security-Policy"].replace(
+                "img-src 'self'", "img-src 'self' blob:"
+            ),
+        },
+    )
+
+
+@api.get(
+    "/research/spatial-studies/{study_id}/revisions/{revision}", openapi_extra=CONTEXT_PARAMETER
+)
+def spatial_revision(request: Request, study_id: PathID, revision: int) -> Response:
+    body = read(
+        request,
+        Platform.RESEARCH,
+        lambda records, _binding: study_snapshot(records, study_id, revision),
+    )
+    return Response(body, media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+@api.get(
+    "/research/spatial-studies/{study_id}/images/{capture_id}", openapi_extra=CONTEXT_PARAMETER
+)
+def spatial_source_image(request: Request, study_id: PathID, capture_id: PathID) -> Response:
+    body, media = read(
+        request,
+        Platform.RESEARCH,
+        lambda records, _binding: study_image(records, study_id, capture_id),
+    )
+    return Response(body, media_type=media, headers={"Cache-Control": "no-store"})
+
+
+@api.get("/research/spatial-studies/{study_id}", openapi_extra=CONTEXT_PARAMETER)
+def spatial_receipt(request: Request, response: Response, study_id: PathID):
+    response.headers["Cache-Control"] = "no-store"
+    return read(
+        request, Platform.RESEARCH, lambda records, _binding: owned_study(records, study_id)
+    )
 
 
 @ui.get("/control")

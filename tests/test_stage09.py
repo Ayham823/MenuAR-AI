@@ -19,6 +19,7 @@ from ai.engine import AdapterFault
 from ai.registry import EngineId
 from backend import stage09_demo as demo
 from backend import stage09_learning as learning
+from backend import stage09_worker as worker_module
 from backend.access import Principal, provision
 from backend.app import create_app
 from backend.backup import BackupError, create_backup, restore_backup
@@ -86,6 +87,99 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(
             self.http.request("GET", f"/jobs/{self.job}/attempts/3")["status"], "succeeded"
         )
+
+    def test_engine_receipt_carries_pins_and_rejection_skips_only_dependent_stages(self):
+        self.execute()
+        second, second_job = demo.submit(self.http, self.setup, 2)
+        preview = self.execute(image=second, job=second_job, revision=1)
+        self.assertEqual(preview["evidence_class"], "authored_synthetic")
+        self.assertEqual(preview["configuration_id"], self.setup.config)
+        self.assertEqual(preview["device"], "cpu")
+        steps = {step["engine"]: step for step in preview["engine_steps"]}
+        self.assertEqual(set(steps), {engine.value for engine in EngineId})
+        self.assertEqual(
+            [key for key, step in steps.items() if step["status"] == "succeeded"],
+            ["E01", "E02", "E03", "E04", "E05", "E06"],
+        )
+        lineage = self.http.request("GET", "/evidence/" + preview["evidence_id"])["record"][
+            "payload"
+        ]["lineage"]
+        self.assertEqual(
+            steps["E03"]["registration_id"], self.setup.models[EngineId.RECONSTRUCTION]
+        )
+        self.assertEqual(steps["E03"]["implementation"], lineage["models"][2]["implementation"])
+        self.assertEqual(steps["E03"]["model"], lineage["models"][2]["model"])
+        self.assertEqual(steps["E03"]["weights"], [])
+        self.assertEqual(steps["E07"]["reason"], "fixture_provider_unavailable")
+
+        third, third_job = demo.submit(self.http, self.setup, 3)
+        rejected = self.execute(image=third, job=third_job, revision=2)
+        self.assertEqual(rejected["status"], "rejected")
+        self.assertEqual(rejected["revision"], 2)
+        self.assertEqual(
+            [step["engine"] for step in rejected["engine_steps"] if step["status"] == "succeeded"],
+            ["E01", "E06"],
+        )
+        self.assertEqual(rejected["engine_steps"][1]["reason"], "capture_rejected")
+        saved = self.http.request("GET", f"/jobs/{third_job}/attempts/1")["execution_receipt"]
+        self.assertEqual(saved, rejected)
+
+    def test_valid_artifact_digest_with_wrong_checkpoint_content_fails_before_revision(self):
+        prepare = worker_module._prepared
+
+        def substitute(records, command, configuration):
+            refs = prepare(records, command, configuration)
+            refs["checkpoint"] = {
+                "id": (
+                    pin := worker_module._put(
+                        records, {"schema": "menuar.synthetic-revision.v1", "revision": 17}
+                    )
+                ).identifier,
+                "sha256": pin.sha256,
+            }
+            return refs
+
+        with patch("backend.stage09_worker._prepared", side_effect=substitute):
+            failed = self.execute()
+        self.assertEqual(failed["status"], "adapter_failure")
+        self.assertNotIn("evidence_id", failed)
+        self.assertEqual(failed["engine_steps"][2]["status"], "failed")
+        self.assertEqual(failed["engine_steps"][2]["reason"], "fixture_artifact_content_mismatch")
+        self.assertFalse(failed["engine_steps"][2]["retryable"])
+        self.assertEqual(failed["engine_steps"][3]["reason"], "upstream_failure")
+        self.assertEqual(
+            self.http.request("GET", f"/jobs/{self.job}/attempts/1")["execution_receipt"],
+            failed,
+        )
+        self.assertEqual(self.execute(), failed)
+        self.assertEqual(
+            self.http.request("GET", f"/sessions/{self.setup.session}/images/{self.image}")[
+                "status"
+            ],
+            "pending",
+        )
+
+    def test_engine_receipt_stays_with_the_job_owner(self):
+        self.execute()
+        key = secrets.token_urlsafe(32)
+        with transaction(self.service.settings.database, write=True) as connection:
+            provision(
+                connection,
+                Principal(uuid4().hex, self.grant.scope, "research", "development", "reader"),
+                key,
+            )
+        response = self.http.client.get(
+            f"/api/v1/scopes/{self.grant.scope}/jobs/{self.job}/attempts/1",
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("execution_receipt", response.json())
+
+    def test_model_terms_are_bound_before_execution(self):
+        with patch("backend.stage09_worker.FIXTURE_TERMS", {"rights": "substituted"}):
+            with self.assertRaisesRegex(Fault, "fixture_model_provenance_mismatch"):
+                self.execute()
+        self.assertEqual(self.execute()["status"], "applied")
 
     def test_fault_hook_cannot_publish_success_under_real_adapter_identity(self):
         first = self.execute(LocalWorker(self.service, reconstruct=fixture.reconstruct))
