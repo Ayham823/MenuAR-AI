@@ -1,5 +1,7 @@
 # Contributing to MenuAR AI
 
+> **Development paused — organization only.** Read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) first. The instructions below apply after explicit owner resumption and any applicable scope approval; do not start work, install tools, run models, collect data or merge during the hold.
+
 Read [AGENTS.md](AGENTS.md), [current status](PROJECT_STATUS.md), [next work](NEXT_WORK.md) and the [team collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md). Before each new or resumed task, synchronize GitHub, check other contributors' work and confirm a non-overlapping owner-assigned task and independent reviewer.
 
 ## Work and review
