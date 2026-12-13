@@ -156,6 +156,9 @@ class ComparatorTests(unittest.TestCase):
             url = f"/api/v1/workspace/research/comparators/{job}"
             self.assertEqual(client.get(url + "/mesh").status_code, 409)
             headers = {"X-Workspace-Context": binding.context}
+            current = client.get(url + "/status", headers=headers)
+            self.assertEqual(current.status_code, 204)
+            self.assertEqual(current.headers["cache-control"], "no-store")
             self.assertEqual(client.get(url + "/input", headers=headers).content, self.rgb)
             model = client.get(url + "/mesh", headers=headers)
             self.assertEqual(model.content, self.glb)
@@ -167,6 +170,15 @@ class ComparatorTests(unittest.TestCase):
                 ).status_code,
                 409,
             )
+            self.assertEqual(
+                client.get(
+                    url + "/status", headers={"X-Workspace-Context": control.context}
+                ).status_code,
+                409,
+            )
+            with patch("backend.triposr_comparator._now", return_value=self.release.retain_until):
+                self.assertEqual(client.get(url + "/status", headers=headers).status_code, 404)
+                self.assertEqual(client.get(url + "/input", headers=headers).status_code, 404)
 
     def test_output_pin_mismatch_records_failure_without_a_mesh_or_second_run(self):
         with patch("backend.triposr_comparator.OfflineRuntime") as runtime:

@@ -15,12 +15,20 @@ async function request(url) {
   return response;
 }
 
+async function checkAccess() {
+  await request(rootURL + "/context");
+  const receipt = await request(base);
+  await receipt.body?.cancel();
+}
+
 function clear() {
   valid = false;
   panel.hidden = true;
   for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   originals.replaceChildren();
   candidates.replaceChildren();
+  for (const canvas of panel.querySelectorAll("canvas")) canvas.width = canvas.width;
+  for (const side of ["before", "after"]) document.getElementById("p03-" + side + "-metrics").replaceChildren();
   status.textContent = "The spatial study is unavailable in this workspace.";
 }
 
@@ -65,7 +73,7 @@ try {
   ]);
   const sources = await Promise.all(receipt.captures.map((image) =>
     request(base + "/images/" + image.capture_id).then((r) => r.blob())));
-  await request(rootURL + "/context");
+  await checkAccess();
   const basis = bounds(before, after);
   let angle = 0.55;
   function render() {
@@ -109,7 +117,7 @@ try {
   status.textContent = before.revision === after.revision
     ? "Only the initial pair qualified. No later reconstruction revision is available."
     : "Validated reconstruction revisions and source images loaded.";
-  window.addEventListener("focus", () => request(rootURL + "/context").catch(clear));
+  window.addEventListener("focus", () => checkAccess().catch(clear));
   window.addEventListener("pagehide", clear, {once: true});
 } catch {
   clear();

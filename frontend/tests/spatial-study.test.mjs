@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { startWorkspaceFixture } from "./workspace-fixture.mjs";
 
-test("Research & AI shows authored before/after clouds and hides them on stale context", async () => {
+test("Research & AI clears authored results when retention or the research grant ends", async () => {
   const fixture = await startWorkspaceFixture("p03");
   try {
     const page = await fixture.browser.newPage({
@@ -33,11 +33,20 @@ test("Research & AI shows authored before/after clouds and hides them on stale c
       await page.screenshot({path: resolve(process.env.MENUAR_SCREENSHOTS, "p03-authored-workspace.png"),
         fullPage: true});
     }
-    await page.route("**/api/v1/workspace/research/context", (route) => route.fulfill({status: 409}));
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await page.getByText("The spatial study is unavailable in this workspace.").waitFor();
-    assert.equal(await after.isVisible(), false);
-    assert.equal(await originals.count(), 0);
+    async function expectCleared(route, status) {
+      await page.route(route, (intercept) => intercept.fulfill({status}));
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.getByText("The spatial study is unavailable in this workspace.").waitFor();
+      assert.equal(await after.isVisible(), false);
+      assert.equal(await originals.count(), 0);
+      await page.unroute(route);
+    }
+
+    const study = fixture.studyPath.split("/").at(-1);
+    await expectCleared("**/api/v1/workspace/research/spatial-studies/" + study, 404);
+    await page.reload();
+    await page.getByText("Validated reconstruction revisions and source images loaded.").waitFor();
+    await expectCleared("**/api/v1/workspace/research/context", 409);
   } finally {
     await fixture.stop();
   }

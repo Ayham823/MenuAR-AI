@@ -12,10 +12,10 @@ uv run --locked --no-sync ruff format --check .
 uv run --locked --no-sync python -m unittest discover -s tests -v
 npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
 npm --prefix frontend run browser:install
-uv run --locked --no-sync npm --prefix frontend test
+uv run --locked --no-sync node --test --test-concurrency=1 frontend/tests/stage07.test.mjs frontend/tests/stage09.test.mjs frontend/tests/spatial-study.test.mjs
 ~~~
 
-The test environment includes the locked dev group for both Ruff and TestClient's httpx. On Ubuntu, use the approved existing browser system dependencies or the documented browser:install:linux command on an authorized runner. The local browser entry point and CI run Stage 07 and Stage 09 serially, 15 checks total. Set MENUAR_TEST_PYTHON to the absolute locked Python executable when PATH is ambiguous. Use a fresh MENUAR_SCREENSHOTS directory for evidence. The browser binaries can live in the device-local PLAYWRIGHT_BROWSERS_PATH.
+The test environment includes the locked dev group for both Ruff and TestClient's httpx. On Ubuntu, use the approved existing browser system dependencies or the documented browser:install:linux command on an authorized runner. The local command and CI run Stage 07, Stage 09 and the authored spatial study serially for 16 checks. Set MENUAR_TEST_PYTHON to the absolute locked Python executable when PATH is ambiguous. Use a fresh MENUAR_SCREENSHOTS directory for evidence. The browser binaries can live in the device-local PLAYWRIGHT_BROWSERS_PATH.
 
 For the preview run `uv run --locked --no-sync python -m frontend.demo` and use the printed loopback origin for **Research & AI Platform** and **Master Control Center**. With the `--stage09` flag the preview builds the richer synthetic lineage fixtures. The browser uses server-owned local grants. Keep one process per writable development store. The previews are direct loopback, and the two surfaces and grant boundaries remain in effect.
 

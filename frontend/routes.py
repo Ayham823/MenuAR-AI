@@ -168,6 +168,16 @@ def comparator_view(request: Request, job_id: PathID) -> HTMLResponse:
     )
 
 
+@api.get("/research/comparators/{job_id}/status", status_code=204, openapi_extra=CONTEXT_PARAMETER)
+def comparator_status(request: Request, job_id: PathID) -> Response:
+    receipt = read(
+        request, Platform.RESEARCH, lambda records, _binding: owned_receipt(records, job_id)
+    )
+    if receipt["status"] != "succeeded":
+        raise Fault(404, "comparator_asset_unavailable")
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 @api.get("/research/comparators/{job_id}/{asset}", openapi_extra=CONTEXT_PARAMETER)
 def comparator_asset(request: Request, job_id: PathID, asset: Literal["input", "mesh"]):
     body, media = read(

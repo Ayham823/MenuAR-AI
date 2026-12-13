@@ -4,11 +4,21 @@ const preview = document.getElementById("p02-input");
 const canvas = document.getElementById("p02-mesh");
 const base = `/api/v1/workspace/research/comparators/${root.dataset.job}`;
 const options = {headers: {"X-Workspace-Context": root.dataset.context}, cache: "no-store"};
+let imageURL;
 
 async function get(role) {
   const response = await fetch(`${base}/${role}`, options);
   if (!response.ok) throw new Error("Artifact unavailable in this research scope.");
   return response;
+}
+
+function clear(reason) {
+  if (imageURL) URL.revokeObjectURL(imageURL);
+  imageURL = undefined;
+  preview.removeAttribute("src");
+  canvas.hidden = true;
+  canvas.width = canvas.width;
+  status.textContent = reason;
 }
 
 function unpack(data) {
@@ -124,14 +134,13 @@ try {
   const [input, mesh] = await Promise.all([get("input"), get("mesh")]);
   const bytes = unpack(await mesh.arrayBuffer());
   const original = await input.blob();
-  const active = await fetch("/api/v1/workspace/research/context", options);
-  if (!active.ok) throw new Error("This research workspace context changed.");
-  const image = URL.createObjectURL(original);
-  preview.src = image;
-  window.addEventListener("pagehide", () => URL.revokeObjectURL(image), {once: true});
+  await get("status");
+  imageURL = URL.createObjectURL(original);
+  preview.src = imageURL;
   render(bytes);
   status.textContent = "Validated 3D asset loaded.";
+  window.addEventListener("focus", () => get("status").catch((error) => clear(error.message)));
+  window.addEventListener("pagehide", () => clear("Reload to verify comparator access."), {once: true});
 } catch (error) {
-  canvas.hidden = true;
-  status.textContent = error.message;
+  clear(error.message);
 }

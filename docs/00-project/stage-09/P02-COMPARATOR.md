@@ -25,7 +25,7 @@ If the worker exits with an error or receives a keyboard interrupt the job recor
 uv run --locked --no-sync python -m backend.triposr_comparator --recover-job JOB_ID --scope SCOPE_ID
 ~~~
 
-The existing Ubuntu WSL2 guest passed a read-only bubblewrap probe for absent host mounts and Windows interop, loopback-only networking, and read-only root with bounded scratch inside the worker namespace. Its current cgroup exposed six CPU slots and unlimited memory and swap. Execution requires a separately approved, verified host. [WSL configuration reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
+The earlier Ubuntu WSL2 read-only bubblewrap probe reported absent host mounts and interop, loopback-only networking, and a read-only root with bounded scratch. On 13 December 2026 the approved qualification stopped in the temporary user service at missing `cpuset.cpus.effective`. It did not establish the combined memory, swap, CPU, deadline or isolation controls. Cleanup verified no remaining probe units, transient files or cgroups. Execution requires a separately approved, verified host. [WSL configuration reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
 
 After separate approval of the control-only WSL2 scope, run the authored probe from Windows PowerShell. It uses a transient user service and checks cgroup readback, the isolated namespace, and a separate short watchdog exercise. The existing inference host gate still requires a separately released runtime and host. [systemd resource controls](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control)
 
