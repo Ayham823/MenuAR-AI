@@ -1,5 +1,7 @@
 # Team collaboration workflow
 
+> **Development paused — organization only.** First read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey its live owner decision. No new task claims, implementation, capture, model execution, training, releases, merges or stage advancement until explicit owner resumption. Historical instructions below apply only after resumption and applicable approvals. Preserve existing work and report its state; do not discard it.
+
 Mandatory rules: [AGENTS](../../AGENTS.md), [CONTRIBUTING](../../CONTRIBUTING.md), [CR-017 governance](../00-project/cr-017/GOVERNANCE.md), [multi-device](../00-project/cr-017/MULTI-DEVICE.md), [team responsibilities](../00-project/stage-01/01.05-TEAM-RESPONSIBILITIES.md).
 
 ## Shared task tracking
