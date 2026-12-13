@@ -9,13 +9,21 @@ Snapshot: 13 December 2026 (Asia/Jerusalem). The shared P01–P03 engineering ba
 | 01–09 | Provisionally registered foundation | Scope, environment, contracts, persistence, authored training/evidence, workspaces, security and integration. Formal independent obligations remain. |
 | 10–12 | Research packages registered | Literature/gap, open-source assessment, model research; no final model selection. |
 | 13 | Protocol registered | Capture, calibration, reference, rights, grouping and split design. |
-| 14 | OPEN — dataset collection/qualification | [Stage 14 plan](docs/00-project/stage-14/README.md), [acceptance](docs/00-project/stage-14/GOVERNANCE-AND-HANDOFF.md), [Issue #180](https://github.com/Ayham823/MenuAR-AI/issues/180). |
+| 14 | OPEN — dataset collection/qualification; operational work paused | [Stage 14 plan](docs/00-project/stage-14/README.md), [acceptance](docs/00-project/stage-14/GOVERNANCE-AND-HANDOFF.md), [Issue #180](https://github.com/Ayham823/MenuAR-AI/issues/180). |
 | 15–16 | Not authorized to start | Development benchmarks and model/architecture selection; G01 after 16. |
 | 17–23 | Future | Selected platform and E01–E05, G02 after 20, G03 after 23. |
 | 24–30 | Future | Matched NBV baselines, T4/T5 training, decisions/stopping, supporting FAAR; G04 after 29. |
 | 31–35 | Future | Final mesh, platform, physical AR, scientific evaluation, delivery; G05 after 33, G06 after 34, G07 after 35. |
 
 Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md), [dependencies](docs/00-project/stage-01/01.07-DEPENDENCIES.md), [unified plan](docs/00-project/CR-007-UNIFIED-EXECUTION-PLAN.md). The old status columns are historical snapshots, not live task state.
+
+## Current integrated result — engineering only
+
+- Shared code and source baseline: [main](https://github.com/Ayham823/MenuAR-AI/tree/main) at `f62cd5b0315dc576fc500e2b383e22d2702eea88`, merged through [#195](https://github.com/Ayham823/MenuAR-AI/pull/195).
+- Verified hosted [main CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49155649924): 291 Python tests and 16 browser checks per operating system, plus recovery and security checks. This is not a food accuracy measurement.
+- Working: authored calibrated sparse reconstruction, incremental track growth, private research visualization and an initial next-view heuristic. Real-food reconstruction, dense food mesh, physical scale, trained food-specific models and verified AR remain unproven in the integrated prototype.
+- Open contributor work: #187 needs corrections; #194 preserves negative authored results. Neither is merged. The organization PR does not change application code.
+- Current operation state: development paused; no implementation or acquisition authorized.
 
 ## Evidence from the preceding baseline
 - [Hosted CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/47547237806): Windows/Ubuntu passed locked checks, 272 Python and 15 Chromium checks per runner, security and authored recovery. This is engineering fixture evidence, not accuracy on real food.
