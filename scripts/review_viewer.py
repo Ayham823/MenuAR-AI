@@ -21,7 +21,9 @@ class ReadOnlyHTTP:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD"):
             response = JSONResponse(
-                {"error": "review_read_only"}, status_code=405, headers={"Allow": "GET, HEAD"}
+                {"error": "review_read_only"},
+                status_code=405,
+                headers={"Allow": "GET, HEAD"},
             )
             await response(scope, receive, send)
             return
@@ -61,7 +63,9 @@ def main() -> None:
         stored()
     else:
         command = (
-            ["frontend.demo", "--stage09"] if args.mode == "fixture" else ["backend.spatial_study_demo"]
+            ["frontend.demo", "--stage09"]
+            if args.mode == "fixture"
+            else ["backend.spatial_study_demo"]
         )
         raise SystemExit(subprocess.call([sys.executable, "-m", *command]))
 
