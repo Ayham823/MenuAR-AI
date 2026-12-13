@@ -1,8 +1,19 @@
-# MenuAR AI documentation map
+# MenuAR AI — documentation navigation
 
-Project scope and Stage 01 and Stage 02 evidence belong in `00-project/`. The remaining directories reserve the [WorkStages](00-project/references/MenuAR_AI_WorkStages.docx) documentation slots.
+Begin at [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision. Development is paused. This is a map of existing material, not another task queue.
 
-| Directory | Planned content |
+| Need | Existing source |
+| --- | --- |
+| Scope and original plan | [Master](00-project/references/MenuAR_AI_Master.docx), [WorkStages](00-project/references/MenuAR_AI_WorkStages.docx), [project scope](00-project/PROJECT_SCOPE.md) |
+| Readable roadmap and research | [Project map](handoff/MASTER_CONTEXT.md), [formal stage backlog](00-project/stage-01/01.06-MASTER-BACKLOG.md), [unified execution plan](00-project/CR-007-UNIFIED-EXECUTION-PLAN.md) |
+| Current status and next decisions | [PROJECT_STATUS](../PROJECT_STATUS.md), [NEXT_WORK](../NEXT_WORK.md) |
+| Team, agents and device setup | [START_HERE](handoff/START_HERE.md), [collaboration](handoff/COLLABORATION_WORKFLOW.md), [engineering readiness](00-project/cr-017/README.md) |
+| History and preserved old work | [EXECUTION_HISTORY](handoff/EXECUTION_HISTORY.md) |
+| Current academic stage | [Data collection and qualification](00-project/stage-14/README.md), [authorization and handoff](00-project/stage-14/GOVERNANCE-AND-HANDOFF.md) |
+
+## Technical and scientific documentation
+
+| Directory | Contents / reserved scope |
 | --- | --- |
 | `01-research/` | Literature and research records |
 | `02-architecture/` | Architecture, integration and contracts |
@@ -22,3 +33,6 @@ Project scope and Stage 01 and Stage 02 evidence belong in `00-project/`. The re
 | `16-final-report/` | Final report and delivery material |
 
 The [CR-017 engineering readiness index](00-project/cr-017/README.md) tracks current multi-device development and review evidence.
+
+
+Do not duplicate live status into research or historical documents. A stage's dated verification record is evidence of that stage, not a live authorization. The formal references and recorded owner-approved decisions govern scope; the Project Home controls current management state. Technical documents retain original identifiers and paths for traceability.
