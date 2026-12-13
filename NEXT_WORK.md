@@ -1,3 +1,34 @@
+# Pending work / العمل المتبقي
+
+**Development paused — organization only.** The [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) controls resumption. This page is a proposed queue, not assignments, operational releases, or a new roadmap. No code, real capture, acquisition, model execution, training, merge or stage advancement until the owner explicitly resumes and the relevant operation is approved.
+
+## Before any resumption
+
+| Decision | Condition |
+| --- | --- |
+| Approve the organization | Review the documentation-only PR; no automatic merge. |
+| Confirm team roles | Confirm named leads, independent reviewers and custodians. See [team and project map](docs/handoff/MASTER_CONTEXT.md). |
+| Refresh the shared baseline | Use current verified main; retain all unmerged work and independent local stores. |
+| Confirm scope | The official current stage is data collection and qualification (S14). The real-food prototype is a separately bounded engineering milestone, not authority to skip stages. |
+
+## First practical results after explicit resumption
+
+| Work | State / prerequisite |
+| --- | --- |
+| Real-food reconstruction | Four to six overlapping calibrated views of a named food item on Windows. The proposed bread study is still pending exact input, calibration, rights, custody and operator release. [Capture request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676868117). |
+| Data and independent measurements | Source rights, provenance, group correspondence, calibration and reference quality remain unresolved. [Current stage](https://github.com/Ayham823/MenuAR-AI/issues/180). |
+| Team devices and recovery | Independent identities, physical exchange, backup and review obligations remain open. [Readiness](https://github.com/Ayham823/MenuAR-AI/issues/177). |
+| Capture diagnostics | Existing contributor work is separate and requires corrections and review. [Contributor PR](https://github.com/Ayham823/MenuAR-AI/pull/187). |
+| Adaptive view selection | Preserve the reported failed registrations; evaluate registration-aware guidance only under approved scope. [Contributor experiment](https://github.com/Ayham823/MenuAR-AI/pull/194). |
+| Reference model comparison | TripoSR remains blocked by host and exact runtime, weight and input releases; it need not block the Windows food study. [Request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676013485). |
+
+## Later work
+
+Follow the original stage dependencies and gates for model benchmarking and selection, dense/high-fidelity reconstruction, learned capture and metric scale, controlled training, true-scale AR, independent evaluation and delivery. The old PRs are selective reuse references, not a parallel implementation backlog. See [historical inventory](docs/handoff/EXECUTION_HISTORY.md) and [formal roadmap](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md).
+
+<details>
+<summary>Technical queue and prior recorded priorities (preserved; not active)</summary>
+
 # Pending work — reference only
 
 > **Development paused.** See [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision and readable status. This is a reference record only: do not claim, execute or merge work until the owner explicitly resumes development. Preserve existing work and all research scope.
@@ -19,3 +50,6 @@ Use current verified `main` in a separate checkout for each authorized student. 
 | P2 | Historical PR triage | Open PRs #127, #130–#143 | Review reusable pieces later against current plan; no bulk merges or closures. |
 
 Stage 15 benchmarking and Stage 16 selection follow accepted Stage 14 handoff. No model training or scientific claims authorized by this index. Use [collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md) to claim a task with owner-confirmed scope and reviewer. Students may run non-overlapping permitted work in parallel.
+
+
+</details>
