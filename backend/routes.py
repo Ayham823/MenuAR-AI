@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from backend import repository as db
 from backend.errors import Fault
 from backend.operations import note_control_owner
 from backend.schemas import (
@@ -21,7 +20,8 @@ from backend.schemas import (
     SessionCreate,
     SessionStatus,
 )
-from backend.services import Service, public_row
+from backend.services import Service
+from backend.stage09_worker import read_attempt
 from backend.wire import describe
 
 router = APIRouter(prefix="/api/v1")
@@ -230,9 +230,7 @@ def add_attempt(context: Context, job_id: PathID, key: Key, body: AttemptCreate)
 
 @scoped.get("/jobs/{job_id}/attempts/{attempt}", tags=["jobs"])
 def attempt(context: Context, job_id: PathID, attempt: Attempt):
-    return context.read(
-        lambda r: public_row(db.attempt(r.connection, r.scope, job_id, attempt)), private=True
-    )
+    return context.read(lambda records: read_attempt(records, job_id, attempt), private=True)
 
 
 @scoped.post(

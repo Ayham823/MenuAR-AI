@@ -14,6 +14,7 @@ from uuid import uuid4
 from pydantic import Field, ValidationError
 
 from backend.app import prepare
+from backend.artifact_formats import glb_envelope
 from backend.errors import Fault
 from backend.schemas import ArtifactUpload, Command, Digest, IDField
 from backend.services import Service
@@ -145,27 +146,6 @@ def _json_object(payload: bytes) -> dict:
     return document
 
 
-def _glb_envelope(payload: bytes) -> None:
-    if (
-        len(payload) < 20
-        or payload[:8] != b"glTF\x02\x00\x00\x00"
-        or int.from_bytes(payload[8:12], "little") != len(payload)
-    ):
-        raise ValueError("invalid GLB header")
-    json_size = int.from_bytes(payload[12:16], "little")
-    json_end = 20 + json_size
-    if not json_size or json_size % 4 or json_end > len(payload) or payload[16:20] != b"JSON":
-        raise ValueError("invalid GLB JSON chunk")
-    asset = _json_object(payload[20:json_end]).get("asset")
-    if not isinstance(asset, dict) or asset.get("version") != "2.0":
-        raise ValueError("invalid GLB asset version")
-    if json_end != len(payload):
-        remainder = payload[json_end:]
-        binary_size = int.from_bytes(remainder[:4], "little")
-        if binary_size % 4 or len(remainder) != 8 + binary_size or remainder[4:8] != b"BIN\x00":
-            raise ValueError("invalid GLB BIN chunk")
-
-
 def _verify_items(packet: Packet) -> None:
     ids = {item.artifact_id for item in packet.items}
     if len(ids) != len(packet.items):
@@ -184,7 +164,7 @@ def _verify_items(packet: Packet) -> None:
             raise Fault(422, "exchange_artifact_pin_mismatch")
         try:
             if item.role == "geometry":
-                _glb_envelope(payload)
+                glb_envelope(payload)
             else:
                 _json_object(payload)
         except (ValueError, RecursionError) as error:
