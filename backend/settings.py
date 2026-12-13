@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from backend.access import ID, TOKEN
+from backend.storage import MAX_COMPARATOR_BYTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +29,8 @@ class Settings:
     workspace_control: WorkspaceGrant | None = None
     max_committed_bytes: int = 256 * 1024 * 1024
     request_body_timeout_s: float = 10
+    comparator_output_scope: str | None = None
+    comparator_output_bytes: int | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -43,6 +46,14 @@ class Settings:
             or not 0 < self.request_body_timeout_s <= 120
         ):
             raise ValueError("invalid request body timeout")
+        if (self.comparator_output_scope is None) != (self.comparator_output_bytes is None):
+            raise ValueError("comparator storage requires a scope and limit")
+        if self.comparator_output_scope is not None and (
+            not ID.fullmatch(self.comparator_output_scope)
+            or type(self.comparator_output_bytes) is not int
+            or not 0 < self.comparator_output_bytes <= MAX_COMPARATOR_BYTES
+        ):
+            raise ValueError("invalid scoped comparator storage")
         if self.workspace_origin is not None:
             origin = urlsplit(self.workspace_origin)
             if (
@@ -63,6 +74,7 @@ class Settings:
                 return None
             return WorkspaceGrant(scope, token)
 
+        size = os.environ.get("MENUAR_COMPARATOR_OUTPUT_BYTES")
         return cls(
             Path(os.environ.get("MENUAR_DATA_DIR", ".local/stage05")),
             int(os.environ.get("MENUAR_MAX_ARTIFACT_BYTES", "1048576")),
@@ -71,7 +83,14 @@ class Settings:
             workspace_grant("CONTROL"),
             int(os.environ.get("MENUAR_MAX_COMMITTED_BYTES", str(256 * 1024 * 1024))),
             float(os.environ.get("MENUAR_REQUEST_BODY_TIMEOUT_S", "10")),
+            os.environ.get("MENUAR_COMPARATOR_OUTPUT_SCOPE"),
+            int(size) if size is not None else None,
         )
+
+    def comparator_limit(self, scope: str) -> int:
+        if self.comparator_output_scope == scope:
+            return self.comparator_output_bytes
+        return self.max_artifact_bytes
 
     @property
     def database(self) -> Path:

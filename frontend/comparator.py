@@ -20,6 +20,12 @@ def render(context: str, receipt: dict) -> str:
             <p id="p02-viewer-status" role="status">Loading validated artifacts.</p>
           </div>
           <script type="module" src="/workspace-static/comparator.js"></script>'''
+    elif receipt["status"] == "running":
+        body = (
+            '<p role="status">The comparator release has been consumed. An attempt is pending.</p>'
+        )
+    elif receipt["status"] == "recovery_required":
+        body = '<p role="status">The comparator attempt has no terminal receipt. Operator recovery is required.</p>'
     else:
         body = f'<p role="status">The comparator attempt failed. {escape(receipt["reason"])}.</p>'
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">

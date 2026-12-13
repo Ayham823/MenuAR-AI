@@ -77,6 +77,13 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def _inventory(connection: sqlite3.Connection) -> tuple[BlobPin, ...]:
+    if (
+        connection.execute(
+            "SELECT 1 FROM idempotency WHERE operation = 'p02.triposr.claim.v1' LIMIT 1"
+        ).fetchone()
+        is not None
+    ):
+        raise BackupError("backup_comparator_custody_forbidden")
     if connection.execute(
         """SELECT 1 FROM scopes WHERE
            (audience, purpose) NOT IN (('research','development'),('control','administration'))

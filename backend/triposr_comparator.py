@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
@@ -21,7 +21,7 @@ from backend.schemas import Command, Digest
 from backend.services import Service
 from backend.settings import Settings
 from backend.stage09_worker import pin, upload_command
-from backend.storage import ArtifactStore
+from backend.storage import COMPARATOR_MEDIA, ArtifactStore
 from backend.triposr_runtime import (
     MAX_AXIS,
     MAX_IMAGE_BYTES,
@@ -39,8 +39,13 @@ from backend.wire import canonical, decode_packet, record_packet
 
 CLAIM = "p02.triposr.claim.v1"
 ATTEMPT = "p02.triposr.attempt.v1"
-MEDIA = "application/vnd.menuar.p02-comparator-glb"
+MEDIA = COMPARATOR_MEDIA
 ADAPTER = "triposr-comparator-v1"
+RECOVERY_GRACE = timedelta(seconds=MAX_SECONDS + 120)
+
+
+def _now():
+    return datetime.now(UTC)
 
 
 class Metrics(Command):
@@ -90,7 +95,7 @@ def _input(records, release: Release) -> tuple[CaptureEvent, bytes, str]:
 
 
 def _register(records, release, digest):
-    event, _, _ = _input(records, release)
+    event, _, input_media = _input(records, release)
     release.current()
     impl = _document(
         records,
@@ -145,6 +150,7 @@ def _register(records, release, digest):
                     "threads": 4,
                     "worker_bytes": MAX_WORKER_BYTES,
                     "seconds": MAX_SECONDS,
+                    "max_output_bytes": release.max_output_bytes,
                 },
                 "retained_until": release.retain_until.isoformat(),
             },
@@ -154,7 +160,30 @@ def _register(records, release, digest):
     job = records.create_job(
         {"session_id": event.session_id, "model_id": model, "config_id": config_id}
     )
-    return {"job_id": job["id"], "model_id": model, "config_id": config_id}
+    claimed = _now()
+    return {
+        "job_id": job["id"],
+        "model_id": model,
+        "config_id": config_id,
+        "scope": release.scope,
+        "release_sha256": digest,
+        "session_id": event.session_id,
+        "capture_id": event.image_id,
+        "input": asdict(event.original),
+        "input_media": input_media,
+        "provider": "TripoSR",
+        "classification": "pretrained_single_view_comparator",
+        "physical_scale": "unavailable",
+        "multiview": "unavailable",
+        "claimed_at": claimed.isoformat(),
+        "recover_after": (claimed + RECOVERY_GRACE).isoformat(),
+        "retained_until": release.retain_until.isoformat(),
+        "max_output_bytes": release.max_output_bytes,
+        "runtime_sha256": release.runtime_sha256,
+        "runner_sha256": release.runner_sha256,
+        "source_commit": SOURCE,
+        "external_weight_pins": WEIGHT_PINS,
+    }
 
 
 class TripoSRAdapter:
@@ -193,7 +222,9 @@ def execute_release(
 ):
     scope = release.scope
     release.current()
-    event, contents, input_media = service.read(
+    if release.max_output_bytes > service.settings.comparator_limit(scope):
+        raise Fault(409, "comparator_storage_profile_mismatch")
+    event, contents, _ = service.read(
         token, scope, lambda records: _input(records, release), private=True
     )
     runtime = OfflineRuntime(runtime_root, release)
@@ -222,24 +253,6 @@ def execute_release(
             decode_packet("config.pin", configured["record"]),
         )
 
-    receipt = {
-        **claim,
-        "release_sha256": release_sha,
-        "scope": scope,
-        "session_id": event.session_id,
-        "capture_id": event.image_id,
-        "input": asdict(event.original),
-        "input_media": input_media,
-        "provider": "TripoSR",
-        "classification": "pretrained_single_view_comparator",
-        "physical_scale": "unavailable",
-        "multiview": "unavailable",
-        "retained_until": release.retain_until.isoformat(),
-        "runtime_sha256": release.runtime_sha256,
-        "runner_sha256": release.runner_sha256,
-        "source_commit": SOURCE,
-        "external_weight_pins": WEIGHT_PINS,
-    }
     out = None
     metrics = None
     failure = "comparator_preflight_failed"
@@ -248,7 +261,7 @@ def execute_release(
         runner = TripoSRAdapter(entry.implementation, runtime, contents)
 
         def verify_output(result):
-            if len(result.mesh) > service.store.limit:
+            if len(result.mesh) > release.max_output_bytes:
                 raise AdapterFault("comparator_store_limit")
             try:
                 runtime.verify()
@@ -271,6 +284,8 @@ def execute_release(
         )
     except (Fault, ValueError, OSError):
         pass
+    except KeyboardInterrupt:
+        return _finalize(service, token, scope, claim, _interrupted(claim))
 
     def finish(records):
         reason = failure
@@ -286,8 +301,8 @@ def execute_release(
                 else:
                     try:
                         mesh = pin(
-                            records.upload(
-                                upload_command(out.mesh, kind="reconstruction", mime=MEDIA)
+                            records.publish_comparator(
+                                out.mesh, metrics.mesh_sha256, release.max_output_bytes
                             )
                         )
                     except Fault as error:
@@ -296,39 +311,94 @@ def execute_release(
                         reason = "comparator_storage_budget"
                     else:
                         records.add_attempt(job, {"attempt": 1, "status": "succeeded"})
-                        return receipt | {
+                        return claim | {
                             "status": "succeeded",
                             "mesh": asdict(mesh),
                             "metrics": metrics.model_dump(),
                         }
         records.add_attempt(job, {"attempt": 1, "status": "failed"})
-        return receipt | {"status": "failed", "reason": reason}
+        return claim | {"status": "failed", "reason": reason}
 
+    return _finalize(service, token, scope, claim, finish)
+
+
+def _finalize(service, token, scope, claim, action):
     return service.write(
-        token, scope, ATTEMPT, job, {"release_sha256": release_sha}, finish, private=True
+        token,
+        scope,
+        ATTEMPT,
+        claim["job_id"],
+        {"release_sha256": claim["release_sha256"]},
+        action,
+        private=True,
     )
 
 
-def owned_receipt(records, job: str) -> dict:
+def _interrupted(claim):
+    def finish(records):
+        records.add_attempt(claim["job_id"], {"attempt": 1, "status": "failed"})
+        return claim | {"status": "failed", "reason": "comparator_interrupted"}
+
+    return finish
+
+
+def _owned_job(records, job):
     row = records.read("jobs", job)
     records.principal.own(row["created_by"])
     records.session(row["session_id"], for_write=True)
     if (records.principal.audience, records.principal.purpose) != ("research", "development"):
         raise Fault(403, "comparator_scope_forbidden")
+
+
+def _owned_claim(records, job):
+    _owned_job(records, job)
+    stored = records.connection.execute(
+        """SELECT response_json FROM idempotency
+           WHERE scope_id = ? AND identity_id = ? AND operation = ?
+             AND json_extract(response_json, '$.job_id') = ?""",
+        (records.scope, records.identity, CLAIM, job),
+    ).fetchone()
+    if stored is None:
+        raise Fault(404, "comparator_receipt_unavailable")
+    claim = json.loads(stored[0])
+    if "recover_after" not in claim:
+        raise Fault(409, "comparator_legacy_claim_requires_review")
+    return claim
+
+
+def recover_attempt(service, token, scope, job):
+    """Make an abandoned one-time claim terminal without running a worker."""
+    claim = service.read(token, scope, lambda records: _owned_claim(records, job), private=True)
+
+    def finish(records):
+        if records.principal.role != "operator":
+            raise Fault(403, "comparator_scope_forbidden")
+        if _now() < datetime.fromisoformat(claim["recover_after"]):
+            raise Fault(409, "comparator_claim_active")
+        return _interrupted(claim)(records)
+
+    return _finalize(service, token, scope, claim, finish)
+
+
+def owned_receipt(records, job: str) -> dict:
+    _owned_job(records, job)
     stored = records.connection.execute(
         """SELECT response_json FROM idempotency
            WHERE scope_id = ? AND identity_id = ? AND operation = ? AND key = ?""",
         (records.scope, records.identity, ATTEMPT, job),
     ).fetchone()
     if stored is None:
-        raise Fault(404, "comparator_receipt_unavailable")
-    receipt = json.loads(stored[0])
-    if datetime.now(UTC) >= datetime.fromisoformat(receipt["retained_until"]):
+        claim = _owned_claim(records, job)
+        active = _now() < datetime.fromisoformat(claim["recover_after"])
+        receipt = claim | {"status": "running" if active else "recovery_required"}
+    else:
+        receipt = json.loads(stored[0])
+    if _now() >= datetime.fromisoformat(receipt["retained_until"]):
         raise Fault(404, "comparator_receipt_unavailable")
     return receipt
 
 
-def owned_asset(records, job: str, asset: str) -> tuple[bytes, str]:
+def owned_asset(records, job: str, asset: str, *, profile_limit=None) -> tuple[bytes, str]:
     receipt = owned_receipt(records, job)
     if receipt["status"] != "succeeded":
         raise Fault(404, "comparator_asset_unavailable")
@@ -338,16 +408,30 @@ def owned_asset(records, job: str, asset: str) -> tuple[bytes, str]:
     kind = "reconstruction" if asset == "mesh" else "image"
     if (row["sha256"], row["media_type"], row["kind"]) != (ref.sha256, media, kind):
         raise Fault(409, "comparator_artifact_changed")
-    body = records.store.read(ref.identifier, ref.sha256, row["size_bytes"])
+    limit = None
+    if asset == "mesh":
+        current = records.store.limit if profile_limit is None else profile_limit
+        limit = min(current, receipt.get("max_output_bytes", records.store.limit))
+        if row["size_bytes"] > limit:
+            raise Fault(409, "comparator_storage_profile_mismatch")
+    body = records.store.read(ref.identifier, ref.sha256, row["size_bytes"], comparator_limit=limit)
     return body, "model/gltf-binary" if asset == "mesh" else media
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("release", type=Path)
-    parser.add_argument("runtime_root", type=Path)
-    parser.add_argument("--qualify-only", action="store_true")
+    parser.add_argument("release", type=Path, nargs="?")
+    parser.add_argument("runtime_root", type=Path, nargs="?")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--qualify-only", action="store_true")
+    modes.add_argument("--recover-job")
+    parser.add_argument("--scope")
     args = parser.parse_args()
+    if args.recover_job:
+        if not args.scope or args.release or args.runtime_root:
+            parser.error("--recover-job requires --scope and no runtime paths")
+    elif args.release is None or args.runtime_root is None or args.scope:
+        parser.error("a release and runtime root are required")
     try:
         if args.qualify_only:
             qualification = read_runtime_approval(
@@ -368,19 +452,21 @@ def main() -> None:
                 )
             )
             return
-        digest = os.environ.get("MENUAR_TRIPOSR_APPROVED_SHA256", "")
-        release, _ = read_release(args.release, digest)
         settings = Settings.from_environment()
         service = Service(settings, ArtifactStore(settings.root, settings.max_artifact_bytes))
         service.require_ready()
-        receipt = execute_release(
-            service, os.environ.get("MENUAR_ACCESS_TOKEN", ""), release, digest, args.runtime_root
-        )
+        token = os.environ.get("MENUAR_ACCESS_TOKEN", "")
+        if args.recover_job:
+            receipt = recover_attempt(service, token, args.scope, args.recover_job)
+        else:
+            digest = os.environ.get("MENUAR_TRIPOSR_APPROVED_SHA256", "")
+            release, _ = read_release(args.release, digest)
+            receipt = execute_release(service, token, release, digest, args.runtime_root)
     except (Fault, OSError, ValueError) as error:
         code = error.code if isinstance(error, Fault) else "comparator_preflight_blocked"
         parser.exit(2, code + "\n")
     print(json.dumps(receipt, indent=2, allow_nan=False))
-    if receipt["status"] != "succeeded":
+    if receipt["status"] != "succeeded" and not args.recover_job:
         raise SystemExit(1)
 
 

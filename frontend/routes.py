@@ -170,7 +170,14 @@ def comparator_view(request: Request, job_id: PathID) -> HTMLResponse:
 @api.get("/research/comparators/{job_id}/{asset}", openapi_extra=CONTEXT_PARAMETER)
 def comparator_asset(request: Request, job_id: PathID, asset: Literal["input", "mesh"]):
     body, media = read(
-        request, Platform.RESEARCH, lambda records, _binding: owned_asset(records, job_id, asset)
+        request,
+        Platform.RESEARCH,
+        lambda records, _binding: owned_asset(
+            records,
+            job_id,
+            asset,
+            profile_limit=request.app.state.service.settings.comparator_limit(records.scope),
+        ),
     )
     return Response(body, media_type=media)
 

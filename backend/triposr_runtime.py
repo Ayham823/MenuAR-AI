@@ -75,6 +75,7 @@ class Release(RuntimePins):
     input_sha256: Digest
     source_rights_sha256: Digest
     retain_until: datetime
+    max_output_bytes: int = Field(default=1024**2, gt=0, le=MAX_MESH_BYTES)
     purpose: Literal["private_research_development_comparator"]
 
     @model_validator(mode="after")
@@ -193,6 +194,8 @@ def verify_host(release: RuntimePins, manifest: RuntimeManifest) -> None:
         raise ValueError("comparator_requires_approved_native_linux")
     if "microsoft" in Path("/proc/sys/kernel/osrelease").read_text().lower():
         raise ValueError("comparator_requires_approved_native_linux")
+    if os.geteuid() == 0:
+        raise ValueError("comparator_requires_unprivileged_operator")
     machine = Path("/etc/machine-id").read_bytes().strip()
     if sha256(machine).hexdigest() != release.host_sha256:
         raise ValueError("comparator_host_mismatch")
@@ -268,12 +271,15 @@ class OfflineRuntime:
         verify_host(self.release, manifest)
 
     def run(self, image: bytes, grid: tuple[int, int]) -> tuple[bytes, dict]:
+        if not isinstance(self.release, Release):
+            raise AdapterFault("comparator_execution_release_required")
         with TemporaryDirectory(prefix="menuar-comparator-") as directory:
             original = Path(directory) / "rgb"
             original.write_bytes(image)
             args = [
                 str(BWRAP),
                 "--unshare-all",
+                "--unshare-user",
                 "--disable-userns",
                 "--die-with-parent",
                 "--new-session",
@@ -345,7 +351,7 @@ class OfflineRuntime:
             ) as process:
                 try:
                     result = json.loads(
-                        _read_result(process, 4 * ((MAX_MESH_BYTES + 2) // 3) + 8192)
+                        _read_result(process, 4 * ((self.release.max_output_bytes + 2) // 3) + 8192)
                     )
                 finally:
                     if process.poll() is None:
