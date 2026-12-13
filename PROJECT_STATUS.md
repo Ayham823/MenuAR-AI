@@ -1,6 +1,6 @@
 # MenuAR AI — current status
 
-Snapshot: 13 December 2026 (Asia/Jerusalem). Last accepted main: `40491e680ddcb0b5039bdeeeb26558e6b100f81f`, [PR #186](https://github.com/Ayham823/MenuAR-AI/pull/186). The consolidated engineering candidate awaits independent review and owner approval. Check live main, Issues, PRs and CI first. See [START_HERE](docs/handoff/START_HERE.md) and [NEXT_WORK](NEXT_WORK.md).
+Snapshot: 13 December 2026 (Asia/Jerusalem). The shared P01–P03 engineering baseline is `f62cd5b0315dc576fc500e2b383e22d2702eea88`, the main merge of [PR #195](https://github.com/Ayham823/MenuAR-AI/pull/195). Start from the current verified main in an independent checkout and use a separate task branch. Check live Issues, PRs and CI first. See [START_HERE](docs/handoff/START_HERE.md) and [NEXT_WORK](NEXT_WORK.md).
 
 | Stage | Status | Evidence / boundary |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Snapshot: 13 December 2026 (Asia/Jerusalem). Last accepted main: `40491e680ddcb0
 
 Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md), [dependencies](docs/00-project/stage-01/01.07-DEPENDENCIES.md), [unified plan](docs/00-project/CR-007-UNIFIED-EXECUTION-PLAN.md). The old status columns are historical snapshots, not live task state.
 
-## Evidence at accepted baseline
+## Evidence from the preceding baseline
 - [Hosted CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/47547237806): Windows/Ubuntu passed locked checks, 272 Python and 15 Chromium checks per runner, security and authored recovery. This is engineering fixture evidence, not accuracy on real food.
 - [Blender pilot](docs/05-datasets/stage-14/BLENDER-OPERATIONAL-EVIDENCE.md): 32 authored attempts completed; 24 disclosed, eight held. Budget exhausted; no new renders without approval.
 - [Nutrition5k](docs/05-datasets/stage-14/NUTRITION5K-EXPLORATORY-RESULTS.md): six files, 1,639,098 bytes, three RGB/depth pairs; one ancestry-unresolved exploratory cohort. Missing depth 13.43–15.84%, above-cap 20.00–42.93%. No canonical dataset pins or verified metric projection.
@@ -28,10 +28,11 @@ Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MAS
 - ShaDouJ-x3 reproduced the authored five-view P03 result on a second Windows host. Their separate draft #194 reported no successful registration for its six ranked candidate views and one successful registration among three controls. The authored demonstrations leave real-food performance and adaptive view selection unverified. [Second-host report](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7677590045) · [Draft #194](https://github.com/Ayham823/MenuAR-AI/pull/194)
 - Fifteen pre-baseline open PRs #127, #130–#143: preserve and classify against current scope; not automatically active/approved or mergeable. No automatic closure.
 
-## Prototype integration candidate
+## Integrated engineering baseline
 
-- Integrates the original P01–P03 stack (#190–#193) and the #188 onboarding contribution. The authored checks exercise scoped engine receipts, comparator custody, incremental sparse reconstruction and private Research & AI review. [Integration claim](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7678374018)
-- The approved control-only WSL2 attempt stopped because the temporary user cgroup lacked `cpuset.cpus.effective`. Cleanup found no remaining probe units, transient files or cgroups. The attempt did not complete verification of memory, swap, isolation or the deadline. TripoSR execution and unreleased real-food operations remain blocked.
+- The owner-directed engineering merge preserves the original P01–P03 stack (#190–#193) and #188 onboarding commits. The integration records technical review and exact-head verification. The authored checks cover scoped engine receipts, comparator custody, incremental sparse reconstruction and private Research & AI review. [Integrated head CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49151546421) · [Main CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49155649924)
+- The approved WSL2 control-only attempt stopped at missing `cpuset.cpus.effective` and passed cleanup. A subsequent read-only check traced the missing controller to `user.slice`, which does not enable `cpuset` for child groups. The combined host controls remain unverified. TripoSR execution requires separate host, runtime, checkpoint and input releases.
+- The separate [#194 study](https://github.com/Ayham823/MenuAR-AI/pull/194) recorded that none of six ranked authored views registered. A Windows replay reproduced this result. Its −18° attempt supplied 53 pose correspondences and still failed geometric consensus. Use this as negative authored evidence for registration-aware next-view work.
 
 ## Remaining obligations
 CR-017 physical bidirectional exchange, independent archive/backup custody and witness, native Linux restore/relinking, branch protection verification, Windows patch eligibility and held-weight rights. Stage 14 independent references, data eligibility, group-disjoint splits, acceptance and explicit Stage 15 handoff. Commercial scope deferred under CR-010.

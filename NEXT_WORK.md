@@ -1,6 +1,6 @@
 # Next work — Stage 14
 
-Read live [Issues](https://github.com/Ayham823/MenuAR-AI/issues), [PRs](https://github.com/Ayham823/MenuAR-AI/pulls) and [PROJECT_STATUS](PROJECT_STATUS.md) before choosing work. This queue is a proposed ordering, not blanket operational authorization or a named assignment.
+Use current verified `main` in a separate checkout for each authorized student. The P01–P03 code baseline is the [#195 main merge](https://github.com/Ayham823/MenuAR-AI/commit/f62cd5b0315dc576fc500e2b383e22d2702eea88). Read live [Issues](https://github.com/Ayham823/MenuAR-AI/issues), [PRs](https://github.com/Ayham823/MenuAR-AI/pulls) and [PROJECT_STATUS](PROJECT_STATUS.md) before claiming work. The queue records priorities. Each operation requires its own applicable release.
 
 | Priority | Work | Entry condition / source | Status / coordination |
 | --- | --- | --- | --- |
@@ -12,7 +12,8 @@ Read live [Issues](https://github.com/Ayham823/MenuAR-AI/issues), [PRs](https://
 | P0 | 14.04–14.06: real reference pilot and independent review | [pilot](docs/05-datasets/stage-14/REAL-PILOT-AND-SCALING.md), [acceptance](docs/00-project/stage-14/GOVERNANCE-AND-HANDOFF.md) | Await owner/supervisor design and equipment approval. Existing Blender budget exhausted. |
 | P1 | 14.07–14.09: scale by unmet task coverage, group splits, qualification and handoff | [partitions](docs/05-datasets/stage-14/COLLECTION-AND-PARTITIONS.md), [acceptance](docs/00-project/stage-14/GOVERNANCE-AND-HANDOFF.md) | Blocked by applicable preceding evidence/approvals. Locked Test requires separate release/custody. |
 | P1 | Contributor prototype #187 | [Draft #187](https://github.com/Ayham823/MenuAR-AI/pull/187) | ShaDouJ-x3 will reconcile the branch with the integrated baseline and correct the known defects before renewed CI and review. |
-| P1 | Contributor P03 authored view-choice evidence | [Draft #194](https://github.com/Ayham823/MenuAR-AI/pull/194) | ShaDouJ-x3 owns the separate authored diagnostic and regression work. Preserve the reported registration failures for review. |
+| P1 | Registration-aware next-view selection | [Draft #194](https://github.com/Ayham823/MenuAR-AI/pull/194) | Keep the contributor’s diagnostic separate. Assess tracked 3D support and uncertainty before rewarding coverage. Measure registration success and paired error against fixed small-motion controls. |
+| P1 | TripoSR host qualification | [P02 release request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676013485) | Run separately from P03. Identify a host with enforceable CPU, memory, swap, deadline and isolation controls. Runtime, checkpoint and input releases are pending. |
 | P2 | Historical PR triage | Open PRs #127, #130–#143 | Review reusable pieces later against current plan; no bulk merges or closures. |
 
 Stage 15 benchmarking and Stage 16 selection follow accepted Stage 14 handoff. No model training or scientific claims authorized by this index. Use [collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md) to claim a task with owner-confirmed scope and reviewer. Students may run non-overlapping permitted work in parallel.
