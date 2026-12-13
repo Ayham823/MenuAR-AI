@@ -1,13 +1,19 @@
 """Torch-based geometry checks executed in their own resource domain."""
 
+import io
+import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from math import cos, dist, radians, sin
 from pathlib import Path
 from random import Random
+from struct import pack
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zlib import crc32
 
 import torch
 from fastapi.testclient import TestClient
@@ -21,8 +27,9 @@ from ai.multiview_fixture import CENTRES, F, H, W, execute, fixture, project
 from backend.app import create_app
 from backend.errors import Fault
 from backend.services import Service
-from backend.spatial_study import run_study
+from backend.spatial_study import Asset, main, preflight_study, run_study
 from backend.spatial_study_demo import build
+from backend.stage09_worker import upload_command
 from backend.storage import ArtifactStore
 
 
@@ -172,6 +179,7 @@ class MultiViewTests(unittest.TestCase):
             self.assertEqual(receipt["geometry"]["surface"], "unknown")
             self.assertEqual(receipt["physical_scale"], "unknown")
             service = Service(settings, ArtifactStore(settings.root, settings.max_artifact_bytes))
+            self._check_preflight(settings, service, release, token, receipt)
             with self.assertRaisesRegex(Fault, "classification_forbidden"):
                 run_study(service, token, release, receipt["release_sha256"])
             expired = datetime.now(UTC) - timedelta(seconds=1)
@@ -230,3 +238,73 @@ class MultiViewTests(unittest.TestCase):
                         ),
                         private=True,
                     )
+
+    def _check_preflight(self, settings, service, release, token, receipt):
+        # Exercise the private CLI schema using authored inputs in a disposable test store.
+        private = release.model_copy(update={"classification": "private_calibrated_food"})
+        raw = private.model_dump_json().encode("utf-8")
+        release_path = settings.root / "test-private-release.json"
+        release_path.write_bytes(raw)
+        digest = sha256(raw).hexdigest()
+        env = {
+            "MENUAR_DATA_DIR": str(settings.root),
+            "MENUAR_ACCESS_TOKEN": token,
+            "MENUAR_P03_APPROVED_SHA256": digest,
+        }
+        stdout = io.StringIO()
+        with (
+            patch("os.environ", env),
+            patch("sys.argv", ["spatial_study", str(release_path), "--check-only"]),
+            patch("backend.spatial_study.run_study", side_effect=AssertionError("reconstruction")),
+            patch.object(Service, "write", side_effect=AssertionError("workspace write")),
+            redirect_stdout(stdout),
+        ):
+            main()
+            env["MENUAR_P03_APPROVED_SHA256"] = "0" * 64
+            stderr = io.StringIO()
+            with redirect_stderr(stderr), self.assertRaises(SystemExit) as failure:
+                main()
+            self.assertEqual(failure.exception.code, 2)
+            self.assertEqual(stderr.getvalue().strip(), "spatial_study_preflight_blocked")
+        self.assertEqual(
+            json.loads(stdout.getvalue()),
+            {
+                "classification": "private_calibrated_food",
+                "release_sha256": digest,
+                "status": "inputs_verified",
+                "views": [{"width_px": W, "height_px": H, "channels": 1}] * len(release.views),
+            },
+        )
+        self.assertNotIn(token, stdout.getvalue())
+
+        original = receipt["captures"][0]["original"]["identifier"]
+
+        def stage(records):
+            data, _ = records.download(original)
+            text = b"tEXtComment\0Duplicate calibrated pixels"
+            chunk = pack(">I", len(text) - 4) + text + pack(">I", crc32(text))
+            derivatives = (data[:-12] + chunk + data[-12:], data[:-1] + bytes([data[-1] ^ 1]))
+            return [
+                records.upload(upload_command(body, kind="image", mime="image/png"))
+                for body in derivatives
+            ] + [records.upload(upload_command(b"{}", kind="manifest"))]
+
+        duplicate, corrupt, calibration = service.write(
+            token, release.scope, "p03.test-preflight", "1" * 32, {}, stage, private=True
+        )
+        for label, field, artifact in (
+            ("duplicate_calibrated_pixels", "calibrated_png", duplicate),
+            ("invalid_calibrated_png", "calibrated_png", corrupt),
+            ("invalid_calibration", "calibration", calibration),
+        ):
+            with self.subTest(label=label):
+                ref = Asset(identifier=artifact["id"], sha256=artifact["sha256"])
+                altered = release.views[1].model_copy(update={field: ref})
+                change = release.model_copy(
+                    update={"views": [release.views[0], altered, *release.views[2:]]}
+                )
+                with self.assertRaisesRegex(Fault, label):
+                    preflight_study(service, token, change, authored=True)
+                if label == "duplicate_calibrated_pixels":
+                    with self.assertRaisesRegex(Fault, label):
+                        run_study(service, token, change, receipt["release_sha256"], authored=True)

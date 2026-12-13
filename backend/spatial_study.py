@@ -92,7 +92,8 @@ def _asset(records, ref, kind, media):
     return records.download(ref.identifier)
 
 
-def _load(release, records):
+def _load(release, records, *, authored):
+    release.authorize(authored=authored)
     principal = records.principal
     if (principal.audience, principal.purpose, principal.role, records.identity) != (
         "research",
@@ -124,7 +125,10 @@ def _load(release, records):
         )
         rgb, _ = _asset(records, ref, "image", {"image/png"})
         cal, _ = _asset(records, view.calibration, "manifest", {"application/json"})
-        cfg = Calibration.model_validate_json(cal)
+        try:
+            cfg = Calibration.model_validate_json(cal)
+        except ValueError as error:
+            raise Fault(422, "spatial_study_invalid_calibration") from error
         grid = ImageGrid(cfg.width, cfg.height)
         if ref == event.original and grid != event.grid:
             raise Fault(422, "spatial_study_grid_mismatch")
@@ -132,6 +136,42 @@ def _load(release, records):
             raise Fault(422, "spatial_study_invalid_principal_point")
         inputs.append((event, ref, cfg, rgb, sha256(original).hexdigest()))
     return tuple(inputs)
+
+
+def _decode_views(inputs, release):
+    seen = set()
+    for (event, ref, cfg, rgb, _), view in zip(inputs, release.views, strict=True):
+        cal = ArtifactRef(**view.calibration.model_dump())
+        grid = ImageGrid(cfg.width, cfg.height)
+        camera = PinholeIntrinsics(grid, cfg.fx, cfg.fy, cfg.cx, cfg.cy, cal)
+        if len(rgb) < 33 or rgb[25] not in (0, 2):
+            raise Fault(422, "spatial_study_png_profile")
+        try:
+            data = decode_pixels(rgb, cfg.width, cfg.height, bits=8, color=rgb[25], axis=1024)
+        except ValueError as error:
+            raise Fault(422, "spatial_study_invalid_calibrated_png") from error
+        channels = 3 if rgb[25] == 2 else 1
+        fingerprint = (grid.width_px, grid.height_px, channels, sha256(data).digest())
+        if fingerprint in seen:
+            raise Fault(422, "spatial_study_duplicate_calibrated_pixels")
+        seen.add(fingerprint)
+        yield event, ref, camera, channels, data
+
+
+def preflight_study(service, token, release: StudyRelease, *, authored=False):
+    """Validate existing scoped inputs and report media grids without publishing a study."""
+    inputs = service.read(
+        token,
+        release.scope,
+        lambda records: _load(release, records, authored=authored),
+        private=True,
+    )
+    grids = [
+        {"width_px": camera.grid.width_px, "height_px": camera.grid.height_px, "channels": channels}
+        for _, _, camera, channels, _ in _decode_views(inputs, release)
+    ]
+    release.authorize(authored=authored)
+    return {"status": "inputs_verified", "classification": release.classification, "views": grids}
 
 
 def _runtime(files):
@@ -189,8 +229,7 @@ def run_study(service, token, release: StudyRelease, approved_digest, *, authore
     from ai.multiview import CalibratedImage
 
     def current_inputs(records):
-        release.authorize(authored=authored)
-        return _load(release, records)
+        return _load(release, records, authored=authored)
 
     inputs = service.read(token, release.scope, current_inputs, private=True)
     modules = (
@@ -203,17 +242,10 @@ def run_study(service, token, release: StudyRelease, approved_digest, *, authore
     runtime = _runtime(modules)
     started, cpu = perf_counter(), process_time()
     images, rasters, originals = [], [], []
-    for (event, ref, cfg, rgb, _), view in zip(inputs, release.views, strict=True):
-        cal = ArtifactRef(**view.calibration.model_dump())
-        grid = ImageGrid(cfg.width, cfg.height)
-        camera = PinholeIntrinsics(grid, cfg.fx, cfg.fy, cfg.cx, cfg.cy, cal)
-        if len(rgb) < 33 or rgb[25] not in (0, 2):
-            raise Fault(422, "spatial_study_png_profile")
-        data = decode_pixels(rgb, cfg.width, cfg.height, bits=8, color=rgb[25], axis=1024)
-        channels = 3 if rgb[25] == 2 else 1
+    for event, ref, camera, channels, data in _decode_views(inputs, release):
         tensor = (
             torch.frombuffer(bytearray(data), dtype=torch.uint8)
-            .reshape(cfg.height, cfg.width, channels)
+            .reshape(camera.grid.height_px, camera.grid.width_px, channels)
             .float()
         )
         gray = tensor[..., 0] if channels == 1 else tensor @ torch.tensor((0.2126, 0.7152, 0.0722))
@@ -322,18 +354,25 @@ def study_image(records, study, capture_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release", type=Path)
+    parser.add_argument(
+        "--check-only", action="store_true", help="validate approved inputs without reconstruction"
+    )
     args = parser.parse_args()
     digest = os.environ.get("MENUAR_P03_APPROVED_SHA256", "")
     try:
         release = StudyRelease.model_validate_json(_approved_bytes(args.release, digest))
         release.authorize(authored=False)
-        import torch
-
-        torch.set_num_threads(2)
         settings = Settings.from_environment()
         service = Service(settings, ArtifactStore(settings.root, settings.max_artifact_bytes))
         service.require_ready()
-        result = run_study(service, os.environ.get("MENUAR_ACCESS_TOKEN", ""), release, digest)
+        token = os.environ.get("MENUAR_ACCESS_TOKEN", "")
+        if args.check_only:
+            result = preflight_study(service, token, release) | {"release_sha256": digest}
+        else:
+            import torch
+
+            torch.set_num_threads(2)
+            result = run_study(service, token, release, digest)
     except (Fault, OSError, ValueError) as error:
         parser.exit(
             2,
