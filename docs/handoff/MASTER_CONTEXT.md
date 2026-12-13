@@ -1,3 +1,47 @@
+# MenuAR AI — project map and research context
+
+[Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) is the single live management entry point. The following groups are a readable map, not replacement stage numbers or a new research plan.
+
+> **Development paused — organization only.** First read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey its live owner decision. No new task claims, implementation, capture, model execution, training, releases, merges or stage advancement until explicit owner resumption. Historical instructions below apply only after resumption and applicable approvals. Preserve existing work and report its state; do not discard it.
+
+## What we are building
+
+Real food photographs → capture and camera understanding → progressive 3D reconstruction → next useful view → quality and physical measurements → realistic 3D asset → true-scale AR. The two current surfaces are Research & AI and Master Control Center; commercial restaurant functionality is deferred.
+
+## One roadmap
+
+| Plain-language area | Formal stages and purpose | Status |
+| --- | --- | --- |
+| Foundation & platform | S01–S09: scope, environment, early research, contracts, API/storage, training foundations, UI, testing/security, integration | Provisionally registered; integrated authored engineering baseline |
+| Data & model selection | S10–S16: literature, open source, models, protocol, data, benchmarks, build/reuse selection | S10–S13 registered; S14 current and paused; S15–S16 not authorized |
+| Real-food 3D | S17–S23: platform, capture, spatial, multiview, incremental reconstruction, metric intelligence, quality | Future formal stages; bounded early prototype work integrated, real food pending |
+| Adaptive capture & learning | S24–S30: NBV baselines, training data, FA-MONBV, scale training, correction, stopping, FAAR/supporting learning | Preliminary authored heuristic only; training gated |
+| Final quality & AR | S31–S33: high fidelity, website/control center, physical AR | Future |
+| Validation & delivery | S34–S35: scientific evaluation, final report and delivery | Future |
+
+Formal acceptance gates remain exactly as in WorkStages: G01 after S16, G02 after S20, G03 after S23, G04 after S29, G05 after S33, G06 after S34, G07 after S35. Never confuse engineering integration with gate acceptance.
+
+## Research inventory (preserved, not claims of novelty)
+
+| Area | Research candidates and their boundaries |
+| --- | --- |
+| Food-specific reconstruction | Custom Food Neural 3D Architecture; Food-Aware Multi-Task Learning; Sparse-View & Component-Level Reconstruction; Differentiable & Inverse Rendering; Component Error Learning |
+| Active perception and decision | View Interaction Learning; Neural World Model; FA-MONBV 3.0; Multi-Step Policy Optimization; Joint Reconstruction & Capture Learning; Adaptive Correction & Stopping; View–Light Optimization |
+| Reliability and learning | Self-Supervised Learning; Risk-Controlled Reconstruction; Learned Metric Scale; FAAR; RDLS |
+| Future research | RT-AGC; Dynamic 4D; Food Digital Twin |
+
+T4 FA-MONBV and T5 learned metric scale are core research. T1–T3 study areas, T6–T8 supporting research remain as documented. These are candidate directions, not accepted contributions, scientific results, or authorization to implement or train. Preserve the original descriptions and dependencies.
+
+## Where to look
+
+- Live owner status, hold, pending decisions and team coordination: [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189).
+- Technical evidence: [PROJECT_STATUS](../../PROJECT_STATUS.md); pending queue: [NEXT_WORK](../../NEXT_WORK.md).
+- Historical issue/branch/PR inventory: [EXECUTION_HISTORY](EXECUTION_HISTORY.md).
+- Authoritative academic sources: [Master](../00-project/references/MenuAR_AI_Master.docx), [WorkStages](../00-project/references/MenuAR_AI_WorkStages.docx), [unified plan](../00-project/CR-007-UNIFIED-EXECUTION-PLAN.md), [Master backlog](../00-project/stage-01/01.06-MASTER-BACKLOG.md), [dependencies](../00-project/stage-01/01.07-DEPENDENCIES.md).
+
+<details>
+<summary>Original technical context and governing links (preserved)</summary>
+
 # Master context — authoritative index
 
 Mission: reconstruct real food from multiple real images, guide capture, incrementally update a reconstruction, estimate physical scale with uncertainty, and deliver an evidence-qualified 3D/AR asset. Do not invent unseen food as observed truth.
@@ -10,3 +54,6 @@ Mission: reconstruct real food from multiple real images, guide capture, increme
 - [Documentation map](../README.md) indexes research, models, data, training, evidence and all other domains. [Status](../../PROJECT_STATUS.md) and [queue](../../NEXT_WORK.md) link live evidence.
 
 This is deliberately a navigational summary, not a duplicate Master or replacement for the original references.
+
+
+</details>
