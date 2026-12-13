@@ -37,6 +37,16 @@ T4 FA-MONBV and T5 learned metric scale are core research. T1–T3 study areas, 
 
 The existing three workstreams are research/data/training (R), AI/3D/spatial engineering (A), and platform/UX/operations (P). See [team responsibilities](../00-project/stage-01/01.05-TEAM-RESPONSIBILITIES.md). Ayham, Mohand and Ruad are the three students. Named lead assignments and reviewers remain pending owner agreement. Mohand's existing contributor PRs #187 and #194 stay with their original author; no new assignments are inferred. ChatGPT and Codex assist, but do not replace independent human review or the supervisor.
 
+## Proposed team division — owner approval required
+
+| Student | Proposed lead | Proposed focus after resumption |
+| --- | --- | --- |
+| Ayham | AI, 3D and integration (A), plus project coordination | Capture-to-reconstruction pipeline, adaptive decisions, integration, priorities and scope decisions |
+| Mohand | Platform and engineering verification (P) | Research interface, capture diagnostics, test automation and reproducibility; preserve existing contributor PRs |
+| Ruad | Research, data and training (R) | Source and reference qualification, experimental protocols, metrics, dataset preparation and approved training/evaluation |
+
+This allocation is a proposal, not an assignment or evidence of anyone's availability or skill. Confirm with all three students. Use a separate qualified reviewer for each deliverable; nobody independently approves their own work. Supervisor feedback and rights, reference and Locked Test custody remain independently controlled. No named custody, permission, review approval or external contact is inferred.
+
 ## Where to look
 
 - Live owner status, hold, pending decisions and team coordination: [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189).
