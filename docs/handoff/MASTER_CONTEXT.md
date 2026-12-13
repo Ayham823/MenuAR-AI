@@ -13,11 +13,12 @@ Real food photographs → capture and camera understanding → progressive 3D re
 | Plain-language area | Formal stages and purpose | Status |
 | --- | --- | --- |
 | Foundation & platform | S01–S09: scope, environment, early research, contracts, API/storage, training foundations, UI, testing/security, integration | Provisionally registered; integrated authored engineering baseline |
-| Data & model selection | S10–S16: literature, open source, models, protocol, data, benchmarks, build/reuse selection | S10–S13 registered; S14 current and paused; S15–S16 not authorized |
-| Real-food 3D | S17–S23: platform, capture, spatial, multiview, incremental reconstruction, metric intelligence, quality | Future formal stages; bounded early prototype work integrated, real food pending |
-| Adaptive capture & learning | S24–S30: NBV baselines, training data, FA-MONBV, scale training, correction, stopping, FAAR/supporting learning | Preliminary authored heuristic only; training gated |
+| Data & references | S10–S16: literature, open source, models, protocol, data, benchmarks, build/reuse selection | S10–S13 registered; S14 current and paused; S15–S16 not authorized |
+| Real-food reconstruction | S17–S23: platform, capture, spatial, multiview, incremental reconstruction, metric intelligence, quality | Future formal stages; bounded early prototype work integrated, real food pending |
+| Adaptive capture | S24, S28–S29: next-view baselines, correction and stopping | Preliminary authored heuristic; registration failures retained |
+| Training & evaluation | S25–S27, S30: training data, FA-MONBV, scale and FAAR/supporting learning; S34: scientific validation | Future gated work |
 | Final quality & AR | S31–S33: high fidelity, website/control center, physical AR | Future |
-| Validation & delivery | S34–S35: scientific evaluation, final report and delivery | Future |
+| Delivery & academic presentation | S35: final report, reproducibility and delivery | Future |
 
 Formal acceptance gates remain exactly as in WorkStages: G01 after S16, G02 after S20, G03 after S23, G04 after S29, G05 after S33, G06 after S34, G07 after S35. Never confuse engineering integration with gate acceptance.
 
@@ -31,6 +32,10 @@ Formal acceptance gates remain exactly as in WorkStages: G01 after S16, G02 afte
 | Future research | RT-AGC; Dynamic 4D; Food Digital Twin |
 
 T4 FA-MONBV and T5 learned metric scale are core research. T1–T3 study areas, T6–T8 supporting research remain as documented. These are candidate directions, not accepted contributions, scientific results, or authorization to implement or train. Preserve the original descriptions and dependencies.
+
+## Team organization — roles, not assignments
+
+The existing three workstreams are research/data/training (R), AI/3D/spatial engineering (A), and platform/UX/operations (P). See [team responsibilities](../00-project/stage-01/01.05-TEAM-RESPONSIBILITIES.md). Ayham, Mohand and Ruad are the three students. Named lead assignments and reviewers remain pending owner agreement. Mohand's existing contributor PRs #187 and #194 stay with their original author; no new assignments are inferred. ChatGPT and Codex assist, but do not replace independent human review or the supervisor.
 
 ## Where to look
 
