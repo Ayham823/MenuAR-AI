@@ -6,7 +6,7 @@
 
 - 50 branches, 18 open PRs, 147 open issues (excluding PRs).
 - Only main is the shared code baseline. The existing organization PR is the only management change; both contributor PRs are paused. Old PRs/branches remain readable for attribution and later selective reuse.
-- No claim that every retained branch is an ancestor of main, or that every historical issue is complete. No deletion or closure is necessary to use the organized view.
+- Branch ancestry is verified below; no claim that every historical issue is complete. No deletion or closure is necessary to use the organized view.
 
 ### Open pull requests
 
@@ -33,6 +33,8 @@
 
 ### Branches
 
+Verified ancestry against all 87 reachable commits of main `f62cd5b0315dc576fc500e2b383e22d2702eea88`: the returned graph is parent-complete. 31 retained branches already have their exact tips in main. The 15 legacy PR heads, 2 contributor heads and organization head are not ancestors of that main. Ancestry does not prove feature parity, scientific acceptance or safe deletion. No branch was deleted or renamed.
+
 <details>
 <summary>Shared baseline (1)</summary>
 
@@ -47,12 +49,12 @@
 
 | Branch | Tip at snapshot | Linked open PR |
 | --- | --- | --- |
-| `docs/p03-integrated-baseline` | [`a0bed2ec8d03`](https://github.com/Ayham823/MenuAR-AI/commit/a0bed2ec8d03904865cb6ff5a0bc5f18117b7dad) | [#196](https://github.com/Ayham823/MenuAR-AI/pull/196) |
+| `docs/p03-integrated-baseline` | [`060c6cb79b41`](https://github.com/Ayham823/MenuAR-AI/commit/060c6cb79b41b29cec3efea84c78de18894c3df8) | [#196](https://github.com/Ayham823/MenuAR-AI/pull/196) |
 
 </details>
 
 <details>
-<summary>Contributor work — paused (2)</summary>
+<summary>Contributor work — paused, not integrated (2)</summary>
 
 | Branch | Tip at snapshot | Linked open PR |
 | --- | --- | --- |
@@ -62,7 +64,7 @@
 </details>
 
 <details>
-<summary>Legacy PR — reference, not active (15)</summary>
+<summary>Legacy PR — reference only, not integrated by ancestry (15)</summary>
 
 | Branch | Tip at snapshot | Linked open PR |
 | --- | --- | --- |
@@ -85,7 +87,7 @@
 </details>
 
 <details>
-<summary>Retained branch — reference, ancestry not individually verified (31)</summary>
+<summary>Merged history — exact tips already reachable from main (31)</summary>
 
 | Branch | Tip at snapshot | Linked open PR |
 | --- | --- | --- |
