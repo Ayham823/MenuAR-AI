@@ -1,4 +1,6 @@
-# Next work — Stage 14
+# Pending work — reference only
+
+> **Development paused.** See [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision and readable status. This is a reference record only: do not claim, execute or merge work until the owner explicitly resumes development. Preserve existing work and all research scope.
 
 Use current verified `main` in a separate checkout for each authorized student. The P01–P03 code baseline is the [#195 main merge](https://github.com/Ayham823/MenuAR-AI/commit/f62cd5b0315dc576fc500e2b383e22d2702eea88). Read live [Issues](https://github.com/Ayham823/MenuAR-AI/issues), [PRs](https://github.com/Ayham823/MenuAR-AI/pulls) and [PROJECT_STATUS](PROJECT_STATUS.md) before claiming work. The queue records priorities. Each operation requires its own applicable release.
 
