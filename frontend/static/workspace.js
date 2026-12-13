@@ -1,4 +1,5 @@
 import { bindPage, findRecord, integratedEvidence, operationalEvidence, readiness, recentSessions } from "./api.js";
+import { bindCaptureReview } from "./capture-review.js";
 
 const platform = document.body.dataset.platform;
 const idPattern = /^[a-f0-9]{32}$/;
@@ -27,6 +28,7 @@ function element(name, text, className) {
 }
 
 function clearWorkspace() {
+  captureReview?.reset();
   const content = document.getElementById("main-content");
   const panel = element("section", undefined, "panel context-panel");
   const reload = element("a", "Reload workspace", "button");
@@ -47,6 +49,18 @@ function clearWorkspace() {
 
 const context = document.querySelector('meta[name="workspace-context"]')?.content;
 const page = context ? bindPage(platform, context, clearWorkspace) : null;
+const diagnosticPanel = document.querySelector("[data-capture-diagnostics]");
+const fixtureSession = (capture) =>
+  platform === "research" && capture?.adapter === "stage09-prism" ? capture.session_id : null;
+const captureReview = page && diagnosticPanel && bindCaptureReview(diagnosticPanel, page, async () =>
+  fixtureSession((await integratedEvidence(page, platform))?.capture));
+if (captureReview) {
+  addEventListener("focus", captureReview.recheck);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void captureReview.recheck();
+  });
+  addEventListener("pagehide", captureReview.reset);
+}
 
 function initMenu(toggle) {
   const navigation = document.getElementById(toggle.getAttribute("aria-controls"));
@@ -241,6 +255,7 @@ async function loadIntegration(section) {
   const details = section.querySelector("[data-integration-details]");
   const images = section.querySelector("[data-integration-images]");
   const retry = section.querySelector("[data-refresh]");
+  captureReview?.reset();
   section.setAttribute("aria-busy", "true");
   details.hidden = true;
   images.hidden = true;
@@ -267,6 +282,7 @@ async function loadIntegration(section) {
       ];
       images.replaceChildren(...capture.images.map((image) => {
         const item = element("li", undefined, "integration-image");
+        item.dataset.captureSequence = String(image.sequence);
         item.append(
           element("strong", "Image " + image.sequence + " · " + fixtureOutcomes[image.outcome]),
           element("span", [image.revision && "Revision " + image.revision,
@@ -277,6 +293,8 @@ async function loadIntegration(section) {
         return item;
       }));
       images.hidden = false;
+      const session = fixtureSession(capture);
+      if (session) captureReview?.activate(session, Array.from(images.children));
     } else {
       const evaluation = value.evaluation;
       if (!evaluation) {

@@ -225,6 +225,19 @@ def render_page(
         integrated = INTEGRATION_PAGES[platform].get(page.slug)
         if integrated:
             content += _integration(*integrated)
+        if platform is Platform.RESEARCH and page.slug == "studio":
+            content += _panel(
+                "Local image diagnostics",
+                """<div data-capture-diagnostics hidden>
+                <p id="capture-png-limits">Choose a PNG up to 2 MiB and 1024 × 1024 pixels.
+                Analysis stays in this browser tab. Dark pixels have luma below 35,
+                and bright pixels have luma above 225, on a 0–255 scale.</p>
+                <label for="capture-png">PNG image</label>
+                <input id="capture-png" type="file" accept="image/png,.png"
+                  aria-describedby="capture-png-limits" disabled>
+                <p role="status" data-capture-result></p>
+                </div>""",
+            )
         if page.record:
             if page.record == "session":
                 content += _sessions(root, page.slug)

@@ -9,7 +9,7 @@ from backend.errors import Fault
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
-from backend.stage09_records import IntegrationView, projection
+from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
 from frontend import comparator, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
@@ -68,6 +68,21 @@ def integration(request: Request, platform: Platform) -> IntegrationView | None:
     return read(request, platform, guarded)
 
 
+@api.get("/research/integration/thumbnails/{session_id}", openapi_extra=CONTEXT_PARAMETER)
+def capture_thumbnails(request: Request, response: Response, session_id: PathID) -> dict[int, str]:
+    response.headers["Cache-Control"] = "no-store"
+
+    def guarded(records, _binding):
+        try:
+            return fixture_thumbnails(records, session_id)
+        except Fault as error:
+            if error.status in (409, 422):
+                raise Fault(503, "fixture_workspace_unavailable") from error
+            raise
+
+    return read(request, Platform.RESEARCH, guarded)
+
+
 @api.get("/{platform}/context", status_code=204, openapi_extra=CONTEXT_PARAMETER)
 def current_context(request: Request, platform: Platform) -> Response:
     read(request, platform, lambda _records, _binding: None)
@@ -124,7 +139,12 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
         )
     except Fault as error:
         return html(views.denied(platform, error.status), error.status)
-    return html(views.render_page(platform, page, platform_root(platform), context))
+    response = html(views.render_page(platform, page, platform_root(platform), context))
+    if platform is Platform.RESEARCH and slug == "studio":
+        response.headers["Content-Security-Policy"] = UI_HEADERS["Content-Security-Policy"].replace(
+            "img-src 'self'", "img-src 'self' blob:"
+        )
+    return response
 
 
 @ui.get("/")
