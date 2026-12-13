@@ -1,4 +1,6 @@
-# MenuAR AI — current status
+# MenuAR AI — technical status and evidence
+
+> **Development paused.** See [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision and readable status. This is a reference record only: do not claim, execute or merge work until the owner explicitly resumes development. Preserve existing work and all research scope.
 
 Snapshot: 13 December 2026 (Asia/Jerusalem). The shared P01–P03 engineering baseline is `f62cd5b0315dc576fc500e2b383e22d2702eea88`, the main merge of [PR #195](https://github.com/Ayham823/MenuAR-AI/pull/195). Start from the current verified main in an independent checkout and use a separate task branch. Check live Issues, PRs and CI first. See [START_HERE](docs/handoff/START_HERE.md) and [NEXT_WORK](NEXT_WORK.md).
 
