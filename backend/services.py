@@ -150,6 +150,8 @@ class Records:
 
     def download(self, identifier, *, external_custody=False):
         row = db.find(self.connection, "artifacts", self.scope, identifier)
+        if row["media_type"] == "application/vnd.menuar.p02-comparator-glb":
+            raise Fault(403, "comparator_custody_required")
         if row["media_type"] == "application/vnd.menuar.external-media" and not external_custody:
             raise Fault(403, "external_custody_required")
         return self.store.read(identifier, row["sha256"], row["size_bytes"]), row["media_type"]

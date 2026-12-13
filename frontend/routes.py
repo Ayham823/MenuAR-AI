@@ -9,7 +9,8 @@ from backend.errors import Fault
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
 from backend.stage09_records import IntegrationView, projection
-from frontend import read_api, views
+from backend.triposr_comparator import owned_asset, owned_receipt
+from frontend import comparator, read_api, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import Platform, pages, platform_root
 
@@ -142,6 +143,36 @@ def research_session(request: Request, session_id: PathID) -> Response:
     if response.status_code != 200:
         return response
     return RedirectResponse(f"/ai/studio?record={session_id}", status_code=307, headers=UI_HEADERS)
+
+
+@ui.get("/ai/studio/comparators/{job_id}")
+def comparator_view(request: Request, job_id: PathID) -> HTMLResponse:
+    try:
+        context, receipt = read(
+            request,
+            Platform.RESEARCH,
+            lambda records, binding: (binding.context, owned_receipt(records, job_id)),
+            require_context=False,
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    return HTMLResponse(
+        comparator.render(context, receipt),
+        headers={
+            **UI_HEADERS,
+            "Content-Security-Policy": UI_HEADERS["Content-Security-Policy"].replace(
+                "img-src 'self'", "img-src 'self' blob:"
+            ),
+        },
+    )
+
+
+@api.get("/research/comparators/{job_id}/{asset}", openapi_extra=CONTEXT_PARAMETER)
+def comparator_asset(request: Request, job_id: PathID, asset: Literal["input", "mesh"]):
+    body, media = read(
+        request, Platform.RESEARCH, lambda records, _binding: owned_asset(records, job_id, asset)
+    )
+    return Response(body, media_type=media)
 
 
 @ui.get("/control")

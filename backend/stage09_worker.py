@@ -368,6 +368,7 @@ def _engine_receipt(run, registrations, *, skipped, failed):
         if engine in run.steps:
             step = run.steps[engine]
             entry = step.entry
+            assert entry is not None
             detail = {
                 "engine": engine.value,
                 "status": "failed" if step.error_code else "succeeded",

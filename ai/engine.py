@@ -69,14 +69,20 @@ class EngineContract[Input, Output]:
     output_type: type[Output]
     related: Callable[[Input, Output], bool]
     version: ContractVersion = V1
+    operation: str | None = None
 
     @property
     def input_schema(self) -> str:
-        return f"{self.engine.lower()}.input"
+        return f"{self.schema_prefix}.input"
 
     @property
     def output_schema(self) -> str:
-        return f"{self.engine.lower()}.output"
+        return f"{self.schema_prefix}.output"
+
+    @property
+    def schema_prefix(self) -> str:
+        engine = self.engine.lower()
+        return f"{engine}.{self.operation}" if self.operation is not None else engine
 
 
 CAPTURE = EngineContract(
@@ -213,12 +219,16 @@ def execute[Input, Output](
             raise EngineExecutionError(
                 contract.engine, context.job_id, error.code, error.retryable
             ) from error
+        except (ValueError, OSError) as error:
+            raise EngineExecutionError(
+                contract.engine, context.job_id, "artifact_verification_failed", False
+            ) from error
     return Envelope(contract.output_schema, contract.version, result)
 
 
 @dataclass(frozen=True, slots=True)
 class EngineStep:
-    entry: RegistryEntry
+    entry: RegistryEntry | None
     error_code: str | None = None
     retryable: bool = False
 
@@ -239,10 +249,11 @@ class EngineRun:
         *,
         verify_output: Callable[[Output], None],
     ) -> Output:
-        entry = self.registry.resolve(context.model)
+        entry = None
         require(contract.engine not in self.steps, "engine already invoked in this attempt")
         request = Envelope(contract.input_schema, contract.version, payload)
         try:
+            entry = self.registry.resolve(context.model)
             result = execute(
                 contract, request, adapter, context, self.registry, verify_output=verify_output
             )
