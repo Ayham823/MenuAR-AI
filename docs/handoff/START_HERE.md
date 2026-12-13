@@ -1,5 +1,7 @@
 # Start here — MenuAR AI
 
+> **Development paused — organization only.** First read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey its live owner decision. No new task claims, implementation, capture, model execution, training, releases, merges or stage advancement until explicit owner resumption. Historical instructions below apply only after resumption and applicable approvals. Preserve existing work and report its state; do not discard it.
+
 Authorized teammates: begin here on the current accepted branch, not in an old conversation or copied writable store.
 
 1. Read [AGENTS](../../AGENTS.md), [current status](../../PROJECT_STATUS.md) and [next work](../../NEXT_WORK.md); refresh GitHub first.
