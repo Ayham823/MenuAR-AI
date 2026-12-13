@@ -82,6 +82,22 @@ jobs:
           MENUAR_SCREENSHOTS: .local/stage07-ci-screenshots
         run: uv run --locked --no-sync node --test --test-concurrency=1 frontend/tests/stage07.test.mjs frontend/tests/stage09.test.mjs frontend/tests/spatial-study.test.mjs
 
+      - name: Write authored screenshot receipt
+        if: success()
+        run: uv run --locked --no-sync python -c "import json, os, pathlib; p=pathlib.Path('.local/stage07-ci-screenshots'); p.joinpath('receipt.json').write_text(json.dumps(dict(classification='authored_engineering_fixture', commit=os.environ['GITHUB_SHA'], checked_head=os.environ['EXPECTED_HEAD'], run=os.environ['GITHUB_RUN_ID']), indent=2), encoding='utf-8')"
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Upload authored browser screenshots only
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: authored-browser-review-${{ matrix.os }}
+          path: |
+            .local/stage07-ci-screenshots/*.png
+            .local/stage07-ci-screenshots/receipt.json
+          if-no-files-found: error
+          retention-days: 14
+
   security:
     name: Locked-dependency and tracked-source scans (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

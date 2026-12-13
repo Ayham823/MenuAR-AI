@@ -2,18 +2,18 @@
 
 Research project: reconstruct real food from multiple images, guide the next camera view, learn food-specific reconstruction and scale, and eventually provide true-scale AR.
 
-**Development paused — organization and clarification only.**  
-**التطوير متوقف مؤقتًا — ترتيب المشروع وتوضيح المهام فقط.**
+**Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
 
 ## Start here / ابدأ هنا
 
-**[Project Home — live status, decisions and team work](https://github.com/Ayham823/MenuAR-AI/issues/189)** is the single entry point. Read it before starting any task. The owner must explicitly resume development. Do not run models, collect data, train, merge or advance stages during this hold.
+**[Project Home — live status, decisions and team work](https://github.com/Ayham823/MenuAR-AI/issues/189)** is the single entry point. Read it before starting any task. Check the live scope and applicable approvals before doing work.
 
 | What you need | Where to look |
 | --- | --- |
 | Where are we now? / أين وصلنا؟ | [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) |
 | Technical status and evidence | [PROJECT_STATUS](PROJECT_STATUS.md) |
 | Pending work (not authorization) | [NEXT_WORK](NEXT_WORK.md) |
+| View results on a second computer | [Viewer and releases](docs/handoff/VIEWER_AND_RELEASES.md) · [Results catalog](docs/handoff/RESULTS_CATALOG.md) |
 | New student setup | [START_HERE](docs/handoff/START_HERE.md) |
 | Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
 | Rules for AI agents | [AGENTS](AGENTS.md) |

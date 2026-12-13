@@ -1,6 +1,6 @@
 # MenuAR AI — mandatory agent and contributor workflow
 
-> **Development paused — organization only.** First read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey its live owner decision. No new task claims, implementation, capture, model execution, training, releases, merges or stage advancement until explicit owner resumption. Historical instructions below apply only after resumption and applicable approvals. Preserve existing work and report its state; do not discard it.
+> **Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
 
 Applies to all students, ChatGPT sessions, Codex agents and other contributors. Start with [START_HERE](docs/handoff/START_HERE.md), [PROJECT_STATUS](PROJECT_STATUS.md), [NEXT_WORK](NEXT_WORK.md), [CONTRIBUTING](CONTRIBUTING.md) and [collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md).
 
