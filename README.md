@@ -22,6 +22,11 @@ The current official stage is data collection and qualification (Stage 14). The 
 
 ## Development
 
+For an independent local workspace, run `uv run --locked python -m scripts.launch_workspace`.
+The launcher prepares a dedicated local database and prints the Research & AI and Control Center
+addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
+Docker mode, resumable review, and optional CPU matcher comparison.
+
 Use x86-64 Windows or Linux/WSL with Python 3.12 and uv 0.13.0. The lockfile installs the CPU-only PyTorch wheel and the pinned quality tool. See the [environment setup](docs/00-project/stage-02/ENVIRONMENT.md) for bootstrap and the separate development, testing and future training profiles.
 
 ```text

@@ -47,6 +47,7 @@ def render(context, receipt):
         <h2>Capture attempts</h2><ol id="p03-attempts"></ol>
         <h2>Source images</h2><div id="p03-originals"></div>
         <h2>Next-view candidates</h2>
+        <p id="p03-guidance" role="status"></p>
         <p>Prioritizes angular coverage and weak tracks with sufficient projected overlap.
           Surface coverage, registration success and full FA-MONBV utility are unknown.</p>
         <ol id="p03-candidates"></ol>

@@ -7,6 +7,12 @@ const save = document.getElementById("pair-export");
 const status = document.getElementById("pair-status");
 const evidence = document.getElementById("pair-evidence");
 const history = document.getElementById("pair-history");
+const summaryFile = document.getElementById("pair-summary-file");
+const summaryDigest = document.getElementById("pair-summary-digest");
+const summaryStatus = document.getElementById("pair-summary-status");
+const summaryRows = document.getElementById("pair-summary-rows");
+const summaryOpen = document.getElementById("pair-import");
+const summaryProfile = "menuar.capture-pair-review.v1";
 const rows = ["1", "2"].map((n) => ({
   canvas: document.getElementById("pair-view-" + n),
   title: document.getElementById("pair-label-" + n),
@@ -22,6 +28,9 @@ function clear() {
   seen.clear();
   evidence.hidden = save.hidden = true;
   history.replaceChildren();
+  summaryRows.replaceChildren();
+  summaryFile.value = summaryDigest.value = summaryStatus.textContent = "";
+  summaryFile.disabled = summaryDigest.disabled = summaryOpen.disabled = true;
   input.disabled = run.disabled = true;
   input.value = "";
   rows.forEach(({canvas, metrics}) => { canvas.width = 0; metrics.replaceChildren(); });
@@ -32,6 +41,11 @@ window.addEventListener("pagehide", clear, {once: true});
 
 const MAX_FILES = 8;
 const SOF = [0xc0, 0xc1, 0xc2];
+
+async function byteHash(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function checkHeader(buffer) {
   const view = new DataView(buffer);
@@ -77,9 +91,7 @@ async function photo(file) {
     for (let offset = 0; offset < gray.length; offset += 8192) {
       text += String.fromCharCode(...gray.subarray(offset, offset + 8192));
     }
-    const hash = await crypto.subtle.digest("SHA-256", gray);
-    const fingerprint = canvas.width + "×" + canvas.height + ":" +
-      Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const fingerprint = canvas.width + "×" + canvas.height + ":" + await byteHash(gray);
     return {canvas, fingerprint, input: {width: canvas.width, height: canvas.height, pixels: btoa(text)}};
   } finally {
     bitmap.close();
@@ -183,12 +195,60 @@ save.addEventListener("click", async () => {
     return;
   }
   if (!active) return;
-  const file = new Blob([JSON.stringify({profile: "menuar.capture-pair-review.v1", reports}, null, 2)],
-    {type: "application/json"});
+  const bytes = new TextEncoder().encode(JSON.stringify({profile: summaryProfile, reports}, null, 2));
+  const digest = await byteHash(bytes);
+  if (!active) return;
+  summaryStatus.textContent = "Saved summary SHA-256 " + digest;
+  const file = new Blob([bytes], {type: "application/json"});
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = "menuar-capture-summary.json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function checkedSummary(value) {
+  if (value?.profile !== summaryProfile || !Array.isArray(value.reports) ||
+      value.reports.length < 1 || value.reports.length >= MAX_FILES) throw new Error("Unknown report");
+  return value.reports.map((row, i) => {
+    const countOK = (n) => Number.isInteger(n) && n >= 0 && n <= 256;
+    if (row?.calibration !== "unverified" || !countOK(row.tentative_matches) ||
+        !countOK(row.supported_matches) || row.supported_matches > row.tentative_matches ||
+        row.photo_numbers?.length !== 2 || row.photo_numbers[0] !== i + 1 ||
+        row.photo_numbers[1] !== i + 2) throw new Error("Invalid report");
+    return "Photos " + (i + 1) + " and " + (i + 2) + " · " + row.tentative_matches +
+      " tentative matches · " + row.supported_matches + " supported · calibration unverified";
+  });
+}
+
+summaryOpen.addEventListener("click", async () => {
+  const file = summaryFile.files[0], expected = summaryDigest.value.trim().toLowerCase();
+  summaryRows.replaceChildren();
+  if (!file || file.size > 64 * 1024 || !/^[a-f0-9]{64}$/.test(expected)) {
+    summaryStatus.textContent = "Choose a bounded summary and enter its separately supplied SHA-256.";
+    return;
+  }
+  summaryOpen.disabled = true;
+  try {
+    await page.verify();
+    const bytes = await file.arrayBuffer();
+    if (await byteHash(bytes) !== expected) {
+      if (active) summaryStatus.textContent = "SHA-256 mismatch. Summary was not opened.";
+      return;
+    }
+    const rows = checkedSummary(JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes)));
+    await page.verify();
+    if (!active) return;
+    summaryRows.replaceChildren(...rows.map((line) => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }));
+    summaryStatus.textContent = "Saved summary verified. No new matching was run.";
+  } catch {
+    if (active) summaryStatus.textContent = "The saved summary could not be opened.";
+  } finally {
+    summaryOpen.disabled = !active;
+  }
 });

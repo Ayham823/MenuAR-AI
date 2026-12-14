@@ -6,6 +6,7 @@ const candidates = document.getElementById("p03-candidates");
 const attempts = document.getElementById("p03-attempts");
 const picker = document.getElementById("p03-revision");
 const selection = document.getElementById("p03-selection");
+const guidance = document.getElementById("p03-guidance");
 const rootURL = "/api/v1/workspace/research";
 const base = rootURL + "/spatial-studies/" + root.dataset.study;
 const options = {headers: {"X-Workspace-Context": root.dataset.context}, cache: "no-store"};
@@ -33,6 +34,7 @@ function clear() {
   attempts.replaceChildren();
   picker.replaceChildren();
   selection.replaceChildren();
+  guidance.replaceChildren();
   for (const canvas of panel.querySelectorAll("canvas")) canvas.width = canvas.width;
   for (const side of ["before", "after"]) document.getElementById("p03-" + side + "-metrics").replaceChildren();
   status.textContent = "The spatial study is unavailable in this workspace.";
@@ -99,6 +101,11 @@ function listItem(text) {
 }
 
 function showEvidence(receipt, revision) {
+  const decision = revision.capture_guidance;
+  guidance.textContent = decision ? [
+    decision.candidate && "Requested orbit step " + decision.candidate,
+    decision.reason,
+  ].filter(Boolean).join(" · ") : "";
   const accepted = new Set(revision.views.map((view) => view.identifier));
   const rejected = new Map(receipt.rejected_views.map((row) => [row.image_id, row.reason]));
   attempts.replaceChildren(...receipt.captures.map(({capture_id}, index) => {
