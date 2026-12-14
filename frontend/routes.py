@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from backend.capture_pair import Pair, screen
 from backend.errors import Fault
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
@@ -164,6 +165,26 @@ def research_session(request: Request, session_id: PathID) -> Response:
     if response.status_code != 200:
         return response
     return RedirectResponse(f"/ai/studio?record={session_id}", status_code=307, headers=UI_HEADERS)
+
+
+@ui.get("/ai/studio/pair-check")
+def capture_pair_view(request: Request) -> HTMLResponse:
+    try:
+        context = read(
+            request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    return html(views.capture_pair(context))
+
+
+@api.post("/research/capture-pair", openapi_extra=CONTEXT_PARAMETER)
+def capture_pair_screen(request: Request, response: Response, pair: Pair) -> dict:
+    read(request, Platform.RESEARCH, lambda *_: None)
+    result = screen(pair)
+    read(request, Platform.RESEARCH, lambda *_: None)
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @ui.get("/ai/studio/comparators/{job_id}")

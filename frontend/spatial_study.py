@@ -13,6 +13,8 @@ def render(context, receipt):
         if receipt["classification"] == "authored_synthetic"
         else "Released calibrated food development capture"
     )
+    if receipt.get("study_mode") == "calibrated_pair_preview":
+        label += " · Calibrated pair preview"
     panels = []
     for side, revision in (("Before", before), ("After", after)):
         panels.append(f'''<section class="panel">

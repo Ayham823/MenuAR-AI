@@ -50,8 +50,8 @@ export function bindPage(platform, context, onStale) {
     }
   }
   const verify = () => scoped("/" + platform + "/context");
-  const fetchCurrent = async (path) => {
-    const value = await scoped("/" + platform + path);
+  const fetchCurrent = async (path, options) => {
+    const value = await scoped("/" + platform + path, options);
     // An older response can arrive after the server context has changed.
     await verify();
     assertActive();

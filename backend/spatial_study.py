@@ -27,6 +27,7 @@ from training.blender_png import decode_pixels
 from training.resources import peak_rss_bytes
 
 OPERATION = "p03.spatial.study.v1"
+PAIR_PREVIEW = "menuar.p03.pair-preview-release.v1"
 
 
 class Asset(Command):
@@ -52,7 +53,7 @@ class Calibration(Command):
 
 
 class StudyRelease(Command):
-    schema_id: Literal["menuar.p03.study-release.v1"]
+    schema_id: Literal["menuar.p03.study-release.v1", "menuar.p03.pair-preview-release.v1"]
     study_id: IDField
     scope: IDField
     operator: IDField
@@ -61,7 +62,7 @@ class StudyRelease(Command):
     rights_receipt_sha256: Digest
     reviewer: str = Field(min_length=1, max_length=120)
     custodian: str = Field(min_length=1, max_length=120)
-    views: list[View] = Field(min_length=4, max_length=8)
+    views: list[View] = Field(min_length=2, max_length=8)
     issued_at: datetime
     expires_at: datetime
     retain_until: datetime
@@ -69,6 +70,9 @@ class StudyRelease(Command):
     def authorize(self, *, authored):
         if (self.classification == "authored_synthetic") != authored:
             raise Fault(403, "spatial_study_classification_forbidden")
+        pair_preview = self.schema_id == PAIR_PREVIEW
+        if (pair_preview and len(self.views) != 2) or (not pair_preview and len(self.views) < 4):
+            raise Fault(422, "spatial_study_release_view_count")
         dates = self.issued_at, self.expires_at, self.retain_until
         if any(t.utcoffset() is None for t in dates) or not (
             self.issued_at
@@ -276,6 +280,7 @@ def run_study(service, token, release: StudyRelease, approved_digest, *, authore
         "study_id": release.study_id,
         "session_id": release.session,
         "classification": release.classification,
+        "study_mode": "calibrated_pair_preview" if release.schema_id == PAIR_PREVIEW else "study",
         "physical_scale": "unknown",
         "geometry": {"pixels": "observed", "positions": "inferred", "surface": "unknown"},
         "feature_profile": FEATURE_PROFILE,
