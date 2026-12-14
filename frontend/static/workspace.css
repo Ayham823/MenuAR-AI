@@ -188,3 +188,11 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 [data-capture-diagnostics] { display: grid; gap: .45rem; }
 [data-capture-diagnostics][hidden] { display: none; }
 [data-capture-diagnostics] input { max-width: 100%; }
+
+.pair-controls { margin-block-end: 1rem; }
+.pair-controls input { display: block; max-inline-size: 100%; margin-block: .55rem; }
+.pair-controls button { margin-block: .45rem; margin-inline-end: .45rem; }
+.pair-controls [hidden] { display: none; }
+.pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-end: 1rem; }
+.pair-grid canvas { display: block; max-inline-size: 100%; block-size: auto; margin-block: .5rem; }
+@media (max-width: 46rem) { .pair-grid { grid-template-columns: minmax(0, 1fr); } }

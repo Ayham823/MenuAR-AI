@@ -38,6 +38,73 @@ const report = (page) => page.locator("[data-integration]");
 const ready = (page) => report(page).locator("[data-integration-details]").waitFor();
 const diagnostics = (page) => page.locator("[data-capture-diagnostics]");
 
+test("Research checks a JPEG pair and an additional view without publishing media", async () => {
+  await visit(async (page) => {
+    await page.goto("/control/training");
+    const control = await binding(page);
+    await page.goto("/ai/studio/pair-check");
+    await page.getByRole("heading", {name: "Check a food photo pair"}).waitFor();
+    const research = await page.locator("#food-pair").getAttribute("data-context");
+    const endpoint = api + "/research/capture-pair";
+    const raster = {width: 24, height: 24, pixels: Buffer.alloc(576).toString("base64")};
+    const otherRaster = {...raster, pixels: Buffer.alloc(576, 100).toString("base64")};
+    assert.equal((await page.request.post(endpoint, {
+      headers: {"X-Workspace-Context": control}, data: {views: [raster, otherRaster]},
+    })).status(), 409);
+    assert.equal((await page.request.post(endpoint, {
+      headers: {"X-Workspace-Context": research}, data: {views: [raster, raster]},
+    })).status(), 422);
+    const jpeg = await page.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 104;
+      canvas.height = 92;
+      const ctx = canvas.getContext("2d");
+      const frames = [];
+      for (let view = 0; view < 3; view++) {
+        ctx.fillStyle = "#484011";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let j = 0; j < 55; j++) {
+          ctx.fillStyle = j % 3 ? "#e2bd3f" : "#23251b";
+          ctx.fillRect(9 + (j * 17 + view * 3) % 81, 9 + (j * j * 3 + view * 5) % 68, 4, 3);
+        }
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg"));
+        frames.push(Array.from(new Uint8Array(await blob.arrayBuffer())));
+      }
+      return frames;
+    });
+    const pictures = jpeg.map((pixels, i) => ({
+      name: "authored-" + i + ".jpg", mimeType: "image/jpeg", buffer: Buffer.from(pixels),
+    }));
+    const files = page.locator("#food-photo");
+    await files.setInputFiles(pictures.slice(0, 2));
+    await page.getByRole("button", {name: "Check overlap"}).click();
+    await page.getByText("camera calibration unverified.", {exact: false}).waitFor();
+    assert.equal(await page.locator("#pair-history li").count(), 1);
+    await files.setInputFiles(pictures[2]);
+    await page.getByRole("button", {name: "Check overlap"}).click();
+    await page.getByRole("heading", {name: "Photo 3"}).waitFor();
+    assert.equal(await page.locator("#pair-history li").count(), 2);
+    await files.setInputFiles(pictures[0]);
+    await page.getByRole("button", {name: "Check overlap"}).click();
+    await page.getByText("The decoded pixels match an earlier photo. Choose a different viewpoint.").waitFor();
+    assert.equal(await page.locator("#pair-history li").count(), 2);
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", {name: "Save summary"}).click();
+    const chunks = [];
+    for await (const chunk of await (await saved).createReadStream()) chunks.push(chunk);
+    const summary = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+    assert.deepEqual(summary.reports.map((entry) => entry.photo_numbers), [[1, 2], [2, 3]]);
+    assert.ok(summary.reports.every((entry) => !Object.hasOwn(entry, "pairs")));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.route("**" + api + "/research/context", (route) => route.fulfill({
+      status: 409, json: {error: {code: "workspace_context_stale"}},
+    }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.getByText("Workspace access changed. Reload this page.").waitFor();
+    assert.equal(await page.locator("#pair-evidence").isVisible(), false);
+  }, mobile);
+});
+
 function pngChunk(type, payload = Buffer.alloc(0)) {
   const named = Buffer.concat([Buffer.from(type, "ascii"), payload]);
   const size = Buffer.alloc(4);

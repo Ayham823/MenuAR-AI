@@ -209,6 +209,41 @@ def _integration(title: str, section: str) -> str:
     )
 
 
+def capture_pair(context: str) -> str:
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MenuAR AI · Food capture check</title>
+    <link rel="stylesheet" href="/workspace-static/workspace.css"></head>
+    <body><main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
+    <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
+    <header class="page-intro"><h1>Check a food photo pair</h1>
+    <p>Compare two views of the same stationary food. The workspace checks their pixel overlap
+    before you prepare a calibrated study.</p></header>
+    <section class="panel pair-controls">
+    <label for="food-photo">Choose the first two JPEGs in capture order</label>
+    <input id="food-photo" type="file" accept="image/jpeg,.jpg,.jpeg" multiple
+      aria-describedby="pair-limit">
+    <p id="pair-limit">Up to 8 MiB and 16 megapixels per photo. The local server receives reduced
+    grayscale pixels for matching. Originals stay in the browser.</p>
+    <button type="button" id="pair-run" class="button button--secondary">Check overlap</button>
+    <button type="button" id="pair-export" class="button button--secondary" hidden>Save summary</button>
+    <p role="status" id="pair-status">Choose two views to start.</p></section>
+    <div id="pair-evidence" hidden>
+      <section class="dashboard-grid pair-grid" aria-label="Compared photos">
+        <div class="panel"><h2 id="pair-label-1">Previous photo</h2><canvas id="pair-view-1"
+          aria-label="Previous photo and tentative matches"></canvas><p id="pair-metrics-1"></p></div>
+        <div class="panel"><h2 id="pair-label-2">New photo</h2><canvas id="pair-view-2"
+          aria-label="New photo and tentative matches"></canvas><p id="pair-metrics-2"></p></div>
+      </section>
+      <section class="panel"><h2>Next capture</h2><p id="pair-result"></p><p id="pair-action"></p>
+      <p>Teal marks meet the provisional epipolar check. Amber marks are tentative.
+      Surface coverage and scale remain unknown until calibrated reconstruction.</p>
+      <h3>Checked pairs</h3><ol id="pair-history"></ol></section>
+    </div>
+    <script type="module" src="/workspace-static/capture-pair.js"></script>
+    </main></body></html>"""
+
+
 def render_page(
     platform: Platform,
     page: Page,
@@ -226,6 +261,10 @@ def render_page(
         if integrated:
             content += _integration(*integrated)
         if platform is Platform.RESEARCH and page.slug == "studio":
+            content += _panel(
+                "Food capture",
+                '<p><a href="/ai/studio/pair-check">Check two food photos</a></p>',
+            )
             content += _panel(
                 "Local image diagnostics",
                 """<div data-capture-diagnostics hidden>

@@ -178,7 +178,9 @@ try {
   });
   panel.hidden = false;
   status.textContent = before.revision === after.revision
-    ? "Only the initial pair qualified. No later reconstruction revision is available."
+    ? (receipt.study_mode === "calibrated_pair_preview" ?
+      "Two calibrated source views supplied. One initial reconstruction revision is available." :
+      "Only the initial pair qualified. No later reconstruction revision is available.")
     : "Validated reconstruction revisions and source images loaded.";
   window.addEventListener("focus", () => checkAccess().catch(clear));
   document.addEventListener("visibilitychange", () => {

@@ -13,6 +13,7 @@ from random import Random
 from struct import pack
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 from zlib import crc32
 
 import torch
@@ -27,7 +28,7 @@ from ai.multiview_fixture import CENTRES, F, H, W, execute, fixture, project
 from backend.app import create_app
 from backend.errors import Fault
 from backend.services import Service
-from backend.spatial_study import Asset, main, preflight_study, run_study
+from backend.spatial_study import PAIR_PREVIEW, Asset, main, preflight_study, run_study
 from backend.spatial_study_demo import build
 from backend.stage09_worker import upload_command
 from backend.storage import ArtifactStore
@@ -180,6 +181,20 @@ class MultiViewTests(unittest.TestCase):
             self.assertEqual(receipt["physical_scale"], "unknown")
             service = Service(settings, ArtifactStore(settings.root, settings.max_artifact_bytes))
             self._check_preflight(settings, service, release, token, receipt)
+            pair = release.model_copy(update={"views": release.views[:2], "study_id": uuid4().hex})
+            with self.assertRaisesRegex(Fault, "release_view_count"):
+                preflight_study(service, token, pair, authored=True)
+            pair = pair.model_copy(update={"schema_id": PAIR_PREVIEW})
+            proof = run_study(
+                service,
+                token,
+                pair,
+                sha256(pair.model_dump_json().encode()).hexdigest(),
+                authored=True,
+            )
+            self.assertEqual([item["revision"] for item in proof["revisions"]], [2])
+            self.assertEqual(proof["study_mode"], "calibrated_pair_preview")
+            self.assertEqual(proof["physical_scale"], "unknown")
             with self.assertRaisesRegex(Fault, "classification_forbidden"):
                 run_study(service, token, release, receipt["release_sha256"])
             expired = datetime.now(UTC) - timedelta(seconds=1)
