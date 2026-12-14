@@ -1,7 +1,12 @@
 """Transient two-view screening for the Research workspace."""
 
+import json
+import os
+import subprocess
+import sys
 from base64 import b64decode
 from binascii import Error
+from pathlib import Path
 from threading import Lock
 
 from pydantic import Field
@@ -10,6 +15,8 @@ from backend.errors import Fault
 from backend.schemas import Command
 
 MAX_EDGE = 512
+MAX_PACKET = 710_000
+MAX_REPORT = 96_000
 _worker = Lock()
 
 
@@ -82,46 +89,82 @@ def _consistent(matches, views):
 
 
 def screen(pair: Pair):
-    """Compute pixel observations and a conservative epipolar screen without camera intrinsics."""
-    first, second = (view.samples() for view in pair.views)
-    if first == second and pair.views[0].width == pair.views[1].width:
-        raise Fault(422, "capture_pair_duplicate_pixels")
+    """Keep the native matching runtime outside the workspace server process."""
     if not _worker.acquire(blocking=False):
         raise Fault(429, "capture_pair_busy")
     try:
-        import torch
-
-        from ai.incremental import FEATURE_PROFILE, describe, match_descriptors
-
-        rasters = [
-            torch.frombuffer(bytearray(body), dtype=torch.uint8).reshape(view.height, view.width)
-            for body, view in zip((first, second), pair.views, strict=True)
-        ]
-        features = [describe(image.float() / 255) for image in rasters]
-        matches = match_descriptors(*features)
-        indices = set(_consistent(matches, pair.views))
-        views = [
-            {
-                "width_px": view.width,
-                "height_px": view.height,
-                "mean_luma": round(float(raster.float().mean()), 2),
-                "dark_fraction": round(float((raster < 35).float().mean()), 4),
-                "bright_fraction": round(float((raster > 225).float().mean()), 4),
-                "corners": len(feature[0]),
-            }
-            for view, raster, feature in zip(pair.views, rasters, features, strict=True)
-        ]
-        return {
-            "profile": FEATURE_PROFILE,
-            "calibration": "unverified",
-            "status": "calibration_required" if indices else "more_overlap_required",
-            "views": views,
-            "tentative_matches": len(matches),
-            "supported_matches": len(indices),
-            "pairs": [
-                {"pixels": pixels, "supported": index in indices}
-                for index, pixels in enumerate(matches)
-            ],
-        }
+        job = subprocess.run(
+            [sys.executable, "-m", "backend.capture_pair"],
+            cwd=Path(__file__).resolve().parents[1],
+            input=pair.model_dump_json().encode("ascii"),
+            capture_output=True,
+            check=False,
+            timeout=20,
+            env={
+                name: value for name, value in os.environ.items() if not name.startswith("MENUAR_")
+            },
+        )
+        if job.returncode or len(job.stdout) > MAX_REPORT:
+            raise Fault(503, "capture_pair_worker_unavailable")
+        report = json.loads(job.stdout)
+        if report.get("fault") in ("capture_pair_invalid_pixels", "capture_pair_duplicate_pixels"):
+            raise Fault(422, report["fault"])
+        return report
+    except subprocess.TimeoutExpired as error:
+        raise Fault(503, "capture_pair_worker_timeout") from error
+    except (OSError, ValueError) as error:
+        raise Fault(503, "capture_pair_worker_unavailable") from error
     finally:
         _worker.release()
+
+
+def _measure(pair: Pair):
+    first, second = (view.samples() for view in pair.views)
+    if first == second and pair.views[0].width == pair.views[1].width:
+        raise Fault(422, "capture_pair_duplicate_pixels")
+    import torch
+
+    from ai.incremental import FEATURE_PROFILE, describe, match_descriptors
+
+    torch.set_num_threads(2)
+    rasters = [
+        torch.frombuffer(bytearray(body), dtype=torch.uint8).reshape(view.height, view.width)
+        for body, view in zip((first, second), pair.views, strict=True)
+    ]
+    features = [describe(image.float() / 255) for image in rasters]
+    matches = match_descriptors(*features)
+    indices = set(_consistent(matches, pair.views))
+    views = [
+        {
+            "width_px": view.width,
+            "height_px": view.height,
+            "mean_luma": round(float(raster.float().mean()), 2),
+            "dark_fraction": round(float((raster < 35).float().mean()), 4),
+            "bright_fraction": round(float((raster > 225).float().mean()), 4),
+            "corners": len(feature[0]),
+        }
+        for view, raster, feature in zip(pair.views, rasters, features, strict=True)
+    ]
+    return {
+        "profile": FEATURE_PROFILE,
+        "calibration": "unverified",
+        "status": "calibration_required" if indices else "more_overlap_required",
+        "views": views,
+        "tentative_matches": len(matches),
+        "supported_matches": len(indices),
+        "pairs": [
+            {"pixels": pixels, "supported": index in indices}
+            for index, pixels in enumerate(matches)
+        ],
+    }
+
+
+if __name__ == "__main__":
+    packet = sys.stdin.buffer.read(MAX_PACKET + 1)
+    if len(packet) > MAX_PACKET:
+        raise SystemExit(2)
+    try:
+        result = _measure(Pair.model_validate_json(packet))
+    except Fault as error:
+        result = {"fault": error.code}
+    print(json.dumps(result, allow_nan=False))
