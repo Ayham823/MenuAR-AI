@@ -240,6 +240,15 @@ def capture_pair(context: str) -> str:
       Surface coverage and scale remain unknown until calibrated reconstruction.</p>
       <h3>Checked pairs</h3><ol id="pair-history"></ol></section>
     </div>
+    <section class="panel pair-controls">
+      <h2>Open a saved capture summary</h2>
+      <label for="pair-summary-file">Approved summary JSON</label>
+      <input id="pair-summary-file" type="file" accept="application/json,.json">
+      <label for="pair-summary-digest">SHA-256 received separately</label>
+      <input id="pair-summary-digest" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+      <button type="button" id="pair-import" class="button button--secondary">Open summary</button>
+      <p role="status" id="pair-summary-status"></p><ol id="pair-summary-rows"></ol>
+    </section>
     <script type="module" src="/workspace-static/capture-pair.js"></script>
     </main></body></html>"""
 

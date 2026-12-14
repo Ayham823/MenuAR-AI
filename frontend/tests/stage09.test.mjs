@@ -92,9 +92,20 @@ test("Research checks a JPEG pair and an additional view without publishing medi
     await page.getByRole("button", {name: "Save summary"}).click();
     const chunks = [];
     for await (const chunk of await (await saved).createReadStream()) chunks.push(chunk);
-    const summary = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+    const summaryBytes = Buffer.concat(chunks);
+    const summary = JSON.parse(summaryBytes.toString("utf-8"));
     assert.deepEqual(summary.reports.map((entry) => entry.photo_numbers), [[1, 2], [2, 3]]);
     assert.ok(summary.reports.every((entry) => !Object.hasOwn(entry, "pairs")));
+    await page.locator("#pair-summary-file").setInputFiles({
+      name: "summary.json", mimeType: "application/json", buffer: summaryBytes,
+    });
+    await page.locator("#pair-summary-digest").fill("0".repeat(64));
+    await page.getByRole("button", {name: "Open summary"}).click();
+    await page.getByText("SHA-256 mismatch. Summary was not opened.").waitFor();
+    await page.locator("#pair-summary-digest").fill(createHash("sha256").update(summaryBytes).digest("hex"));
+    await page.getByRole("button", {name: "Open summary"}).click();
+    await page.getByText("Saved summary verified. No new matching was run.").waitFor();
+    assert.equal(await page.locator("#pair-summary-rows li").count(), 2);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.route("**" + api + "/research/context", (route) => route.fulfill({
       status: 409, json: {error: {code: "workspace_context_stale"}},

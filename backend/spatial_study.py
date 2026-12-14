@@ -237,6 +237,7 @@ def run_study(service, token, release: StudyRelease, approved_digest, *, authore
 
     inputs = service.read(token, release.scope, current_inputs, private=True)
     modules = (
+        "ai/capture_guidance.py",
         "ai/multiview.py",
         "ai/incremental.py",
         "ai/next_view.py",
@@ -276,6 +277,16 @@ def run_study(service, token, release: StudyRelease, approved_digest, *, authore
         )
         for inc in increments
     ]
+    from ai.capture_guidance import decide, evidence
+
+    captured_at = {image.identifier: index for index, image in enumerate(images, start=1)}
+    history = []
+    for index, (snapshot, increment) in enumerate(zip(files, increments, strict=True)):
+        history.append(evidence(increment))
+        attempts = captured_at[increment.cloud.images[-1].identifier]
+        if index == len(files) - 1:
+            attempts = len(inputs)
+        snapshot["capture_guidance"] = decide(snapshot["next_views"], history, attempts)
     receipt = {
         "study_id": release.study_id,
         "session_id": release.session,

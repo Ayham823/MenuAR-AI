@@ -46,6 +46,11 @@ jobs:
         run: uv sync --locked
       - name: Verify the dependency lock
         run: uv lock --check
+      - name: Verify the isolated SIFT and ORB profile
+        shell: bash
+        run: |
+          uv pip install --target .local/capture-extra --only-binary :all: --require-hashes --no-deps -r requirements/capture-comparison.txt
+          PYTHONPATH=.local/capture-extra uv run --locked --no-sync python -c "import cv2, numpy; test = numpy.zeros((96, 96), dtype=numpy.uint8); assert all(not method.detect(test) for method in (cv2.SIFT_create(), cv2.ORB_create())); print(cv2.__version__, numpy.__version__)"
       - name: Check lint
         run: uv run --locked --no-sync ruff check .
       - name: Check formatting
@@ -97,6 +102,36 @@ jobs:
             .local/stage07-ci-screenshots/receipt.json
           if-no-files-found: error
           retention-days: 14
+
+  container-smoke:
+    name: Isolated Linux container and browser access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      COMPOSE_PROJECT_NAME: menuar-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build and verify the private container
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          docker compose config --quiet
+          docker compose up --build --detach --wait
+          test "$(docker inspect --format '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}}' "$(docker compose ps -q workspace)")" = 'none true'
+          python3 -m scripts.container_bridge > /tmp/menuar-ci-bridge.log 2>&1 &
+          relay=$!
+          trap 'kill "$relay" 2>/dev/null || true' EXIT
+          python3 -m scripts.probe_workspace
+          docker compose restart workspace
+          python3 -m scripts.probe_workspace
+      - name: Release disposable CI state
+        if: always()
+        run: docker compose down --volumes
 
   security:
     name: Locked-dependency and tracked-source scans (${{ matrix.os }})
@@ -167,6 +202,8 @@ jobs:
             snapshot="$(cygpath -w "$snapshot")"
           fi
           gitleaks dir --redact=100 --no-banner "$snapshot"
-      - name: Audit Python and browser dependency locks
+      - name: Audit CPU, browser and optional comparison dependency locks
         if: success() || failure()
-        run: osv-scanner scan source --lockfile=uv.lock --lockfile=frontend/package-lock.json
+        run: >-
+          osv-scanner scan source --lockfile=uv.lock --lockfile=frontend/package-lock.json
+          --lockfile=requirements.txt:requirements/capture-comparison.txt

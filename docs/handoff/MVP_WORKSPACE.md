@@ -1,0 +1,41 @@
+# MenuAR AI local development and review candidate
+
+Use a separate checkout and a separate local store on each computer. [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) records the current baseline and approved operations.
+
+## Launch
+
+On x86-64 Windows or Ubuntu with Git, Python 3.12 and uv 0.13.0, run:
+
+```text
+uv run --locked python -m scripts.launch_workspace
+```
+
+Open Research & AI at `http://127.0.0.1:8765/ai/studio` or Control Center at `http://127.0.0.1:8765/control`. The command initializes `.local/menuar-workspace` and preserves the two scopes on restart. Use `--state` for a separate empty directory. Use the existing owner-scoped workflow for approved study stores. The launcher creates local reader access and does not grant operator, restaurant, or Locked Test rights.
+
+On systems with Docker and Compose v2, use:
+
+```text
+python -m scripts.container_bridge --start
+```
+
+The image runs as a non-root user in an isolated network namespace with a read-only base and a dedicated data volume. The local bridge forwards the browser connection without opening a container network port or replacing origin checks. To stop the container while preserving its volume, run `docker compose down`. The container supports the browser screening workspace. Use the native locked checkout for workflows that pin Git provenance. Review external authentication, HTTPS, separate custody, storage, and operating approvals before any public deployment. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [uv in containers](https://docs.astral.sh/uv/guides/integration/docker/)
+
+## Capture and review
+
+AI Studio screens two JPEGs, then compares additional views and saves summaries locally. Open a saved summary with its separately supplied SHA-256. Importing the summary displays aggregate observations without rerunning matching, transferring a database or producing a dataset pin. Exported summaries still follow the project transfer policy. The [CR-017 exchange](../00-project/cr-017/EXCHANGE.md) governs approved synthetic artifacts.
+
+The calibrated study displays original photos, sparse revisions, estimated cameras, reprojection, and registration-first next-view guidance. Count caps and diminishing sparse support pause capture for review. A calibrated final surface, physical scale, and a trained FA-MONBV decision are separate evidence.
+
+## Compare CPU matchers
+
+Use a private output directory and the existing authorized input paths. Install the optional hashes into a separate directory and expose that directory only for the comparison process:
+
+```powershell
+uv pip install --only-binary :all: --require-hashes --no-deps --target .local/capture-extra -r requirements/capture-comparison.txt
+$env:PYTHONPATH = (Resolve-Path .local/capture-extra).Path
+uv run --locked python -m scripts.compare_capture first.jpg second.jpg --out .local/pair-results.json
+```
+
+In Bash replace the assignment with `export PYTHONPATH="$(pwd)/.local/capture-extra"`. Each output is new and includes input hashes, matcher versions, support on a deterministic check subset, and the homography diagnostic. `--roi` accepts two manually specified normalized rectangles for a separate sensitivity check. No model weights or calibration values are downloaded. [OpenCV wheel](https://pypi.org/project/opencv-python-headless/5.1.0.95/) · [NumPy wheel](https://pypi.org/project/numpy/2.5.5/)
+
+MVP v1.0 release acceptance still requires an independently qualified real-food reconstruction, interactive additional-view registration with measurable updates, and a review on a second authorized physical computer. Do not create a release from an engineering candidate that lacks this evidence.
