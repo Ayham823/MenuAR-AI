@@ -93,7 +93,11 @@ test("Control checks Drive pins in the browser and rejects bytes changed in tran
     await archive.setInputFiles({ name: filename, mimeType: "application/zip", buffer: changed });
     await check.click();
     await page.getByText("Archive SHA-256 does not match.").waitFor();
-  });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.evaluate(axe.source);
+    const findings = await page.evaluate(() => window.axe.run());
+    assert.deepEqual(findings.violations.map((item) => item.id), []);
+  }, mobile);
 });
 
 test("commercial and account routes are inactive while research AR remains navigable", async () => {
