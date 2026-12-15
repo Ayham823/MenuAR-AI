@@ -1,0 +1,22 @@
+{
+  "format": "menuar.drive-deliveries.v1",
+  "note": "Trusted pins for approved private Drive deliveries. Add a new entry per delivery; never edit an existing one.",
+  "deliveries": [
+    {
+      "version": "2026-12-14.1",
+      "source_pr": 205,
+      "drive_folder": "My Drive/MenuAR-AI/READY-FOR-DRIVE",
+      "scope": "authored engineering evidence for named authorized collaborators",
+      "catalog": "DRIVE-CATALOG.json",
+      "archive": "menuar-authored-dfeb6a75df9e5f84299dc50177c19714b2dbf0c971319d2b3d86c362d5a516a2.zip",
+      "expected_artifacts": 64,
+      "expected_database_sha256": "6231e0a4ea427ee5fe7303d17f34c535366e693afeddda202b2962c8b15194c0",
+      "files": {
+        "MENUAR-DRIVE-INDEX.json": {"bytes": 1297, "sha256": "a304840d9253c8df4cd559582b859daec51006ccc8edd1a4ea5059949466954d"},
+        "DRIVE-CATALOG.json": {"bytes": 504, "sha256": "415d5d8a8b9c7236fd6ce0c9944adcc57fe16e0c1982c0ed3395315191dfc83b"},
+        "menuar-authored-dfeb6a75df9e5f84299dc50177c19714b2dbf0c971319d2b3d86c362d5a516a2.zip": {"bytes": 349024, "sha256": "dfeb6a75df9e5f84299dc50177c19714b2dbf0c971319d2b3d86c362d5a516a2"},
+        "MenuAR-AI-Blender-disclosed-v1.zip": {"bytes": 1993021, "sha256": "fefc53b8d8fcd5cc79a451223967e3d6647d201213fcd46eb3a3fcc12084c1e0"}
+      }
+    }
+  ]
+}

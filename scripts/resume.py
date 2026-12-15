@@ -1,0 +1,308 @@
+"""Report where MenuAR AI stands and which queue item to continue ("أكمل العمل").
+
+Read-only by default. It fetches the remote, inspects the local checkout, open pull requests,
+CI and the single execution queue in NEXT_WORK.md, optionally verifies an approved Drive
+delivery folder against committed pins, and names the next unclaimed task.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from hashlib import file_digest
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent.parent
+REPOSITORY = "Ayham823/MenuAR-AI"
+PINS = ROOT / "configs" / "drive-deliveries.json"
+QUEUE_HEADING = "## Execution queue"
+DONE = "done"
+READY = "ready"
+QUEUE_ID = re.compile(r"Q\d+")
+CHECKS = (
+    ("ruff", "check", "."),
+    ("ruff", "format", "--check", "."),
+    ("python", "-m", "unittest", "discover", "-s", "tests"),
+)
+
+
+def parse_queue(text: str) -> list[dict]:
+    """Return queue rows from the NEXT_WORK.md execution queue table."""
+    rows: list[dict] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.strip() == QUEUE_HEADING
+            continue
+        if not inside or not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or not QUEUE_ID.fullmatch(cells[0]):
+            continue
+        depends = QUEUE_ID.findall(cells[3])
+        rows.append(
+            {
+                "id": cells[0],
+                "work": cells[1],
+                "state": cells[2],
+                "depends": depends,
+                "entry": cells[4] if len(cells) > 4 else "",
+            }
+        )
+    return rows
+
+
+def claims(pulls: list[dict], branches: list[str]) -> dict[str, list[str]]:
+    """Map queue IDs to the open PRs or remote branches that already claim them."""
+    found: dict[str, list[str]] = {}
+    pattern = re.compile(r"(?<![a-z0-9])q(\d+)(?![0-9])", re.IGNORECASE)
+    for pull in pulls:
+        for text in (pull["title"], pull["branch"]):
+            for number in pattern.findall(text):
+                found.setdefault(f"Q{number}", []).append(f"PR #{pull['number']}")
+    for branch in branches:
+        for number in pattern.findall(branch.rsplit("/", 1)[-1]):
+            found.setdefault(f"Q{number}", []).append(f"branch {branch}")
+    return {key: sorted(set(value)) for key, value in found.items()}
+
+
+def next_task(queue: list[dict], claimed: dict[str, list[str]]) -> dict | None:
+    """First Ready item whose dependencies are Done and that nobody has claimed."""
+    states = {row["id"]: row["state"].lower() for row in queue}
+    for row in queue:
+        if not row["state"].lower().startswith(READY) or row["id"] in claimed:
+            continue
+        if all(states.get(dep, "").startswith(DONE) for dep in row["depends"]):
+            return row
+    return None
+
+
+def _run(*command: str, cwd: Path = ROOT) -> str | None:
+    try:
+        result = subprocess.run(
+            command, cwd=cwd, capture_output=True, text=True, timeout=120, check=True
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip()
+
+
+def local_state(fetch: bool) -> dict:
+    fetched = _run("git", "fetch", "--quiet", "origin") is not None if fetch else None
+    counts = _run("git", "rev-list", "--left-right", "--count", "HEAD...origin/main")
+    ahead, behind = (int(x) for x in counts.split()) if counts else (None, None)
+    status = _run("git", "status", "--porcelain") or ""
+    worktrees = _run("git", "worktree", "list", "--porcelain") or ""
+    remote = _run("git", "branch", "-r", "--format=%(refname:short)") or ""
+    return {
+        "fetched": fetched,
+        "branch": _run("git", "rev-parse", "--abbrev-ref", "HEAD"),
+        "head": _run("git", "rev-parse", "HEAD"),
+        "origin_main": _run("git", "rev-parse", "origin/main"),
+        "ahead_of_main": ahead,
+        "behind_main": behind,
+        "uncommitted": [line for line in status.splitlines() if line],
+        "worktrees": [
+            line.split(" ", 1)[1] for line in worktrees.splitlines() if line.startswith("worktree ")
+        ],
+        "stashes": len((_run("git", "stash", "list") or "").splitlines()),
+        "remote_branches": [b for b in remote.splitlines() if b and b != "origin"],
+    }
+
+
+def _github(path: str) -> object | None:
+    if shutil.which("gh"):
+        output = _run("gh", "api", path)
+        if output is not None:
+            return json.loads(output)
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    headers = {"Accept": "application/vnd.github+json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with urlopen(Request("https://api.github.com/" + path, headers=headers), timeout=20) as r:
+            return json.load(r)
+    except (OSError, URLError, ValueError):
+        return None
+
+
+def _checks(sha: str) -> str:
+    data = _github(f"repos/{REPOSITORY}/commits/{sha}/check-runs?per_page=100")
+    if not isinstance(data, dict):
+        return "unknown"
+    runs = data.get("check_runs", [])
+    if not runs:
+        return "none"
+    if any(run["status"] != "completed" for run in runs):
+        return "pending"
+    bad = [run["name"] for run in runs if run["conclusion"] not in ("success", "skipped")]
+    return "failure: " + ", ".join(bad) if bad else f"success ({len(runs)})"
+
+
+def github_state(main_sha: str | None) -> dict | None:
+    pulls = _github(f"repos/{REPOSITORY}/pulls?state=open&per_page=100")
+    if not isinstance(pulls, list):
+        return None
+    home = _github(f"repos/{REPOSITORY}/issues/189")
+    return {
+        "main_checks": _checks(main_sha) if main_sha else "unknown",
+        "pulls": [
+            {
+                "number": pull["number"],
+                "title": pull["title"],
+                "branch": pull["head"]["ref"],
+                "author": pull["user"]["login"],
+                "draft": pull["draft"],
+                "updated": pull["updated_at"],
+                "checks": _checks(pull["head"]["sha"]),
+            }
+            for pull in pulls
+        ],
+        "project_home_updated": home.get("updated_at") if isinstance(home, dict) else None,
+    }
+
+
+def drive_state(folder: Path, restore_into: Path | None, pins_path: Path = PINS) -> list[dict]:
+    """Check every pinned delivery present in folder; verify its archive with drive_handoff."""
+    pins = json.loads(pins_path.read_text("utf-8"))
+    results = []
+    for delivery in pins["deliveries"]:
+        files = {}
+        for name, pin in delivery["files"].items():
+            path = folder / name
+            if not path.is_file():
+                files[name] = "missing"
+                continue
+            with path.open("rb") as handle:
+                digest = file_digest(handle, "sha256").hexdigest()
+            ok = digest == pin["sha256"] and path.stat().st_size == pin["bytes"]
+            files[name] = "ok" if ok else "mismatch"
+        result = {"version": delivery["version"], "files": files}
+        if all(state == "ok" for state in files.values()):
+            from scripts.drive_handoff import verify
+
+            receipt = verify(
+                folder / delivery["catalog"],
+                folder / delivery["archive"],
+                delivery["files"][delivery["catalog"]]["sha256"],
+                restore_into,
+            )
+            receipt["matches_pins"] = (
+                receipt["artifacts_verified"] == delivery["expected_artifacts"]
+                and receipt["database_sha256"] == delivery["expected_database_sha256"]
+            )
+            result["receipt"] = receipt
+        results.append(result)
+    return results
+
+
+def run_checks() -> list[dict]:
+    uv = shutil.which("uv") or "uv"
+    return [
+        {
+            "command": " ".join(command),
+            "passed": subprocess.run(
+                [uv, "run", "--locked", "--no-sync", *command], cwd=ROOT
+            ).returncode
+            == 0,
+        }
+        for command in CHECKS
+    ]
+
+
+def warnings_for(local: dict, github: dict | None) -> list[str]:
+    notes = []
+    if local["fetched"] is False:
+        notes.append("git fetch failed: do not start overlapping work until GitHub is reachable")
+    if github is None:
+        notes.append("GitHub API unavailable: open PRs and claims are unknown")
+    if local["uncommitted"]:
+        notes.append(f"{len(local['uncommitted'])} uncommitted paths: preserve them first")
+    if local["behind_main"]:
+        notes.append(f"checkout is {local['behind_main']} commits behind origin/main")
+    if local["branch"] == "main" and local["ahead_of_main"]:
+        notes.append("local main has commits not on origin/main: move them to a branch")
+    if github and not github["main_checks"].startswith("success"):
+        notes.append(f"main CI is {github['main_checks']}")
+    return notes
+
+
+def report(args: argparse.Namespace) -> dict:
+    local = local_state(fetch=not args.offline)
+    github = None if args.offline else github_state(local["origin_main"])
+    queue = parse_queue((ROOT / "NEXT_WORK.md").read_text("utf-8"))
+    claimed = claims(github["pulls"] if github else [], local["remote_branches"])
+    result = {
+        "local": {key: value for key, value in local.items() if key != "remote_branches"},
+        "github": github,
+        "queue": [dict(row, claimed_by=claimed.get(row["id"], [])) for row in queue],
+        "next_task": next_task(queue, claimed),
+        "warnings": warnings_for(local, github),
+    }
+    if args.drive_dir:
+        result["drive"] = drive_state(args.drive_dir, args.restore_into)
+    if args.checks:
+        result["checks"] = run_checks()
+    return result
+
+
+def render(result: dict) -> str:
+    local, lines = result["local"], []
+    lines.append(f"Checkout: {local['branch']} @ {(local['head'] or '?')[:9]}")
+    lines.append(
+        f"origin/main: {(local['origin_main'] or '?')[:9]}  ahead={local['ahead_of_main']} "
+        f"behind={local['behind_main']}  uncommitted={len(local['uncommitted'])}  "
+        f"worktrees={len(local['worktrees'])}  stashes={local['stashes']}"
+    )
+    github = result["github"]
+    if github:
+        lines.append(f"main CI: {github['main_checks']}")
+        lines.append(f"Open PRs ({len(github['pulls'])}):")
+        for pull in github["pulls"]:
+            draft = " draft" if pull["draft"] else ""
+            lines.append(
+                f"  #{pull['number']}{draft} [{pull['checks']}] {pull['author']}: {pull['title']}"
+            )
+    lines.append("Execution queue:")
+    for row in result["queue"]:
+        claim = f"  <- {', '.join(row['claimed_by'])}" if row["claimed_by"] else ""
+        lines.append(f"  {row['id']} [{row['state']}] {row['work']}{claim}")
+    task = result["next_task"]
+    lines.append(f"Next task: {task['id']} — {task['work']}" if task else "Next task: none ready")
+    for delivery in result.get("drive", []):
+        lines.append(f"Drive {delivery['version']}: {delivery['files']}")
+        if "receipt" in delivery:
+            receipt = delivery["receipt"]
+            lines.append(
+                f"  {receipt['status']} artifacts={receipt['artifacts_verified']} "
+                f"db={receipt['database_sha256'][:12]} matches_pins={receipt['matches_pins']}"
+            )
+    for check in result.get("checks", []):
+        lines.append(f"Check {'PASS' if check['passed'] else 'FAIL'}: {check['command']}")
+    lines.extend(f"WARNING: {note}" for note in result["warnings"])
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    parser.add_argument("--offline", action="store_true", help="skip fetch and GitHub API")
+    parser.add_argument("--drive-dir", type=Path, help="folder holding a downloaded delivery")
+    parser.add_argument("--restore-into", type=Path, help="fresh directory for a full restore")
+    parser.add_argument("--checks", action="store_true", help="run lint, format and unit tests")
+    args = parser.parse_args()
+    if args.restore_into and not args.drive_dir:
+        parser.error("--restore-into requires --drive-dir")
+    result = report(args)
+    print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else render(result))
+    failed = any(not check["passed"] for check in result.get("checks", []))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
