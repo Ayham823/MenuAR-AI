@@ -269,3 +269,4 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
   .field :is(input, select) { background: #0f1a2d; color: var(--ink); border-color: #4a5b78; }
 }
 .side-stack { display: grid; gap: var(--space); min-width: 0; }
+.dashboard-grid + .panel { margin-block-start: var(--space); }

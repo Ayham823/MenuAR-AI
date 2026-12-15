@@ -428,7 +428,11 @@
       "levels": [
         "L07-real-food-burger-screening",
         "L08-real-food-second-pair-screening"
-      ]
+      ],
+      "try": {
+        "label": "Check two food photos",
+        "href": "/ai/studio/pair-check"
+      }
     },
     {
       "id": "E02",
@@ -440,7 +444,10 @@
       "summary": "Calibrated pose and triangulation on authored views; real-food pose not established.",
       "levels": [
         "L05-p03-incremental-study"
-      ]
+      ],
+      "try": {
+        "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
+      }
     },
     {
       "id": "E03",
@@ -453,7 +460,10 @@
       "summary": "Incremental sparse tracks on authored views (164 to 223 points); no real-food surface.",
       "levels": [
         "L05-p03-incremental-study"
-      ]
+      ],
+      "try": {
+        "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
+      }
     },
     {
       "id": "E04",
@@ -464,7 +474,8 @@
       ],
       "status": "unavailable",
       "summary": "Physical scale is unknown; measured plate scale exists only in historical PR #141.",
-      "levels": []
+      "levels": [],
+      "try": null
     },
     {
       "id": "E05",
@@ -476,7 +487,11 @@
       "summary": "Evidence registry, lineage, receipts and restore drills; seven confidence dimensions not implemented.",
       "levels": [
         "L03-stage09-integrated-workflow"
-      ]
+      ],
+      "try": {
+        "label": "Experiments & Evaluation",
+        "href": "/ai/experiments"
+      }
     },
     {
       "id": "E06",
@@ -492,7 +507,10 @@
       "summary": "Fixed bridge view and calibrated support heuristic only; ranked views failed in the authored trial; no learned NBV.",
       "levels": [
         "L06-p03-view-choice-trial"
-      ]
+      ],
+      "try": {
+        "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
+      }
     },
     {
       "id": "E07",
@@ -502,7 +520,8 @@
       ],
       "status": "held",
       "summary": "TripoSR adapter exists; runtime, weights and inputs held pending release.",
-      "levels": []
+      "levels": [],
+      "try": null
     },
     {
       "id": "E08",
@@ -512,7 +531,8 @@
       ],
       "status": "unavailable",
       "summary": "No verified physical AR; historical PRs #140 and #141 are reuse references.",
-      "levels": []
+      "levels": [],
+      "try": null
     }
   ]
 }

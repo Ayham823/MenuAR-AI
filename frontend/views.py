@@ -225,6 +225,32 @@ def _roadmap() -> str:
     )
 
 
+def _engine_status() -> str:
+    """Research view of each engine: real state, saved evidence and how to try it now."""
+    from frontend.roadmap import load
+
+    items = []
+    for engine in load()["engines"]:
+        trial = engine.get("try")
+        if trial and trial.get("href"):
+            action = f'<a href="{escape(trial["href"])}">{escape(trial["label"])}</a>'
+        elif trial and trial.get("command"):
+            action = f"Run locally: <code>{escape(trial['command'])}</code>"
+        else:
+            action = "Not available to try yet."
+        items.append(
+            f'<li class="engine"><div><span class="stage-id">{escape(engine["id"])}</span> '
+            f"<strong>{escape(engine['name'])}</strong> "
+            f"{badge(engine['status'], STATE_TONES.get(engine['status'], 'neutral'))}</div>"
+            f"<p>{escape(engine['summary'])}</p><small>{action}</small></li>"
+        )
+    return _panel(
+        "Engines: actual state",
+        '<p>Results come from saved evidence in <a href="/ai/evolution">AI Evolution</a>.</p>'
+        f'<ul class="engine-list">{"".join(items)}</ul>',
+    )
+
+
 def _sessions(root: str, slug: str) -> str:
     path = escape(f"{root}/{slug}")
     return _panel(
@@ -267,6 +293,7 @@ def _dashboard(platform: Platform, root: str) -> str:
         )
         side = f'<div class="side-stack">{_roadmap_summary()}{_research_priorities()}</div>'
         lower = _sessions(root, "sessions")
+        engines = ""
     else:
         title = "Research & AI Platform"
         lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
@@ -278,6 +305,7 @@ def _dashboard(platform: Platform, root: str) -> str:
         )
         side = _research_priorities()
         lower = _sessions(root, "studio")
+        engines = _engine_status()
     shortcuts = "".join(
         _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
     )
@@ -288,7 +316,7 @@ def _dashboard(platform: Platform, root: str) -> str:
       </div><div class="hero-art" aria-hidden="true"><div class="art-grid"></div><div class="art-rings"></div><div class="art-cube"></div></div>
     </section>
     <section class="shortcuts" aria-label="Quick access">{shortcuts}</section>
-    <div class="dashboard-grid">{lower}{side}</div>'''
+    <div class="dashboard-grid">{lower}{side}</div>{engines}'''
 
 
 def _lookup(kind: str) -> str:
