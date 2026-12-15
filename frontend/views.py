@@ -153,6 +153,112 @@ def _levels() -> str:
     return _panel("Development levels and experiments", note + table)
 
 
+STATE_TONES = {
+    "accepted": "good",
+    "passed": "good",
+    "qualified": "good",
+    "open": "warn",
+    "in_review": "warn",
+    "prototype": "warn",
+    "held": "warn",
+}
+
+
+def _roadmap_summary() -> str:
+    from frontend.roadmap import load
+
+    data = load()
+    counts: dict[str, int] = {}
+    for stage in data["stages"]:
+        counts[stage["status"]] = counts.get(stage["status"], 0) + 1
+    current = next((s for s in data["stages"] if s["status"] == "open"), None)
+    items = "".join(
+        f"<div><dt>{escape(state.replace('_', ' '))}</dt>"
+        f"<dd>{count} stage{'s' if count != 1 else ''}</dd></div>"
+        for state, count in counts.items()
+    )
+    lead = (
+        f"<p>Current formal stage: <strong>{escape(current['id'])} {escape(current['name'])}</strong>."
+        if current
+        else "<p>No formal stage is open."
+    )
+    passed = sum(gate["status"] == "passed" for gate in data["gates"])
+    lead += f' Gates passed: {passed} of 7. <a href="/control/roadmap">Open the roadmap</a></p>'
+    return _panel("Formal roadmap", f'{lead}<dl class="roadmap-counts">{items}</dl>')
+
+
+def _roadmap() -> str:
+    from frontend.roadmap import load
+
+    data = load()
+    gates = {gate["after"]: gate for gate in data["gates"]}
+    phases: dict[str, list[str]] = {}
+    for stage in data["stages"]:
+        tone = STATE_TONES.get(stage["status"], "neutral")
+        levels = len(stage["levels"])
+        evidence = (
+            f"<small>{levels} saved level{'s' if levels != 1 else ''}</small>" if levels else ""
+        )
+        item = (
+            f'<li class="stage stage--{escape(stage["status"])}"><span class="stage-id">{escape(stage["id"])}</span>'
+            f"<span>{escape(stage['name'])}</span>{badge(stage['status'].replace('_', ' '), tone)}{evidence}</li>"
+        )
+        gate = gates.get(stage["id"])
+        if gate:
+            item += (
+                f'<li class="gate"><span class="stage-id">{escape(gate["id"])}</span>'
+                f"<span>Gate · {escape(gate['scope'])}</span>"
+                f"{badge(gate['status'].replace('_', ' '), STATE_TONES.get(gate['status'], 'neutral'))}</li>"
+            )
+        phases.setdefault(stage["phase"], []).append(item)
+    stages = "".join(
+        f'<section class="phase"><h3>{escape(name)}</h3><ol class="stage-list">{"".join(items)}</ol></section>'
+        for name, items in phases.items()
+    )
+    engines = "".join(
+        f'<li class="engine"><div><span class="stage-id">{escape(e["id"])}</span> '
+        f"<strong>{escape(e['name'])}</strong> {badge(e['status'], STATE_TONES.get(e['status'], 'neutral'))}</div>"
+        f"<p>{escape(e['summary'])}</p><small>Stages {escape(', '.join(e['stages']))}"
+        f"{' · evidence: ' + escape(', '.join(e['levels'])) if e['levels'] else ''}</small></li>"
+        for e in data["engines"]
+    )
+    source = (
+        f'<p>Status from <a href="{REPOSITORY}/blob/main/configs/roadmap.json">configs/roadmap.json</a> '
+        f"as of {escape(data['as_of'])}. Names and order follow the "
+        f'<a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.06-MASTER-BACKLOG.md">Master backlog</a>. '
+        "The MVP is a bounded engineering milestone and does not skip gates.</p>"
+    )
+    return _panel("Engines", f'<ul class="engine-list">{engines}</ul>') + _panel(
+        "35 stages and 7 gates", source + f'<div class="phase-grid">{stages}</div>'
+    )
+
+
+def _engine_status() -> str:
+    """Research view of each engine: real state, saved evidence and how to try it now."""
+    from frontend.roadmap import load
+
+    items = []
+    for engine in load()["engines"]:
+        trial = engine.get("try")
+        if trial and trial.get("href"):
+            action = f'<a href="{escape(trial["href"])}">{escape(trial["label"])}</a>'
+        elif trial and trial.get("command"):
+            action = f"Run locally: <code>{escape(trial['command'])}</code>"
+        else:
+            action = "Not available to try yet."
+        items.append(
+            f'<li class="engine"><div><span class="stage-id">{escape(engine["id"])}</span> '
+            f"<strong>{escape(engine['name'])}</strong> "
+            f"{badge(engine['status'], STATE_TONES.get(engine['status'], 'neutral'))}</div>"
+            f"<p>{escape(engine['summary'])}</p><small>{action}</small></li>"
+        )
+    return _panel(
+        "Engines: actual state",
+        '<p>Results come from saved evidence in <a href="/ai/evolution">AI Evolution</a>.</p>'
+        f'<ul class="engine-list">{"".join(items)}</ul>',
+    )
+
+
 def _sessions(root: str, slug: str) -> str:
     path = escape(f"{root}/{slug}")
     return _panel(
@@ -176,6 +282,13 @@ def _research_priorities() -> str:
     )
 
 
+def _current_stage() -> str:
+    from frontend.roadmap import load
+
+    stage = next((s for s in load()["stages"] if s["status"] == "open"), None)
+    return f"Current stage {stage['id']} · {stage['name']}" if stage else "No formal stage open"
+
+
 def _dashboard(platform: Platform, root: str) -> str:
     if platform is Platform.CONTROL:
         title = "Project Overview"
@@ -186,30 +299,32 @@ def _dashboard(platform: Platform, root: str) -> str:
             ("Training & Checkpoints", "Run plans and recovery evidence", "training", "◇"),
             ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "⇄"),
         )
-        side = _research_priorities()
+        side = f'<div class="side-stack">{_roadmap_summary()}{_research_priorities()}</div>'
         lower = _sessions(root, "sessions")
+        engines = ""
     else:
         title = "Research & AI Platform"
         lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
         action = ("Explore the research", f"{root}/research")
         links = (
             ("AI Studio", "Open an authorized capture record", "studio", "▤"),
-            ("AI Evolution", "Review the model-version foundation", "evolution", "◇"),
+            ("AI Evolution", "Preserved levels, experiments and results", "evolution", "◇"),
             ("Model Comparison", "See planned comparison inputs", "compare", "⇄"),
         )
         side = _research_priorities()
         lower = _sessions(root, "studio")
+        engines = _engine_status()
     shortcuts = "".join(
         _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
     )
     return f'''<section class="hero">
-      <div class="hero-copy"><p class="eyebrow"><span></span>Stage 07 · Design foundation</p>
+      <div class="hero-copy"><p class="eyebrow"><span></span>{escape(_current_stage())}</p>
         <h1>{escape(title)}</h1><p class="hero-summary">{escape(lead)}</p>
         <a class="button button--hero" href="{escape(action[1])}">{escape(action[0])} <span aria-hidden="true">→</span></a>
       </div><div class="hero-art" aria-hidden="true"><div class="art-grid"></div><div class="art-rings"></div><div class="art-cube"></div></div>
     </section>
     <section class="shortcuts" aria-label="Quick access">{shortcuts}</section>
-    <div class="dashboard-grid">{lower}{side}</div>'''
+    <div class="dashboard-grid">{lower}{side}</div>{engines}'''
 
 
 def _lookup(kind: str) -> str:
@@ -406,6 +521,8 @@ def render_page(
             )
         if page.slug == "evolution":
             content += _levels()
+        if platform is Platform.CONTROL and page.slug == "roadmap":
+            content += _roadmap()
         if platform is Platform.RESEARCH and page.slug == "research":
             content += _research_priorities()
             content += _panel(
