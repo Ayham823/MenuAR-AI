@@ -105,8 +105,16 @@ def _levels() -> str:
     """Saved development levels from the committed ledger; nothing is recomputed here."""
     from scripts.levels import load
 
+    try:
+        levels = load()
+    except (OSError, ValueError, KeyError):
+        return _panel(
+            "Development levels and experiments",
+            "<p>The levels ledger is not available in this build. "
+            "Run the workspace from a repository checkout to view saved levels.</p>",
+        )
     rows = []
-    for level in load().values():
+    for level in levels.values():
         results = "".join(
             f"<li>{escape(name)}: {escape(str(metric['value']))}"
             f"{' ' + escape(metric['unit']) if metric.get('unit') else ''}</li>"
