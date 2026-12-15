@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "evaluation" / "levels.json"
-CLASSES = {"authored", "real_reported", "real_verified", "inferred", "unknown"}
+CLASSES = {"authored", "real_reported", "real_verified", "external_replica", "inferred", "unknown"}
 OUTCOMES = {"positive", "negative", "mixed"}
 
 
