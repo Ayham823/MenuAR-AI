@@ -1,9 +1,10 @@
 # Start here — MenuAR AI
 
-> **Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
+> **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](../../NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
 Authorized teammates: begin here on the current accepted branch, not in an old conversation or copied writable store.
 
+0. To continue the project, run `uv run --locked --no-sync python -m scripts.resume` and follow [Continue work](../../AGENTS.md#continue-work--أكمل-العمل).
 1. Read [AGENTS](../../AGENTS.md), [current status](../../PROJECT_STATUS.md) and [next work](../../NEXT_WORK.md); refresh GitHub first.
 2. Read the [Master](../00-project/references/MenuAR_AI_Master.docx), [WorkStages](../00-project/references/MenuAR_AI_WorkStages.docx), [unified execution plan](../00-project/CR-007-UNIFIED-EXECUTION-PLAN.md), [Master backlog](../00-project/stage-01/01.06-MASTER-BACKLOG.md) and [dependencies](../00-project/stage-01/01.07-DEPENDENCIES.md). These define the 35 stages and seven gates.
 3. Read [master context](MASTER_CONTEXT.md), [history index](EXECUTION_HISTORY.md), [collaboration rules](COLLABORATION_WORKFLOW.md) and [second computer setup](SECOND_COMPUTER_SETUP.md).

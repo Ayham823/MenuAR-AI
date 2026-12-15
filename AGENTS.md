@@ -1,8 +1,18 @@
 # MenuAR AI — mandatory agent and contributor workflow
 
-> **Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
+> **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
 Applies to all students, ChatGPT sessions, Codex agents and other contributors. Start with [START_HERE](docs/handoff/START_HERE.md), [PROJECT_STATUS](PROJECT_STATUS.md), [NEXT_WORK](NEXT_WORK.md), [CONTRIBUTING](CONTRIBUTING.md) and [collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md).
+
+## Continue work / أكمل العمل
+
+When the owner says "continue" or «أكمل العمل» on any authorized computer, in Claude Code, Codex or another agent, do this without relying on any conversation memory:
+
+1. **Report state.** From the repository root run `uv run --locked --no-sync python -m scripts.resume` (add `--json` for machine output). It fetches origin, shows the checkout, uncommitted work, worktrees, open PRs with CI, main CI, the [execution queue](NEXT_WORK.md#execution-queue), existing claims and the next unclaimed Ready task. Read [#189](https://github.com/Ayham823/MenuAR-AI/issues/189) for newer owner decisions. If GitHub is unreachable or the tree has uncommitted work, preserve it and do not start overlapping work.
+2. **Restore evidence when the task needs it.** Download the approved delivery from the private Drive folder pinned in [`configs/drive-deliveries.json`](configs/drive-deliveries.json) into a new local folder (manually, or with a Drive connector if the agent has one), then run `python -m scripts.resume --drive-dir <folder>`; add `--restore-into <new empty folder>` for a full restore. It checks every pinned hash before `scripts.drive_handoff` verifies the archive. Never restore over an existing store.
+3. **Claim and build.** Take the next task (or the one the owner names), create `<agent>/q<N>-<topic>` from current `origin/main`, and open a draft PR titled `[Q<N>] ...` early so other agents see the claim. One writer per task. Do not assign computers or agents to fixed areas; the claim is the only coordination.
+4. **Test and save.** Run the checks in [Verification](#verification) (`scripts.resume --checks` runs lint, format and unit tests). Record commands, exact SHA, inputs, digests, metrics, failures and limitations in the PR. Register results through the existing evidence registry and catalog so earlier levels stay viewable, reproducible and comparable. Heavy approved evidence goes to Drive as a new immutable delivery with a new pin entry; never edit an existing pin.
+5. **Hand off.** In the same PR, update the queue row state and evidence, and [PROJECT_STATUS](PROJECT_STATUS.md) if accepted state changed. Post a short result on #189. Mark the PR ready when CI passes; merge only with owner approval. Then run `scripts.resume` again and continue with the next task.
 
 ## Before every new or resumed task
 1. Fetch the actual repository state. Inspect current main SHA, your local status, remote branches and heads, open/recent PRs, Issues, comments, assignments, approved change requests and Actions. Identify work completed or in progress by other teammates. Do not rely on conversation memory or an old ZIP. If remote access fails, stop potentially overlapping implementation.

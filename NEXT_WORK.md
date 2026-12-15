@@ -1,26 +1,26 @@
 # Pending work / العمل المتبقي
 
-**Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
+> **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals. This file holds the **single execution queue**. Any agent on any authorized computer starts with `uv run --locked --no-sync python -m scripts.resume` (see [AGENTS](AGENTS.md#continue-work--أكمل-العمل)). No data acquisition, weight use, training, Locked Test, publication or stage transition without the applicable recorded release.
 
-## Before any additional operation
+## Execution queue
 
-| Decision | Condition |
-| --- | --- |
-| Approve the organization | Organization #196 merged; review new changes separately. |
-| Confirm team roles | Confirm named leads, independent reviewers and custodians. See [team and project map](docs/handoff/MASTER_CONTEXT.md). |
-| Refresh the shared baseline | Use current verified main; retain all unmerged work and independent local stores. |
-| Confirm scope | The official current stage is data collection and qualification (S14). The real-food prototype is a separately bounded engineering milestone, not authority to skip stages. |
+Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Done. A task is claimed by an open PR or remote branch whose name or title contains its ID (for example `claude/q3-real-food-matching`, `[Q3] ...`). `scripts.resume` reads this table from `origin/main` and those claims, and selects nothing while the checkout is unsynchronized, dirty or stale, or while GitHub, #189 or main CI is unknown or not green. Do not keep a second list elsewhere. Update the row in the same PR that changes its state.
 
-## First practical results within the limited approved scope
+| ID | Work | State | Depends on | Entry condition / evidence |
+| --- | --- | --- | --- | --- |
+| Q1 | Merge Drive recovery handoff #205 | Done | — | Merged `c3b7d6b`; exact-head CI 49392330088; independent cloud restore 64/64, database `6231e0a4…`, Blender 173/173 (2026-12-15). |
+| Q2 | Unified resume workflow and agent instructions | Done | Q1 | Completed by PR #206 on its merge: `scripts.resume` (fail-closed selection, pinned Drive verify/restore with nonzero failure exit), `configs/drive-deliveries.json`, AGENTS/CLAUDE/Codex entry points. |
+| Q3 | Real-food matching diagnosis: P03 matcher vs SIFT/ORB on identical approved pairs; overlap, EXIF, focal length, calibration and blur report | Awaiting owner | — | Needs owner-approved food photos with rights/custody, on the device that holds them or an approved private Drive folder; `scripts.compare_capture`. Record failures as evidence. Blocked 2026-12-15: no original approved food photos are in GitHub or Drive. Other eligible Ready items continue meanwhile. |
+| Q4 | Second-device restore receipt for delivery 2026-12-14.1 | Ready | Q1 | `scripts.resume --drive-dir <folder> --restore-into <new folder>` on the physical second PC; post receipt to [#177](https://github.com/Ayham823/MenuAR-AI/issues/177). The 2026-12-15 cloud readback (64/64) is reported evidence only and does not satisfy this item. |
+| Q5 | Experiment & Evolution Center: register each saved level/result with commit, lock, inputs, digests, command, metrics; view saved, reproduce, compare | Ready | Q2 | Extend existing registry/catalog and review viewer; no parallel database; authored vs real vs inferred kept separate. |
+| Q6 | Real-food sparse preview: registration, pose, reprojection and triangulation on a qualified session | Blocked | Q3 | Calibrated overlapping views with rights/custody release (see [capture request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676868117)). |
+| Q7 | Incremental MVP loop: request a useful extra view, accept/reject, update the same session and lineage, evidence-based stop/review | Blocked | Q6 | Existing pair-preview (2 views) and study (4–8 views) contracts. |
+| Q8 | Research & AI and Master Control Center UX on both platforms | Ready | Q2 | Approved engineering scope; no fabricated metrics; unavailable functions say why. |
+| Q9 | Storage and sync: versioned immutable packages, readback, latest pointer only after verified restore, retention policy proposal | Blocked | Q4 | [#177](https://github.com/Ayham823/MenuAR-AI/issues/177); no live SQLite sync, no automatic deletion. |
+| Q10 | MVP v1.0 acceptance and private release | Blocked | Q7, Q8, Q9 | Real approved session, second-device run/restore, reproducible version and test receipts. |
+| Q11 | Formal stages S14→S35 under their gates | Held | — | [#180](https://github.com/Ayham823/MenuAR-AI/issues/180), [Master backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md); MVP does not skip gates. |
 
-| Work | State / prerequisite |
-| --- | --- |
-| Real-food reconstruction | Four to six overlapping calibrated views of a named food item on Windows. The proposed bread study is still pending exact input, calibration, rights, custody and operator release. [Capture request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676868117). |
-| Data and independent measurements | Source rights, provenance, group correspondence, calibration and reference quality remain unresolved. [Current stage](https://github.com/Ayham823/MenuAR-AI/issues/180). |
-| Team devices and recovery | Independent identities, physical exchange, backup and review obligations remain open. [Readiness](https://github.com/Ayham823/MenuAR-AI/issues/177). |
-| Capture diagnostics | Existing contributor work is separate and requires corrections and review. [Contributor PR](https://github.com/Ayham823/MenuAR-AI/pull/187). |
-| Adaptive view selection | Preserve the reported failed registrations; evaluate registration-aware guidance only under approved scope. [Contributor experiment](https://github.com/Ayham823/MenuAR-AI/pull/194). |
-| Reference model comparison | TripoSR remains blocked by host and exact runtime, weight and input releases; it need not block the Windows food study. [Request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676013485). |
+TripoSR (P02) remains held for host, runtime, weight and input releases. Historical PRs #127 and #130–#143 are selective-reuse references, not queue items.
 
 ## Later work
 
