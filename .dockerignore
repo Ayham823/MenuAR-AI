@@ -20,6 +20,8 @@
 !scripts/levels.py
 !evaluation
 !evaluation/levels.json
+!configs
+!configs/roadmap.json
 !training
 !training/**/
 !training/**/*.py
