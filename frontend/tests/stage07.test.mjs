@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -61,6 +62,42 @@ test("direct platform links reach the two fixed contexts and scoped capture look
     assert.deepEqual(await page.context().cookies(), []);
     assert.equal(await page.locator("input[type=password]").count(), 0);
   });
+});
+
+test("Control checks Drive pins in the browser and rejects bytes changed in transit", async () => {
+  await withPage(async (page) => {
+    const sha = (buffer) => createHash("sha256").update(buffer).digest("hex");
+    const bytes = Buffer.from("authored browser hash fixture");
+    const filename = `menuar-authored-${sha(bytes)}.zip`;
+    const catalog = Buffer.from(JSON.stringify({
+      profile: "menuar.drive-authored.v1", archive: filename,
+      archive_sha256: sha(bytes), archive_bytes: bytes.length,
+    }));
+    await page.goto("/control/backup");
+    await page.getByText(/Local workspace free storage/).waitFor();
+    await page.getByLabel("Drive catalog (JSON)").setInputFiles({
+      name: "DRIVE-CATALOG.json", mimeType: "application/json", buffer: catalog,
+    });
+    const archive = page.getByLabel("Recovery archive (ZIP)");
+    await archive.setInputFiles({ name: filename, mimeType: "application/zip", buffer: bytes });
+    const hash = page.getByLabel("Expected catalog SHA-256");
+    const check = page.getByRole("button", { name: "Check files" });
+    await hash.fill("a".repeat(64));
+    await check.click();
+    await page.getByText("Catalog SHA-256 does not match.").waitFor();
+    await hash.fill(sha(catalog));
+    await check.click();
+    await page.getByText(/Catalog and archive hashes verified/).waitFor();
+    const changed = Buffer.from(bytes);
+    changed[0] ^= 1;
+    await archive.setInputFiles({ name: filename, mimeType: "application/zip", buffer: changed });
+    await check.click();
+    await page.getByText("Archive SHA-256 does not match.").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.evaluate(axe.source);
+    const findings = await page.evaluate(() => window.axe.run());
+    assert.deepEqual(findings.violations.map((item) => item.id), []);
+  }, mobile);
 });
 
 test("commercial and account routes are inactive while research AR remains navigable", async () => {

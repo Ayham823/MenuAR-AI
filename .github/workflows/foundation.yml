@@ -63,6 +63,8 @@ jobs:
           uv run --locked --no-sync python -m training.stage06_demo .local/stage06-ci
       - name: Verify the Stage 08 synthetic backup and restore drill
         run: uv run --locked --no-sync python -m backend.stage08_demo .local/stage08-ci
+      - name: Verify the downloadable authored recovery format
+        run: uv run --locked --no-sync python -m scripts.drive_handoff build .local/drive-ci
       - name: Verify Stage 09 integrated workflow and restored lineage
         run: uv run --locked --no-sync python -m backend.stage09_demo .local/stage09-ci
       - name: Verify and measure the Stage 14 authored fixture pipeline

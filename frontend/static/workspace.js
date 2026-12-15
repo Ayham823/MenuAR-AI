@@ -1,5 +1,6 @@
 import { bindPage, findRecord, integratedEvidence, operationalEvidence, readiness, recentSessions } from "./api.js";
 import { bindCaptureReview } from "./capture-review.js";
+import { bindDriveReview } from "./drive-review.js";
 
 const platform = document.body.dataset.platform;
 const idPattern = /^[a-f0-9]{32}$/;
@@ -29,6 +30,7 @@ function element(name, text, className) {
 
 function clearWorkspace() {
   captureReview?.reset();
+  resetDriveReview?.();
   const content = document.getElementById("main-content");
   const panel = element("section", undefined, "panel context-panel");
   const reload = element("a", "Reload workspace", "button");
@@ -54,6 +56,10 @@ const fixtureSession = (capture) =>
   platform === "research" && capture?.adapter === "stage09-prism" ? capture.session_id : null;
 const captureReview = page && diagnosticPanel && bindCaptureReview(diagnosticPanel, page, async () =>
   fixtureSession((await integratedEvidence(page, platform))?.capture));
+const drivePanel = document.querySelector("[data-drive-review]");
+const resetDriveReview = page && platform === "control" && drivePanel
+  ? bindDriveReview(drivePanel, page)
+  : null;
 if (captureReview) {
   addEventListener("focus", captureReview.recheck);
   document.addEventListener("visibilitychange", () => {

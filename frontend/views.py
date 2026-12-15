@@ -313,6 +313,33 @@ def render_page(
                 "Local access boundary",
                 "<p>The server uses fixed read-only grants for Research and Control. Locked Test remains under separate custody.</p>",
             )
+        if platform is Platform.CONTROL and page.slug == "backup":
+            content += _panel(
+                "Storage and package verification",
+                """<div class="drive-review" data-drive-review>
+                <p data-drive-space role="status">Checking local storage…</p>
+                <p>Use the catalog hash received separately from the downloaded files.
+                Both selected files are checked in this browser.</p>
+                <form data-drive-form class="drive-form">
+                  <div>
+                    <label for="drive-catalog">Drive catalog (JSON)</label>
+                    <input id="drive-catalog" type="file" accept=".json" required>
+                  </div>
+                  <div>
+                    <label for="drive-archive">Recovery archive (ZIP)</label>
+                    <input id="drive-archive" type="file" accept=".zip" required>
+                  </div>
+                  <div class="drive-trust">
+                    <label for="drive-trust">Expected catalog SHA-256</label>
+                    <input id="drive-trust" autocomplete="off" spellcheck="false"
+                      maxlength="64" pattern="[a-fA-F0-9]{64}" required>
+                  </div>
+                  <button class="button" type="submit">Check files</button>
+                  <p data-drive-status role="status"></p>
+                </form>
+                <p>Use the recovery command in an independent checkout for a full restore into a new local directory.</p>
+                </div>""",
+            )
         if platform is Platform.CONTROL and page.slug == "docs":
             content += _panel(
                 "Governing records",

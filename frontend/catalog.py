@@ -215,7 +215,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "backup",
                     "Backup & Recovery",
-                    "Archive custody, independent restoration acceptance and separate physical backup remain open. Browser operations are unavailable.",
+                    "Review local storage and check an authored recovery package before uploading or restoring it.",
                 ),
             ),
         ),

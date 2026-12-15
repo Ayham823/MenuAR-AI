@@ -1,5 +1,8 @@
 # Backup and recovery runbook
 
+Use the [Drive handoff](DRIVE-HANDOFF.md) for the portable authored fixture. Keep the historical
+transfer and human witness obligations below in effect for protected archives.
+
 ## Preserved material and proof
 
 Keep the original computer available with its original checkout, local-only history, historical branches and worktrees, local uncommitted/untracked files, and archive evidence. Preserve the original Stage 02 tar byte-for-byte and keep the complete encrypted recovery package and its two manifests under restricted custody. Existing historical copies are source evidence, including the incomplete restore. The offline GitHub mirror and clean development branch are separate from historical local history.

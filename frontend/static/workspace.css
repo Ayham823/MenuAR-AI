@@ -112,6 +112,32 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .panel + .panel { margin-block-start: 1rem; }
 .dashboard-grid > .panel + .panel { margin-block-start: 0; }
 .panel h2 + p, .panel h2 + div, .panel h2 + ul, .panel h2 + dl, .panel h2 + form { margin-block-start: .6rem; }
+.drive-review { display: grid; gap: .8rem; }
+.drive-review [data-drive-space] { color: var(--ink); font-weight: 650; }
+.drive-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15rem, 42%)), 1fr));
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--canvas);
+}
+.drive-form > div { min-width: 0; }
+.drive-form label { display: block; margin-bottom: .35rem; font-weight: 650; }
+.drive-form input {
+  width: 100%;
+  min-width: 0;
+  padding: .55rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+.drive-trust { grid-column: 1 / -1; }
+.drive-form .button { justify-self: start; }
+.drive-form [data-drive-status] { grid-column: 1 / -1; }
+.drive-form [data-drive-status]:empty { margin-top: -1rem; }
 .panel-kicker { font-size: .82rem; }
 .context-panel h1 { font-size: clamp(1.75rem, 3vw, 2.65rem); }
 .context-panel p { margin-block: .4rem 1rem; }
