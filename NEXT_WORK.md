@@ -4,14 +4,14 @@
 
 ## Execution queue
 
-Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Done. A task is claimed by an open PR or remote branch whose name or title contains its ID (for example `claude/q3-real-food-matching`, `[Q3] ...`). `scripts.resume` reads this table and those claims; do not keep a second list elsewhere. Update the row in the same PR that changes its state.
+Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Done. A task is claimed by an open PR or remote branch whose name or title contains its ID (for example `claude/q3-real-food-matching`, `[Q3] ...`). `scripts.resume` reads this table from `origin/main` and those claims, and selects nothing while the checkout is unsynchronized, dirty or stale, or while GitHub, #189 or main CI is unknown or not green. Do not keep a second list elsewhere. Update the row in the same PR that changes its state.
 
 | ID | Work | State | Depends on | Entry condition / evidence |
 | --- | --- | --- | --- | --- |
 | Q1 | Merge Drive recovery handoff #205 | Done | — | Merged `c3b7d6b`; exact-head CI 49392330088; independent cloud restore 64/64, database `6231e0a4…`, Blender 173/173 (2026-12-15). |
-| Q2 | Unified resume workflow and agent instructions | In progress | Q1 | `scripts.resume`, `configs/drive-deliveries.json`, AGENTS/CLAUDE/Codex entry points. |
-| Q3 | Real-food matching diagnosis: P03 matcher vs SIFT/ORB on identical approved pairs; overlap, EXIF, focal length, calibration and blur report | Ready | — | Owner-approved food photos on the device that holds them; `scripts.compare_capture`. Record failures as evidence. |
-| Q4 | Second-device restore receipt for delivery 2026-12-14.1 | Ready | Q1 | `scripts.resume --drive-dir <folder> --restore-into <new folder>` on the physical second PC; post receipt to [#177](https://github.com/Ayham823/MenuAR-AI/issues/177). |
+| Q2 | Unified resume workflow and agent instructions | In progress | Q1 | PR #206: `scripts.resume`, `configs/drive-deliveries.json`, AGENTS/CLAUDE/Codex entry points. Mark Done only after owner acceptance and merge. |
+| Q3 | Real-food matching diagnosis: P03 matcher vs SIFT/ORB on identical approved pairs; overlap, EXIF, focal length, calibration and blur report | Awaiting owner | — | Needs owner-approved food photos with rights/custody, on the device that holds them or an approved private Drive folder; `scripts.compare_capture`. Record failures as evidence. Other eligible Ready items continue meanwhile. |
+| Q4 | Second-device restore receipt for delivery 2026-12-14.1 | Ready | Q1 | `scripts.resume --drive-dir <folder> --restore-into <new folder>` on the physical second PC; post receipt to [#177](https://github.com/Ayham823/MenuAR-AI/issues/177). The 2026-12-15 cloud readback (64/64) is reported evidence only and does not satisfy this item. |
 | Q5 | Experiment & Evolution Center: register each saved level/result with commit, lock, inputs, digests, command, metrics; view saved, reproduce, compare | Ready | Q2 | Extend existing registry/catalog and review viewer; no parallel database; authored vs real vs inferred kept separate. |
 | Q6 | Real-food sparse preview: registration, pose, reprojection and triangulation on a qualified session | Blocked | Q3 | Calibrated overlapping views with rights/custody release (see [capture request](https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7676868117)). |
 | Q7 | Incremental MVP loop: request a useful extra view, accept/reject, update the same session and lineage, evidence-based stop/review | Blocked | Q6 | Existing pair-preview (2 views) and study (4–8 views) contracts. |

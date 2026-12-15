@@ -96,7 +96,7 @@ def local_state(fetch: bool) -> dict:
     fetched = _run("git", "fetch", "--quiet", "origin") is not None if fetch else None
     counts = _run("git", "rev-list", "--left-right", "--count", "HEAD...origin/main")
     ahead, behind = (int(x) for x in counts.split()) if counts else (None, None)
-    status = _run("git", "status", "--porcelain") or ""
+    status = _run("git", "status", "--porcelain")
     worktrees = _run("git", "worktree", "list", "--porcelain") or ""
     remote = _run("git", "branch", "-r", "--format=%(refname:short)") or ""
     return {
@@ -106,12 +106,13 @@ def local_state(fetch: bool) -> dict:
         "origin_main": _run("git", "rev-parse", "origin/main"),
         "ahead_of_main": ahead,
         "behind_main": behind,
-        "uncommitted": [line for line in status.splitlines() if line],
+        "uncommitted": None if status is None else [x for x in status.splitlines() if x],
         "worktrees": [
             line.split(" ", 1)[1] for line in worktrees.splitlines() if line.startswith("worktree ")
         ],
         "stashes": len((_run("git", "stash", "list") or "").splitlines()),
         "remote_branches": [b for b in remote.splitlines() if b and b != "origin"],
+        "main_queue": _run("git", "show", "origin/main:NEXT_WORK.md"),
     }
 
 
@@ -167,11 +168,25 @@ def github_state(main_sha: str | None) -> dict | None:
     }
 
 
-def drive_state(folder: Path, restore_into: Path | None, pins_path: Path = PINS) -> list[dict]:
-    """Check every pinned delivery present in folder; verify its archive with drive_handoff."""
-    pins = json.loads(pins_path.read_text("utf-8"))
+def drive_state(
+    folder: Path,
+    restore_into: Path | None,
+    pins_path: Path = PINS,
+    version: str | None = None,
+) -> list[dict]:
+    """Check pinned deliveries in folder and verify (or restore) them with drive_handoff.
+
+    Every result carries ``ok``. A restore needs exactly one selected delivery.
+    """
+    deliveries = json.loads(pins_path.read_text("utf-8"))["deliveries"]
+    if version is not None:
+        deliveries = [d for d in deliveries if d["version"] == version]
+        if not deliveries:
+            raise ValueError(f"unknown delivery version: {version}")
+    if restore_into is not None and len(deliveries) != 1:
+        raise ValueError("--restore-into needs one delivery: pass --delivery VERSION")
     results = []
-    for delivery in pins["deliveries"]:
+    for delivery in deliveries:
         files = {}
         for name, pin in delivery["files"].items():
             path = folder / name
@@ -182,21 +197,26 @@ def drive_state(folder: Path, restore_into: Path | None, pins_path: Path = PINS)
                 digest = file_digest(handle, "sha256").hexdigest()
             ok = digest == pin["sha256"] and path.stat().st_size == pin["bytes"]
             files[name] = "ok" if ok else "mismatch"
-        result = {"version": delivery["version"], "files": files}
+        result = {"version": delivery["version"], "files": files, "ok": False}
         if all(state == "ok" for state in files.values()):
             from scripts.drive_handoff import verify
 
-            receipt = verify(
-                folder / delivery["catalog"],
-                folder / delivery["archive"],
-                delivery["files"][delivery["catalog"]]["sha256"],
-                restore_into,
-            )
-            receipt["matches_pins"] = (
-                receipt["artifacts_verified"] == delivery["expected_artifacts"]
-                and receipt["database_sha256"] == delivery["expected_database_sha256"]
-            )
-            result["receipt"] = receipt
+            try:
+                receipt = verify(
+                    folder / delivery["catalog"],
+                    folder / delivery["archive"],
+                    delivery["files"][delivery["catalog"]]["sha256"],
+                    restore_into,
+                )
+            except Exception as error:  # report every verification failure as a result
+                result["error"] = str(error) or type(error).__name__
+            else:
+                receipt["matches_pins"] = (
+                    receipt["artifacts_verified"] == delivery["expected_artifacts"]
+                    and receipt["database_sha256"] == delivery["expected_database_sha256"]
+                )
+                result["receipt"] = receipt
+                result["ok"] = receipt["matches_pins"]
         results.append(result)
     return results
 
@@ -215,48 +235,69 @@ def run_checks() -> list[dict]:
     ]
 
 
-def warnings_for(local: dict, github: dict | None) -> list[str]:
+def blockers(local: dict, github: dict | None) -> list[str]:
+    """Conditions under which no next task may be selected (fail closed)."""
     notes = []
-    if local["fetched"] is False:
-        notes.append("git fetch failed: do not start overlapping work until GitHub is reachable")
-    if github is None:
-        notes.append("GitHub API unavailable: open PRs and claims are unknown")
-    if local["uncommitted"]:
+    if local["fetched"] is not True:
+        notes.append("origin was not fetched: synchronize before choosing work")
+    if local["head"] is None or local["origin_main"] is None or local["behind_main"] is None:
+        notes.append("git HEAD or origin/main is unknown")
+    if local["uncommitted"] is None:
+        notes.append("git status failed: local changes are unknown")
+    elif local["uncommitted"]:
         notes.append(f"{len(local['uncommitted'])} uncommitted paths: preserve them first")
     if local["behind_main"]:
         notes.append(f"checkout is {local['behind_main']} commits behind origin/main")
     if local["branch"] == "main" and local["ahead_of_main"]:
         notes.append("local main has commits not on origin/main: move them to a branch")
-    if github and not github["main_checks"].startswith("success"):
-        notes.append(f"main CI is {github['main_checks']}")
+    if local["main_queue"] is None:
+        notes.append("NEXT_WORK.md on origin/main is unreadable")
+    if github is None:
+        notes.append("GitHub API unavailable: open PRs and claims are unknown")
+    else:
+        if not github["main_checks"].startswith("success"):
+            notes.append(f"main CI is {github['main_checks']}")
+        if github["project_home_updated"] is None:
+            notes.append("Project Home #189 is unreadable: newer owner decisions are unknown")
     return notes
 
 
 def report(args: argparse.Namespace) -> dict:
     local = local_state(fetch=not args.offline)
     github = None if args.offline else github_state(local["origin_main"])
-    queue = parse_queue((ROOT / "NEXT_WORK.md").read_text("utf-8"))
+    queue = parse_queue(local["main_queue"] or "")
     claimed = claims(github["pulls"] if github else [], local["remote_branches"])
+    stop = blockers(local, github)
     result = {
-        "local": {key: value for key, value in local.items() if key != "remote_branches"},
+        "local": {k: v for k, v in local.items() if k not in ("remote_branches", "main_queue")},
         "github": github,
+        "queue_source": "origin/main:NEXT_WORK.md",
         "queue": [dict(row, claimed_by=claimed.get(row["id"], [])) for row in queue],
-        "next_task": next_task(queue, claimed),
-        "warnings": warnings_for(local, github),
+        "next_task": None if stop else next_task(queue, claimed),
+        "blockers": stop,
     }
     if args.drive_dir:
-        result["drive"] = drive_state(args.drive_dir, args.restore_into)
+        result["drive"] = drive_state(args.drive_dir, args.restore_into, version=args.delivery)
     if args.checks:
         result["checks"] = run_checks()
     return result
 
 
+def failed(result: dict) -> bool:
+    """True when a requested Drive verification, restore or check did not pass."""
+    drive = result.get("drive")
+    if drive is not None and not (drive and all(item["ok"] for item in drive)):
+        return True
+    return any(not check["passed"] for check in result.get("checks", []))
+
+
 def render(result: dict) -> str:
     local, lines = result["local"], []
+    dirty = "unknown" if local["uncommitted"] is None else len(local["uncommitted"])
     lines.append(f"Checkout: {local['branch']} @ {(local['head'] or '?')[:9]}")
     lines.append(
         f"origin/main: {(local['origin_main'] or '?')[:9]}  ahead={local['ahead_of_main']} "
-        f"behind={local['behind_main']}  uncommitted={len(local['uncommitted'])}  "
+        f"behind={local['behind_main']}  uncommitted={dirty}  "
         f"worktrees={len(local['worktrees'])}  stashes={local['stashes']}"
     )
     github = result["github"]
@@ -268,14 +309,23 @@ def render(result: dict) -> str:
             lines.append(
                 f"  #{pull['number']}{draft} [{pull['checks']}] {pull['author']}: {pull['title']}"
             )
-    lines.append("Execution queue:")
+    lines.append("Execution queue (origin/main):")
     for row in result["queue"]:
         claim = f"  <- {', '.join(row['claimed_by'])}" if row["claimed_by"] else ""
         lines.append(f"  {row['id']} [{row['state']}] {row['work']}{claim}")
     task = result["next_task"]
-    lines.append(f"Next task: {task['id']} — {task['work']}" if task else "Next task: none ready")
+    if result["blockers"]:
+        lines.append("Next task: BLOCKED until these are resolved:")
+        lines.extend(f"  - {note}" for note in result["blockers"])
+    elif task:
+        lines.append(f"Next task: {task['id']} — {task['work']}")
+    else:
+        lines.append("Next task: none ready")
     for delivery in result.get("drive", []):
-        lines.append(f"Drive {delivery['version']}: {delivery['files']}")
+        status = "OK" if delivery["ok"] else "FAILED"
+        lines.append(f"Drive {delivery['version']}: {status} {delivery['files']}")
+        if "error" in delivery:
+            lines.append(f"  error: {delivery['error']}")
         if "receipt" in delivery:
             receipt = delivery["receipt"]
             lines.append(
@@ -284,7 +334,6 @@ def render(result: dict) -> str:
             )
     for check in result.get("checks", []):
         lines.append(f"Check {'PASS' if check['passed'] else 'FAIL'}: {check['command']}")
-    lines.extend(f"WARNING: {note}" for note in result["warnings"])
     return "\n".join(lines)
 
 
@@ -293,15 +342,18 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     parser.add_argument("--offline", action="store_true", help="skip fetch and GitHub API")
     parser.add_argument("--drive-dir", type=Path, help="folder holding a downloaded delivery")
+    parser.add_argument("--delivery", help="pinned delivery version to verify or restore")
     parser.add_argument("--restore-into", type=Path, help="fresh directory for a full restore")
     parser.add_argument("--checks", action="store_true", help="run lint, format and unit tests")
     args = parser.parse_args()
-    if args.restore_into and not args.drive_dir:
-        parser.error("--restore-into requires --drive-dir")
-    result = report(args)
+    if (args.restore_into or args.delivery) and not args.drive_dir:
+        parser.error("--restore-into and --delivery require --drive-dir")
+    try:
+        result = report(args)
+    except ValueError as error:
+        parser.error(str(error))
     print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else render(result))
-    failed = any(not check["passed"] for check in result.get("checks", []))
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failed(result) else 0)
 
 
 if __name__ == "__main__":

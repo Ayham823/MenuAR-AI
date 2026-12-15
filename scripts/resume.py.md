@@ -7,13 +7,19 @@ read-only unless `--restore-into` or `--checks` is given.
   through `gh api` or `GITHUB_TOKEN`, the `## Execution queue` table in `NEXT_WORK.md`, and,
   with `--drive-dir`, a folder holding a downloaded Drive delivery.
 - **Claims:** an open PR or remote branch whose title or last branch segment contains `Q<N>`
-  claims queue item `Q<N>`. The next task is the first `Ready` row whose dependencies are
-  `Done` and that is unclaimed.
+  claims queue item `Q<N>`. The next task is the first `Ready` row of the queue on
+  `origin/main` whose dependencies are `Done` and that is unclaimed.
+- **Fail closed:** no task is selected (`blockers` lists why) if the fetch failed or was
+  skipped, HEAD/origin/main/status is unknown, the tree is dirty, the checkout is behind
+  `origin/main`, local `main` has unpushed commits, the GitHub API or #189 is unreadable, or
+  main CI is not green.
 - **Drive:** every file in `configs/drive-deliveries.json` must match its committed size and
-  SHA-256 before `scripts.drive_handoff.verify` checks the archive. `--restore-into` restores
-  into a new directory and never overwrites an existing one. The receipt reports whether the
-  artifact count and database digest match the pins.
+  SHA-256 before `scripts.drive_handoff.verify` checks the archive. `--delivery VERSION`
+  selects one delivery; `--restore-into` requires exactly one selected delivery and a new
+  directory. A delivery is `ok` only when all pins, the archive verification and the expected
+  artifact count and database digest match.
 - **Checks:** `--checks` runs the locked Ruff lint, format check and unit tests.
-- **Output:** text by default, `--json` for agents. Exit code 1 only when a requested check fails.
-- **Verification:** `tests/test_resume.py` covers queue parsing, claims, next-task selection and
-  pinned Drive verification against the authored Stage 08 fixture.
+- **Output:** text by default, `--json` for agents. Exit code 1 when a requested Drive verification/restore or check fails.
+- **Verification:** `tests/test_resume.py` covers queue parsing, claims, next-task selection,
+  every fail-closed condition, exit status, delivery selection and pinned verify/restore,
+  mismatch and non-overwrite on an authored fixture.
