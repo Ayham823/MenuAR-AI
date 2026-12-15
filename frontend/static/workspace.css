@@ -222,3 +222,11 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-end: 1rem; }
 .pair-grid canvas { display: block; max-inline-size: 100%; block-size: auto; margin-block: .5rem; }
 @media (max-width: 46rem) { .pair-grid { grid-template-columns: minmax(0, 1fr); } }
+.table-scroll { overflow-x: auto; }
+.levels { inline-size: 100%; border-collapse: collapse; font-size: .86rem; }
+.levels caption { text-align: start; color: var(--muted); padding-block-end: .4rem; }
+.levels th, .levels td { text-align: start; vertical-align: top; padding: .55rem .6rem; border-block-start: 1px solid var(--border); }
+.levels thead th { color: var(--muted); font-size: .78rem; }
+.levels .badge { margin-block-end: .25rem; }
+.level-metrics { margin: 0 0 .3rem; padding-inline-start: 1rem; }
+.levels code { overflow-wrap: anywhere; white-space: normal; }

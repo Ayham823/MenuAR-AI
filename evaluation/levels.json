@@ -1,0 +1,174 @@
+{
+  "format": "menuar.levels.v1",
+  "note": "Append-only ledger of preserved development levels and results. Never edit a recorded metric; add a new level or a correction entry instead. Classification: authored (synthetic fixture), real_reported (real input, locally reported, not independently rerun), real_verified, inferred, unknown.",
+  "levels": [
+    {
+      "id": "L01-stage06-training-fixture",
+      "title": "Stage 06 synthetic training, interruption and resume fixture",
+      "stage": "S06",
+      "engines": [],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/actions/runs/49311784687"],
+      "reproduce": {"module": "training.stage06_demo", "args": ["{out}"]},
+      "metrics": {
+        "epochs_completed": {"path": "attempt.epochs_completed", "value": 240, "unit": "epochs"},
+        "attempt_status": {"path": "attempt.status", "value": "complete", "unit": null}
+      },
+      "limitations": "Synthetic scalar fixture; no food data, no model selection."
+    },
+    {
+      "id": "L02-stage08-recovery-drill",
+      "title": "Stage 08 canonical backup and restore drill",
+      "stage": "S08",
+      "engines": [],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/actions/runs/49311784687"],
+      "reproduce": {"module": "backend.stage08_demo", "args": ["{out}"]},
+      "metrics": {
+        "status": {"path": "status", "value": "verified", "unit": null},
+        "artifacts_verified": {"path": "artifacts_verified", "value": 64, "unit": "artifacts"},
+        "training_pins_verified": {"path": "training_pins_verified", "value": 7, "unit": "pins"},
+        "restored_dataset_targets": {"path": "restored_dataset_targets", "value": 12, "unit": "targets"}
+      },
+      "limitations": "Authored fixture store; recovery mechanics only."
+    },
+    {
+      "id": "L03-stage09-integrated-workflow",
+      "title": "Stage 09 integrated workflow with restored lineage and synthetic evaluation",
+      "stage": "S09",
+      "engines": ["E05"],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/actions/runs/49311784687"],
+      "reproduce": {"module": "backend.stage09_demo", "args": ["{out}"]},
+      "metrics": {
+        "restored_artifacts": {"path": "restored_artifacts", "value": 93, "unit": "artifacts"},
+        "completed_epoch": {"path": "research.evaluation.completed_epoch", "value": 240, "unit": "epochs"},
+        "validation_mae_m": {"path": "research.evaluation.validation_mae_m", "value": 6.420582731814228e-05, "unit": "m", "rel_tol": 1e-06},
+        "baseline_mae_m": {"path": "research.evaluation.baseline_mae_m", "value": 0.675, "unit": "m", "rel_tol": 1e-09}
+      },
+      "limitations": "Synthetic projection targets; metres are fixture units, not food measurements."
+    },
+    {
+      "id": "L04-stage14-authored-pipeline",
+      "title": "Stage 14 authored dataset intake, split and restore pipeline",
+      "stage": "S14",
+      "engines": ["E01"],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/actions/runs/49311784687"],
+      "reproduce": {"module": "backend.dataset_cli", "args": ["demo", "{out}"]},
+      "metrics": {
+        "restored_artifacts": {"path": "restored_artifacts", "value": 31, "unit": "artifacts"},
+        "restore_verified": {"path": "restore_verified", "value": true, "unit": null},
+        "samples": {"path": "statistics.samples", "value": 4, "unit": "samples"},
+        "split_components": {"path": "statistics.split_components", "value": 2, "unit": "groups"}
+      },
+      "limitations": "Authored PNM planes fixture; no real dataset admitted."
+    },
+    {
+      "id": "L05-p03-incremental-study",
+      "title": "P03 authored incremental sparse reconstruction (2 to 5 calibrated views)",
+      "stage": "S09",
+      "engines": ["E02", "E03", "E06"],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "9676f86a7cda21ad8aa22ea9d91b7d3d08cbb2eb",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/pull/193",
+        "https://github.com/Ayham823/MenuAR-AI/issues/189#issuecomment-7677590045"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Requires the locked torch CPU profile; run the authored study through `backend.spatial_study_demo` or the review viewer `study` mode. Reproduced independently on a second Windows host (run JSON SHA-256 a900236793c3c81639c5b5493404198306d424e3fc253917666fcd0095d02069).",
+      "metrics": {
+        "points_2_views": {"value": 164, "unit": "points"},
+        "points_3_views": {"value": 165, "unit": "points"},
+        "points_4_views": {"value": 220, "unit": "points"},
+        "points_5_views": {"value": 223, "unit": "points"}
+      },
+      "limitations": "Track counts measure support, not surface accuracy; physical scale unknown; the +60 degree suggestion was never captured."
+    },
+    {
+      "id": "L06-p03-view-choice-trial",
+      "title": "Student authored view-choice trial (#194): ranked views vs controls",
+      "stage": "S09",
+      "engines": ["E06"],
+      "classification": "authored",
+      "outcome": "negative",
+      "commit": "0c07445a76bbc1d4bc8f0592c04c807b8f9ce399",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/pull/194", "https://github.com/Ayham823/MenuAR-AI/pull/197"],
+      "reproduce": null,
+      "reproduce_note": "Requires the locked torch CPU profile; see tests/test_view_trial.py and ai/view_trial.py.",
+      "metrics": {
+        "ranked_views_registered": {"value": 0, "unit": "of 6 views"},
+        "control_views_registered": {"value": 1, "unit": "of 3 views"},
+        "initial_pair_points": {"value": 112, "unit": "points"},
+        "median_abs_rel_depth_error_before": {"value": 4.552, "unit": "%"},
+        "median_abs_rel_depth_error_after": {"value": 4.546, "unit": "%"}
+      },
+      "limitations": "One synthetic shape; failed registrations preserved as evidence."
+    },
+    {
+      "id": "L07-real-food-burger-screening",
+      "title": "Real food pair screening: burger",
+      "stage": "S14",
+      "engines": ["E01", "E02"],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/issues/189"],
+      "reproduce": null,
+      "reproduce_note": "Original photos are private to the owner's device and not released; rerun with scripts.compare_capture once released (queue Q3).",
+      "metrics": {
+        "tentative_matches": {"value": 15, "unit": "matches"},
+        "supported_matches": {"value": 0, "unit": "matches"},
+        "sift_matches": {"value": 11, "unit": "matches"},
+        "orb_matches": {"value": 0, "unit": "matches"},
+        "p03_matches": {"value": 12, "unit": "matches"}
+      },
+      "limitations": "Locally reported from the second PC; inputs, calibration and overlap not independently verified. Cause of failure not established."
+    },
+    {
+      "id": "L08-real-food-second-pair-screening",
+      "title": "Real food pair screening: second dish",
+      "stage": "S14",
+      "engines": ["E01", "E02"],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/issues/189"],
+      "reproduce": null,
+      "reproduce_note": "Owner screenshot only; photos not released (queue Q3).",
+      "metrics": {
+        "corners_per_image": {"value": 256, "unit": "corners"},
+        "tentative_matches": {"value": 20, "unit": "matches"},
+        "supported_matches": {"value": 0, "unit": "matches"}
+      },
+      "limitations": "Camera calibration unverified; no geometry, pose or scale established."
+    },
+    {
+      "id": "L09-drive-delivery-2026-12-14-1",
+      "title": "Drive delivery 2026-12-14.1 independent readback and restore",
+      "stage": "S08",
+      "engines": [],
+      "classification": "authored",
+      "outcome": "positive",
+      "commit": "c3b7d6b3daa1a7634f8ce40af223159ab915fe12",
+      "sources": ["https://github.com/Ayham823/MenuAR-AI/pull/205"],
+      "reproduce": null,
+      "reproduce_note": "Download the pinned delivery, then `python -m scripts.resume --drive-dir <folder> --delivery 2026-12-14.1 --restore-into <new folder>`.",
+      "metrics": {
+        "pinned_files_matched": {"value": 4, "unit": "files"},
+        "artifacts_verified": {"value": 64, "unit": "artifacts"},
+        "blender_assets_verified": {"value": 173, "unit": "assets"}
+      },
+      "limitations": "Cloud host readback on 2026-12-15; the physical second-device receipt (Q4) is separate."
+    }
+  ]
+}
