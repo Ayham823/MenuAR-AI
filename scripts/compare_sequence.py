@@ -8,6 +8,7 @@ diagnostics only: calibration is unverified and physical scale is unknown.
 
 import argparse
 import json
+import re
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -17,8 +18,21 @@ from scripts.compare_capture import METHODS, compare
 SUFFIXES = {".png", ".jpg", ".jpeg"}
 
 
-def images(folder: Path) -> list[Path]:
-    found = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES)
+def natural(path: Path) -> list:
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", path.name)]
+
+
+def images(folder: Path, select: tuple[int, int] | None = None) -> list[Path]:
+    """Images in natural order (2 before 10); select is a 1-based inclusive range."""
+    found = sorted(
+        (p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES),
+        key=natural,
+    )
+    if select is not None:
+        first, last = select
+        if not 1 <= first <= last <= len(found):
+            raise ValueError(f"selection {first}:{last} outside 1:{len(found)}")
+        found = found[first - 1 : last]
     if len(found) < 2:
         raise ValueError(f"need at least two images in {folder}")
     return found
@@ -61,15 +75,20 @@ def run(
     wrap: bool = False,
     mask_dir: Path | None = None,
     methods: tuple[str, ...] = METHODS,
+    mask_prefix: str = "",
+    select: tuple[int, int] | None = None,
 ) -> dict:
-    views = images(folder)
+    views = images(folder, select)
     out.mkdir(parents=True, exist_ok=False)
     records = []
     with (out / "pairs.jsonl").open("x", encoding="utf-8") as stream:
         for a, b in pairs(len(views), step, wrap):
             masks = None
             if mask_dir is not None:
-                masks = (mask_dir / views[a].name, mask_dir / views[b].name)
+                masks = (
+                    mask_dir / (mask_prefix + views[a].name),
+                    mask_dir / (mask_prefix + views[b].name),
+                )
             report = compare((views[a], views[b]), mask_paths=masks, methods=methods)
             record = {"first": views[a].name, "second": views[b].name, **report}
             stream.write(json.dumps(record, allow_nan=False) + "\n")
@@ -78,7 +97,7 @@ def run(
     summary = {
         "schema": "menuar.sequence-comparison.v1",
         "folder_listing_sha256": sha256(listing.encode("utf-8")).hexdigest(),
-        "views": len(views),
+        "views": [p.name for p in views],
         "step": step,
         "wrap": wrap,
         "foreground_masks": mask_dir is not None,
@@ -99,9 +118,21 @@ def main() -> None:
         "--wrap", action="store_true", help="also pair the last view with the first"
     )
     parser.add_argument("--mask-dir", type=Path, help="derived foreground images, same names")
+    parser.add_argument("--mask-prefix", default="", help="prefix of foreground file names")
+    parser.add_argument("--select", help="1-based inclusive range of sorted views, e.g. 1:12")
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     args = parser.parse_args()
-    summary = run(args.folder, args.out, args.step, args.wrap, args.mask_dir, tuple(args.methods))
+    select = tuple(int(x) for x in args.select.split(":")) if args.select else None
+    summary = run(
+        args.folder,
+        args.out,
+        args.step,
+        args.wrap,
+        args.mask_dir,
+        tuple(args.methods),
+        args.mask_prefix,
+        select,
+    )
     print(json.dumps(summary, indent=2))
 
 

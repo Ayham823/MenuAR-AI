@@ -108,7 +108,10 @@ def verify(matches, frames, cv, np):
     reserved = len(indexes) // 3
     fit, held = points[indexes[reserved:]], points[indexes[:reserved]]
     cv.setRNGSeed(13)
-    f, _ = cv.findFundamentalMat(fit[:, 0], fit[:, 1], cv.USAC_MAGSAC, RESIDUAL_PX, 0.999, 6000)
+    try:
+        f, _ = cv.findFundamentalMat(fit[:, 0], fit[:, 1], cv.USAC_MAGSAC, RESIDUAL_PX, 0.999, 6000)
+    except cv.error:  # degenerate support, e.g. all matches on one plane or line
+        f = None
     if f is None or f.shape != (3, 3) or not np.isfinite(f).all():
         return {"status": "no_consistent_epipolar_model", "check_matches": reserved}
     check_errors = _residual(f, held[:, 0], held[:, 1], np)

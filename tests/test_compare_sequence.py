@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.compare_sequence import pairs, run, summarize
+from scripts.compare_sequence import images, pairs, run, summarize
 
 HAS_CV = (
     importlib.util.find_spec("cv2") is not None and importlib.util.find_spec("numpy") is not None
@@ -18,6 +18,16 @@ class SequencePlanTests(unittest.TestCase):
         self.assertEqual(pairs(5, 2, False), [(0, 2), (1, 3), (2, 4)])
         with self.assertRaises(ValueError):
             pairs(4, 0, False)
+
+    def test_natural_order_and_selection(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("10.png", "2.png", "1.png", "notes.txt"):
+                (root / name).write_bytes(b"")
+            self.assertEqual([p.name for p in images(root)], ["1.png", "2.png", "10.png"])
+            self.assertEqual([p.name for p in images(root, (2, 3))], ["2.png", "10.png"])
+            with self.assertRaises(ValueError):
+                images(root, (3, 4))
 
     def test_summary_counts_supported_and_unavailable_methods(self):
         records = [
@@ -67,11 +77,15 @@ class SequenceRunTests(unittest.TestCase):
                 cv.imwrite(str(views / f"v{index}.png"), shifted)
                 cut = shifted.copy()
                 cut[:, :60] = 0
-                cv.imwrite(str(masks / f"v{index}.png"), cut)
-            summary = run(views, root / "out", mask_dir=masks, methods=("sift", "orb"))
+                cv.imwrite(str(masks / f"grab_v{index}.png"), cut)
+            summary = run(
+                views, root / "out", mask_dir=masks, methods=("sift", "orb"), mask_prefix="grab_"
+            )
             lines = (root / "out" / "pairs.jsonl").read_text("utf-8").splitlines()
             self.assertEqual(len(lines), 2)
-            self.assertEqual(json.loads(lines[0])["foreground_masks"], ["v0.png", "v1.png"])
+            self.assertEqual(
+                json.loads(lines[0])["foreground_masks"], ["grab_v0.png", "grab_v1.png"]
+            )
             self.assertEqual(summary["methods"]["sift"]["pairs"], 2)
             self.assertGreater(summary["methods"]["sift"]["median_tentative_matches"], 0)
             with self.assertRaises(FileExistsError):
