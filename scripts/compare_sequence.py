@@ -1,0 +1,109 @@
+"""Compare CPU matchers over neighbouring views of one approved multi-view object.
+
+Runs ``scripts.compare_capture`` on every pair ``(i, i + step)`` of the sorted images in a
+folder, optionally restricted by derived foreground images with the same file names, and
+writes ``pairs.jsonl`` plus ``summary.json`` into a new output directory. Engineering
+diagnostics only: calibration is unverified and physical scale is unknown.
+"""
+
+import argparse
+import json
+from hashlib import sha256
+from pathlib import Path
+from statistics import median
+
+from scripts.compare_capture import METHODS, compare
+
+SUFFIXES = {".png", ".jpg", ".jpeg"}
+
+
+def images(folder: Path) -> list[Path]:
+    found = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES)
+    if len(found) < 2:
+        raise ValueError(f"need at least two images in {folder}")
+    return found
+
+
+def pairs(count: int, step: int, wrap: bool) -> list[tuple[int, int]]:
+    if step < 1:
+        raise ValueError("step must be at least 1")
+    last = count if wrap else count - step
+    return [(i, (i + step) % count) for i in range(max(last, 0)) if (i + step) % count != i]
+
+
+def summarize(records: list[dict]) -> dict:
+    """Per method: pair count, supported pairs and medians of the match counts."""
+    summary: dict[str, dict] = {}
+    for record in records:
+        for result in record["methods"]:
+            entry = summary.setdefault(
+                result["method"],
+                {"pairs": 0, "overlap_supported": 0, "unavailable": 0, "_t": [], "_i": []},
+            )
+            entry["pairs"] += 1
+            if result["status"] == "unavailable":
+                entry["unavailable"] += 1
+                continue
+            entry["overlap_supported"] += result["status"] == "overlap_supported"
+            entry["_t"].append(result["tentative_matches"])
+            entry["_i"].append(result.get("epipolar_inliers", 0))
+    for entry in summary.values():
+        tentative, inliers = entry.pop("_t"), entry.pop("_i")
+        entry["median_tentative_matches"] = median(tentative) if tentative else None
+        entry["median_epipolar_inliers"] = median(inliers) if inliers else None
+    return summary
+
+
+def run(
+    folder: Path,
+    out: Path,
+    step: int = 1,
+    wrap: bool = False,
+    mask_dir: Path | None = None,
+    methods: tuple[str, ...] = METHODS,
+) -> dict:
+    views = images(folder)
+    out.mkdir(parents=True, exist_ok=False)
+    records = []
+    with (out / "pairs.jsonl").open("x", encoding="utf-8") as stream:
+        for a, b in pairs(len(views), step, wrap):
+            masks = None
+            if mask_dir is not None:
+                masks = (mask_dir / views[a].name, mask_dir / views[b].name)
+            report = compare((views[a], views[b]), mask_paths=masks, methods=methods)
+            record = {"first": views[a].name, "second": views[b].name, **report}
+            stream.write(json.dumps(record, allow_nan=False) + "\n")
+            records.append(record)
+    listing = "\n".join(f"{p.name} {sha256(p.read_bytes()).hexdigest()}" for p in views)
+    summary = {
+        "schema": "menuar.sequence-comparison.v1",
+        "folder_listing_sha256": sha256(listing.encode("utf-8")).hexdigest(),
+        "views": len(views),
+        "step": step,
+        "wrap": wrap,
+        "foreground_masks": mask_dir is not None,
+        "calibration": "unverified",
+        "physical_scale": "unknown",
+        "methods": summarize(records),
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", "utf-8")
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--out", type=Path, required=True, help="new output directory")
+    parser.add_argument("--step", type=int, default=1)
+    parser.add_argument(
+        "--wrap", action="store_true", help="also pair the last view with the first"
+    )
+    parser.add_argument("--mask-dir", type=Path, help="derived foreground images, same names")
+    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
+    args = parser.parse_args()
+    summary = run(args.folder, args.out, args.step, args.wrap, args.mask_dir, tuple(args.methods))
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
