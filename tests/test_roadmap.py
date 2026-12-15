@@ -32,6 +32,13 @@ class RoadmapTests(unittest.TestCase):
         self.assertEqual([s["id"] for s in data["stages"] if s["status"] == "open"], ["S14"])
         self.assertTrue(all(gate["status"] == "not_reached" for gate in data["gates"]))
 
+    def test_container_image_includes_the_roadmap(self):
+        root = ROADMAP.parent.parent
+        self.assertIn(
+            "!configs/roadmap.json", (root / ".dockerignore").read_text("utf-8").splitlines()
+        )
+        self.assertIn("COPY configs/roadmap.json", (root / "Dockerfile").read_text("utf-8"))
+
     def test_invalid_roadmaps_are_rejected(self):
         data = load()
         cases = [
