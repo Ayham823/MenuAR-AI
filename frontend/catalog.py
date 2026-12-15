@@ -44,7 +44,8 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "evolution",
                     "AI Evolution",
-                    "Future model versions will retain their training, evaluation and release history. Reviewed model releases are unavailable.",
+                    "Review every preserved development level and experiment with its commit, evidence class, saved results and reproduction command. Reviewed model releases are unavailable.",
+                    State.AVAILABLE,
                 ),
                 Page(
                     "compare",
@@ -162,7 +163,8 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "evolution",
                     "AI Evolution",
-                    "Model lineage will link registration, configuration, data, training and reviewed evaluations. Promotion and rollback remain unavailable.",
+                    "Review preserved development levels with commit, evidence class, saved results and reproduction command. Model promotion and rollback remain unavailable.",
+                    State.AVAILABLE,
                 ),
                 Page(
                     "compare",

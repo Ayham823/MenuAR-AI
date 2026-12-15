@@ -1,6 +1,6 @@
 # Results catalog — 13 December 2026
 
-This is a compact source-linked index, not a new model/dataset registry, evidence store or permission to publish. Actual bytes stay in their existing authorized store. Read [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) before use. The original Master, WorkStages, E01–E08 and all research extensions are unchanged.
+Machine-readable levels with saved metrics and reproduction commands live in [`evaluation/levels.json`](../../evaluation/levels.json); use `python -m scripts.levels list|show|compare|reproduce` or the AI Evolution page. This is a compact source-linked index, not a new model/dataset registry, evidence store or permission to publish. Actual bytes stay in their existing authorized store. Read [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) before use. The original Master, WorkStages, E01–E08 and all research extensions are unchanged.
 
 | Evidence | Classification and status | Exact source / evidence |
 | --- | --- | --- |

@@ -98,6 +98,53 @@ def _panel(title: str, content: str, kicker: str = "") -> str:
     return f'<section class="panel"><h2>{escape(title)}</h2>{detail}{content}</section>'
 
 
+EVIDENCE_TONES = {"authored": "neutral", "real_reported": "warn", "real_verified": "good"}
+
+
+def _levels() -> str:
+    """Saved development levels from the committed ledger; nothing is recomputed here."""
+    from scripts.levels import load
+
+    rows = []
+    for level in load().values():
+        results = "".join(
+            f"<li>{escape(name)}: {escape(str(metric['value']))}"
+            f"{' ' + escape(metric['unit']) if metric.get('unit') else ''}</li>"
+            for name, metric in level["metrics"].items()
+        )
+        if level["reproduce"]:
+            reproduce = f"<code>python -m scripts.levels reproduce {escape(level['id'])}</code>"
+        else:
+            reproduce = escape(level["reproduce_note"])
+        sources = " ".join(
+            f'<a href="{escape(source)}">source {index}</a>'
+            for index, source in enumerate(level["sources"], 1)
+        )
+        outcome = badge(level["outcome"], "warn" if level["outcome"] == "negative" else "good")
+        evidence = badge(
+            level["classification"], EVIDENCE_TONES.get(level["classification"], "neutral")
+        )
+        rows.append(
+            f'<tr><th scope="row">{escape(level["title"])}<br><small>{escape(level["id"])}</small></th>'
+            f"<td>{escape(level['stage'])}<br><small>{escape(', '.join(level['engines']) or '—')}</small></td>"
+            f'<td>{evidence} {outcome}</td><td><ul class="level-metrics">{results}</ul>'
+            f"<small>{escape(level['limitations'])}</small></td>"
+            f"<td><small><code>{escape(level['commit'][:12])}</code><br>{reproduce}<br>{sources}</small></td></tr>"
+        )
+    table = (
+        '<div class="table-scroll"><table class="levels"><caption>Preserved levels, newest last</caption>'
+        '<thead><tr><th scope="col">Level</th><th scope="col">Stage / engines</th>'
+        '<th scope="col">Evidence</th><th scope="col">Saved results and limits</th>'
+        f'<th scope="col">Commit and reproduction</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+    )
+    note = (
+        "<p>Saved results from <code>evaluation/levels.json</code>. Viewing never recomputes. "
+        "Authored results are synthetic fixtures; real_reported results were reported locally and "
+        "not independently rerun. Compare two levels with <code>python -m scripts.levels compare A B</code>.</p>"
+    )
+    return _panel("Development levels and experiments", note + table)
+
+
 def _sessions(root: str, slug: str) -> str:
     path = escape(f"{root}/{slug}")
     return _panel(
@@ -349,6 +396,8 @@ def render_page(
                 f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-06/VERIFICATION.md">Stage 06 verification</a></li>'
                 f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
             )
+        if page.slug == "evolution":
+            content += _levels()
         if platform is Platform.RESEARCH and page.slug == "research":
             content += _research_priorities()
             content += _panel(
