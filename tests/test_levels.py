@@ -108,5 +108,14 @@ class ReproduceTests(unittest.TestCase):
             reproduce(load()["L07-real-food-burger-screening"], Path(folder) / "run")
 
 
+class ContainerContextTests(unittest.TestCase):
+    def test_container_image_includes_the_ledger_the_pages_read(self):
+        ignore = (ROOT / ".dockerignore").read_text("utf-8").splitlines()
+        docker = (ROOT / "Dockerfile").read_text("utf-8")
+        for path in ("scripts/levels.py", "evaluation/levels.json"):
+            self.assertIn(f"!{path}", ignore)
+        self.assertIn("COPY evaluation/levels.json", docker)
+
+
 if __name__ == "__main__":
     unittest.main()
