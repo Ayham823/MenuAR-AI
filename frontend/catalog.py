@@ -94,6 +94,12 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     State.AVAILABLE,
                 ),
                 Page(
+                    "roadmap",
+                    "Stages, Gates & Engines",
+                    "Track the 35 stages, seven gates and eight engines with their recorded status and linked evidence.",
+                    State.AVAILABLE,
+                ),
+                Page(
                     "sessions",
                     "Sessions",
                     "Read persisted capture and processing status for sessions in the current authorized control scope.",

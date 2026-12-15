@@ -1,0 +1,518 @@
+{
+  "format": "menuar.roadmap.v1",
+  "note": "Machine-readable status of the 35 stages, 7 gates and 8 engines. Names and predecessors follow docs/00-project/stage-01/01.06-MASTER-BACKLOG.md (checked by tests). Change a status only in a reviewed PR backed by recorded acceptance on #189.",
+  "as_of": "2026-12-15",
+  "stages": [
+    {
+      "id": "S01",
+      "name": "Scope & Research Planning",
+      "phase": "Initial foundation",
+      "predecessors": [],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S02",
+      "name": "Repository & Development Environment",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S01"
+      ],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S03",
+      "name": "Early Project & Model Research",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S02"
+      ],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S04",
+      "name": "Provisional Architecture & AI Contracts",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S03"
+      ],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S05",
+      "name": "Database, API & Storage",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S04"
+      ],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S06",
+      "name": "Data, Training & Evidence Foundation",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S04"
+      ],
+      "status": "provisional",
+      "levels": [
+        "L01-stage06-training-fixture"
+      ]
+    },
+    {
+      "id": "S07",
+      "name": "Design & Control Center",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S04"
+      ],
+      "status": "provisional",
+      "levels": []
+    },
+    {
+      "id": "S08",
+      "name": "Testing, Security & Operations",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S05",
+        "S06",
+        "S07"
+      ],
+      "status": "provisional",
+      "levels": [
+        "L02-stage08-recovery-drill",
+        "L09-drive-delivery-2026-12-14-1"
+      ]
+    },
+    {
+      "id": "S09",
+      "name": "Foundation Integration",
+      "phase": "Initial foundation",
+      "predecessors": [
+        "S08"
+      ],
+      "status": "provisional",
+      "levels": [
+        "L03-stage09-integrated-workflow",
+        "L05-p03-incremental-study",
+        "L06-p03-view-choice-trial"
+      ]
+    },
+    {
+      "id": "S10",
+      "name": "Literature Review & Research Gap",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S09"
+      ],
+      "status": "registered",
+      "levels": []
+    },
+    {
+      "id": "S11",
+      "name": "Open-Source Project Assessment",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S09"
+      ],
+      "status": "registered",
+      "levels": []
+    },
+    {
+      "id": "S12",
+      "name": "Model & Technology Research",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S09"
+      ],
+      "status": "registered",
+      "levels": []
+    },
+    {
+      "id": "S13",
+      "name": "Data Protocol & Licensing",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S10",
+        "S12"
+      ],
+      "status": "registered",
+      "levels": []
+    },
+    {
+      "id": "S14",
+      "name": "Dataset Collection",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S13"
+      ],
+      "status": "open",
+      "levels": [
+        "L04-stage14-authored-pipeline",
+        "L07-real-food-burger-screening",
+        "L08-real-food-second-pair-screening"
+      ]
+    },
+    {
+      "id": "S15",
+      "name": "Model & Component Benchmarking",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S11",
+        "S12",
+        "S14"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S16",
+      "name": "Build vs. Reuse & Architecture Decision",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "S15"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S17",
+      "name": "Backend & Platform Foundation",
+      "phase": "Research selection and architecture",
+      "predecessors": [
+        "G01"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S18",
+      "name": "Capture & Food Intelligence",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "S17"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S19",
+      "name": "Spatial Intelligence",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "S18"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S20",
+      "name": "Multi-View Reconstruction",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "S19"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S21",
+      "name": "Incremental & Dual Reconstruction",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "G02"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S22",
+      "name": "Metric Intelligence",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "S21"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S23",
+      "name": "Quality & Evidence",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "S22"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S24",
+      "name": "NBV Baselines",
+      "phase": "Continuous intelligence",
+      "predecessors": [
+        "G03"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S25",
+      "name": "Training Data for NBV",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "S24"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S26",
+      "name": "FA-MONBV Training",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "S25"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S27",
+      "name": "Metric Scale Training",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "S22",
+        "S25"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S28",
+      "name": "Adaptive Decisions & Correction",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "S26",
+        "S27"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S29",
+      "name": "Adaptive Stopping",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "S28"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S30",
+      "name": "FAAR & Supporting Training",
+      "phase": "Training and research decisions",
+      "predecessors": [
+        "G04"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S31",
+      "name": "High-Fidelity Reconstruction",
+      "phase": "Product evaluation and delivery",
+      "predecessors": [
+        "G04"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S32",
+      "name": "Website & Control Center",
+      "phase": "Product evaluation and delivery",
+      "predecessors": [
+        "S31"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S33",
+      "name": "True-Scale AR",
+      "phase": "Product evaluation and delivery",
+      "predecessors": [
+        "S32"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S34",
+      "name": "Scientific Evaluation",
+      "phase": "Product evaluation and delivery",
+      "predecessors": [
+        "G05"
+      ],
+      "status": "not_started",
+      "levels": []
+    },
+    {
+      "id": "S35",
+      "name": "Final Report & Delivery",
+      "phase": "Product evaluation and delivery",
+      "predecessors": [
+        "G06"
+      ],
+      "status": "not_started",
+      "levels": []
+    }
+  ],
+  "gates": [
+    {
+      "id": "G01",
+      "after": "S16",
+      "scope": "Research and feasibility",
+      "status": "not_reached"
+    },
+    {
+      "id": "G02",
+      "after": "S20",
+      "scope": "Multi-view reconstruction",
+      "status": "not_reached"
+    },
+    {
+      "id": "G03",
+      "after": "S23",
+      "scope": "Continuous intelligence",
+      "status": "not_reached"
+    },
+    {
+      "id": "G04",
+      "after": "S29",
+      "scope": "Learned decision",
+      "status": "not_reached"
+    },
+    {
+      "id": "G05",
+      "after": "S33",
+      "scope": "Integrated product",
+      "status": "not_reached"
+    },
+    {
+      "id": "G06",
+      "after": "S34",
+      "scope": "Scientific validation",
+      "status": "not_reached"
+    },
+    {
+      "id": "G07",
+      "after": "S35",
+      "scope": "Delivery",
+      "status": "not_reached"
+    }
+  ],
+  "engines": [
+    {
+      "id": "E01",
+      "name": "Capture & food intelligence",
+      "stages": [
+        "S18"
+      ],
+      "status": "prototype",
+      "summary": "Two-photo screening and capture diagnostics work; real food pairs gave 0 supported matches.",
+      "levels": [
+        "L07-real-food-burger-screening",
+        "L08-real-food-second-pair-screening"
+      ]
+    },
+    {
+      "id": "E02",
+      "name": "Spatial intelligence",
+      "stages": [
+        "S19"
+      ],
+      "status": "prototype",
+      "summary": "Calibrated pose and triangulation on authored views; real-food pose not established.",
+      "levels": [
+        "L05-p03-incremental-study"
+      ]
+    },
+    {
+      "id": "E03",
+      "name": "Incremental & dual reconstruction",
+      "stages": [
+        "S20",
+        "S21"
+      ],
+      "status": "prototype",
+      "summary": "Incremental sparse tracks on authored views (164 to 223 points); no real-food surface.",
+      "levels": [
+        "L05-p03-incremental-study"
+      ]
+    },
+    {
+      "id": "E04",
+      "name": "Metric intelligence",
+      "stages": [
+        "S22",
+        "S27"
+      ],
+      "status": "unavailable",
+      "summary": "Physical scale is unknown; measured plate scale exists only in historical PR #141.",
+      "levels": []
+    },
+    {
+      "id": "E05",
+      "name": "Quality & evidence",
+      "stages": [
+        "S23"
+      ],
+      "status": "foundation",
+      "summary": "Evidence registry, lineage, receipts and restore drills; seven confidence dimensions not implemented.",
+      "levels": [
+        "L03-stage09-integrated-workflow"
+      ]
+    },
+    {
+      "id": "E06",
+      "name": "Adaptive decisions & capture",
+      "stages": [
+        "S24",
+        "S25",
+        "S26",
+        "S28",
+        "S29"
+      ],
+      "status": "prototype",
+      "summary": "Fixed bridge view and calibrated support heuristic only; ranked views failed in the authored trial; no learned NBV.",
+      "levels": [
+        "L06-p03-view-choice-trial"
+      ]
+    },
+    {
+      "id": "E07",
+      "name": "High-fidelity reconstruction",
+      "stages": [
+        "S31"
+      ],
+      "status": "held",
+      "summary": "TripoSR adapter exists; runtime, weights and inputs held pending release.",
+      "levels": []
+    },
+    {
+      "id": "E08",
+      "name": "True-scale AR",
+      "stages": [
+        "S33"
+      ],
+      "status": "unavailable",
+      "summary": "No verified physical AR; historical PRs #140 and #141 are reuse references.",
+      "levels": []
+    }
+  ]
+}
