@@ -107,7 +107,16 @@ EVIDENCE_TONES = {
 }
 
 
-def _levels() -> str:
+def _phone_cell(phone, ident: str) -> str:
+    """QR that opens this saved level on a phone through the opt-in phone AR share."""
+    found = phone.level_qr(ident) if phone is not None else None
+    if found is None:
+        return "<small>Start with <code>--phone-ar</code> for a phone QR.</small>"
+    link, svg = found
+    return f'<div class="phone-qr">{svg}</div><small><a href="{escape(link, quote=True)}">phone page</a></small>'
+
+
+def _levels(phone=None) -> str:
     """Saved development levels from the committed ledger; nothing is recomputed here."""
     from scripts.levels import load
 
@@ -143,13 +152,14 @@ def _levels() -> str:
             f"<td>{escape(level['stage'])}<br><small>{escape(', '.join(level['engines']) or '—')}</small></td>"
             f'<td>{evidence} {outcome}</td><td><ul class="level-metrics">{results}</ul>'
             f"<small>{escape(level['limitations'])}</small></td>"
-            f"<td><small><code>{escape(level['commit'][:12])}</code><br>{reproduce}<br>{sources}</small></td></tr>"
+            f"<td><small><code>{escape(level['commit'][:12])}</code><br>{reproduce}<br>{sources}</small></td>"
+            f"<td>{_phone_cell(phone, level['id'])}</td></tr>"
         )
     table = (
         '<div class="table-scroll"><table class="levels"><caption>Preserved levels, newest last</caption>'
         '<thead><tr><th scope="col">Level</th><th scope="col">Stage / engines</th>'
         '<th scope="col">Evidence</th><th scope="col">Saved results and limits</th>'
-        f'<th scope="col">Commit and reproduction</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+        f'<th scope="col">Commit and reproduction</th><th scope="col">Phone / AR</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
     )
     note = (
         "<p>Saved results from <code>evaluation/levels.json</code>. Viewing never recomputes. "
@@ -488,6 +498,7 @@ def render_page(
     page: Page,
     root: str,
     context: str,
+    phone=None,
 ) -> str:
     if not page.slug:
         content = _dashboard(platform, root)
@@ -585,7 +596,7 @@ def render_page(
                 f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
             )
         if page.slug == "evolution":
-            content += _levels()
+            content += _levels(phone)
         if platform is Platform.CONTROL and page.slug == "roadmap":
             content += _roadmap()
         if platform is Platform.RESEARCH and page.slug == "research":

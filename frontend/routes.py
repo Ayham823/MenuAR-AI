@@ -140,7 +140,8 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
         )
     except Fault as error:
         return html(views.denied(platform, error.status), error.status)
-    response = html(views.render_page(platform, page, platform_root(platform), context))
+    phone = getattr(request.app.state, "phone_share", None)
+    response = html(views.render_page(platform, page, platform_root(platform), context, phone))
     if platform is Platform.RESEARCH and slug == "studio":
         response.headers["Content-Security-Policy"] = UI_HEADERS["Content-Security-Policy"].replace(
             "img-src 'self'", "img-src 'self' blob:"
