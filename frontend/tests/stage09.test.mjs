@@ -83,29 +83,45 @@ test("Research checks a JPEG pair and an additional view without publishing medi
     await files.setInputFiles(pictures[2]);
     await page.getByRole("button", {name: "Check overlap"}).click();
     await page.getByRole("heading", {name: "Photo 3"}).waitFor();
+    await page.getByText("Pair checked. Use the capture guidance or add another view.").waitFor();
     assert.equal(await page.locator("#pair-history li").count(), 2);
     await files.setInputFiles(pictures[0]);
     await page.getByRole("button", {name: "Check overlap"}).click();
     await page.getByText("The decoded pixels match an earlier photo. Choose a different viewpoint.").waitFor();
     assert.equal(await page.locator("#pair-history li").count(), 2);
+    const session = page.locator("#session-panel");
+    await session.getByRole("heading", {name: "Capture session"}).waitFor();
+    assert.equal(await page.locator("#session-matrix tr").count(), 4);
+    assert.match(await page.locator("#session-coverage").textContent(), /^3 photos /);
+    assert.ok((await page.locator("#session-request").textContent()).length > 20);
+    await session.getByRole("button", {name: "Remove photo 3"}).click();
+    await page.getByText("Photo 3 removed. Its checks no longer count toward coverage.").waitFor();
+    await session.getByText("Photo 3 · removed from the session").waitFor();
+    assert.equal(await page.locator("#session-matrix tr").count(), 3);
+    assert.equal(await files.isEnabled(), true);
     const saved = page.waitForEvent("download");
-    await page.getByRole("button", {name: "Save summary"}).click();
+    await page.getByRole("button", {name: "Save session"}).click();
     const chunks = [];
     for await (const chunk of await (await saved).createReadStream()) chunks.push(chunk);
     const summaryBytes = Buffer.concat(chunks);
     const summary = JSON.parse(summaryBytes.toString("utf-8"));
     assert.deepEqual(summary.reports.map((entry) => entry.photo_numbers), [[1, 2], [2, 3]]);
     assert.ok(summary.reports.every((entry) => !Object.hasOwn(entry, "pairs")));
+    assert.equal(summary.profile, "menuar.capture-session.v1");
+    assert.deepEqual(summary.views.map((view) => [view.number, view.removed]), [[1, false], [2, false], [3, true]]);
+    assert.deepEqual(summary.links.map((link) => [link.a, link.b]), [[1, 2], [2, 3], [1, 3]]);
+    assert.ok(!JSON.stringify(summary).includes("pixels"));
     await page.locator("#pair-summary-file").setInputFiles({
       name: "summary.json", mimeType: "application/json", buffer: summaryBytes,
     });
     await page.locator("#pair-summary-digest").fill("0".repeat(64));
-    await page.getByRole("button", {name: "Open summary"}).click();
+    await page.getByRole("button", {name: "Open session"}).click();
     await page.getByText("SHA-256 mismatch. Summary was not opened.").waitFor();
     await page.locator("#pair-summary-digest").fill(createHash("sha256").update(summaryBytes).digest("hex"));
-    await page.getByRole("button", {name: "Open summary"}).click();
+    await page.getByRole("button", {name: "Open session"}).click();
     await page.getByText("Saved summary verified. No new matching was run.").waitFor();
-    assert.equal(await page.locator("#pair-summary-rows li").count(), 2);
+    assert.equal(await page.locator("#pair-summary-rows li").count(), 3);
+    await page.locator("#pair-summary-rows").getByText(/^Session: 3 photos, removed 3, \d of 3 checks linked$/).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.route("**" + api + "/research/context", (route) => route.fulfill({
       status: 409, json: {error: {code: "workspace_context_stale"}},

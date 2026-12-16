@@ -393,7 +393,8 @@ def capture_pair(context: str) -> str:
     <body><main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
     <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
     <header class="page-intro"><h1>Check a food photo pair</h1>
-    <p>Compare two views of the same stationary food. The workspace checks their pixel overlap
+    <p>Compare two views of the same stationary food, then keep adding views. The workspace checks
+    pixel overlap with every kept photo, requests the next view and lets you remove a weak photo
     before you prepare a calibrated study.</p></header>
     <section class="panel pair-controls">
     <label for="food-photo">Choose the first two JPEGs in capture order</label>
@@ -402,7 +403,7 @@ def capture_pair(context: str) -> str:
     <p id="pair-limit">Up to 8 MiB and 16 megapixels per photo. The local server receives reduced
     grayscale pixels for matching. Originals stay in the browser.</p>
     <button type="button" id="pair-run" class="button button--secondary">Check overlap</button>
-    <button type="button" id="pair-export" class="button button--secondary" hidden>Save summary</button>
+    <button type="button" id="pair-export" class="button button--secondary" hidden>Save session</button>
     <p role="status" id="pair-status">Choose two views to start.</p></section>
     <div id="pair-evidence" hidden>
       <section class="dashboard-grid pair-grid" aria-label="Compared photos">
@@ -416,13 +417,22 @@ def capture_pair(context: str) -> str:
       Surface coverage and scale remain unknown until calibrated reconstruction.</p>
       <h3>Checked pairs</h3><ol id="pair-history"></ol></section>
     </div>
+    <section class="panel" id="session-panel" hidden aria-labelledby="session-title">
+      <h2 id="session-title">Capture session</h2>
+      <p>Each new photo is checked against every kept photo. Linked photos share supported
+      correspondences; this shows overlap, not a reconstruction, surface coverage or scale.</p>
+      <p role="status" id="session-coverage"></p>
+      <div class="table-scroll"><table class="levels" id="session-matrix"></table></div>
+      <h3>Requested view</h3><p id="session-request"></p>
+      <h3>Photos</h3><ol id="session-views"></ol>
+    </section>
     <section class="panel pair-controls">
-      <h2>Open a saved capture summary</h2>
-      <label for="pair-summary-file">Approved summary JSON</label>
+      <h2>Open a saved capture session</h2>
+      <label for="pair-summary-file">Approved session or summary JSON</label>
       <input id="pair-summary-file" type="file" accept="application/json,.json">
       <label for="pair-summary-digest">SHA-256 received separately</label>
       <input id="pair-summary-digest" type="text" maxlength="64" autocomplete="off" spellcheck="false">
-      <button type="button" id="pair-import" class="button button--secondary">Open summary</button>
+      <button type="button" id="pair-import" class="button button--secondary">Open session</button>
       <p role="status" id="pair-summary-status"></p><ol id="pair-summary-rows"></ol>
     </section>
     <script type="module" src="/workspace-static/capture-pair.js"></script>
@@ -448,7 +458,8 @@ def render_page(
         if platform is Platform.RESEARCH and page.slug == "studio":
             content += _panel(
                 "Food capture",
-                '<p><a href="/ai/studio/pair-check">Check two food photos</a></p>',
+                '<p><a href="/ai/studio/pair-check">Start a capture session</a>: add food photos one at a '
+                "time, see which views link, follow the requested next view and remove weak photos.</p>",
             )
             content += _panel(
                 "Local image diagnostics",
