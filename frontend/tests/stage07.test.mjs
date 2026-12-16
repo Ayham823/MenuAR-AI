@@ -155,7 +155,10 @@ test("loading, malformed projection, retry and empty list", async () => {
     await page.getByText("This service is unavailable. Try again.").waitFor();
     await page.route(endpoint, (route) => route.fulfill({ json: { source: "scoped_development", sessions: [] } }));
     await page.getByRole("button", { name: "Retry" }).click();
-    await page.getByText("There are no sessions in this view yet.").waitFor();
+    const sessions = page.locator("[data-sessions]");
+    await page.getByText("There are no sessions in this view yet.").waitFor({ state: "attached" });
+    assert.equal(await sessions.getAttribute("data-empty"), "");
+    assert.equal(await sessions.isVisible(), false);
   });
 });
 

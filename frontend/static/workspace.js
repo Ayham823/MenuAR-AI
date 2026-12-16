@@ -105,8 +105,10 @@ async function loadSessions(section) {
     page.assertCurrent();
     if (sessions.length === 0) {
       status.textContent = copy.empty;
+      section.dataset.empty = "";
       return;
     }
+    delete section.dataset.empty;
     const rows = sessions.map((entry) => {
       const item = element("li");
       const link = element("a");
@@ -170,6 +172,7 @@ function initLookup(form) {
   });
   const initial = new URLSearchParams(location.search).get("record");
   if (initial && idPattern.test(initial)) {
+    form.closest("details")?.setAttribute("open", "");
     input.value = initial;
     load();
   }
@@ -274,8 +277,10 @@ async function loadIntegration(section) {
     page.assertCurrent();
     if (!value) {
       status.textContent = "No synthetic integration run is registered in this workspace.";
+      section.dataset.empty = "";
       return;
     }
+    delete section.dataset.empty;
     const capture = value.capture;
     let rows;
     if (section.dataset.integration === "capture") {

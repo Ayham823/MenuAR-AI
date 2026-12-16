@@ -37,7 +37,7 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "studio",
                     "AI Studio",
-                    "Review authorized capture and synthetic revision evidence. Real reconstruction, capture guidance and scale estimates remain unavailable.",
+                    "Capture food photos, check which views overlap and review saved results. Real reconstruction and physical scale remain unavailable.",
                     State.AVAILABLE,
                     "session",
                 ),
