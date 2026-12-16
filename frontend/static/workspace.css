@@ -584,7 +584,7 @@ details.more[open] > summary { margin-block-end: .4rem; }
 .studio-analysis { grid-area: analysis; }
 .studio-guide { grid-area: guide; background: linear-gradient(160deg, var(--accent-surface), var(--surface) 70%); }
 .studio-model { grid-area: model; }
-.dropzone { margin: 0; padding: 1rem; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); }
+.dropzone { min-inline-size: 0; overflow-wrap: anywhere; margin: 0; padding: 1rem; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); }
 .dropzone label { font-weight: 700; }
 .hint { font-size: .8rem; color: var(--muted); margin: 0; }
 #session-panel { display: grid; gap: .5rem; }
@@ -620,3 +620,4 @@ details.more[open] > summary { margin-block-end: .4rem; }
 }
 .mini-step--good .step-number { background: var(--good-bg); color: var(--good-text); }
 .mini-step--warn .step-number { background: var(--warn-bg); color: var(--warn-text); }
+.dropzone input[type="file"] { inline-size: 100%; max-inline-size: 100%; }
