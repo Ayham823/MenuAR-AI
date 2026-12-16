@@ -11,6 +11,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -23,11 +24,27 @@ CLASSES = {"authored", "real_reported", "real_verified", "external_replica", "in
 OUTCOMES = {"positive", "negative", "mixed"}
 
 
-def load(path: Path = LEDGER) -> dict[str, dict]:
-    """Load and validate the ledger; return levels by ID in recorded order."""
-    data = json.loads(path.read_text("utf-8"))
+REQUIRED = (
+    "id",
+    "title",
+    "stage",
+    "engines",
+    "classification",
+    "outcome",
+    "commit",
+    "sources",
+    "reproduce",
+    "metrics",
+    "limitations",
+)
+STAGE = re.compile(r"S(0[1-9]|[12][0-9]|3[0-5])")
+ENGINE = re.compile(r"E0[1-8]")
+
+
+def validate(entries: list[dict]) -> dict[str, dict]:
+    """Validate ledger entries; return levels by ID in recorded order."""
     levels: dict[str, dict] = {}
-    for level in data["levels"]:
+    for level in entries:
         ident = level["id"]
         if ident in levels:
             raise ValueError(f"duplicate level: {ident}")
@@ -43,6 +60,41 @@ def load(path: Path = LEDGER) -> dict[str, dict]:
             raise ValueError(f"reproducible level metrics need output paths: {ident}")
         levels[ident] = level
     return levels
+
+
+def load(path: Path = LEDGER) -> dict[str, dict]:
+    """Load and validate the ledger; return levels by ID in recorded order."""
+    return validate(json.loads(path.read_text("utf-8"))["levels"])
+
+
+def register(entry: dict, path: Path = LEDGER, check_commit: bool = True) -> str:
+    """Append one new level after the last one; earlier ledger bytes stay unchanged."""
+    missing = [key for key in REQUIRED if key not in entry]
+    if missing:
+        raise ValueError(f"missing fields: {', '.join(missing)}")
+    if not STAGE.fullmatch(entry["stage"]) or not all(
+        ENGINE.fullmatch(engine) for engine in entry["engines"]
+    ):
+        raise ValueError("stage must be S01-S35 and engines E01-E08")
+    if not all(
+        isinstance(metric, dict) and "value" in metric for metric in entry["metrics"].values()
+    ):
+        raise ValueError("every metric needs a saved value")
+    text = path.read_text("utf-8")
+    validate([*json.loads(text)["levels"], entry])
+    if check_commit:
+        try:
+            _git("cat-file", "-e", entry["commit"] + "^{commit}")
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise ValueError(f"commit is not in this repository: {entry['commit']}") from error
+    end = text.rstrip().rfind("\n  ]")
+    if end < 0 or text[:end].rstrip()[-1] != "}":
+        raise ValueError("ledger layout not recognised; append by hand")
+    block = json.dumps(entry, indent=2, ensure_ascii=False).replace("\n", "\n    ")
+    updated = text[:end].rstrip() + ",\n    " + block + "\n  ]\n}\n"
+    validate(json.loads(updated)["levels"])
+    path.write_text(updated, "utf-8")
+    return entry["id"]
 
 
 def lookup(output: object, path: str) -> object:
@@ -197,6 +249,8 @@ def main() -> None:
     again.add_argument("level")
     again.add_argument("--into", type=Path, help="new directory (default .local/levels/...)")
     again.add_argument("--current", action="store_true", help="use this checkout, not the pin")
+    new = commands.add_parser("register", help="append one new level from a JSON file")
+    new.add_argument("entry", type=Path)
     args = parser.parse_args()
     levels = load()
     try:
@@ -209,6 +263,9 @@ def main() -> None:
                 f"{row['id']:40} {row['stage']:4} {row['classification']:13} {row['outcome']}"
                 for row in result
             )
+        elif args.command == "register":
+            result = {"registered": register(json.loads(args.entry.read_text("utf-8")))}
+            text = f"Registered {result['registered']} in {LEDGER.relative_to(ROOT)}"
         elif args.command == "show":
             result = levels[args.level]
             text = _describe(result)

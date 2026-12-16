@@ -19,7 +19,8 @@ def render(context, receipt):
     for side, revision in (("Before", before), ("After", after)):
         panels.append(f'''<section class="panel">
         <h2 id="p03-{side.lower()}-title">{side} · Revision {revision}</h2>
-        <canvas id="p03-{side.lower()}" width="480" height="360" hidden
+        <canvas id="p03-{side.lower()}" width="480" height="360" hidden tabindex="0"
+          class="cloud-view" aria-describedby="p03-help"
           aria-label="{side} point cloud and camera positions"></canvas>
         <p id="p03-{side.lower()}-metrics"></p>
         </section>''')
@@ -39,10 +40,28 @@ def render(context, receipt):
         <label for="p03-revision">Accepted revision to compare with the initial pair</label>
         <select id="p03-revision"></select>
         <p id="p03-selection" role="status"></p>
-        <button class="button button--secondary" type="button" id="p03-rotate">Rotate both clouds</button>
+        <fieldset class="viewer-controls"><legend>3D inspector</legend>
+          <label for="p03-colour">Colour points by</label>
+          <select id="p03-colour">
+            <option value="latest">Support from the newest view</option>
+            <option value="error">Reprojection error (fit confidence)</option>
+            <option value="views">Number of supporting views</option>
+          </select>
+          <label><input type="checkbox" id="p03-cameras" checked> Cameras</label>
+          <label><input type="checkbox" id="p03-box" checked> Point extent box</label>
+          <button class="button button--secondary" type="button" id="p03-rotate">Rotate both clouds</button>
+          <button class="button button--secondary" type="button" id="p03-zoom-in">Zoom in</button>
+          <button class="button button--secondary" type="button" id="p03-zoom-out">Zoom out</button>
+          <button class="button button--secondary" type="button" id="p03-reset">Reset view</button>
+          <p id="p03-help">Drag a cloud to orbit, scroll to zoom, or focus a cloud and use the arrow
+          keys and + or −. Both clouds share one view.</p>
+        </fieldset>
+        <p id="p03-legend" role="status"></p>
         <div class="dashboard-grid">{"".join(panels)}</div>
-        <p>Teal points have support from the newest view. Purple markers and lines show estimated
-        camera positions and forward directions.</p>
+        <p>Purple markers and lines show estimated camera positions and forward directions.
+        The box spans the inferred points; its sides are in reconstruction units because physical
+        scale is unknown. This study produces sparse points and cameras only: no mesh, texture,
+        material or metric dimension is shown because none was measured.</p>
         <p>Reprojection error compares fitted tracks with their image observations in pixels.</p>
         <h2>Capture attempts</h2><ol id="p03-attempts"></ol>
         <h2>Source images</h2><div id="p03-originals"></div>

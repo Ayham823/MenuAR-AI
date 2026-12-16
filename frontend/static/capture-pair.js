@@ -13,18 +13,31 @@ const summaryStatus = document.getElementById("pair-summary-status");
 const summaryRows = document.getElementById("pair-summary-rows");
 const summaryOpen = document.getElementById("pair-import");
 const summaryProfile = "menuar.capture-pair-review.v1";
+const sessionProfile = "menuar.capture-session.v1";
+const sessionPanel = document.getElementById("session-panel");
+const sessionCoverage = document.getElementById("session-coverage");
+const sessionMatrix = document.getElementById("session-matrix");
+const sessionViews = document.getElementById("session-views");
+const sessionRequest = document.getElementById("session-request");
 const rows = ["1", "2"].map((n) => ({
   canvas: document.getElementById("pair-view-" + n),
   title: document.getElementById("pair-label-" + n),
   metrics: document.getElementById("pair-metrics-" + n),
 }));
 let latest, count = 0, reports = [];
+let views = [], links = [];
 let active = true;
 const seen = new Set();
 function clear() {
   active = false;
   latest = undefined;
   reports = [];
+  views = [];
+  links = [];
+  sessionPanel.hidden = true;
+  sessionMatrix.replaceChildren();
+  sessionViews.replaceChildren();
+  sessionCoverage.textContent = sessionRequest.textContent = "";
   seen.clear();
   evidence.hidden = save.hidden = true;
   history.replaceChildren();
@@ -40,6 +53,7 @@ const page = bindPage("research", panel.dataset.context, clear);
 window.addEventListener("pagehide", clear, {once: true});
 
 const MAX_FILES = 8;
+const MAX_TOTAL = 16;
 const SOF = [0xc0, 0xc1, 0xc2];
 
 async function byteHash(bytes) {
@@ -98,11 +112,11 @@ async function photo(file) {
   }
 }
 
-function render(images, result) {
+function render(images, result, numbers) {
   for (const [index, row] of rows.entries()) {
     const source = images[index].canvas;
     const {corners, mean_luma, dark_fraction, bright_fraction} = result.views[index];
-    row.title.textContent = "Photo " + (count - 1 + index);
+    row.title.textContent = "Photo " + numbers[index];
     row.canvas.width = source.width;
     row.canvas.height = source.height;
     const ctx = row.canvas.getContext("2d");
@@ -128,9 +142,125 @@ function render(images, result) {
     "Provide lens calibration for this camera and image grid before reconstructing. " +
       "For additional coverage, move about 15° around one visible side and keep landmarks from the latest photo in frame.";
   const row = document.createElement("li");
-  row.textContent = `Photos ${count - 1} and ${count} · ${result.supported_matches} supported correspondences`;
+  row.textContent = `Photos ${numbers[0]} and ${numbers[1]} · ${result.supported_matches} supported correspondences`;
   history.append(row);
   evidence.hidden = save.hidden = false;
+}
+
+
+const keptViews = () => views.filter((view) => !view.removed);
+const linked = (link) => link.supported > 0 && link.status !== "more_overlap_required";
+
+function groups() {
+  const members = keptViews().map((view) => view.number);
+  const parent = new Map(members.map((n) => [n, n]));
+  const find = (n) => parent.get(n) === n ? n : find(parent.get(n));
+  for (const link of links) {
+    if (linked(link) && parent.has(link.a) && parent.has(link.b)) parent.set(find(link.a), find(link.b));
+  }
+  const found = new Map();
+  for (const n of members) found.set(find(n), [...(found.get(find(n)) || []), n]);
+  return [...found.values()];
+}
+
+function neighbours(number) {
+  return links.filter((link) => linked(link) && (link.a === number || link.b === number))
+    .map((link) => link.a === number ? link.b : link.a)
+    .filter((n) => keptViews().some((view) => view.number === n));
+}
+
+function request() {
+  const kept = keptViews();
+  if (kept.length < 2) return "Add views until two remain in the session.";
+  const newest = kept[kept.length - 1];
+  const previous = kept[kept.length - 2];
+  if (!neighbours(newest.number).length) {
+    return `Photo ${newest.number} links to no earlier photo. Remove it and retake about 15° back ` +
+      `toward photo ${previous.number}, keeping the same seeds or edges in frame.`;
+  }
+  const parts = groups();
+  if (parts.length > 1) {
+    const [main, other] = [...parts].sort((x, y) => y.length - x.length);
+    return `Photos ${other.join(", ")} are not linked to photos ${main.join(", ")}. Take a bridge view ` +
+      `between photo ${other[other.length - 1]} and photo ${main[main.length - 1]}.`;
+  }
+  if (kept.length >= MAX_FILES) {
+    return "Capture budget reached with all photos linked. Coverage of unseen sides and scale stay unknown " +
+      "until calibrated reconstruction.";
+  }
+  return `All ${kept.length} photos are linked. Next: move about 15° further around the food from photo ` +
+    `${newest.number}, keeping its landmarks in frame. Angular coverage is a capture heuristic; the ` +
+    "cameras are not calibrated.";
+}
+
+function cell(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (tag === "th") node.scope = "col";
+  return node;
+}
+
+function showSession() {
+  const kept = keptViews();
+  const parts = groups();
+  sessionPanel.hidden = !views.length;
+  sessionCoverage.textContent = parts.length === 1 && kept.length > 1 ?
+    `${kept.length} photos linked in one group by supported correspondences.` :
+    `${kept.length} photos in ${parts.length} unlinked groups: ` +
+      parts.map((part) => "photos " + part.join(", ")).join(" | ") + ".";
+  const header = document.createElement("tr");
+  header.append(cell("th", "Photo"), ...kept.map((view) => cell("th", String(view.number))));
+  const body = kept.map((row) => {
+    const line = document.createElement("tr");
+    const name = cell("th", "Photo " + row.number);
+    name.scope = "row";
+    line.append(name, ...kept.map((column) => {
+      if (column.number === row.number) return cell("td", "—");
+      const link = links.find((l) => (l.a === row.number && l.b === column.number) ||
+        (l.b === row.number && l.a === column.number));
+      return cell("td", link ? (linked(link) ? String(link.supported) : "0 · weak") : "not checked");
+    }));
+    return line;
+  });
+  const caption = document.createElement("caption");
+  caption.textContent = "Supported correspondences between kept photos";
+  sessionMatrix.replaceChildren(caption, header, ...body);
+  sessionViews.replaceChildren(...views.map((view) => {
+    const item = document.createElement("li");
+    if (view.removed) {
+      item.textContent = `Photo ${view.number} · removed from the session`;
+      return item;
+    }
+    const near = neighbours(view.number);
+    item.append(`Photo ${view.number} · ` + (near.length ? "linked to " + near.join(", ") : "not linked") + " ");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button button--secondary";
+    remove.textContent = "Remove photo " + view.number;
+    remove.addEventListener("click", () => {
+      if (!active) return;
+      view.removed = true;
+      const kept = views.filter((v) => !v.removed);
+      latest = kept[kept.length - 1];
+      input.multiple = !latest;
+      panel.querySelector("label[for='food-photo']").textContent = latest ?
+        "Choose one additional JPEG" : "Choose the first two JPEGs in capture order";
+      run.disabled = input.disabled = kept.length >= MAX_FILES;
+      status.textContent = `Photo ${view.number} removed. Its checks no longer count toward coverage.`;
+      showSession();
+    });
+    item.append(remove);
+    return item;
+  }));
+  sessionRequest.textContent = request();
+}
+
+async function compare(first, second) {
+  return page.fetchCurrent("/capture-pair", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({views: [first.input, second.input]}),
+  });
 }
 
 run.addEventListener("click", async () => {
@@ -152,23 +282,35 @@ run.addEventListener("click", async () => {
       return;
     }
     const images = latest ? [latest, ...incoming] : incoming;
-    const result = await page.fetchCurrent("/capture-pair", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({views: images.map((image) => image.input)}),
-    });
+    const result = await compare(images[0], images[1]);
     page.assertCurrent();
     if (!active) return;
-    count += chosen.length;
-    latest = images[1];
+    const fresh = incoming.map((image) => ({...image, number: ++count, removed: false}));
+    views.push(...fresh);
+    const numbers = [images[0].number ?? fresh[0].number, fresh[fresh.length - 1].number];
+    const newest = fresh[fresh.length - 1];
+    latest = newest;
     fingerprints.forEach((hash) => seen.add(hash));
     const {pairs: _measurements, ...summary} = result;
-    reports.push({...summary, photo_numbers: [count - 1, count]});
-    render(images, result);
+    reports.push({...summary, photo_numbers: numbers});
+    links.push({a: numbers[0], b: numbers[1], tentative: result.tentative_matches,
+      supported: result.supported_matches, status: result.status});
+    render(images, result, numbers);
+    const earlier = keptViews().filter((view) => view.number < numbers[0]);
+    for (const [index, view] of earlier.entries()) {
+      status.textContent = `Linking photo ${newest.number} with earlier photo ${view.number} ` +
+        `(${index + 1} of ${earlier.length})…`;
+      const extra = await compare(view, newest);
+      page.assertCurrent();
+      if (!active) return;
+      links.push({a: view.number, b: newest.number, tentative: extra.tentative_matches,
+        supported: extra.supported_matches, status: extra.status});
+    }
+    showSession();
     input.value = "";
     input.multiple = false;
     panel.querySelector("label[for='food-photo']").textContent = "Choose one additional JPEG";
-    status.textContent = count === MAX_FILES ?
+    status.textContent = keptViews().length >= MAX_FILES ?
       "Capture budget reached. Study remains incomplete until calibrated reconstruction can be verified." :
       "Pair checked. Use the capture guidance or add another view.";
   } catch (error) {
@@ -180,7 +322,7 @@ run.addEventListener("click", async () => {
   } finally {
     try {
       page.assertCurrent();
-      run.disabled = input.disabled = !active || count >= MAX_FILES;
+      run.disabled = input.disabled = !active || keptViews().length >= MAX_FILES || count >= MAX_TOTAL;
     } catch {
       run.disabled = input.disabled = true;
     }
@@ -195,7 +337,15 @@ save.addEventListener("click", async () => {
     return;
   }
   if (!active) return;
-  const bytes = new TextEncoder().encode(JSON.stringify({profile: summaryProfile, reports}, null, 2));
+  const session = {
+    profile: sessionProfile,
+    views: views.map(({number, fingerprint, input: {width, height}, removed}) =>
+      ({number, fingerprint, width, height, removed})),
+    reports,
+    links,
+    groups: groups(),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(session, null, 2));
   const digest = await byteHash(bytes);
   if (!active) return;
   summaryStatus.textContent = "Saved summary SHA-256 " + digest;
@@ -203,23 +353,46 @@ save.addEventListener("click", async () => {
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "menuar-capture-summary.json";
+  link.download = "menuar-capture-session.json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 function checkedSummary(value) {
-  if (value?.profile !== summaryProfile || !Array.isArray(value.reports) ||
-      value.reports.length < 1 || value.reports.length >= MAX_FILES) throw new Error("Unknown report");
-  return value.reports.map((row, i) => {
-    const countOK = (n) => Number.isInteger(n) && n >= 0 && n <= 256;
+  const countOK = (n) => Number.isInteger(n) && n >= 0 && n <= 256;
+  const session = value?.profile === sessionProfile;
+  if ((!session && value?.profile !== summaryProfile) || !Array.isArray(value.reports) ||
+      value.reports.length < 1 || value.reports.length >= MAX_TOTAL) throw new Error("Unknown report");
+  let numbers = new Set();
+  if (session) {
+    if (!Array.isArray(value.views) || value.views.length < 2 || value.views.length > MAX_TOTAL ||
+        !Array.isArray(value.links) || value.links.length > MAX_TOTAL * MAX_TOTAL) throw new Error("Invalid session");
+    value.views.forEach((view, i) => {
+      if (view?.number !== i + 1 || typeof view.removed !== "boolean" ||
+          !/^\d+×\d+:[a-f0-9]{64}$/.test(view.fingerprint)) throw new Error("Invalid view");
+    });
+    numbers = new Set(value.views.map((view) => view.number));
+    for (const link of value.links) {
+      if (!numbers.has(link?.a) || !numbers.has(link.b) || link.a === link.b ||
+          !countOK(link.supported) || !countOK(link.tentative)) throw new Error("Invalid link");
+    }
+  }
+  const rows = value.reports.map((row, i) => {
+    const [first, second] = row?.photo_numbers ?? [];
+    const ordered = session ? numbers.has(first) && numbers.has(second) && first < second :
+      first === i + 1 && second === i + 2;
     if (row?.calibration !== "unverified" || !countOK(row.tentative_matches) ||
         !countOK(row.supported_matches) || row.supported_matches > row.tentative_matches ||
-        row.photo_numbers?.length !== 2 || row.photo_numbers[0] !== i + 1 ||
-        row.photo_numbers[1] !== i + 2) throw new Error("Invalid report");
-    return "Photos " + (i + 1) + " and " + (i + 2) + " · " + row.tentative_matches +
+        row.photo_numbers.length !== 2 || !ordered) throw new Error("Invalid report");
+    return "Photos " + first + " and " + second + " · " + row.tentative_matches +
       " tentative matches · " + row.supported_matches + " supported · calibration unverified";
   });
+  if (session) {
+    const removed = value.views.filter((view) => view.removed).map((view) => view.number);
+    rows.push(`Session: ${value.views.length} photos, ${removed.length ? "removed " + removed.join(", ") :
+      "none removed"}, ${value.links.filter((l) => l.supported > 0).length} of ${value.links.length} checks linked`);
+  }
+  return rows;
 }
 
 summaryOpen.addEventListener("click", async () => {
