@@ -222,6 +222,11 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-end: 1rem; }
 .pair-grid canvas { display: block; max-inline-size: 100%; block-size: auto; margin-block: .5rem; }
 @media (max-width: 46rem) { .pair-grid { grid-template-columns: minmax(0, 1fr); } }
+.viewer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; border: 1px solid var(--border); border-radius: .5rem; padding: .6rem .9rem; margin-block: .8rem; }
+.viewer-controls legend { font-weight: 600; padding-inline: .3rem; }
+.viewer-controls p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .875rem; }
+.cloud-view { touch-action: none; cursor: grab; border-radius: .4rem; }
+.cloud-view:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .table-scroll { overflow-x: auto; }
 .levels { inline-size: 100%; border-collapse: collapse; font-size: .86rem; }
 .levels caption { text-align: start; color: var(--muted); padding-block-end: .4rem; }
