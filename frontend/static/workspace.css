@@ -280,3 +280,10 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 }
 .side-stack { display: grid; gap: var(--space); min-width: 0; }
 .dashboard-grid + .panel { margin-block-start: var(--space); }
+
+/* Hide empty first-run panels; they reappear once records or fixtures exist. */
+.panel:has(> [data-sessions][data-empty]), .panel--optional:has(> [data-integration][data-empty]), .panel:has(> [data-capture-diagnostics][hidden]) { display: none; }
+.advanced > summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+.advanced[open] > summary { margin-block-end: .6rem; }
+.start-steps { margin: .6rem 0 0; padding-inline-start: 1.2rem; display: grid; gap: .55rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: .9rem; }
