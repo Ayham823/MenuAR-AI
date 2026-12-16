@@ -85,6 +85,28 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(rows["orig-1-12", "orb"]["overlap_supported"], 3)
 
 
+class ReplicaComparisonTests(unittest.TestCase):
+    def test_p03_and_affine_level_matches_its_saved_sweep(self):
+        level = load()["L11-nufood-replica-p03-asift"]
+        sweep = json.loads((ROOT / "evaluation/replica/nufood-360x10-p03-asift.json").read_text())
+        rows = {(row["run"], row["method"]): row for row in sweep["aggregate_all_dishes"]}
+        metrics = level["metrics"]
+        for name, key in (
+            ("low_ring_p03_supported", ("orig-1-12", "p03_gradient")),
+            ("top_ring_affine_sift_supported", ("orig-25-36", "affine_sift")),
+            ("cross_ring_low_mid_affine_sift_supported", ("orig-x1-24", "affine_sift")),
+        ):
+            self.assertEqual(rows[key]["overlap_supported"], metrics[name]["value"], name)
+        self.assertEqual(
+            rows["orig-1-12", "affine_sift"]["dishes_fully_linked_ring"],
+            metrics["low_ring_fully_linked_dishes_affine_sift"]["value"],
+        )
+        earlier = json.loads((ROOT / "evaluation/replica/nufood-360x10-matching.json").read_text())
+        for row in earlier["aggregate_all_dishes"]:
+            again = rows[row["run"], row["method"]]
+            self.assertEqual(again["status"], row["status"], (row["run"], row["method"]))
+
+
 class RegisterTests(unittest.TestCase):
     def entry(self, **changes):
         level = {
