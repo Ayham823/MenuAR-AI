@@ -1,0 +1,3200 @@
+{
+ "schema": "menuar.replica-matching-sweep.v2",
+ "classification": "external_replica",
+ "not_food_truth": "Plastic food replicas from a public dataset. Auxiliary matcher control only; not real-food evidence, not calibrated, no physical scale. Linked views are overlap support, not reconstruction success.",
+ "dataset": {
+  "name": "NU FOOD 360x10",
+  "archive": "nufood_360x10_1.1.zip",
+  "sha256": "027dca648df755ee6ce5091425b2e32ea40cfc65cfa1289ae503d4794d1ee579",
+  "bytes": 381154165,
+  "license": "CC BY-SA 4.0",
+  "source": "https://www.cs.is.i.nagoya-u.ac.jp/opensource/nufood/",
+  "content": "plastic food replicas; 36 views per dish observed as 3 rings of 12 (rows 1-12, 13-24, 25-36); 30 degree azimuth spacing per secondary report; no calibration",
+  "bytes_committed": 0,
+  "custody": "Archive uploaded by the owner to project files; images are not committed. Only counts, folder-listing digests and per-run medians are kept here."
+ },
+ "code_commit": "a5442d27d7a562980905c96af7de8d99f566c571",
+ "environment": {
+  "opencv": "5.1.0",
+  "numpy": "2.5.5",
+  "torch": "2.15.0+cpu (uv.lock)",
+  "profile": "requirements/capture-comparison.txt (--target .local/capture-extra)"
+ },
+ "protocol": {
+  "same_inputs_as": "L10 (evaluation/replica/nufood-360x10-matching.json): identical rings, variants, pairs and acceptance gates",
+  "methods": {
+   "sift": "SIFT 1500",
+   "orb": "ORB 1500",
+   "p03_gradient": "project P03 gradient features and matcher (ai.incremental), torch CPU",
+   "rootsift_dense": "SIFT 4000, contrast 0.02, RootSIFT",
+   "affine_sift": "ASIFT: SIFT 500 per simulated view, tilts up to 2, rotation step base 72"
+  },
+  "check": "SIFT and ORB rows re-run here equal the saved L10 values exactly",
+  "command": "PYTHONPATH=.local/capture-extra python -m scripts.compare_sequence <dish>/orig --out <run> --select A:B --wrap [--mask-dir <dish>/grab --mask-prefix grab] [--step 12] --methods <methods>"
+ },
+ "aggregate_all_dishes": [
+  {
+   "run": "orig-1-12",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 22,
+   "status": {
+    "insufficient_matches": 56,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 41,
+    "overlap_supported": 22
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 33,
+    "held_out_check": 37,
+    "spatial_spread": 13
+   },
+   "median_tentative_matches": 12.0,
+   "median_epipolar_inliers": 8.5,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-1-12",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 3,
+   "status": {
+    "insufficient_matches": 38,
+    "no_consistent_epipolar_model": 3,
+    "overlap_inconclusive": 76,
+    "overlap_supported": 3
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 54,
+    "held_out_check": 73,
+    "homography_dominant": 7,
+    "spatial_spread": 25
+   },
+   "median_tentative_matches": 15.0,
+   "median_epipolar_inliers": 12.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-1-12",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 13,
+   "status": {
+    "overlap_inconclusive": 107,
+    "overlap_supported": 13
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 82,
+    "held_out_check": 104,
+    "spatial_spread": 22
+   },
+   "median_tentative_matches": 30.0,
+   "median_epipolar_inliers": 14.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-1-12",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 25,
+   "status": {
+    "insufficient_matches": 47,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 47,
+    "overlap_supported": 25
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 37,
+    "held_out_check": 41,
+    "homography_dominant": 2,
+    "spatial_spread": 15
+   },
+   "median_tentative_matches": 13.5,
+   "median_epipolar_inliers": 9.5,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-1-12",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 57,
+   "status": {
+    "insufficient_matches": 7,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 55,
+    "overlap_supported": 57
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 37,
+    "held_out_check": 55,
+    "spatial_spread": 17
+   },
+   "median_tentative_matches": 40.5,
+   "median_epipolar_inliers": 30.0,
+   "dishes_fully_linked_ring": 4,
+   "median_largest_linked_group": 3.0
+  },
+  {
+   "run": "orig-13-24",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 24,
+   "status": {
+    "insufficient_matches": 15,
+    "overlap_inconclusive": 81,
+    "overlap_supported": 24
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 61,
+    "held_out_check": 77,
+    "spatial_spread": 22
+   },
+   "median_tentative_matches": 23.0,
+   "median_epipolar_inliers": 14.0,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-13-24",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 13,
+   "status": {
+    "insufficient_matches": 46,
+    "no_consistent_epipolar_model": 2,
+    "overlap_inconclusive": 59,
+    "overlap_supported": 13
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 46,
+    "held_out_check": 58,
+    "homography_dominant": 2,
+    "spatial_spread": 30
+   },
+   "median_tentative_matches": 13.0,
+   "median_epipolar_inliers": 10.0,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-13-24",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 5,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 114
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 99,
+    "held_out_check": 114,
+    "spatial_spread": 7
+   },
+   "median_tentative_matches": 27.0,
+   "median_epipolar_inliers": 11.5,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-13-24",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 36,
+   "status": {
+    "insufficient_matches": 9,
+    "no_consistent_epipolar_model": 2,
+    "overlap_inconclusive": 73,
+    "overlap_supported": 36
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 51,
+    "held_out_check": 68,
+    "homography_dominant": 1,
+    "spatial_spread": 23
+   },
+   "median_tentative_matches": 25.0,
+   "median_epipolar_inliers": 16.5,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 2.0
+  },
+  {
+   "run": "orig-13-24",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 37,
+   "status": {
+    "overlap_inconclusive": 83,
+    "overlap_supported": 37
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 11,
+    "held_out_check": 82,
+    "spatial_spread": 11
+   },
+   "median_tentative_matches": 53.0,
+   "median_epipolar_inliers": 31.5,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 2.0
+  },
+  {
+   "run": "orig-25-36",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 17,
+   "status": {
+    "insufficient_matches": 11,
+    "no_consistent_epipolar_model": 2,
+    "overlap_inconclusive": 90,
+    "overlap_supported": 17
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 9,
+    "held_out_check": 12,
+    "homography_dominant": 82,
+    "spatial_spread": 2
+   },
+   "median_tentative_matches": 87.5,
+   "median_epipolar_inliers": 81.5,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-25-36",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 48,
+   "status": {
+    "insufficient_matches": 16,
+    "overlap_inconclusive": 56,
+    "overlap_supported": 48
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 4,
+    "held_out_check": 10,
+    "homography_dominant": 48,
+    "spatial_spread": 7
+   },
+   "median_tentative_matches": 146.0,
+   "median_epipolar_inliers": 138.5,
+   "dishes_fully_linked_ring": 2,
+   "median_largest_linked_group": 3.5
+  },
+  {
+   "run": "orig-25-36",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 1,
+   "status": {
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 118,
+    "overlap_supported": 1
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 93,
+    "held_out_check": 117,
+    "homography_dominant": 3,
+    "spatial_spread": 6
+   },
+   "median_tentative_matches": 27.5,
+   "median_epipolar_inliers": 12.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-25-36",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 13,
+   "status": {
+    "insufficient_matches": 7,
+    "overlap_inconclusive": 100,
+    "overlap_supported": 13
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 7,
+    "held_out_check": 14,
+    "homography_dominant": 90,
+    "spatial_spread": 7
+   },
+   "median_tentative_matches": 117.5,
+   "median_epipolar_inliers": 110.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-25-36",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 87,
+   "status": {
+    "overlap_inconclusive": 33,
+    "overlap_supported": 87
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 8,
+    "held_out_check": 25,
+    "homography_dominant": 8,
+    "spatial_spread": 1
+   },
+   "median_tentative_matches": 279.0,
+   "median_epipolar_inliers": 239.5,
+   "dishes_fully_linked_ring": 6,
+   "median_largest_linked_group": 12.0
+  },
+  {
+   "run": "grab-1-12",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 21,
+   "status": {
+    "insufficient_matches": 73,
+    "overlap_inconclusive": 26,
+    "overlap_supported": 21
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 16,
+    "held_out_check": 21,
+    "spatial_spread": 13
+   },
+   "median_tentative_matches": 9.0,
+   "median_epipolar_inliers": 0.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-1-12",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 76,
+    "no_consistent_epipolar_model": 2,
+    "overlap_inconclusive": 42
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 33,
+    "held_out_check": 39,
+    "homography_dominant": 1,
+    "spatial_spread": 26
+   },
+   "median_tentative_matches": 9.0,
+   "median_epipolar_inliers": 0.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-1-12",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 7,
+   "status": {
+    "insufficient_matches": 13,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 99,
+    "overlap_supported": 7
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 88,
+    "held_out_check": 95,
+    "spatial_spread": 33
+   },
+   "median_tentative_matches": 22.5,
+   "median_epipolar_inliers": 10.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-1-12",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 26,
+   "status": {
+    "insufficient_matches": 66,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 27,
+    "overlap_supported": 26
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 18,
+    "held_out_check": 19,
+    "homography_dominant": 1,
+    "spatial_spread": 15
+   },
+   "median_tentative_matches": 11.0,
+   "median_epipolar_inliers": 0.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-1-12",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 50,
+   "status": {
+    "insufficient_matches": 28,
+    "overlap_inconclusive": 42,
+    "overlap_supported": 50
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 19,
+    "held_out_check": 41,
+    "spatial_spread": 17
+   },
+   "median_tentative_matches": 32.5,
+   "median_epipolar_inliers": 25.0,
+   "dishes_fully_linked_ring": 3,
+   "median_largest_linked_group": 2.5
+  },
+  {
+   "run": "grab-13-24",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 21,
+   "status": {
+    "insufficient_matches": 19,
+    "overlap_inconclusive": 80,
+    "overlap_supported": 21
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 58,
+    "held_out_check": 73,
+    "homography_dominant": 3,
+    "spatial_spread": 32
+   },
+   "median_tentative_matches": 20.5,
+   "median_epipolar_inliers": 14.0,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-13-24",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 13,
+   "status": {
+    "insufficient_matches": 55,
+    "no_consistent_epipolar_model": 2,
+    "overlap_inconclusive": 50,
+    "overlap_supported": 13
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 39,
+    "held_out_check": 48,
+    "homography_dominant": 3,
+    "spatial_spread": 33
+   },
+   "median_tentative_matches": 12.5,
+   "median_epipolar_inliers": 9.0,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-13-24",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 12,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 107
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 105,
+    "held_out_check": 107,
+    "spatial_spread": 21
+   },
+   "median_tentative_matches": 22.0,
+   "median_epipolar_inliers": 10.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-13-24",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 38,
+   "status": {
+    "insufficient_matches": 14,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 67,
+    "overlap_supported": 38
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 49,
+    "held_out_check": 62,
+    "homography_dominant": 1,
+    "spatial_spread": 28
+   },
+   "median_tentative_matches": 24.5,
+   "median_epipolar_inliers": 17.0,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 2.0
+  },
+  {
+   "run": "grab-13-24",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 37,
+   "status": {
+    "overlap_inconclusive": 83,
+    "overlap_supported": 37
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 16,
+    "held_out_check": 81,
+    "spatial_spread": 20
+   },
+   "median_tentative_matches": 46.0,
+   "median_epipolar_inliers": 26.5,
+   "dishes_fully_linked_ring": 1,
+   "median_largest_linked_group": 1.5
+  },
+  {
+   "run": "grab-25-36",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 18,
+   "status": {
+    "insufficient_matches": 13,
+    "no_consistent_epipolar_model": 5,
+    "overlap_inconclusive": 84,
+    "overlap_supported": 18
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 5,
+    "held_out_check": 6,
+    "homography_dominant": 81,
+    "spatial_spread": 3
+   },
+   "median_tentative_matches": 86.5,
+   "median_epipolar_inliers": 81.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-25-36",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 47,
+   "status": {
+    "insufficient_matches": 19,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 53,
+    "overlap_supported": 47
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 1,
+    "held_out_check": 5,
+    "homography_dominant": 46,
+    "spatial_spread": 8
+   },
+   "median_tentative_matches": 139.5,
+   "median_epipolar_inliers": 133.0,
+   "dishes_fully_linked_ring": 2,
+   "median_largest_linked_group": 3.0
+  },
+  {
+   "run": "grab-25-36",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 4,
+    "no_consistent_epipolar_model": 3,
+    "overlap_inconclusive": 113
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 94,
+    "held_out_check": 111,
+    "homography_dominant": 5,
+    "spatial_spread": 10
+   },
+   "median_tentative_matches": 22.0,
+   "median_epipolar_inliers": 11.0,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-25-36",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 10,
+   "status": {
+    "insufficient_matches": 8,
+    "no_consistent_epipolar_model": 4,
+    "overlap_inconclusive": 98,
+    "overlap_supported": 10
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 3,
+    "held_out_check": 10,
+    "homography_dominant": 92,
+    "spatial_spread": 5
+   },
+   "median_tentative_matches": 116.0,
+   "median_epipolar_inliers": 107.5,
+   "dishes_fully_linked_ring": 0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "grab-25-36",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 83,
+   "status": {
+    "overlap_inconclusive": 37,
+    "overlap_supported": 83
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 8,
+    "held_out_check": 25,
+    "homography_dominant": 12,
+    "spatial_spread": 3
+   },
+   "median_tentative_matches": 273.5,
+   "median_epipolar_inliers": 240.5,
+   "dishes_fully_linked_ring": 3,
+   "median_largest_linked_group": 8.5
+  },
+  {
+   "run": "orig-x1-24",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 109,
+    "no_consistent_epipolar_model": 3,
+    "overlap_inconclusive": 8
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 7,
+    "held_out_check": 8,
+    "spatial_spread": 5
+   },
+   "median_tentative_matches": 3.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x1-24",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 119,
+    "overlap_inconclusive": 1
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 1,
+    "held_out_check": 1,
+    "spatial_spread": 1
+   },
+   "median_tentative_matches": 2.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x1-24",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 20,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 99
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 99,
+    "held_out_check": 99,
+    "spatial_spread": 35
+   },
+   "median_tentative_matches": 17.0,
+   "median_epipolar_inliers": 8.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x1-24",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 107,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 12
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 6,
+    "held_out_check": 11,
+    "homography_dominant": 1,
+    "spatial_spread": 10
+   },
+   "median_tentative_matches": 2.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x1-24",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 13,
+   "status": {
+    "insufficient_matches": 80,
+    "overlap_inconclusive": 27,
+    "overlap_supported": 13
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 9,
+    "held_out_check": 17,
+    "spatial_spread": 23
+   },
+   "median_tentative_matches": 7.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x13-36",
+   "method": "sift",
+   "pairs": 120,
+   "overlap_supported": 12,
+   "status": {
+    "insufficient_matches": 87,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 20,
+    "overlap_supported": 12
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 20,
+    "held_out_check": 20,
+    "spatial_spread": 7
+   },
+   "median_tentative_matches": 7.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x13-36",
+   "method": "orb",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 116,
+    "overlap_inconclusive": 4
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 4,
+    "held_out_check": 4,
+    "spatial_spread": 2
+   },
+   "median_tentative_matches": 3.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x13-36",
+   "method": "p03_gradient",
+   "pairs": 120,
+   "overlap_supported": 0,
+   "status": {
+    "insufficient_matches": 14,
+    "no_consistent_epipolar_model": 4,
+    "overlap_inconclusive": 102
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 102,
+    "held_out_check": 102,
+    "spatial_spread": 17
+   },
+   "median_tentative_matches": 20.0,
+   "median_epipolar_inliers": 9.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x13-36",
+   "method": "rootsift_dense",
+   "pairs": 120,
+   "overlap_supported": 12,
+   "status": {
+    "insufficient_matches": 95,
+    "overlap_inconclusive": 13,
+    "overlap_supported": 12
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 12,
+    "held_out_check": 13,
+    "spatial_spread": 7
+   },
+   "median_tentative_matches": 6.0,
+   "median_epipolar_inliers": 0.0,
+   "median_largest_linked_group": 1.0
+  },
+  {
+   "run": "orig-x13-36",
+   "method": "affine_sift",
+   "pairs": 120,
+   "overlap_supported": 12,
+   "status": {
+    "insufficient_matches": 42,
+    "no_consistent_epipolar_model": 1,
+    "overlap_inconclusive": 65,
+    "overlap_supported": 12
+   },
+   "inconclusive_failed_gates": {
+    "epipolar_inliers<18": 64,
+    "held_out_check": 65,
+    "spatial_spread": 25
+   },
+   "median_tentative_matches": 14.0,
+   "median_epipolar_inliers": 8.5,
+   "median_largest_linked_group": 1.0
+  }
+ ],
+ "cheese_burger_supported_of_pairs": {
+  "grab-1-12/orb": [
+   12,
+   0
+  ],
+  "grab-1-12/p03_gradient": [
+   12,
+   0
+  ],
+  "grab-1-12/sift": [
+   12,
+   0
+  ],
+  "grab-13-24/orb": [
+   12,
+   0
+  ],
+  "grab-13-24/p03_gradient": [
+   12,
+   0
+  ],
+  "grab-13-24/sift": [
+   12,
+   0
+  ],
+  "grab-25-36/orb": [
+   12,
+   0
+  ],
+  "grab-25-36/p03_gradient": [
+   12,
+   0
+  ],
+  "grab-25-36/sift": [
+   12,
+   0
+  ],
+  "orig-1-12/orb": [
+   12,
+   1
+  ],
+  "orig-1-12/p03_gradient": [
+   12,
+   0
+  ],
+  "orig-1-12/sift": [
+   12,
+   0
+  ],
+  "orig-13-24/orb": [
+   12,
+   0
+  ],
+  "orig-13-24/p03_gradient": [
+   12,
+   0
+  ],
+  "orig-13-24/sift": [
+   12,
+   0
+  ],
+  "orig-25-36/orb": [
+   12,
+   0
+  ],
+  "orig-25-36/p03_gradient": [
+   12,
+   1
+  ],
+  "orig-25-36/sift": [
+   12,
+   0
+  ],
+  "orig-x1-24/orb": [
+   12,
+   0
+  ],
+  "orig-x1-24/p03_gradient": [
+   12,
+   0
+  ],
+  "orig-x1-24/sift": [
+   12,
+   0
+  ],
+  "orig-x13-36/orb": [
+   12,
+   0
+  ],
+  "orig-x13-36/p03_gradient": [
+   12,
+   0
+  ],
+  "orig-x13-36/sift": [
+   12,
+   0
+  ],
+  "grab-1-12/affine_sift": [
+   12,
+   3
+  ],
+  "grab-1-12/rootsift_dense": [
+   12,
+   0
+  ],
+  "grab-13-24/affine_sift": [
+   12,
+   0
+  ],
+  "grab-13-24/rootsift_dense": [
+   12,
+   0
+  ],
+  "grab-25-36/affine_sift": [
+   12,
+   1
+  ],
+  "grab-25-36/rootsift_dense": [
+   12,
+   0
+  ],
+  "orig-1-12/affine_sift": [
+   12,
+   5
+  ],
+  "orig-1-12/rootsift_dense": [
+   12,
+   0
+  ],
+  "orig-13-24/affine_sift": [
+   12,
+   0
+  ],
+  "orig-13-24/rootsift_dense": [
+   12,
+   0
+  ],
+  "orig-25-36/affine_sift": [
+   12,
+   1
+  ],
+  "orig-25-36/rootsift_dense": [
+   12,
+   0
+  ],
+  "orig-x1-24/affine_sift": [
+   12,
+   0
+  ],
+  "orig-x1-24/rootsift_dense": [
+   12,
+   0
+  ],
+  "orig-x13-36/affine_sift": [
+   12,
+   0
+  ],
+  "orig-x13-36/rootsift_dense": [
+   12,
+   0
+  ]
+ },
+ "per_dish": {
+  "01.sashimi": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 7,
+     "largest_linked_group": 8,
+     "linked_groups": 5
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "orb": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 3,
+     "largest_linked_group": 4,
+     "linked_groups": 9
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 9,
+     "linked_groups": 3
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 3,
+     "linked_groups": 10
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 7,
+     "largest_linked_group": 6,
+     "linked_groups": 5
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "orb": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 4,
+     "largest_linked_group": 3,
+     "linked_groups": 8
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 9,
+     "linked_groups": 2
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 8,
+     "largest_linked_group": 2,
+     "linked_groups": 16
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 2,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 12,
+     "largest_linked_group": 2,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 2,
+     "linked_groups": 12
+    }
+   }
+  },
+  "02.curry_and_rice": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 5,
+     "largest_linked_group": 4,
+     "linked_groups": 7
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 5,
+     "largest_linked_group": 4,
+     "linked_groups": 7
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 10,
+     "linked_groups": 2
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "03.eel_rice-bowl": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 5,
+     "largest_linked_group": 4,
+     "linked_groups": 7
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "affine_sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 3,
+     "largest_linked_group": 3,
+     "linked_groups": 9
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 6,
+     "largest_linked_group": 3,
+     "linked_groups": 6
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 3,
+     "largest_linked_group": 3,
+     "linked_groups": 9
+    },
+    "affine_sift": {
+     "overlap_supported": 4,
+     "largest_linked_group": 3,
+     "linked_groups": 8
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 2,
+     "largest_linked_group": 3,
+     "linked_groups": 10
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 8,
+     "linked_groups": 2
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "04.beef_stew": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 7,
+     "largest_linked_group": 6,
+     "linked_groups": 5
+    },
+    "orb": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 5,
+     "largest_linked_group": 4,
+     "linked_groups": 7
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 8,
+     "largest_linked_group": 9,
+     "linked_groups": 4
+    },
+    "orb": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 4,
+     "largest_linked_group": 4,
+     "linked_groups": 8
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "05.hamburger_steak": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 4,
+     "largest_linked_group": 3,
+     "linked_groups": 8
+    },
+    "affine_sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 8,
+     "largest_linked_group": 6,
+     "linked_groups": 4
+    },
+    "orb": {
+     "overlap_supported": 10,
+     "largest_linked_group": 11,
+     "linked_groups": 2
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 7,
+     "largest_linked_group": 6,
+     "linked_groups": 5
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 4,
+     "largest_linked_group": 2,
+     "linked_groups": 8
+    },
+    "affine_sift": {
+     "overlap_supported": 3,
+     "largest_linked_group": 2,
+     "linked_groups": 9
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 8,
+     "linked_groups": 3
+    },
+    "orb": {
+     "overlap_supported": 10,
+     "largest_linked_group": 11,
+     "linked_groups": 2
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 6,
+     "largest_linked_group": 7,
+     "linked_groups": 6
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "06.tempura_rice-bowl": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 8,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 10,
+     "linked_groups": 3
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 10,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 5,
+     "linked_groups": 3
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 5,
+     "linked_groups": 3
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 8,
+     "linked_groups": 2
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 8,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 7,
+     "largest_linked_group": 6,
+     "linked_groups": 5
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 10,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 10,
+     "linked_groups": 2
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 10,
+     "largest_linked_group": 7,
+     "linked_groups": 2
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 5,
+     "largest_linked_group": 2,
+     "linked_groups": 19
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "07.fried_pork_rice-bowl": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 3,
+     "linked_groups": 10
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 9,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 7,
+     "largest_linked_group": 5,
+     "linked_groups": 5
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 7,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 8,
+     "largest_linked_group": 7,
+     "linked_groups": 4
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "08.tuna_rice-bowl": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 8,
+     "linked_groups": 3
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 7,
+     "largest_linked_group": 4,
+     "linked_groups": 5
+    },
+    "rootsift_dense": {
+     "overlap_supported": 9,
+     "largest_linked_group": 4,
+     "linked_groups": 3
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 5,
+     "largest_linked_group": 3,
+     "linked_groups": 7
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "affine_sift": {
+     "overlap_supported": 11,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 9,
+     "largest_linked_group": 8,
+     "linked_groups": 3
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 7,
+     "largest_linked_group": 4,
+     "linked_groups": 5
+    },
+    "rootsift_dense": {
+     "overlap_supported": 10,
+     "largest_linked_group": 8,
+     "linked_groups": 2
+    },
+    "affine_sift": {
+     "overlap_supported": 12,
+     "largest_linked_group": 12,
+     "linked_groups": 1
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 8,
+     "largest_linked_group": 7,
+     "linked_groups": 4
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "09.cheese_burger": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 5,
+     "largest_linked_group": 3,
+     "linked_groups": 7
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 3,
+     "largest_linked_group": 2,
+     "linked_groups": 9
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 1,
+     "largest_linked_group": 2,
+     "linked_groups": 11
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  },
+  "10.fish_burger": {
+   "orig-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 5,
+     "largest_linked_group": 3,
+     "linked_groups": 7
+    }
+   },
+   "orig-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 2,
+     "largest_linked_group": 2,
+     "linked_groups": 10
+    }
+   },
+   "orig-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-1-12": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 5,
+     "largest_linked_group": 3,
+     "linked_groups": 7
+    }
+   },
+   "grab-13-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "grab-25-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 12
+    }
+   },
+   "orig-x1-24": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   },
+   "orig-x13-36": {
+    "sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "orb": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "p03_gradient": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "rootsift_dense": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    },
+    "affine_sift": {
+     "overlap_supported": 0,
+     "largest_linked_group": 1,
+     "linked_groups": 24
+    }
+   }
+  }
+ }
+}

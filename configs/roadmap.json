@@ -444,7 +444,8 @@
       "summary": "Calibrated pose and triangulation on authored views; real-food pose not established.",
       "levels": [
         "L05-p03-incremental-study",
-        "L10-nufood-replica-matching-sweep"
+        "L10-nufood-replica-matching-sweep",
+        "L11-nufood-replica-p03-asift"
       ],
       "try": {
         "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
@@ -508,7 +509,8 @@
       "summary": "Fixed bridge view and calibrated support heuristic only; ranked views failed in the authored trial; no learned NBV.",
       "levels": [
         "L06-p03-view-choice-trial",
-        "L10-nufood-replica-matching-sweep"
+        "L10-nufood-replica-matching-sweep",
+        "L11-nufood-replica-p03-asift"
       ],
       "try": {
         "command": "uv run --locked --no-sync python -m scripts.review_viewer study"

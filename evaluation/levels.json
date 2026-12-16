@@ -195,6 +195,78 @@
         "cheese_burger_supported": {"value": 1, "unit": "of 192 method-pairs"}
       },
       "limitations": "Plastic replicas, not real food; uncalibrated, no scale. 30 degree azimuth steps per ring. Classical matchers only (P03 needs torch, unavailable on the cloud host). Top-down pairs match well but are mostly explained by one homography, so they carry little parallax."
+    },
+    {
+      "id": "L11-nufood-replica-p03-asift",
+      "title": "P03, RootSIFT-dense and affine-SIFT vs SIFT/ORB on the same NU FOOD replica pairs",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E06"
+      ],
+      "classification": "external_replica",
+      "outcome": "mixed",
+      "commit": "a5442d27d7a562980905c96af7de8d99f566c571",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/replica/nufood-360x10-p03-asift.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the NU FOOD 360x10 v1.1 archive (sha256 027dca648df7...) outside the repository, the optional OpenCV profile and torch from uv.lock; per-run commands are in the saved sweep file. SIFT/ORB rows re-ran equal to L10.",
+      "metrics": {
+        "low_ring_p03_supported": {
+          "value": 13,
+          "unit": "of 120 pairs"
+        },
+        "mid_ring_p03_supported": {
+          "value": 0,
+          "unit": "of 120 pairs"
+        },
+        "top_ring_p03_supported": {
+          "value": 1,
+          "unit": "of 120 pairs"
+        },
+        "low_ring_rootsift_dense_supported": {
+          "value": 25,
+          "unit": "of 120 pairs"
+        },
+        "low_ring_affine_sift_supported": {
+          "value": 57,
+          "unit": "of 120 pairs"
+        },
+        "mid_ring_affine_sift_supported": {
+          "value": 37,
+          "unit": "of 120 pairs"
+        },
+        "top_ring_affine_sift_supported": {
+          "value": 87,
+          "unit": "of 120 pairs"
+        },
+        "grabcut_low_ring_affine_sift_supported": {
+          "value": 50,
+          "unit": "of 120 pairs"
+        },
+        "cross_ring_low_mid_affine_sift_supported": {
+          "value": 13,
+          "unit": "of 120 pairs"
+        },
+        "low_ring_fully_linked_dishes_affine_sift": {
+          "value": 4,
+          "unit": "of 10 dishes"
+        },
+        "top_ring_fully_linked_dishes_affine_sift": {
+          "value": 6,
+          "unit": "of 10 dishes"
+        },
+        "low_ring_fully_linked_dishes_sift": {
+          "value": 1,
+          "unit": "of 10 dishes"
+        },
+        "cheese_burger_low_ring_affine_sift_supported": {
+          "value": 5,
+          "unit": "of 12 pairs"
+        }
+      },
+      "limitations": "Plastic replicas, not real food; uncalibrated, no scale; linked views are overlap support, not reconstruction. P03 is the project gradient matcher at its fixed corner budget, not a learned matcher. Affine-SIFT uses tilts up to 2 for runtime (about 2 s per pair); a single-dish check with the default tilt range linked all 12 low-ring cheese-burger pairs, which this saved configuration does not."
     }
   ]
 }
