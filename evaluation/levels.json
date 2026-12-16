@@ -319,6 +319,71 @@
         }
       },
       "limitations": "Informal pilot, not a benchmark: 8 handheld WhatsApp-compressed views (EXIF stripped, no focal length), unknown viewpoint changes, the tray views may show two different burgers. Supported full-frame pairs are homography-dominated (likely tray texture). Food boxes are manual rectangles, not annotated masks. No calibration, scale, pose or reconstruction claim. One restaurant photo with people visible was excluded."
+    },
+    {
+      "id": "L13-public-real-food-nutrition5k",
+      "title": "Public real food (Nutrition5k side-angle rig videos): SIFT, ORB, P03, RootSIFT-dense and affine-SIFT on 7 dishes",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E06"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "3051a1de0824816720877f62c357e41f61f773e2",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/nutrition5k-side-angles-matching.json",
+        "https://github.com/google-research-datasets/Nutrition5k"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Public data class public_real_food (CC BY 4.0): refetch the 28 videos from gs://nutrition5k_dataset (sha256 in the saved file), extract frames with the recorded ffmpeg command, then run scripts.compare_sequence with the optional OpenCV profile and torch from uv.lock. Videos and frames are not committed.",
+      "metrics": {
+        "step3_affine_sift_supported": {
+          "value": 69,
+          "unit": "of 140 pairs"
+        },
+        "step3_rootsift_dense_supported": {
+          "value": 68,
+          "unit": "of 140 pairs"
+        },
+        "step3_sift_supported": {
+          "value": 56,
+          "unit": "of 140 pairs"
+        },
+        "step3_orb_supported": {
+          "value": 39,
+          "unit": "of 140 pairs"
+        },
+        "step3_p03_supported": {
+          "value": 27,
+          "unit": "of 140 pairs"
+        },
+        "step3_masked_affine_sift_supported": {
+          "value": 54,
+          "unit": "of 140 pairs"
+        },
+        "step3_masked_p03_supported": {
+          "value": 20,
+          "unit": "of 140 pairs"
+        },
+        "step7_affine_sift_supported": {
+          "value": 8,
+          "unit": "of 28 pairs"
+        },
+        "step7_p03_supported": {
+          "value": 0,
+          "unit": "of 28 pairs"
+        },
+        "negative_full_frame_false_supported": {
+          "value": 1,
+          "unit": "of 105 method-pairs"
+        },
+        "negative_masked_false_supported": {
+          "value": 0,
+          "unit": "of 105 method-pairs"
+        }
+      },
+      "limitations": "Public real cafeteria food filmed by the dataset rig, not owner captures; locally reported, not independently rerun. 8 frames per camera sweep (non-uniform motion), within-camera pairs only, no cross-elevation pairs. Uncalibrated, no scale, no pose, no reconstruction claim. The saturation mask is derived, not a validated food mask. Full-frame support can come from the fixed rig background (1 false cross-dish ORB support)."
     }
   ]
 }
