@@ -1,0 +1,564 @@
+{
+ "schema": "menuar.real-food-pilot-matching.v1",
+ "classification": "real_reported",
+ "pilot": "informal real-food pilot, not a benchmark and not a systematic capture",
+ "not_reconstruction": "Matcher overlap diagnostics only. No calibration, no physical scale, no pose, no reconstruction quality claim. Linked views mean overlap support only.",
+ "capture": {
+  "owner": "project owner, own phone photos of own food, shared in the project on 2026-12-16",
+  "rights": "owner's own photographs; used for internal project evaluation",
+  "transport": "WhatsApp re-encode: 1200x1600 JPEG, all EXIF stripped (no focal length, device, time or orientation tags)",
+  "custody": "Images are not committed. Private copies are kept in the project's shared files under real-food-pilot/2026-12-16-burgers/. Only digests, boxes and counts are kept here.",
+  "scenes": {
+   "tray": "6 handheld views of sesame cheeseburger(s) on a black textured tray with printed feather pattern, on a wood table. tray_03 shows a second similar burger, so the 6 views may show two different burgers; identity per view is not verified.",
+   "wood": "2 views of a pastrami burger on a bare wood table (top-oblique and side); same burger assumed, not verified."
+  },
+  "excluded": [
+   {
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.17.jpeg",
+    "reason": "restaurant scene with other people visible (privacy); single view, nothing to pair. Not copied, not processed."
+   }
+  ],
+  "views": [
+   {
+    "view": "tray_01.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.35 (1).jpeg",
+    "sha256": "fb18c1955ab5202ca039a5cd6282470a14519b292b576f3b99f9dcd79c4552ba",
+    "bytes": 355343,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.17,
+     0.26,
+     0.74,
+     0.63
+    ]
+   },
+   {
+    "view": "tray_02.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.35.jpeg",
+    "sha256": "8fff19548d247f7cf9d187f9c256bed6c43fee891c9f4558e2c5bafa04073eba",
+    "bytes": 400038,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.31,
+     0.16,
+     0.93,
+     0.56
+    ]
+   },
+   {
+    "view": "tray_03.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.35 (4).jpeg",
+    "sha256": "33b9839d4ba928562f6d60fd49f9e40f734e08de1a0319d82d609c9ca245fc79",
+    "bytes": 336452,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.02,
+     0.1,
+     0.78,
+     0.61
+    ]
+   },
+   {
+    "view": "tray_04.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.35 (3).jpeg",
+    "sha256": "e1eed6d14bf4ae0522e942b390c97d7409d6d969b41651382de2e1d68a46db62",
+    "bytes": 339011,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.09,
+     0.15,
+     0.79,
+     0.67
+    ]
+   },
+   {
+    "view": "tray_05.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.35 (2).jpeg",
+    "sha256": "c31406691d7d4a68c84624ac01aeeb87cb52a9f68f86e53a9482a554e2bdbdd7",
+    "bytes": 456985,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.16,
+     0.18,
+     0.79,
+     0.59
+    ]
+   },
+   {
+    "view": "tray_06.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.36.jpeg",
+    "sha256": "649bf88a89f63082d790d15ef92bd242e867b94d42524a1160a3a4037da81663",
+    "bytes": 387615,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.06,
+     0.36,
+     0.74,
+     0.87
+    ]
+   },
+   {
+    "view": "wood_01.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.36 (2).jpeg",
+    "sha256": "0156b5b09ac5d02178e7d12fdc894005cb0d820d43ba77158596faa2f1ae8517",
+    "bytes": 327063,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.27,
+     0.2,
+     0.83,
+     0.69
+    ]
+   },
+   {
+    "view": "wood_02.jpeg",
+    "uploaded_as": "WhatsApp Image 2026-12-16 at 13.34.36 (1).jpeg",
+    "sha256": "193146a5eb997059b5188b1c797cc8aef9190f0c7c507ddcf0913cfb616fa2eb",
+    "bytes": 257915,
+    "pixels": "1200x1600",
+    "exif_tags": 0,
+    "food_box_normalized": [
+     0.21,
+     0.09,
+     0.94,
+     0.66
+    ]
+   }
+  ]
+ },
+ "code_commit": "1f698cbbee219c0cc5cb5ce009d40f3d3746fc9a",
+ "environment": {
+  "opencv": "5.1.0",
+  "numpy": "2.5.5",
+  "torch": "2.15.0+cpu (uv.lock)",
+  "profile": "requirements/capture-comparison.txt (--target .local/capture-extra)"
+ },
+ "protocol": {
+  "pairs": "every unordered pair of the 8 kept views (--all-pairs): 15 tray-tray, 1 wood-wood, 12 tray-wood cross-scene pairs as a negative control (different burgers and backgrounds, should never be supported)",
+  "methods": {
+   "sift": "SIFT 1500",
+   "orb": "ORB 1500",
+   "p03_gradient": "project P03 gradient features and matcher, torch CPU",
+   "rootsift_dense": "SIFT 4000, contrast 0.02, RootSIFT",
+   "affine_sift": "ASIFT, SIFT 500 per simulated view, tilts up to 2"
+  },
+  "variants": {
+   "full_frame": "whole image",
+   "food_box": "features restricted to one manually drawn axis-aligned rectangle around the main burger per view (rectangle cut-outs given as --mask-dir); a sensitivity check, not an annotated food mask"
+  },
+  "gates": "unchanged scripts.compare_capture.verify gates, frames downscaled to 768 px long edge",
+  "commands": [
+   "PYTHONPATH=.local/capture-extra python -m scripts.compare_sequence <8 views> --out <run> --all-pairs --methods sift orb p03_gradient rootsift_dense affine_sift",
+   "same with --mask-dir <box cut-outs> --mask-prefix box_"
+  ],
+  "runtime": "about 90 s per variant on the cloud CPU"
+ },
+ "folder_listing_sha256": "7362d5c5591e999ae5c28fa07950a6e620516514184aefbcc0deef6433856930",
+ "results": {
+  "full_frame": {
+   "by_subset": [
+    {
+     "subset": "cross_scene_negative",
+     "method": "affine_sift",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0.5
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "orb",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "p03_gradient",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 11,
+      "no_consistent_epipolar_model": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 7.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "rootsift_dense",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 11,
+      "overlap_inconclusive": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "sift",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1.0
+    },
+    {
+     "subset": "tray_scene",
+     "method": "affine_sift",
+     "pairs": 15,
+     "status": {
+      "overlap_inconclusive": 10,
+      "insufficient_matches": 3,
+      "overlap_supported": 2
+     },
+     "overlap_supported": 2,
+     "median_tentative_matches": 19
+    },
+    {
+     "subset": "tray_scene",
+     "method": "orb",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 2
+    },
+    {
+     "subset": "tray_scene",
+     "method": "p03_gradient",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 13,
+      "overlap_inconclusive": 1,
+      "no_consistent_epipolar_model": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 7
+    },
+    {
+     "subset": "tray_scene",
+     "method": "rootsift_dense",
+     "pairs": 15,
+     "status": {
+      "overlap_inconclusive": 10,
+      "insufficient_matches": 4,
+      "overlap_supported": 1
+     },
+     "overlap_supported": 1,
+     "median_tentative_matches": 17
+    },
+    {
+     "subset": "tray_scene",
+     "method": "sift",
+     "pairs": 15,
+     "status": {
+      "overlap_inconclusive": 8,
+      "no_consistent_epipolar_model": 1,
+      "insufficient_matches": 6
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 13
+    },
+    {
+     "subset": "wood_scene",
+     "method": "affine_sift",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0
+    },
+    {
+     "subset": "wood_scene",
+     "method": "orb",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0
+    },
+    {
+     "subset": "wood_scene",
+     "method": "p03_gradient",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 10
+    },
+    {
+     "subset": "wood_scene",
+     "method": "rootsift_dense",
+     "pairs": 1,
+     "status": {
+      "overlap_inconclusive": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 28
+    },
+    {
+     "subset": "wood_scene",
+     "method": "sift",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 8
+    }
+   ],
+   "linked_groups_all_8_views": {
+    "sift": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "orb": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "p03_gradient": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "rootsift_dense": {
+     "linked_groups": 7,
+     "largest_linked_group": 2
+    },
+    "affine_sift": {
+     "linked_groups": 6,
+     "largest_linked_group": 3
+    }
+   }
+  },
+  "food_box": {
+   "by_subset": [
+    {
+     "subset": "cross_scene_negative",
+     "method": "affine_sift",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "orb",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "p03_gradient",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "rootsift_dense",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0.0
+    },
+    {
+     "subset": "cross_scene_negative",
+     "method": "sift",
+     "pairs": 12,
+     "status": {
+      "insufficient_matches": 12
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1.0
+    },
+    {
+     "subset": "tray_scene",
+     "method": "affine_sift",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1
+    },
+    {
+     "subset": "tray_scene",
+     "method": "orb",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0
+    },
+    {
+     "subset": "tray_scene",
+     "method": "p03_gradient",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 2
+    },
+    {
+     "subset": "tray_scene",
+     "method": "rootsift_dense",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 1
+    },
+    {
+     "subset": "tray_scene",
+     "method": "sift",
+     "pairs": 15,
+     "status": {
+      "insufficient_matches": 15
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 2
+    },
+    {
+     "subset": "wood_scene",
+     "method": "affine_sift",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0
+    },
+    {
+     "subset": "wood_scene",
+     "method": "orb",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 0
+    },
+    {
+     "subset": "wood_scene",
+     "method": "p03_gradient",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 10
+    },
+    {
+     "subset": "wood_scene",
+     "method": "rootsift_dense",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 8
+    },
+    {
+     "subset": "wood_scene",
+     "method": "sift",
+     "pairs": 1,
+     "status": {
+      "insufficient_matches": 1
+     },
+     "overlap_supported": 0,
+     "median_tentative_matches": 6
+    }
+   ],
+   "linked_groups_all_8_views": {
+    "sift": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "orb": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "p03_gradient": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "rootsift_dense": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    },
+    "affine_sift": {
+     "linked_groups": 8,
+     "largest_linked_group": 1
+    }
+   }
+  }
+ },
+ "supported_pairs_detail": [
+  {
+   "first": "tray_02.jpeg",
+   "second": "tray_05.jpeg",
+   "method": "rootsift_dense",
+   "status": "overlap_supported",
+   "tentative": 39,
+   "epipolar_inliers": 33,
+   "homography_inliers": 22
+  },
+  {
+   "first": "tray_03.jpeg",
+   "second": "tray_06.jpeg",
+   "method": "affine_sift",
+   "status": "overlap_supported",
+   "tentative": 27,
+   "epipolar_inliers": 26,
+   "homography_inliers": 21
+  },
+  {
+   "first": "tray_05.jpeg",
+   "second": "tray_06.jpeg",
+   "method": "affine_sift",
+   "status": "overlap_supported",
+   "tentative": 37,
+   "epipolar_inliers": 33,
+   "homography_inliers": 27
+  }
+ ],
+ "findings": [
+  "Full frame: SIFT, ORB and P03 support 0 of 15 tray pairs and 0 of 1 wood pair. RootSIFT-dense supports 1 of 15 (tray_02-tray_05) and affine-SIFT 2 of 15 (tray_03-tray_06, tray_05-tray_06). The wood pair is supported by none.",
+  "In every supported pair, 67-82% of epipolar inliers also fit one homography, consistent with matches on the flat tray pattern rather than on the burger.",
+  "Restricted to the burger rectangle, every method supports 0 of 16 same-scene pairs, with median 0-2 tentative matches on tray pairs: the sesame bun's repeated seeds and the smooth glossy bun give almost no distinctive mutual-ratio matches at these baselines.",
+  "Negative control: 0 of 12 cross-scene pairs are supported by any method in either variant (no false overlap claims).",
+  "Views are separated by large, unknown viewpoint changes (handheld, mixed heights and a near top-down view); the NU FOOD replica levels L10/L11 already show low SIFT/ORB support at regular 30 degree steps, so low support here is expected."
+ ]
+}

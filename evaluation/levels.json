@@ -267,6 +267,58 @@
         }
       },
       "limitations": "Plastic replicas, not real food; uncalibrated, no scale; linked views are overlap support, not reconstruction. P03 is the project gradient matcher at its fixed corner budget, not a learned matcher. Affine-SIFT uses tilts up to 2 for runtime (about 2 s per pair); a single-dish check with the default tilt range linked all 12 low-ring cheese-burger pairs, which this saved configuration does not."
+    },
+    {
+      "id": "L12-real-food-burger-pilot",
+      "title": "First real-food pilot: SIFT, ORB, P03, RootSIFT-dense and affine-SIFT on owner burger photos",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E06"
+      ],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "1f698cbbee219c0cc5cb5ce009d40f3d3746fc9a",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/burger-pilot-2026-12-16.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the 8 owner photos (sha256 listed in the saved file) from the project's private files, the optional OpenCV profile and torch from uv.lock; commands are in the saved file. Photos are not committed.",
+      "metrics": {
+        "tray_sift_supported": {
+          "value": 0,
+          "unit": "of 15 pairs"
+        },
+        "tray_orb_supported": {
+          "value": 0,
+          "unit": "of 15 pairs"
+        },
+        "tray_p03_supported": {
+          "value": 0,
+          "unit": "of 15 pairs"
+        },
+        "tray_rootsift_dense_supported": {
+          "value": 1,
+          "unit": "of 15 pairs"
+        },
+        "tray_affine_sift_supported": {
+          "value": 2,
+          "unit": "of 15 pairs"
+        },
+        "wood_any_method_supported": {
+          "value": 0,
+          "unit": "of 1 pair"
+        },
+        "food_box_any_method_supported": {
+          "value": 0,
+          "unit": "of 16 pairs"
+        },
+        "cross_scene_false_supported": {
+          "value": 0,
+          "unit": "of 12 pairs"
+        }
+      },
+      "limitations": "Informal pilot, not a benchmark: 8 handheld WhatsApp-compressed views (EXIF stripped, no focal length), unknown viewpoint changes, the tray views may show two different burgers. Supported full-frame pairs are homography-dominated (likely tray texture). Food boxes are manual rectangles, not annotated masks. No calibration, scale, pose or reconstruction claim. One restaurant photo with people visible was excluded."
     }
   ]
 }
