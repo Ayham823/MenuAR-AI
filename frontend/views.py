@@ -305,7 +305,16 @@ def _sessions(root: str, slug: str) -> str:
           <button class="button button--secondary" type="button" data-retry hidden>Retry</button>
           <noscript><p>JavaScript is needed to load scoped records in this view.</p></noscript>
         </div>''',
-        "Scoped development records",
+    )
+
+
+def _start_here() -> str:
+    return _panel(
+        "Start here",
+        """<ol class="start-steps">
+        <li><a href="/ai/studio/pair-check">Capture food photos</a>: add photos one at a time and check which views overlap.</li>
+        <li><a href="/ai/evolution">Review saved levels</a>: every experiment and result, with side-by-side comparison.</li>
+        </ol>""",
     )
 
 
@@ -336,20 +345,22 @@ def _dashboard(platform: Platform, root: str) -> str:
             ("Training & Checkpoints", "Run plans and recovery evidence", "training", "◇"),
             ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "⇄"),
         )
-        side = f'<div class="side-stack">{_roadmap_summary()}{_research_priorities()}</div>'
-        lower = _sessions(root, "sessions")
+        side = _research_priorities()
+        lower = _roadmap_summary()
+        sessions = _sessions(root, "sessions")
         engines = ""
     else:
         title = "Research & AI Platform"
         lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
         action = ("Explore the research", f"{root}/research")
         links = (
-            ("AI Studio", "Open an authorized capture record", "studio", "▤"),
+            ("AI Studio", "Capture food photos and check overlap", "studio", "▤"),
             ("AI Evolution", "Preserved levels, experiments and results", "evolution", "◇"),
             ("Model Comparison", "See planned comparison inputs", "compare", "⇄"),
         )
         side = _research_priorities()
-        lower = _sessions(root, "studio")
+        lower = _start_here()
+        sessions = _sessions(root, "studio")
         engines = _engine_status()
     shortcuts = "".join(
         _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
@@ -361,23 +372,23 @@ def _dashboard(platform: Platform, root: str) -> str:
       </div><div class="hero-art" aria-hidden="true"><div class="art-grid"></div><div class="art-rings"></div><div class="art-cube"></div></div>
     </section>
     <section class="shortcuts" aria-label="Quick access">{shortcuts}</section>
-    <div class="dashboard-grid">{lower}{side}</div>{engines}'''
+    <div class="dashboard-grid">{lower}{side}</div>{engines}{sessions}'''
 
 
 def _lookup(kind: str) -> str:
     label = escape(RECORD_LABELS[kind])
-    return _panel(
-        f"{label} lookup",
-        f'''<form class="lookup" data-lookup="{escape(kind)}" method="get">
+    return f'''<details class="panel advanced" data-advanced-lookup>
+        <summary>Advanced: look up a {label.lower()} record by ID</summary>
+        <p class="panel-kicker">For development records only. Links from recent records open this automatically.</p>
+        <form class="lookup" data-lookup="{escape(kind)}" method="get">
           <div class="field"><label for="record-id">{label} ID</label><input id="record-id" name="record" required
              pattern="[a-f0-9]{{32}}" maxlength="32" autocomplete="off" spellcheck="false"
              aria-describedby="record-hint"><small id="record-hint">Enter the 32-character ID from your scope.</small></div>
           <button class="button" type="submit">Look up</button>
         </form><p class="load-message" role="status" data-lookup-status>Enter an ID to look up a development record.</p>
         <dl class="details-list" data-record-output hidden></dl>
-        <noscript><p>JavaScript is needed to look up scoped records in this view.</p></noscript>''',
-        "Scoped development records",
-    )
+        <noscript><p>JavaScript is needed to look up scoped records in this view.</p></noscript>
+        </details>'''
 
 
 INTEGRATION_PAGES = {
@@ -404,8 +415,8 @@ INTEGRATION_PAGES = {
 }
 
 
-def _integration(title: str, section: str) -> str:
-    return _panel(
+def _integration(title: str, section: str, optional: bool = False) -> str:
+    panel = _panel(
         title,
         f"""<div data-integration="{section}" aria-busy="true">
         <p role="status">Loading integration evidence…</p>
@@ -414,6 +425,8 @@ def _integration(title: str, section: str) -> str:
         <button class="button button--secondary" type="button" data-refresh hidden>Retry</button>
         </div>""",
     )
+    # An optional panel hides itself while no synthetic run is registered.
+    return panel.replace('class="panel"', 'class="panel panel--optional"', 1) if optional else panel
 
 
 def capture_pair(context: str) -> str:
@@ -484,14 +497,18 @@ def render_page(
         ]
         content = f'<div class="page-intro">{badge(page.state, tone)}<h1>{escape(page.title)}</h1><p>{escape(page.summary)}</p></div>'
         integrated = INTEGRATION_PAGES[platform].get(page.slug)
-        if integrated:
-            content += _integration(*integrated)
         if platform is Platform.RESEARCH and page.slug == "studio":
             content += _panel(
                 "Food capture",
-                '<p><a href="/ai/studio/pair-check">Start a capture session</a>: add food photos one at a '
-                "time, see which views link, follow the requested next view and remove weak photos.</p>",
+                "<p>Add food photos one at a time, see which views link, follow the requested next "
+                "view and remove weak photos.</p>"
+                '<p class="actions"><a class="button" href="/ai/studio/pair-check">Start a capture session</a> '
+                '<a class="button button--secondary" href="/ai/evolution">Review saved levels</a></p>',
             )
+        if integrated:
+            studio = platform is Platform.RESEARCH and page.slug == "studio"
+            content += _integration(*integrated, optional=studio)
+        if platform is Platform.RESEARCH and page.slug == "studio":
             content += _panel(
                 "Local image diagnostics",
                 """<div data-capture-diagnostics hidden>
