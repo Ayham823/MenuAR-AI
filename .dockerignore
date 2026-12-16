@@ -20,8 +20,14 @@
 !scripts/levels.py
 !evaluation
 !evaluation/levels.json
+!evaluation/real_food
+!evaluation/real_food/*.json
+!evaluation/replica
+!evaluation/replica/*.json
+!NEXT_WORK.md
 !configs
 !configs/roadmap.json
+!configs/drive-deliveries.json
 !training
 !training/**/
 !training/**/*.py

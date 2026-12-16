@@ -207,7 +207,7 @@ def view3d() -> str:
         for name, detail, tone, state in capability
     )
     return f"""<section class="panel"><h2>What the 3D viewers can show today</h2>
-      <div class="table-scroll"><table class="levels"><thead><tr><th scope="col">Capability</th>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><thead><tr><th scope="col">Capability</th>
       <th scope="col">State</th><th scope="col">Detail</th></tr></thead><tbody>{rows}</tbody></table></div>
     </section>
     <section class="panel"><h2>Open a viewer</h2>
@@ -383,6 +383,6 @@ def research_page(priorities: str, engines: str) -> str:
       <div id="engines">{engines}</div>
       <section class="panel" id="algorithms"><h2>Algorithms tried</h2>
       <p>Each row links to the saved levels that hold its results, including negative ones.</p>
-      <div class="table-scroll"><table class="levels"><thead><tr><th scope="col">Method</th>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><thead><tr><th scope="col">Method</th>
       <th scope="col">Engines</th><th scope="col">Saved levels</th></tr></thead><tbody>{rows}</tbody></table></div>
       </section>"""

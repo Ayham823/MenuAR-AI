@@ -305,7 +305,7 @@ test("global search finds pages, saved levels and stages, and the theme choice p
     await input.fill("roadmap");
     await page.keyboard.press("Enter");
     await page.waitForURL("**/control/roadmap");
-    await page.getByRole("heading", { name: "Stages, Gates & Engines", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Stages & Gates", level: 1 }).waitFor();
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#palette[open]").count(), 0);
@@ -343,6 +343,43 @@ test("Research & AI pages hold capture, saved levels, QR state and research in o
   });
 });
 
+test("Control Center groups every page into six sections with tabs, pipeline and honest status", async () => {
+  await withPage(async (page) => {
+    await page.goto("/control");
+    const navigation = page.getByRole("navigation", { name: "Workspace" });
+    assert.deepEqual(await navigation.getByRole("link").allInnerTexts(),
+      ["Overview", "AI Engines", "Data Center", "Learning Center", "Experiments", "System"]);
+    await page.getByRole("heading", { name: "Tasks" }).waitFor();
+    await page.getByRole("row", { name: /^Q1 / }).waitFor();
+    assert.equal(await page.locator(".stage-track .track-cell").count(), 35);
+    assert.equal(await page.locator(".stage-track .track-gate").count(), 7);
+    await navigation.getByRole("link", { name: "AI Engines" }).click();
+    await page.getByRole("heading", { name: "AI Engines", level: 1 }).waitFor();
+    await page.getByRole("button", { name: /E03/ }).first().click();
+    await page.locator("#pipe-detail h3").getByText(/^E03 · /).waitFor();
+    await page.getByRole("navigation", { name: "AI Engines pages" }).getByRole("link", { name: "Model Registry" }).click();
+    await page.getByRole("heading", { name: "Model Registry", level: 1 }).waitFor();
+    await page.goto("/control/rdls");
+    await page.getByText("Not in active development").first().waitFor();
+    await page.goto("/control/faar");
+    await page.getByRole("heading", { name: "FAAR", level: 1 }).waitFor();
+    await page.goto("/control/datasets");
+    await page.getByRole("row", { name: /NU FOOD 360x10 CC BY-SA 4.0/ }).first().waitFor();
+    await page.goto("/control/experiments");
+    assert.ok(await page.locator(".bars meter").count() > 0);
+    for (const path of ["/control/engines", "/control/datasets", "/control/experiments", "/control/rdls", "/control/backup", "/control/evolution"]) {
+      for (const viewport of [desktop, mobile]) {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        await page.evaluate(axe.source);
+        const result = await page.evaluate(() => window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+        assert.deepEqual(result.violations.map(({ id }) => id), [], path + " " + viewport.width);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+      }
+    }
+  });
+});
+
 test("desktop, tablet and mobile layouts reflow and the mobile menu supports Escape", async () => {
   await withPage(async (page) => {
     for (const path of ["/ai", "/control"]) {
@@ -360,7 +397,7 @@ test("desktop, tablet and mobile layouts reflow and the mobile menu supports Esc
     await toggle.focus();
     await page.keyboard.press("Enter");
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-    await navigation.getByRole("link", { name: "Sessions", exact: true }).focus();
+    await navigation.getByRole("link", { name: "Data Center", exact: true }).focus();
     await page.keyboard.press("Escape");
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert.equal(await toggle.evaluate((button) => document.activeElement === button), true);

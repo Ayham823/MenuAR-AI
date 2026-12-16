@@ -65,6 +65,8 @@ PAGE_ICONS = {
     Platform.CONTROL: {
         "": "home",
         "roadmap": "flag",
+        "engines": "chip",
+        "faar": "learning",
         "sessions": "layers",
         "models": "chip",
         "pipelines": "workflow",

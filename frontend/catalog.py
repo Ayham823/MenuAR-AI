@@ -83,26 +83,30 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
     ),
     Platform.CONTROL: (
         (
-            "Workspace",
+            "Overview",
             (
                 Page(
                     "",
-                    "Project Overview",
+                    "Overview",
                     "Review the scoped records and research foundations for the project-owned model.",
                     State.AVAILABLE,
                 ),
                 Page(
                     "roadmap",
-                    "Stages, Gates & Engines",
+                    "Stages & Gates",
                     "Track the 35 stages, seven gates and eight engines with their recorded status and linked evidence.",
                     State.AVAILABLE,
                 ),
+            ),
+        ),
+        (
+            "AI Engines",
+            (
                 Page(
-                    "sessions",
-                    "Sessions",
-                    "Read persisted capture and processing status for sessions in the current authorized control scope.",
+                    "engines",
+                    "AI Engines",
+                    "The eight engines with their real state, saved evidence and an interactive pipeline diagram.",
                     State.AVAILABLE,
-                    "session",
                 ),
                 Page(
                     "models",
@@ -128,8 +132,20 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
             ),
         ),
         (
-            "Research and evidence",
+            "Data Center",
             (
+                Page(
+                    "datasets",
+                    "Dataset Registry",
+                    "Review the authorized synthetic dataset revision and partition counts. Locked Test remains under separate custody.",
+                ),
+                Page(
+                    "sessions",
+                    "Sessions",
+                    "Read persisted capture and processing status for sessions in the current authorized control scope.",
+                    State.AVAILABLE,
+                    "session",
+                ),
                 Page(
                     "capture-scale",
                     "Capture & Scale",
@@ -145,38 +161,6 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     "result",
                 ),
                 Page(
-                    "datasets",
-                    "Dataset Registry",
-                    "Review the authorized synthetic dataset revision and partition counts. Locked Test remains under separate custody.",
-                ),
-                Page(
-                    "rdls",
-                    "RDLS Learning Center",
-                    "Review planned intake, reference eligibility and supervised target boundaries. External material enters through governed manual exports; browser intake is unavailable.",
-                ),
-                Page(
-                    "training",
-                    "Training & Checkpoints",
-                    "Stage 06 provides local synthetic CPU fit and checkpoint recovery. The browser has no training or resume control.",
-                ),
-                Page(
-                    "experiments",
-                    "Experiments & Evaluation",
-                    "Review the authorized synthetic evaluation summary when the local fixture enables projection.",
-                ),
-                Page(
-                    "evolution",
-                    "AI Evolution",
-                    "Review preserved development levels with commit, evidence class, saved results and reproduction command. Model promotion and rollback remain unavailable.",
-                    State.AVAILABLE,
-                ),
-                Page(
-                    "compare",
-                    "Model Comparison",
-                    "Review the authorized synthetic identity baseline comparison. Live model comparisons remain unavailable.",
-                    State.UNAVAILABLE,
-                ),
-                Page(
                     "assets",
                     "3D & AR Assets",
                     "Read development result metadata and its evidence status. Interactive inspection, AR exports and physical verification are unavailable.",
@@ -186,7 +170,49 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
             ),
         ),
         (
-            "Operations",
+            "Learning Center",
+            (
+                Page(
+                    "training",
+                    "Training & Checkpoints",
+                    "Stage 06 provides local synthetic CPU fit and checkpoint recovery. The browser has no training or resume control.",
+                ),
+                Page(
+                    "rdls",
+                    "RDLS",
+                    "Review planned intake, reference eligibility and supervised target boundaries. External material enters through governed manual exports; browser intake is unavailable.",
+                ),
+                Page(
+                    "faar",
+                    "FAAR",
+                    "Supporting research on failure-aware adaptive retraining. Not in active development; earlier research and saved results stay available.",
+                ),
+                Page(
+                    "evolution",
+                    "Versions & Levels",
+                    "Review preserved development levels with commit, evidence class, saved results and reproduction command. Model promotion and rollback remain unavailable.",
+                    State.AVAILABLE,
+                ),
+            ),
+        ),
+        (
+            "Experiments",
+            (
+                Page(
+                    "experiments",
+                    "Experiments & Evaluation",
+                    "Review the authorized synthetic evaluation summary when the local fixture enables projection.",
+                ),
+                Page(
+                    "compare",
+                    "Model Comparison",
+                    "Review the authorized synthetic identity baseline comparison. Live model comparisons remain unavailable.",
+                    State.UNAVAILABLE,
+                ),
+            ),
+        ),
+        (
+            "System",
             (
                 Page(
                     "infrastructure",
@@ -201,27 +227,27 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     State.AVAILABLE,
                 ),
                 Page(
-                    "costs",
-                    "Costs",
-                    "Paid execution is blocked. Actual costs are unknown. Offline estimates require an explicit duration, rate and currency.",
-                    State.AVAILABLE,
-                ),
-                Page(
-                    "docs",
-                    "Documentation",
-                    "Open the governing requirements, architecture and verification records used by this workspace.",
-                    State.AVAILABLE,
-                ),
-                Page(
                     "security",
                     "Workspace Security",
                     "Review the local read-only workspace boundary and canonical scope rules.",
                     State.AVAILABLE,
                 ),
                 Page(
+                    "costs",
+                    "Costs",
+                    "Paid execution is blocked. Actual costs are unknown. Offline estimates require an explicit duration, rate and currency.",
+                    State.AVAILABLE,
+                ),
+                Page(
                     "backup",
                     "Backup & Recovery",
                     "Review local storage and check an authored recovery package before uploading or restoring it.",
+                ),
+                Page(
+                    "docs",
+                    "Documentation",
+                    "Open the governing requirements, architecture and verification records used by this workspace.",
+                    State.AVAILABLE,
                 ),
             ),
         ),
