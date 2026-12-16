@@ -384,6 +384,57 @@
         }
       },
       "limitations": "Public real cafeteria food filmed by the dataset rig, not owner captures; locally reported, not independently rerun. 8 frames per camera sweep (non-uniform motion), within-camera pairs only, no cross-elevation pairs. Uncalibrated, no scale, no pose, no reconstruction claim. The saturation mask is derived, not a validated food mask. Full-frame support can come from the fixed rig background (1 false cross-dish ORB support)."
+    },
+    {
+      "id": "L14-public-real-food-n5k-colmap-sparse",
+      "title": "First real-food sparse reconstruction (public Nutrition5k bread dish, COLMAP) packaged for phone AR",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03",
+        "E06"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "bbd7d86e7f71a11e8f45ed1b365927b2b0acd5ca",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/nutrition5k-colmap-sparse.json",
+        "https://github.com/Ayham823/MenuAR-AI/pull/219",
+        "https://github.com/google-research-datasets/Nutrition5k"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Public data class public_real_food (CC BY 4.0). Refetch dish_1550710715 camera_A-D.h264 from gs://nutrition5k_dataset (sha256 in the saved file), extract every 4th frame with ffmpeg, run pycolmap 4.2.1 incremental mapping (exhaustive SIFT, OPENCV per camera), orient on the camera circles and package with `scripts.phone_ar import-ply`. pycolmap/numpy are not project dependencies; the scratch tools and outputs are in the private project files (phone-ar/2026-12-16). Frames and models are not committed.",
+      "metrics": {
+        "frames_input": {
+          "value": 143,
+          "unit": "frames"
+        },
+        "largest_model_registered": {
+          "value": 98,
+          "unit": "frames"
+        },
+        "largest_model_points": {
+          "value": 15993,
+          "unit": "points"
+        },
+        "largest_model_mean_reprojection": {
+          "value": 0.758,
+          "unit": "px"
+        },
+        "largest_model_mean_track_length": {
+          "value": 8.89,
+          "unit": "views"
+        },
+        "disconnected_models": {
+          "value": 9,
+          "unit": "models"
+        },
+        "burger_pilot_models": {
+          "value": 0,
+          "unit": "models from 8 photos"
+        }
+      },
+      "limitations": "Sparse points only (no surface, mesh or volume); scale unknown, self-calibrated. Turntable rotation treated as a static scene; camera D poorly registered; 9 disconnected models. Bread slices and printed mat are clearly shaped in top view, white plate nearly empty. Owner burger photos (L12 set) gave no model with the same tool. Not independently rerun."
     }
   ]
 }

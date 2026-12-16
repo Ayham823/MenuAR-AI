@@ -1,0 +1,134 @@
+{
+  "schema": "menuar.sparse-sfm-attempt.v1",
+  "data_class": "public_real_food",
+  "license": "CC BY 4.0 (Nutrition5k, Google Research)",
+  "dish": "dish_1550710715 (two bread slices on a white plate, printed QR mat, turntable rig)",
+  "videos_sha256": {
+    "camera_A.h264": "ce0a27c9ed220256c0a5860ec4115682f6cf40597754bbe9e474eccf6fb7ba7a",
+    "camera_B.h264": "295217b2aefb46a94da4ec90a6e3161b842895efc6bd99566841d35a24abd7fa",
+    "camera_C.h264": "0aa526d33811ab16a3146c0c7e1d6e5f235a792fc27f377ae46a5055578a8696",
+    "camera_D.h264": "5360691e4659735adc432f5e1d94a4aa3704442a6a04699289efbbfadf881e85"
+  },
+  "frames": {
+    "per_camera": "every 4th frame (ffmpeg select=not(mod(n\\,4)))",
+    "total": 143
+  },
+  "tool": "pycolmap 4.2.1 (COLMAP), SIFT max_image_size 1200, exhaustive matching, OPENCV camera per folder, incremental mapping",
+  "physical_scale": "unknown",
+  "calibration": "self-calibrated, unverified",
+  "models": [
+    {
+      "id": 0,
+      "registered": 2,
+      "points": 277,
+      "mean_reproj_px": 0.2792,
+      "mean_track": 2.0,
+      "cameras": [
+        "D"
+      ]
+    },
+    {
+      "id": 1,
+      "registered": 13,
+      "points": 5027,
+      "mean_reproj_px": 0.583,
+      "mean_track": 6.0845,
+      "cameras": [
+        "D"
+      ]
+    },
+    {
+      "id": 2,
+      "registered": 13,
+      "points": 1938,
+      "mean_reproj_px": 0.6103,
+      "mean_track": 8.2616,
+      "cameras": [
+        "C"
+      ]
+    },
+    {
+      "id": 3,
+      "registered": 11,
+      "points": 2967,
+      "mean_reproj_px": 0.6406,
+      "mean_track": 4.7068,
+      "cameras": [
+        "A"
+      ]
+    },
+    {
+      "id": 4,
+      "registered": 98,
+      "points": 15993,
+      "mean_reproj_px": 0.7577,
+      "mean_track": 8.8916,
+      "cameras": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    {
+      "id": 5,
+      "registered": 13,
+      "points": 5754,
+      "mean_reproj_px": 0.5865,
+      "mean_track": 5.5407,
+      "cameras": [
+        "D"
+      ]
+    },
+    {
+      "id": 6,
+      "registered": 11,
+      "points": 2583,
+      "mean_reproj_px": 0.5849,
+      "mean_track": 6.7445,
+      "cameras": [
+        "D"
+      ]
+    },
+    {
+      "id": 7,
+      "registered": 17,
+      "points": 6264,
+      "mean_reproj_px": 0.6259,
+      "mean_track": 6.8503,
+      "cameras": [
+        "D"
+      ]
+    },
+    {
+      "id": 8,
+      "registered": 11,
+      "points": 3731,
+      "mean_reproj_px": 0.5947,
+      "mean_track": 4.5417,
+      "cameras": [
+        "C"
+      ]
+    }
+  ],
+  "largest_model": {
+    "id": 4,
+    "registered": 98,
+    "points": 15993,
+    "mean_reprojection_px": 0.758,
+    "mean_track_length": 8.89,
+    "camera_circle_planarity": {
+      "A": 0.0069,
+      "B": 0.0046,
+      "C": 0.0048,
+      "D": 0.365
+    },
+    "phone_package_points_after_axis_crop": 13115
+  },
+  "burger_pilot_same_tool": {
+    "images": 8,
+    "models": 0,
+    "note": "COLMAP created no model from the 8 L12 WhatsApp photos (tray 6, wood 2)."
+  },
+  "limitations": "Sparse points only, no surface or mesh. Turntable rotation treated as a static scene; a fixed rig background could bias poses (camera D only 11 frames, non-planar). 9 disconnected models from one sweep. White plate is nearly empty (no texture). Not independently rerun; not a measured food truth."
+}

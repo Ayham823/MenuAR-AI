@@ -385,3 +385,4 @@ main.content > * + * { margin-block-start: 1rem; }
 .advanced[open] > summary { margin-block-end: .6rem; }
 .start-steps { margin: .6rem 0 0; padding-inline-start: 1.2rem; display: grid; gap: .55rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: .9rem; }
+.phone-qr svg { inline-size: 132px; block-size: auto; background: #fff; border-radius: 6px; }
