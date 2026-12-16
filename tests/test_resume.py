@@ -1,4 +1,5 @@
 import json
+import tarfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
@@ -83,6 +84,15 @@ class QueueTests(unittest.TestCase):
         versions = [delivery["version"] for delivery in pins["deliveries"]]
         self.assertEqual(len(versions), len(set(versions)))
         for delivery in pins["deliveries"]:
+            if delivery.get("kind") == "bundle":
+                archive = delivery["archive"]
+                self.assertTrue(set(archive["parts"]) <= set(delivery["files"]))
+                self.assertRegex(archive["sha256"], r"^[0-9a-f]{64}$")
+                self.assertEqual(
+                    archive["bytes"], sum(delivery["files"][p]["bytes"] for p in archive["parts"])
+                )
+                self.assertGreater(archive["expected_members"], 0)
+                continue
             self.assertIn(delivery["catalog"], delivery["files"])
             self.assertIn(delivery["archive"], delivery["files"])
             for pin in delivery["files"].values():
@@ -217,6 +227,90 @@ class DriveStateTests(unittest.TestCase):
         (self.package / CATALOG).unlink()
         (result,) = drive_state(self.package, None, self.pins)
         self.assertEqual(result["files"][CATALOG], "missing")
+
+
+class BundleStateTests(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        source = self.root / "source"
+        (source / "notes").mkdir(parents=True)
+        (source / "notes" / "a.txt").write_text("alpha", encoding="utf-8")
+        (source / "b.bin").write_bytes(bytes(range(256)) * 40)
+        archive = self.root / "evidence.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(source, arcname=".")
+        data = archive.read_bytes()
+        self.package = self.root / "delivery"
+        self.package.mkdir()
+        half = len(data) // 2
+        parts = {"evidence.tar.gz.part00": data[:half], "evidence.tar.gz.part01": data[half:]}
+        files = {}
+        for name, chunk in {**parts, "README.md": b"bundle"}.items():
+            (self.package / name).write_bytes(chunk)
+            files[name] = {"bytes": len(chunk), "sha256": sha256(chunk).hexdigest()}
+        with tarfile.open(archive) as tar:
+            members = len(tar.getmembers())
+        self.pins = self.root / "pins.json"
+        self.pins.write_text(
+            json.dumps(
+                {
+                    "deliveries": [
+                        {
+                            "version": "bundle",
+                            "kind": "bundle",
+                            "archive": {
+                                "name": "evidence.tar.gz",
+                                "parts": list(parts),
+                                "bytes": len(data),
+                                "sha256": sha256(data).hexdigest(),
+                                "expected_members": members,
+                            },
+                            "files": files,
+                        },
+                        {
+                            "version": "other",
+                            "catalog": "C.json",
+                            "archive": "x.zip",
+                            "files": {"C.json": {"bytes": 1, "sha256": "0" * 64}},
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def test_verify_and_restore_split_bundle(self):
+        (result,) = drive_state(self.package, None, self.pins)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["receipt"]["status"], "verified")
+        target = self.root / "restored"
+        (result,) = drive_state(self.package, target, self.pins, "bundle")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["receipt"]["status"], "restored")
+        self.assertEqual((target / "notes" / "a.txt").read_text("utf-8"), "alpha")
+        (again,) = drive_state(self.package, target, self.pins, "bundle")
+        self.assertFalse(again["ok"])
+        self.assertIn("error", again)
+
+    def test_folder_without_any_pinned_file_reports_every_delivery(self):
+        results = drive_state(self.root / "source", None, self.pins)
+        self.assertEqual([r["version"] for r in results], ["bundle", "other"])
+        self.assertFalse(any(r["ok"] for r in results))
+
+    def test_tampered_part_or_member_count_is_not_ok(self):
+        pins = json.loads(self.pins.read_text("utf-8"))
+        pins["deliveries"][0]["archive"]["expected_members"] += 1
+        self.pins.write_text(json.dumps(pins), encoding="utf-8")
+        (result,) = drive_state(self.package, None, self.pins)
+        self.assertFalse(result["receipt"]["matches_pins"])
+        self.assertFalse(result["ok"])
+        with (self.package / "evidence.tar.gz.part01").open("ab") as file:
+            file.write(b"x")
+        (result,) = drive_state(self.package, None, self.pins)
+        self.assertEqual(result["files"]["evidence.tar.gz.part01"], "mismatch")
+        self.assertNotIn("receipt", result)
 
 
 if __name__ == "__main__":

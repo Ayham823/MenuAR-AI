@@ -337,6 +337,14 @@ def charts() -> str:
     )
 
 
+def _delivery_count(delivery: dict) -> object:
+    """Expected artifacts of a handoff delivery, or archive members of a split bundle."""
+    archive = delivery.get("archive")
+    if isinstance(archive, dict):
+        return archive.get("expected_members", "?")
+    return delivery.get("expected_artifacts", "?")
+
+
 def deliveries() -> str:
     try:
         data = json.loads((ROOT / "configs" / "drive-deliveries.json").read_text("utf-8"))
@@ -354,7 +362,7 @@ def deliveries() -> str:
         )
     rows = "".join(
         f"<tr><th scope='row'>{escape(str(d.get('version', '?')))}</th><td>{escape(str(d.get('drive_folder', '')))}</td>"
-        f"<td>{escape(str(d.get('expected_artifacts', '?')))}</td><td>{escape(str(d.get('scope', '')))}</td></tr>"
+        f"<td>{escape(str(_delivery_count(d)))}</td><td>{escape(str(d.get('scope', '')))}</td></tr>"
         for d in items
     )
     return f"""<section class="panel"><h2>Sync and deliveries</h2>

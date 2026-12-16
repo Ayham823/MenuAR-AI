@@ -20,6 +20,11 @@ read-only unless `--restore-into` or `--checks` is given.
   selects one delivery; `--restore-into` requires exactly one selected delivery and a new
   directory. A delivery is `ok` only when all pins, the archive verification and the expected
   artifact count and database digest match.
+  Without `--delivery`, pins with no file in the folder are skipped (all are reported if none
+  is present). A delivery with `"kind": "bundle"` is a split backup bundle: its pinned files
+  (including ordered archive parts) must match, the joined parts must match the pinned archive
+  size and SHA-256, and the tar must hold `expected_members`; `--restore-into` extracts it
+  into a new directory with the `data` extraction filter.
 - **Checks:** `--checks` runs the locked Ruff lint, format check and unit tests.
 - **Output:** text by default, `--json` for agents. Exit code 1 when a requested Drive verification/restore or check fails.
 - **Verification:** `tests/test_resume.py` covers queue parsing, claims, next-task selection,
