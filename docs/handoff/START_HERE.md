@@ -4,7 +4,7 @@
 
 Authorized teammates: begin here on the current accepted branch, not in an old conversation or copied writable store.
 
-0. To continue the project, run `uv run --locked --no-sync python -m scripts.resume` and follow [Continue work](../../AGENTS.md#continue-work--أكمل-العمل).
+0. Where code, data, models and backups live: [WHERE_THINGS_LIVE](WHERE_THINGS_LIVE.md). To continue the project, run `uv run --locked --no-sync python -m scripts.resume` and follow [Continue work](../../AGENTS.md#continue-work--أكمل-العمل).
 1. Read [AGENTS](../../AGENTS.md), [current status](../../PROJECT_STATUS.md) and [next work](../../NEXT_WORK.md); refresh GitHub first.
 2. Read the [Master](../00-project/references/MenuAR_AI_Master.docx), [WorkStages](../00-project/references/MenuAR_AI_WorkStages.docx), [unified execution plan](../00-project/CR-007-UNIFIED-EXECUTION-PLAN.md), [Master backlog](../00-project/stage-01/01.06-MASTER-BACKLOG.md) and [dependencies](../00-project/stage-01/01.07-DEPENDENCIES.md). These define the 35 stages and seven gates.
 3. Read [master context](MASTER_CONTEXT.md), [history index](EXECUTION_HISTORY.md), [collaboration rules](COLLABORATION_WORKFLOW.md) and [second computer setup](SECOND_COMPUTER_SETUP.md).
