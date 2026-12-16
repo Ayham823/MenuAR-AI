@@ -64,6 +64,36 @@ test("Research & AI clears authored results when retention or the research grant
     const pixels = await after.evaluate((canvas) => canvas.toDataURL());
     await page.getByRole("button", {name: "Rotate both clouds"}).click();
     assert.notEqual(await after.evaluate((canvas) => canvas.toDataURL()), pixels);
+    const snapshot = () => after.evaluate((canvas) => canvas.toDataURL());
+    const legend = page.locator("#p03-legend");
+    assert.match(await legend.textContent(), /newest view/);
+    assert.match(await page.locator("#p03-after-metrics").textContent(),
+      /point extent \d\.\d{2} : \d\.\d{2} : \d\.\d{2} \(relative, physical scale unknown\)/);
+    let frame = await snapshot();
+    await page.getByLabel("Colour points by").selectOption("error");
+    assert.match(await legend.textContent(), /reprojection error/i);
+    await page.getByLabel("Colour points by").selectOption("views");
+    assert.match(await legend.textContent(), /Supporting views/);
+    for (const step of [
+      () => page.getByLabel("Cameras").uncheck(),
+      () => page.getByLabel("Point extent box").uncheck(),
+      () => page.getByRole("button", {name: "Zoom in"}).click(),
+      async () => { await after.focus(); await page.keyboard.press("ArrowUp"); },
+      async () => {
+        const box = await after.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 20);
+        await page.mouse.up();
+      },
+    ]) {
+      await step();
+      const next = await snapshot();
+      assert.notEqual(next, frame);
+      frame = next;
+    }
+    await page.getByRole("button", {name: "Reset view"}).click();
+    assert.notEqual(await snapshot(), frame);
     if (process.env.MENUAR_SCREENSHOTS) {
       await mkdir(process.env.MENUAR_SCREENSHOTS, {recursive: true});
       await page.screenshot({path: resolve(process.env.MENUAR_SCREENSHOTS, "p03-authored-workspace.png"),
