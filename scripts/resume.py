@@ -23,6 +23,7 @@ PINS = ROOT / "configs" / "drive-deliveries.json"
 QUEUE_HEADING = "## Execution queue"
 DONE = "done"
 READY = "ready"
+IN_PROGRESS = "in progress"
 QUEUE_ID = re.compile(r"Q\d+")
 CHECKS = (
     ("ruff", "check", "."),
@@ -57,8 +58,13 @@ def parse_queue(text: str) -> list[dict]:
     return rows
 
 
-def claims(pulls: list[dict], branches: list[str]) -> dict[str, list[str]]:
-    """Map queue IDs to the open PRs or remote branches that already claim them."""
+def claims(
+    pulls: list[dict], branches: list[str], merged: list[str] | tuple = ()
+) -> dict[str, list[str]]:
+    """Map queue IDs to the open PRs or unmerged remote branches that claim them.
+
+    A remote branch whose tip is already in origin/main is finished work, not an active claim.
+    """
     found: dict[str, list[str]] = {}
     pattern = re.compile(r"(?<![a-z0-9])q(\d+)(?![0-9])", re.IGNORECASE)
     for pull in pulls:
@@ -66,20 +72,34 @@ def claims(pulls: list[dict], branches: list[str]) -> dict[str, list[str]]:
             for number in pattern.findall(text):
                 found.setdefault(f"Q{number}", []).append(f"PR #{pull['number']}")
     for branch in branches:
+        if branch in merged:
+            continue
         for number in pattern.findall(branch.rsplit("/", 1)[-1]):
             found.setdefault(f"Q{number}", []).append(f"branch {branch}")
     return {key: sorted(set(value)) for key, value in found.items()}
 
 
-def next_task(queue: list[dict], claimed: dict[str, list[str]]) -> dict | None:
-    """First Ready item whose dependencies are Done and that nobody has claimed."""
+def available(queue: list[dict], claimed: dict[str, list[str]]) -> list[dict]:
+    """Unclaimed Ready or In-progress items whose dependencies are Done, in priority order.
+
+    An In-progress row without an open PR or unmerged branch is partial work that any agent
+    may resume; it is marked ``resume``.
+    """
     states = {row["id"]: row["state"].lower() for row in queue}
+    found = []
     for row in queue:
-        if not row["state"].lower().startswith(READY) or row["id"] in claimed:
+        state = row["state"].lower()
+        if not state.startswith((READY, IN_PROGRESS)) or row["id"] in claimed:
             continue
         if all(states.get(dep, "").startswith(DONE) for dep in row["depends"]):
-            return row
-    return None
+            found.append(dict(row, resume=state.startswith(IN_PROGRESS)))
+    return found
+
+
+def next_task(queue: list[dict], claimed: dict[str, list[str]]) -> dict | None:
+    """First available item (Ready, or In progress without an active claim)."""
+    found = available(queue, claimed)
+    return found[0] if found else None
 
 
 def _run(*command: str, cwd: Path = ROOT) -> str | None:
@@ -99,6 +119,7 @@ def local_state(fetch: bool) -> dict:
     status = _run("git", "status", "--porcelain")
     worktrees = _run("git", "worktree", "list", "--porcelain") or ""
     remote = _run("git", "branch", "-r", "--format=%(refname:short)") or ""
+    merged = _run("git", "branch", "-r", "--merged", "origin/main", "--format=%(refname:short)")
     return {
         "fetched": fetched,
         "branch": _run("git", "rev-parse", "--abbrev-ref", "HEAD"),
@@ -112,6 +133,7 @@ def local_state(fetch: bool) -> dict:
         ],
         "stashes": len((_run("git", "stash", "list") or "").splitlines()),
         "remote_branches": [b for b in remote.splitlines() if b and b != "origin"],
+        "merged_branches": [b for b in (merged or "").splitlines() if b],
         "main_queue": _run("git", "show", "origin/main:NEXT_WORK.md"),
     }
 
@@ -266,13 +288,20 @@ def report(args: argparse.Namespace) -> dict:
     local = local_state(fetch=not args.offline)
     github = None if args.offline else github_state(local["origin_main"])
     queue = parse_queue(local["main_queue"] or "")
-    claimed = claims(github["pulls"] if github else [], local["remote_branches"])
+    claimed = claims(
+        github["pulls"] if github else [], local["remote_branches"], local["merged_branches"]
+    )
     stop = blockers(local, github)
     result = {
-        "local": {k: v for k, v in local.items() if k not in ("remote_branches", "main_queue")},
+        "local": {
+            k: v
+            for k, v in local.items()
+            if k not in ("remote_branches", "merged_branches", "main_queue")
+        },
         "github": github,
         "queue_source": "origin/main:NEXT_WORK.md",
         "queue": [dict(row, claimed_by=claimed.get(row["id"], [])) for row in queue],
+        "available": [] if stop else [row["id"] for row in available(queue, claimed)],
         "next_task": None if stop else next_task(queue, claimed),
         "blockers": stop,
     }
@@ -318,7 +347,9 @@ def render(result: dict) -> str:
         lines.append("Next task: BLOCKED until these are resolved:")
         lines.extend(f"  - {note}" for note in result["blockers"])
     elif task:
-        lines.append(f"Next task: {task['id']} — {task['work']}")
+        resume = " (resume partial work)" if task.get("resume") else ""
+        lines.append(f"Next task: {task['id']}{resume} — {task['work']}")
+        lines.append(f"Available, in priority order: {', '.join(result['available'])}")
     else:
         lines.append("Next task: none ready")
     for delivery in result.get("drive", []):

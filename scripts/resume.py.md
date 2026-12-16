@@ -7,8 +7,10 @@ read-only unless `--restore-into` or `--checks` is given.
   through `gh api` or `GITHUB_TOKEN`, the `## Execution queue` table in `NEXT_WORK.md`, and,
   with `--drive-dir`, a folder holding a downloaded Drive delivery.
 - **Claims:** an open PR or remote branch whose title or last branch segment contains `Q<N>`
-  claims queue item `Q<N>`. The next task is the first `Ready` row of the queue on
-  `origin/main` whose dependencies are `Done` and that is unclaimed.
+  claims queue item `Q<N>` unless that branch is already merged into `origin/main`. The next
+  task is the first `Ready` or `In progress` row of the queue on `origin/main` whose
+  dependencies are `Done` and that is unclaimed; an unclaimed `In progress` row is partial
+  work to resume. `available` lists every such row in priority order.
 - **Fail closed:** no task is selected (`blockers` lists why) if the fetch failed or was
   skipped, HEAD/origin/main/status is unknown, the tree is dirty, the checkout is behind
   `origin/main`, local `main` has unpushed commits, the GitHub API or #189 is unreadable, or
