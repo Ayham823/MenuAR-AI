@@ -63,6 +63,37 @@ def _navigation(platform: Platform, root: str, active: str) -> str:
     return f'<nav id="workspace-nav" aria-label="Workspace"><ul>{"".join(groups)}</ul></nav>'
 
 
+TABBAR = {
+    Platform.RESEARCH: (
+        ("", "Home"),
+        ("studio", "Studio"),
+        ("3d-ar", "3D"),
+        ("evolution", "Results"),
+    ),
+    Platform.CONTROL: (
+        ("", "Overview"),
+        ("engines", "Engines"),
+        ("datasets", "Data"),
+        ("experiments", "Experiments"),
+    ),
+}
+
+
+def _tabbar(platform: Platform, root: str, active: str) -> str:
+    """Phone-only bottom bar: the four most used pages and search."""
+    links = "".join(
+        f'<a href="{escape(f"{root}/{slug}".rstrip("/"))}"'
+        f"{' aria-current="true"' if slug == active else ''}>"
+        f"{page_icon(platform, slug)}<span>{escape(label)}</span></a>"
+        for slug, label in TABBAR[platform]
+    )
+    return (
+        f'<nav class="tabbar" aria-label="Quick pages">{links}'
+        f'<button type="button" data-palette-open aria-haspopup="dialog" aria-controls="palette">'
+        f"{icon('search')}<span>Search</span></button></nav>"
+    )
+
+
 def _layout(
     title: str,
     content: str,
@@ -96,7 +127,7 @@ def _layout(
         if navigation
         else ""
     )
-    extras = palette(platform) if navigation else ""
+    extras = (palette(platform) + _tabbar(platform, root, active)) if navigation else ""
     context_tag = f'<meta name="workspace-context" content="{escape(context)}">' if context else ""
     return f'''<!doctype html>
 <html lang="en" dir="ltr">
@@ -536,9 +567,9 @@ def _research(page: Page, root: str, context: str, phone, saved=(), query=None) 
         )
         content += _sessions(root, slug) + _lookup("session")
     elif slug == "3d-ar":
-        content += research.view3d(saved, (query or {}).get("model"))
+        content += research.view3d(saved, (query or {}).get("model"), phone)
     elif slug == "qr":
-        content += research.qr(phone)
+        content += research.qr(phone, saved)
     elif slug == "compare":
         from scripts.levels import load
 

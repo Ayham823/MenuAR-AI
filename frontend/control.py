@@ -170,11 +170,12 @@ def pipeline() -> str:
         }
     ).replace("<", "\\u003c")
     return f"""<section class="panel"><h2>Pipeline</h2>
-      <p>Select an engine to see its state, stages and saved evidence. Colours follow the recorded status.</p>
-      <ol class="pipeline">{"".join(nodes)}</ol>
-      <p class="pipe-loop"><a class="pipe-node pipe-node--{loop_tone}" href="#engine-E06" data-engine="E06">
+      <p class="hint">Select an engine for its state, stages and saved evidence.</p>
+      <div class="pipe-track" tabindex="0" role="region" aria-label="Engine pipeline"><ol class="pipeline">{"".join(nodes)}</ol></div>
+      <p class="pipe-loop"><span class="pipe-return" aria-hidden="true">{icon("refresh")}</span>
+        <a class="pipe-node pipe-node--{loop_tone}" href="#engine-E06" data-engine="E06">
         <span class="stage-id">E06</span><strong>{escape(loop["name"])}</strong>{_badge(loop["status"], loop_tone)}</a>
-        <span>chooses the next view and feeds it back to E01 capture.</span></p>
+        <span class="hint">chooses the next view and feeds it back to E01 capture.</span></p>
       <div class="pipe-detail" id="pipe-detail" role="status" aria-live="polite"></div>
       <script type="application/json" id="engine-data">{details}</script>
       <script type="module" src="/workspace-static/pipeline.js"></script>
@@ -300,12 +301,27 @@ def charts() -> str:
                 f'<meter min="0" max="{total}" value="{value}" aria-label="{escape(name, quote=True)}: {value} {escape(unit, quote=True)}"></meter>'
                 f'<span class="bar-value">{value} {escape(unit)} · {round(share * 100)}%</span></li>'
             )
-        if bars:
+        values = [
+            (name, metric)
+            for name, metric in level["metrics"].items()
+            if not RATIO.match((metric.get("unit") or "") + " ")
+            and isinstance(metric["value"], (int, float))
+            and not isinstance(metric["value"], bool)
+        ]
+        tiles = "".join(
+            f'<div class="stat stat--neutral"><dd>{escape(str(metric["value"]))}</dd>'
+            f"<dt>{escape(name.replace('_', ' '))}{' · ' + escape(metric['unit']) if metric.get('unit') else ''}</dt></div>"
+            for name, metric in values
+        )
+        if bars or tiles:
+            body = (f'<ul class="bars">{"".join(bars)}</ul>' if bars else "") + (
+                f'<dl class="stats stats--compact">{tiles}</dl>' if tiles else ""
+            )
             blocks.append(
                 f'<details class="panel advanced chart-block"{" open" if not blocks else ""}>'
                 f"<summary>{escape(short_id(ident))} · {escape(level['title'])} "
                 f"{data_class(level['classification'])} {outcome(level['outcome'])}</summary>"
-                f'<ul class="bars">{"".join(bars)}</ul></details>'
+                f"{body}</details>"
             )
     if not blocks:
         return (
@@ -316,9 +332,8 @@ def charts() -> str:
     return (
         '<section class="section"><div class="section-head"><h2>Saved metrics as charts</h2>'
         '<a href="/ai/compare">Compare two levels</a></div>'
-        "<p>Bars show saved values recorded as k of N. Newest first; negative results are kept.</p>"
-        + "".join(blocks)
-        + "</section>"
+        '<p class="hint">Bars show saved values recorded as k of N; other saved numbers are shown as '
+        "values. Newest first; negative results are kept.</p>" + "".join(blocks) + "</section>"
     )
 
 

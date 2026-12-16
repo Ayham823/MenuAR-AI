@@ -272,7 +272,25 @@ def _model_badge(entry) -> str:
     return _badge(label, tone)
 
 
-def _model_info(entry, levels: dict, selected: bool) -> str:
+def _phone_block(entry, phone) -> str:
+    """QR for the model's phone page while the opt-in share runs; otherwise how to start it."""
+    found = (
+        phone.model_qr(entry.ident) if phone is not None and hasattr(phone, "model_qr") else None
+    )
+    if found is None:
+        return (
+            f'<p class="actions"><a class="button button--secondary" href="/ai/qr">{icon("qr")} '
+            "Phone AR</a></p>"
+        )
+    link, svg = found
+    return (
+        f'<div class="phone-inline"><div class="qr-code">{svg}</div><p class="hint">Scan with the '
+        f"phone camera on the same Wi-Fi to turn it in 3D or place it in AR. "
+        f'<a href="{escape(link, quote=True)}">Phone page</a></p></div>'
+    )
+
+
+def _model_info(entry, levels: dict, selected: bool, phone=None) -> str:
     manifest = entry.manifest or {}
     level = levels.get(entry.level or "")
     level_link = (
@@ -296,13 +314,13 @@ def _model_info(entry, levels: dict, selected: bool) -> str:
       <dl class="facts"><div><dt>Saved level</dt><dd>{level_link}</dd></div>
         <div><dt>Points</dt><dd>{escape(str(source.get("points_kept", "—")))} kept of {escape(str(source.get("points", "—")))}</dd></div>
         <div><dt>Scale</dt><dd>{escape(manifest.get("scale", {}).get("meaning", "Unknown"))}</dd></div></dl>
-      <p class="actions">{downloads}<a class="button button--secondary" href="/ai/qr">{icon("qr")} Phone AR</a></p>
+      <p class="actions">{downloads}</p>{_phone_block(entry, phone)}
       <details class="more"><summary>Source and limitations</summary>
         <p>{escape(manifest.get("note", ""))}</p><p><small>{escape(manifest.get("source", ""))}</small></p></details>
     </div>"""
 
 
-def viewer(saved, selected: str | None = None) -> str:
+def viewer(saved, selected: str | None = None, phone=None) -> str:
     """Interactive viewer for saved 3D packages; empty state when none are attached."""
     if not saved:
         return (
@@ -327,7 +345,7 @@ def viewer(saved, selected: str | None = None) -> str:
         f"<strong>{escape(entry.title)}</strong> {_model_badge(entry)}</button></li>"
         for entry in ranked
     )
-    info = "".join(_model_info(entry, levels, entry.ident == current) for entry in ranked)
+    info = "".join(_model_info(entry, levels, entry.ident == current, phone) for entry in ranked)
     return f"""<section class="viewer-stage" aria-labelledby="viewer-title">
       <h2 id="viewer-title" class="visually-hidden">3D viewer</h2>
       <div class="viewer-main">
@@ -350,7 +368,7 @@ def viewer(saved, selected: str | None = None) -> str:
     <script type="module" src="/workspace-static/model-viewer.js"></script>"""
 
 
-def view3d(saved=(), selected: str | None = None) -> str:
+def view3d(saved=(), selected: str | None = None, phone=None) -> str:
     engines = {e["id"]: e for e in _roadmap()["engines"]}
     cards = "".join(
         f'<li class="engine"><div><span class="stage-id">{e["id"]}</span> <strong>{escape(e["name"])}</strong> '
@@ -370,7 +388,7 @@ def view3d(saved=(), selected: str | None = None) -> str:
         f"<tr><th scope='row'>{escape(name)}</th><td>{_badge(state, tone)}</td><td>{escape(detail)}</td></tr>"
         for name, detail, tone, state in capability
     )
-    return f"""{viewer(saved, selected)}
+    return f"""{viewer(saved, selected, phone)}
     <details class="panel advanced"><summary>What 3D and AR can show today</summary>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><thead><tr><th scope="col">Capability</th>
       <th scope="col">State</th><th scope="col">Detail</th></tr></thead><tbody>{rows}</tbody></table></div>
@@ -383,33 +401,68 @@ def view3d(saved=(), selected: str | None = None) -> str:
     <details class="panel advanced"><summary>Engines behind 3D and AR</summary><ul class="engine-list">{cards}</ul></details>"""
 
 
-def qr(phone) -> str:
+def _phone_kind(level_id: str, linked: dict) -> str:
+    return _badge("3D + AR", "good") if level_id in linked else _badge("Result page", "neutral")
+
+
+def qr(phone, saved=()) -> str:
+    from frontend.models import by_level
+
     levels = _levels() or {}
+    linked = by_level(saved)
+    if phone is not None and hasattr(phone, "entries"):
+        linked = {
+            entry.level: entry
+            for entry in phone.entries.values()
+            if entry.kind == "model" and entry.level
+        } or linked
+    order = sorted(levels.items(), key=lambda item: item[0] not in linked)
     if phone is None or not hasattr(phone, "level_qr"):
         listed = "".join(
-            f"<li>{escape(short_id(ident))} · {escape(level['title'])}</li>"
-            for ident, level in list(levels.items())[::-1]
+            f"<li><span class='result-id'>{escape(short_id(ident))}</span> "
+            f"<span>{escape(level['title'])}</span> {_phone_kind(ident, linked)}</li>"
+            for ident, level in order
+        )
+        steps = (
+            (
+                "Start the share",
+                "<code>python -m scripts.launch_workspace --phone-ar --phone-ar-models &lt;folder&gt;</code>",
+            ),
+            (
+                "Join the same Wi-Fi",
+                "Phone and computer on one trusted network. On Windows with WSL, "
+                "use mirrored networking or run the workspace with Windows Python.",
+            ),
+            (
+                "Scan a QR code",
+                "It opens the result on the phone; levels with a 3D package can be turned "
+                "and placed in AR. Scale is display-only.",
+            ),
+        )
+        guide = "".join(
+            f'<li class="step step--good"><span class="step-number">{n}</span><div><strong>{title}</strong><p>{detail}</p></div></li>'
+            for n, (title, detail) in enumerate(steps, 1)
         )
         return (
             '<section class="panel">'
             + empty(
                 "Phone sharing is off",
-                "QR codes appear here only while you run the opt-in local share. Start the workspace "
-                "with <code>--phone-ar</code> on a trusted network; links expire and nothing is "
-                "uploaded or published.",
+                "QR codes appear here only while the opt-in local share runs. Links expire and "
+                "nothing is uploaded or published.",
             )
-            + f'</section><section class="panel"><h2>Saved levels that will get a QR code</h2><ol class="plain-list">{listed}</ol></section>'
+            + f'<ol class="stepper" aria-label="Turn on phone sharing">{guide}</ol></section>'
+            + f'<section class="panel"><h2>Ready for the phone</h2><ul class="phone-ready">{listed}</ul></section>'
         )
     cards = []
-    for ident, level in list(levels.items())[::-1]:
+    for ident, level in order:
         found = phone.level_qr(ident)
         if found is None:
             continue
         link, svg = found
         cards.append(
             f'<article class="qr-card" data-qr-card><div class="qr-code">{svg}</div>'
-            f"<div><span class='result-id'>{escape(short_id(ident))}</span> {data_class(level['classification'])}"
-            f"<h3>{escape(level['title'])}</h3>"
+            f"<div><span class='result-id'>{escape(short_id(ident))}</span> {data_class(level['classification'])} "
+            f"{_phone_kind(ident, linked)}<h3>{escape(level['title'])}</h3>"
             f'<p class="actions"><a class="button button--secondary" href="{escape(link, quote=True)}">Open phone page</a>'
             f'<button type="button" class="button button--secondary" data-qr-download="{escape(short_id(ident), quote=True)}">Download QR</button>'
             f'<button type="button" class="button button--secondary" data-qr-share="{escape(link, quote=True)}">Copy link</button></p>'
@@ -421,8 +474,10 @@ def qr(phone) -> str:
             + empty("No shareable levels", "The phone share has no entries.")
             + "</section>"
         )
+    board = escape(phone.url(), quote=True) if hasattr(phone, "url") else ""
     return (
-        '<p class="notice">The phone share is running on your local network. Links expire; scale is display-only.</p>'
+        '<p class="notice">The phone share is running on your local network. Links expire; scale '
+        f'is display-only. <a href="{board}">All results on one phone board</a>.</p>'
         f'<div class="qr-grid">{"".join(cards)}</div><script type="module" src="/workspace-static/qr.js"></script>'
     )
 

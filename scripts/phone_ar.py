@@ -308,6 +308,13 @@ class Share:
                 return link, qr_svg(link)
         return None
 
+    def model_qr(self, ident: str) -> tuple[str, str] | None:
+        entry = self.entries.get(ident)
+        if entry is None or entry.kind != "model":
+            return None
+        link = self.url(f"r/{entry.ident}")
+        return link, qr_svg(link)
+
     def preview(self, entry: Entry) -> str:
         if entry.ident not in self.previews:
             data = entry.files["glb"].read_bytes()
@@ -365,7 +372,6 @@ class Share:
             f"<h1>{escape(entry.title)}</h1>",
             f'<span class="badge {entry.tone}">{escape(entry.label)}</span>',
         ]
-        script = ""
         model = entry
         if entry.kind == "level":
             linked = (entry.manifest or {}).get("model")
@@ -375,12 +381,16 @@ class Share:
                 for name, value in (entry.manifest or {}).get("metrics", {}).items()
             )
             parts.append(f"<p>{escape(entry.detail)}</p><ul>{metrics}</ul>")
-            if model is not None:
-                parts.append(
-                    f'<a class="button alt" href="{escape(self.url("r/" + model.ident))}">'
-                    "افتح النموذج ثلاثي الأبعاد لهذا المستوى</a>"
-                )
-            return self._page(entry.title, "".join(parts))
+            if model is None:
+                return self._page(entry.title, "".join(parts))
+            parts.append(
+                f"<h2>{escape(model.title)}</h2>"
+                f'<span class="badge {model.tone}">{escape(model.label)}</span>'
+            )
+        return self._page(entry.title, "".join(parts + self._model_parts(model)), VIEWER_JS)
+
+    def _model_parts(self, entry: Entry) -> list[str]:
+        """Point preview, AR buttons and downloads for a packaged model."""
         scale = SCALES[entry.scale]
         glb_url = self.url(f"m/{entry.ident}.glb")
         usdz_url = self.url(f"m/{entry.ident}.usdz")
@@ -394,7 +404,7 @@ class Share:
             + quote(glb_url, safe="")
             + ";end;"
         )
-        parts += [
+        return [
             f'<p class="warnbox"><b>المقياس:</b> {escape(scale)}<br><b>ملاحظة:</b> '
             f"{escape(entry.detail)}</p>",
             '<canvas id="view" aria-label="معاينة النقاط؛ اسحب للتدوير"></canvas>',
@@ -408,8 +418,6 @@ class Share:
             f'<a href="{escape(usdz_url)}">USDZ</a> · المصدر: {escape(entry.manifest["source"])}'
             "</small></p>",
         ]
-        script = VIEWER_JS
-        return self._page(entry.title, "".join(parts), script)
 
 
 class Handler(BaseHTTPRequestHandler):

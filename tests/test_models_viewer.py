@@ -99,6 +99,35 @@ class ModelsViewerTest(unittest.TestCase):
         self.assertEqual(page.count("model-canvas--thumb"), 1)
         self.assertEqual(page.count('class="level-card"'), len(levels))
 
+    def test_qr_page_marks_levels_with_a_3d_package(self):
+        page = self.render("qr", self.saved)
+        self.assertIn("Phone sharing is off", page)
+        self.assertEqual(page.count("3D + AR"), 1)
+        self.assertIn("--phone-ar-models", page)
+
+    def test_phone_level_page_shows_the_linked_model_inline(self):
+        share = phone_ar.Share(
+            phone_ar.catalog(Path(self.folder.name)), "http://192.168.1.20:8766", 5
+        )
+        level = next(
+            e
+            for e in share.entries.values()
+            if e.level == "L05-p03-incremental-study" and e.kind == "level"
+        )
+        page = share.result(level).decode()
+        self.assertIn('id="view"', page)
+        self.assertIn("m/unit-points.glb", page)
+        self.assertIn("Five authored unit points", page)
+        link, svg = share.model_qr("unit-points")
+        self.assertTrue(link.endswith("/r/unit-points"))
+        self.assertIn("<svg", svg)
+        self.assertIsNone(share.model_qr(level.ident))
+        self.assertNotIn(link, self.render("3d-ar", self.saved))
+        shared = render_page(
+            Platform.RESEARCH, pages(Platform.RESEARCH)["3d-ar"], "/ai", "c" * 32, share, self.saved
+        )
+        self.assertIn(link, shared)
+
 
 if __name__ == "__main__":
     unittest.main()

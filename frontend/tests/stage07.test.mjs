@@ -392,6 +392,18 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
     await page.getByRole("button", { name: "Timeline" }).click();
     assert.equal(await page.locator("#gallery").isHidden(), true);
     await page.locator("#timeline .level-card").first().waitFor();
+    await page.setViewportSize(mobile);
+    await page.goto("/ai");
+    const quick = page.getByRole("navigation", { name: "Quick pages" });
+    await quick.getByRole("link", { name: "3D" }).click();
+    await page.getByRole("heading", { name: "3D & AR", level: 1 }).waitFor();
+    await page.waitForLoadState("load");
+    assert.equal(await quick.getByRole("link", { name: "3D" }).getAttribute("aria-current"), "true");
+    await quick.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("dialog", { name: "Search and quick actions" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize(desktop);
+    assert.equal(await quick.isVisible(), false);
     for (const path of ["/ai/3d-ar", "/ai/evolution", "/ai", "/ai/compare", "/ai/studio"]) {
       for (const viewport of [desktop, mobile]) {
         await page.setViewportSize(viewport);
