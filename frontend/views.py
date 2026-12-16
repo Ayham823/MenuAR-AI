@@ -138,7 +138,7 @@ def _levels() -> str:
             level["classification"], EVIDENCE_TONES.get(level["classification"], "neutral")
         )
         rows.append(
-            f'<tr><th scope="row">{escape(level["title"])}<br><small>{escape(level["id"])}</small></th>'
+            f'<tr id="level-{escape(level["id"], quote=True)}"><th scope="row">{escape(level["title"])}<br><small>{escape(level["id"])}</small></th>'
             f"<td>{escape(level['stage'])}<br><small>{escape(', '.join(level['engines']) or '—')}</small></td>"
             f'<td>{evidence} {outcome}</td><td><ul class="level-metrics">{results}</ul>'
             f"<small>{escape(level['limitations'])}</small></td>"
@@ -252,11 +252,18 @@ def _engine_status() -> str:
             action = f"Run locally: <code>{escape(trial['command'])}</code>"
         else:
             action = "Not available to try yet."
+        evidence = ""
+        if engine["levels"]:
+            links = ", ".join(
+                f'<a href="/ai/evolution#level-{escape(ident, quote=True)}">{escape(ident.split("-")[0])}</a>'
+                for ident in engine["levels"]
+            )
+            evidence = f"<small>Saved levels: {links}</small><br>"
         items.append(
             f'<li class="engine"><div><span class="stage-id">{escape(engine["id"])}</span> '
             f"<strong>{escape(engine['name'])}</strong> "
             f"{badge(engine['status'], STATE_TONES.get(engine['status'], 'neutral'))}</div>"
-            f"<p>{escape(engine['summary'])}</p><small>{action}</small></li>"
+            f"<p>{escape(engine['summary'])}</p>{evidence}<small>{action}</small></li>"
         )
     return _panel(
         "Engines: actual state",
