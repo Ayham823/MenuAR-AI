@@ -40,23 +40,62 @@ function clear() {
   status.textContent = "The spatial study is unavailable in this workspace.";
 }
 
-function draw(canvas, cloud, basis, angle) {
+const COLOURS = {
+  latest: {legend: "Teal points have support from the newest view; grey points do not.",
+    pick: (track, cloud) => track.view_indices.includes(cloud.revision - 1) ? "#60e3c3" : "#a3afb7"},
+  error: {legend: "Median reprojection error per point: teal ≤ 1 px, amber ≤ 2 px, red > 2 px.",
+    pick: (track) => {
+      const errors = [...track.reprojection_px].sort((a, b) => a - b);
+      const median = errors.length ? errors[Math.floor((errors.length - 1) / 2)] : Infinity;
+      return median <= 1 ? "#60e3c3" : median <= 2 ? "#ffce68" : "#ff7b7b";
+    }},
+  views: {legend: "Supporting views per point: grey 2, amber 3, teal 4 or more.",
+    pick: (track) => track.view_indices.length >= 4 ? "#60e3c3" :
+      track.view_indices.length === 3 ? "#ffce68" : "#a3afb7"},
+};
+
+function extent(cloud) {
+  const points = cloud.tracks.map((t) => t.position);
+  if (!points.length) return null;
+  const lo = [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i])));
+  return {lo, hi, size: hi.map((x, i) => x - lo[i])};
+}
+
+function draw(canvas, cloud, basis, view) {
   const ctx = canvas.getContext("2d");
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const zoom = Math.min(canvas.width, canvas.height) * 0.77;
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const zoom = Math.min(canvas.width, canvas.height) * 0.77 * view.zoom;
   function project(p) {
     const [x, y, z] = p.map((v, i) => (v - basis.centre[i]) / basis.span);
-    const sideways = x * c + z * s, depth = z * c - x * s;
-    return {x: canvas.width / 2 + sideways * zoom,
-      y: canvas.height / 2 - (y * 0.95 - depth * 0.31) * zoom, depth};
+    const sideways = x * cy + z * sy, flat = z * cy - x * sy;
+    const up = y * cp - flat * sp, depth = flat * cp + y * sp;
+    return {x: canvas.width / 2 + sideways * zoom, y: canvas.height / 2 - up * zoom, depth};
   }
-  const points = cloud.tracks.map((track) => ({...project(track.position),
-    latest: track.view_indices.includes(cloud.revision - 1)}));
-  const cameras = cloud.poses.map((pose) => ({...project(pose.translation), direction: project(
-    pose.translation.map((value, i) => value + 0.11 * basis.span * pose.rotation[i][2]))}));
-  const plotted = [...points, ...cameras].sort((a, b) => b.depth - a.depth);
+  const colour = COLOURS[view.colour];
+  const points = cloud.tracks.map((track) => ({...project(track.position), fill: colour.pick(track, cloud)}));
+  const cameras = view.cameras ? cloud.poses.map((pose) => ({...project(pose.translation), direction: project(
+    pose.translation.map((value, i) => value + 0.11 * basis.span * pose.rotation[i][2]))})) : [];
   ctx.fillStyle = "#13212a";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const box = view.box && extent(cloud);
+  if (box) {
+    const corner = (k) => project([0, 1, 2].map((i) => (k >> i) & 1 ? box.hi[i] : box.lo[i]));
+    ctx.strokeStyle = "rgba(223, 230, 238, 0.35)";
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 8; ++k) {
+      for (const bit of [1, 2, 4]) {
+        if (k & bit) continue;
+        const a = corner(k), b = corner(k | bit);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+  }
+  const plotted = [...points, ...cameras].sort((a, b) => b.depth - a.depth);
   ctx.strokeStyle = "#dfb0ff";
   ctx.lineWidth = 2;
   for (const p of plotted) {
@@ -66,7 +105,7 @@ function draw(canvas, cloud, basis, angle) {
       ctx.lineTo(p.direction.x, p.direction.y);
       ctx.stroke();
     }
-    ctx.fillStyle = p.direction ? "#dfb0ff" : p.latest ? "#60e3c3" : "#a3afb7";
+    ctx.fillStyle = p.direction ? "#dfb0ff" : p.fill;
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.direction ? 5 : 2.4, 0, Math.PI * 2);
     ctx.fill();
@@ -90,8 +129,13 @@ function metrics(revision) {
   const median = errors.length % 2 ? errors[midpoint] : (errors[midpoint - 1] + errors[midpoint]) / 2;
   const reprojection = errors.length ? median.toFixed(2) + " px median reprojection error" :
     "No reprojection error available";
+  const box = extent(revision);
+  const longest = box && Math.max(...box.size);
+  const shape = longest ? " · point extent " + box.size.map((x) => (x / longest).toFixed(2)).join(" : ") +
+    " (relative, physical scale unknown)" : "";
   return revision.tracks.length + " inferred points · " + revision.poses.length + " estimated cameras · " +
-    revision.new_tracks + " new tracks · " + revision.rejected_observations + " rejected observations · " + reprojection;
+    revision.new_tracks + " new tracks · " + revision.rejected_observations + " rejected observations · " +
+    reprojection + shape;
 }
 
 function listItem(text) {
@@ -134,22 +178,75 @@ try {
   await checkAccess();
   const basis = bounds(before, latest);
   let after = latest;
-  let angle = 0.55;
+  const initial = {yaw: 0.55, pitch: 0.33, zoom: 1};
+  const view = {...initial, colour: "latest", cameras: true, box: true};
   let requestNumber = 0;
+  const control = (id) => document.getElementById("p03-" + id);
   function render() {
     if (!valid) return;
     for (const [name, revision] of [["before", before], ["after", after]]) {
-      const canvas = document.getElementById("p03-" + name);
+      const canvas = control(name);
       canvas.style.maxWidth = "100%";
-      draw(canvas, revision, basis, angle);
-      document.getElementById("p03-" + name + "-metrics").textContent = metrics(revision);
+      draw(canvas, revision, basis, view);
+      control(name + "-metrics").textContent = metrics(revision);
     }
+    control("legend").textContent = COLOURS[view.colour].legend;
+  }
+  function turn(yaw, pitch) {
+    view.yaw += yaw;
+    view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch + pitch));
+    render();
+  }
+  function scale(factor) {
+    view.zoom = Math.max(0.25, Math.min(6, view.zoom * factor));
+    render();
   }
   render();
-  document.getElementById("p03-rotate").addEventListener("click", () => {
-    angle += Math.PI / 8;
+  control("rotate").addEventListener("click", () => turn(Math.PI / 8, 0));
+  control("zoom-in").addEventListener("click", () => scale(1.25));
+  control("zoom-out").addEventListener("click", () => scale(0.8));
+  control("reset").addEventListener("click", () => {
+    Object.assign(view, initial);
     render();
   });
+  control("colour").addEventListener("change", (event) => {
+    view.colour = event.target.value in COLOURS ? event.target.value : "latest";
+    render();
+  });
+  for (const name of ["cameras", "box"]) {
+    control(name).addEventListener("change", (event) => {
+      view[name] = event.target.checked;
+      render();
+    });
+  }
+  for (const name of ["before", "after"]) {
+    const canvas = control(name);
+    let drag = null;
+    canvas.addEventListener("pointerdown", (event) => {
+      drag = {x: event.clientX, y: event.clientY};
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      drag = {x: event.clientX, y: event.clientY};
+      turn(dx * 0.01, dy * 0.01);
+    });
+    for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, () => { drag = null; });
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      scale(event.deltaY < 0 ? 1.1 : 1 / 1.1);
+    }, {passive: false});
+    canvas.addEventListener("keydown", (event) => {
+      const step = Math.PI / 24;
+      const action = {ArrowLeft: () => turn(-step, 0), ArrowRight: () => turn(step, 0),
+        ArrowUp: () => turn(0, -step), ArrowDown: () => turn(0, step),
+        "+": () => scale(1.25), "=": () => scale(1.25), "-": () => scale(0.8)}[event.key];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    });
+  }
   sources.forEach((body, index) => {
     const url = URL.createObjectURL(body);
     urls.push(url);

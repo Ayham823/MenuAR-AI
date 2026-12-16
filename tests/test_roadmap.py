@@ -32,6 +32,18 @@ class RoadmapTests(unittest.TestCase):
         self.assertEqual([s["id"] for s in data["stages"] if s["status"] == "open"], ["S14"])
         self.assertTrue(all(gate["status"] == "not_reached" for gate in data["gates"]))
 
+    def test_engine_evidence_links_reach_level_rows(self):
+        from frontend.catalog import Platform, pages
+        from frontend.views import render_page
+
+        research = pages(Platform.RESEARCH)
+        home = render_page(Platform.RESEARCH, research[""], "/ai", "c" * 32)
+        evolution = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32)
+        targets = set(re.findall(r'href="/ai/evolution#(level-[^"]+)"', home))
+        self.assertIn("level-L05-p03-incremental-study", targets)
+        for target in targets:
+            self.assertIn(f'id="{target}"', evolution)
+
     def test_container_image_includes_the_roadmap(self):
         root = ROADMAP.parent.parent
         self.assertIn(

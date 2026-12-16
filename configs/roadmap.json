@@ -430,7 +430,7 @@
         "L08-real-food-second-pair-screening"
       ],
       "try": {
-        "label": "Check two food photos",
+        "label": "Start a capture session",
         "href": "/ai/studio/pair-check"
       }
     },
