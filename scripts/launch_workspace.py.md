@@ -4,3 +4,8 @@ The launcher preserves independently generated Research and Control identities i
 Reader secrets stay in memory and the corresponding grants are revoked on orderly shutdown. The
 server only binds to IPv4 loopback and uses the existing origin and workspace checks. Unknown
 existing stores are rejected before migrations or provisioning.
+
+3D packages for the viewer come from `--models`, else `<state>/ar-models`, else
+`--phone-ar-models`, else every delivery restored by `scripts.sync_data` (newest first; a
+repeated package id keeps the first). Every package is re-checked against its manifest hashes
+when loaded. The startup lines say how many packages were loaded and from where.
