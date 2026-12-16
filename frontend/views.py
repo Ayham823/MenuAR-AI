@@ -13,6 +13,7 @@ from frontend.catalog import (
     State,
     platform_root,
 )
+from frontend.shell import icon, page_icon, palette, sprite
 
 ASSETS = "/workspace-static"
 REPOSITORY = "https://github.com/Ayham823/MenuAR-AI"
@@ -29,7 +30,10 @@ def _navigation(platform: Platform, root: str, active: str) -> str:
         for page in group:
             path = f"{root}/{page.slug}".rstrip("/")
             current = ' aria-current="page"' if page.slug == active else ""
-            links.append(f'<li><a href="{escape(path)}"{current}>{escape(page.title)}</a></li>')
+            links.append(
+                f'<li><a href="{escape(path)}"{current}>{page_icon(platform, page.slug)}'
+                f"<span>{escape(page.title)}</span></a></li>"
+            )
         if links:
             groups.append(f"<li><p>{escape(label)}</p><ul>{''.join(links)}</ul></li>")
     return f'<nav id="workspace-nav" aria-label="Workspace"><ul>{"".join(groups)}</ul></nav>'
@@ -49,49 +53,62 @@ def _layout(
     brand = '<span class="brand-mark" aria-hidden="true"></span><span>MenuAR <b>AI</b></span>'
     nav = _navigation(platform, root, active) if navigation else ""
     toggle = (
-        '<button type="button" class="nav-toggle" aria-controls="workspace-nav" aria-expanded="true" hidden>Menu</button>'
+        f'<button type="button" class="nav-toggle" aria-controls="workspace-nav" aria-expanded="true" hidden>{icon("menu")}<span>Menu</span></button>'
         if nav
         else ""
     )
     other = Platform.CONTROL if platform is Platform.RESEARCH else Platform.RESEARCH
     other_label = "Control Center" if other is Platform.CONTROL else "Research & AI"
     switch = (
-        f'<a class="workspace-link" href="{platform_root(other)}" aria-label="{escape(PLATFORM_LABELS[other])}">{escape(other_label)} <span aria-hidden="true">↗</span></a>'
+        f'<a class="workspace-link" href="{platform_root(other)}" aria-label="{escape(PLATFORM_LABELS[other])}">{icon("switch")}<span>{escape(other_label)}</span></a>'
         if navigation
         else ""
     )
+    tools = (
+        '<button type="button" class="search-trigger" data-palette-open aria-haspopup="dialog" '
+        f'aria-controls="palette">{icon("search")}<span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>'
+        '<button type="button" class="icon-button theme-toggle" data-theme-toggle aria-label="Theme: system">'
+        f"{icon('system')}{icon('sun')}{icon('moon')}</button>"
+        if navigation
+        else ""
+    )
+    extras = palette(platform) if navigation else ""
     context_tag = f'<meta name="workspace-context" content="{escape(context)}">' if context else ""
     return f'''<!doctype html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   {context_tag}
   <title>{escape(title)} | MenuAR AI</title>
+  <script src="{ASSETS}/theme.js"></script>
   <link rel="stylesheet" href="{ASSETS}/workspace.css">
   <script type="module" src="{ASSETS}/workspace.js"></script>
+  <script type="module" src="{ASSETS}/shell.js"></script>
 </head>
 <body data-platform="{platform.value}" class="{"with-sidebar" if nav else "without-sidebar"}">
   <a class="skip-link" href="#main-content">Skip to content</a>
+  {sprite()}
   <aside class="sidebar" aria-label="Navigation and workspaces">
     <div class="sidebar-head"><a class="brand" href="/ai">{brand}</a>{toggle}</div>
     {nav}
   </aside>
   <div class="workspace">
     <header class="topbar"><div class="location"><span>{escape(product)}</span><span class="location-divider" aria-hidden="true">/</span><b>{escape(title)}</b></div>
-      <div class="top-actions">{badge("Local preview")} {switch}</div></header>
+      <div class="top-actions">{tools}{badge("Local preview")} {switch}</div></header>
     <main id="main-content" tabindex="-1">{content}</main>
-    <footer class="workspace-footer"><span>MenuAR AI</span><a href="{REPOSITORY}/issues/165">Workspace scope</a></footer>
+    <footer class="workspace-footer"><span>MenuAR AI · data stays on this computer unless you share it</span><a href="{REPOSITORY}/issues/165">Workspace scope</a></footer>
   </div>
+  {extras}
 </body>
 </html>'''
 
 
-def _link(title: str, description: str, url: str, icon: str) -> str:
+def _link(title: str, description: str, url: str, symbol: str) -> str:
     return f'''<a class="quick-link" href="{escape(url)}">
-      <span class="quick-icon" aria-hidden="true">{escape(icon)}</span>
+      <span class="quick-icon">{icon(symbol)}</span>
       <span><strong>{escape(title)}</strong><span>{escape(description)}</span></span>
-      <span class="quick-arrow" aria-hidden="true">↗</span></a>'''
+      <span class="quick-arrow">{icon("arrow")}</span></a>'''
 
 
 def _panel(title: str, content: str, kicker: str = "") -> str:
@@ -351,9 +368,14 @@ def _dashboard(platform: Platform, root: str) -> str:
         lead = "Organize datasets, learning evidence and evaluation for the project-owned food-to-3D model."
         action = ("Open Learning Center", f"{root}/rdls")
         links = (
-            ("Dataset Registry", "Reference eligibility and dataset lineage", "datasets", "▤"),
-            ("Training & Checkpoints", "Run plans and recovery evidence", "training", "◇"),
-            ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "⇄"),
+            (
+                "Dataset Registry",
+                "Reference eligibility and dataset lineage",
+                "datasets",
+                "database",
+            ),
+            ("Training & Checkpoints", "Run plans and recovery evidence", "training", "activity"),
+            ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "chart"),
         )
         side = _research_priorities()
         lower = _roadmap_summary()
@@ -364,9 +386,9 @@ def _dashboard(platform: Platform, root: str) -> str:
         lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
         action = ("Explore the research", f"{root}/research")
         links = (
-            ("AI Studio", "Capture food photos and check overlap", "studio", "▤"),
-            ("AI Evolution", "Preserved levels, experiments and results", "evolution", "◇"),
-            ("Model Comparison", "See planned comparison inputs", "compare", "⇄"),
+            ("AI Studio", "Capture food photos and check overlap", "studio", "camera"),
+            ("AI Evolution", "Preserved levels, experiments and results", "evolution", "evolution"),
+            ("Model Comparison", "See planned comparison inputs", "compare", "compare"),
         )
         side = _research_priorities()
         lower = _start_here()

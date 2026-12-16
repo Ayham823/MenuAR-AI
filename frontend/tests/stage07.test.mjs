@@ -288,6 +288,37 @@ test("rechecking a disabled binding removes already rendered records", async () 
   });
 });
 
+test("global search finds pages, saved levels and stages, and the theme choice persists", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Search and quick actions" });
+    await dialog.waitFor();
+    const input = dialog.getByRole("combobox");
+    assert.equal(await dialog.getByRole("option", { name: /Start a capture session/ }).count(), 1);
+    await input.fill("S14");
+    await dialog.getByRole("option", { name: /^S14/ }).first().waitFor();
+    await input.fill("L12");
+    assert.match(await dialog.getByRole("option").first().innerText(), /^L12/);
+    await input.fill("roadmap");
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/control/roadmap");
+    await page.getByRole("heading", { name: "Stages, Gates & Engines", level: 1 }).waitFor();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#palette[open]").count(), 0);
+    const theme = page.locator("[data-theme-toggle]");
+    assert.equal(await theme.getAttribute("aria-label"), "Theme: system");
+    await theme.click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+    await theme.click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    assert.equal(await theme.getAttribute("aria-label"), "Theme: dark");
+  });
+});
+
 test("desktop, tablet and mobile layouts reflow and the mobile menu supports Escape", async () => {
   await withPage(async (page) => {
     for (const path of ["/ai", "/control"]) {
