@@ -107,6 +107,37 @@ class ReplicaComparisonTests(unittest.TestCase):
             self.assertEqual(again["status"], row["status"], (row["run"], row["method"]))
 
 
+class PublicRealFoodTests(unittest.TestCase):
+    def test_nutrition5k_level_matches_its_saved_sweep(self):
+        level = load()["L13-public-real-food-nutrition5k"]
+        saved = json.loads(
+            (ROOT / "evaluation/real_food/nutrition5k-side-angles-matching.json").read_text()
+        )
+        self.assertEqual(level["classification"], saved["classification"])
+        self.assertEqual(saved["data_class"], "public_real_food")
+        self.assertEqual(saved["source"]["license"], "CC BY 4.0")
+        self.assertEqual(len(saved["source"]["videos"]), 28)
+        rows = {
+            (row["variant"], row["step"], row["method"]): row
+            for row in saved["results"]["by_variant_step"]
+        }
+        metrics = level["metrics"]
+        for name, key in (
+            ("step3_affine_sift_supported", ("full", "s3", "affine_sift")),
+            ("step3_p03_supported", ("full", "s3", "p03_gradient")),
+            ("step3_masked_affine_sift_supported", ("mask", "s3", "affine_sift")),
+            ("step7_p03_supported", ("full", "s7", "p03_gradient")),
+        ):
+            self.assertEqual(rows[key]["overlap_supported"], metrics[name]["value"], name)
+        negative = saved["results"]["negative_control"]
+        for variant, name in (
+            ("full", "negative_full_frame_false_supported"),
+            ("mask", "negative_masked_false_supported"),
+        ):
+            total = sum(r["overlap_supported"] for r in negative if r["variant"] == variant)
+            self.assertEqual(total, metrics[name]["value"], variant)
+
+
 class RegisterTests(unittest.TestCase):
     def entry(self, **changes):
         level = {
