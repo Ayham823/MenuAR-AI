@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.compare_sequence import images, linked_groups, pairs, run, summarize
+from scripts.compare_sequence import all_pairs, images, linked_groups, pairs, run, summarize
 
 HAS_CV = (
     importlib.util.find_spec("cv2") is not None and importlib.util.find_spec("numpy") is not None
@@ -18,6 +18,11 @@ class SequencePlanTests(unittest.TestCase):
         self.assertEqual(pairs(5, 2, False), [(0, 2), (1, 3), (2, 4)])
         with self.assertRaises(ValueError):
             pairs(4, 0, False)
+
+    def test_all_pairs_for_unordered_handheld_views(self):
+        self.assertEqual(all_pairs(3), [(0, 1), (0, 2), (1, 2)])
+        self.assertEqual(len(all_pairs(6)), 15)
+        self.assertEqual(all_pairs(1), [])
 
     def test_natural_order_and_selection(self):
         with TemporaryDirectory() as folder:
