@@ -1,6 +1,6 @@
 {
   "format": "menuar.drive-deliveries.v1",
-  "note": "Trusted pins for approved private Drive deliveries. Add a new entry per delivery; never edit an existing one. verified_restores and unique_evidence feed the retention planner (scripts/retention.py).",
+  "note": "Trusted pins for approved private Drive deliveries. Add a new entry per delivery; never edit an existing one. verified_restores and unique_evidence feed the retention planner (scripts/retention.py). Entries with kind \"bundle\" are split backup bundles verified by scripts.resume without drive_handoff.",
   "deliveries": [
     {
       "version": "2026-12-14.1",
@@ -38,6 +38,68 @@
           "artifacts": 64
         }
       ]
+    },
+    {
+      "version": "2026-12-16.1",
+      "kind": "bundle",
+      "drive_folder": "My Drive/MenuAR-AI/sync-2026-12-16",
+      "drive_folder_id": "1It_u6XS0df2YvJ5vjWqkWsv5htF6t-Ce",
+      "scope": "backup bundle after PRs 223-225 (main f9d2f33): AR packages L05/L14, Nutrition5k L13 runs, owner burger pilot photos L12 (private), plans, receipts, UI screenshots",
+      "archive": {
+        "name": "menuar-evidence-2026-12-16.tar.gz",
+        "parts": [
+          "menuar-evidence-2026-12-16.tar.gz.part00",
+          "menuar-evidence-2026-12-16.tar.gz.part01",
+          "menuar-evidence-2026-12-16.tar.gz.part02"
+        ],
+        "bytes": 17917246,
+        "sha256": "1cd6244f29463a1cd9a3c12adca4ba9f7c9f7e74e46bb5a5a6c61524f54c537e",
+        "expected_members": 42
+      },
+      "files": {
+        "README.md": {
+          "bytes": 1107,
+          "sha256": "c829985eedb4bcc9552000321fc314007d3e5a7d44208e9c245f86e43aafff96"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 502,
+          "sha256": "9aacd7c40acc957835cf6295d1ca7a5567f170c372c22e43ceaa4609c3247efd"
+        },
+        "PARTS-SHA256.txt": {
+          "bytes": 440,
+          "sha256": "25f0cef02925555df40723b26076d4152dd8cab6c7ac83be2384a1abbec5516a"
+        },
+        "evidence-contents.txt": {
+          "bytes": 1254,
+          "sha256": "3630b309c9d1b308d23ec4fbef3198806e6db3a0ca033b98302a318a0f5c1feb"
+        },
+        "menuar-pages-2026-12-16.zip": {
+          "bytes": 7172707,
+          "sha256": "99411d865edfb2d221ea5fe5a9dfdb231b540196ab73a2a0829abdf87b7c3704"
+        },
+        "menuar-redesign-screenshots-2026-12-16.zip": {
+          "bytes": 5012535,
+          "sha256": "62af6e5b0664385b60112a9f54c642d5ed304ec714cc3970f9809ea017e0d3b0"
+        },
+        "menuar-refinement-screenshots-2026-12-16.zip": {
+          "bytes": 5495592,
+          "sha256": "1e66272d0d8dbdd9205d188ef33dcc5d2598c0ef00393e7d735eb6efb570968c"
+        },
+        "menuar-evidence-2026-12-16.tar.gz.part00": {
+          "bytes": 6500000,
+          "sha256": "7d78b4749bd7d8b0fa8e8b16e1fab68b23f4879610e0a98ccbf6c5c978d01bac"
+        },
+        "menuar-evidence-2026-12-16.tar.gz.part01": {
+          "bytes": 6500000,
+          "sha256": "5ea6d8a3d22f83c06515e40de378f77ea3b7b9c0153b77f084643aadada19888"
+        },
+        "menuar-evidence-2026-12-16.tar.gz.part02": {
+          "bytes": 4917246,
+          "sha256": "fd22adfb47f1dcb6dc6f4d422d5b9b588384a4a266395745937d491d97c3a9aa"
+        }
+      },
+      "unique_evidence": true,
+      "verified_restores": []
     }
   ]
 }

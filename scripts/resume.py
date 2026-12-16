@@ -12,7 +12,9 @@ import re
 import shutil
 import subprocess
 import sys
-from hashlib import file_digest
+import tarfile
+import tempfile
+from hashlib import file_digest, sha256
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -20,6 +22,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY = "Ayham823/MenuAR-AI"
 PINS = ROOT / "configs" / "drive-deliveries.json"
+BUNDLE = "bundle"
 QUEUE_HEADING = "## Execution queue"
 DONE = "done"
 READY = "ready"
@@ -190,6 +193,68 @@ def github_state(main_sha: str | None) -> dict | None:
     }
 
 
+def _pinned_files(folder: Path, delivery: dict) -> dict[str, str]:
+    """Return ok, mismatch or missing for every pinned file of a delivery."""
+    files = {}
+    for name, pin in delivery["files"].items():
+        path = folder / name
+        if not path.is_file():
+            files[name] = "missing"
+            continue
+        with path.open("rb") as handle:
+            digest = file_digest(handle, "sha256").hexdigest()
+        ok = digest == pin["sha256"] and path.stat().st_size == pin["bytes"]
+        files[name] = "ok" if ok else "mismatch"
+    return files
+
+
+def bundle_state(folder: Path, delivery: dict, restore_into: Path | None) -> dict:
+    """Verify a split backup bundle and optionally extract its archive into a new directory.
+
+    The archive is stored on Drive as ordered parts. Their concatenation must match the
+    pinned archive size and SHA-256, and the tar must hold the expected number of members.
+    """
+    files = _pinned_files(folder, delivery)
+    result = {"version": delivery["version"], "files": files, "ok": False}
+    if not all(state == "ok" for state in files.values()):
+        return result
+    archive = delivery["archive"]
+    digest, size = sha256(), 0
+    for part in archive["parts"]:
+        with (folder / part).open("rb") as handle:
+            while chunk := handle.read(1 << 20):
+                digest.update(chunk)
+                size += len(chunk)
+    joined_ok = digest.hexdigest() == archive["sha256"] and size == archive["bytes"]
+    receipt = {"status": "verified", "archive": archive["name"], "joined_sha256_ok": joined_ok}
+    result["receipt"] = receipt
+    if not joined_ok:
+        result["error"] = "joined parts do not match the pinned archive"
+        return result
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            joined = Path(scratch) / archive["name"]
+            with joined.open("wb") as out:
+                for part in archive["parts"]:
+                    with (folder / part).open("rb") as handle:
+                        shutil.copyfileobj(handle, out)
+            with tarfile.open(joined, "r:gz") as tar:
+                members = tar.getmembers()
+                if restore_into is not None:
+                    if os.path.lexists(restore_into) or not restore_into.parent.is_dir():
+                        raise FileExistsError(f"restore target must be new: {restore_into}")
+                    restore_into.mkdir()
+                    tar.extractall(restore_into, filter="data")
+                    receipt["status"] = "restored"
+    except (OSError, tarfile.TarError) as error:
+        result["error"] = str(error) or type(error).__name__
+        return result
+    receipt["members"] = len(members)
+    receipt["matches_pins"] = len(members) == archive["expected_members"]
+    result["ok"] = receipt["matches_pins"]
+    return result
+
+
 def drive_state(
     folder: Path,
     restore_into: Path | None,
@@ -207,18 +272,16 @@ def drive_state(
             raise ValueError(f"unknown delivery version: {version}")
     if restore_into is not None and len(deliveries) != 1:
         raise ValueError("--restore-into needs one delivery: pass --delivery VERSION")
+    if version is None:
+        # A downloaded folder normally holds one delivery: skip pins with no file present.
+        present = [d for d in deliveries if any((folder / name).is_file() for name in d["files"])]
+        deliveries = present or deliveries
     results = []
     for delivery in deliveries:
-        files = {}
-        for name, pin in delivery["files"].items():
-            path = folder / name
-            if not path.is_file():
-                files[name] = "missing"
-                continue
-            with path.open("rb") as handle:
-                digest = file_digest(handle, "sha256").hexdigest()
-            ok = digest == pin["sha256"] and path.stat().st_size == pin["bytes"]
-            files[name] = "ok" if ok else "mismatch"
+        if delivery.get("kind") == BUNDLE:
+            results.append(bundle_state(folder, delivery, restore_into))
+            continue
+        files = _pinned_files(folder, delivery)
         result = {"version": delivery["version"], "files": files, "ok": False}
         if all(state == "ok" for state in files.values()):
             from scripts.drive_handoff import verify
@@ -359,10 +422,18 @@ def render(result: dict) -> str:
             lines.append(f"  error: {delivery['error']}")
         if "receipt" in delivery:
             receipt = delivery["receipt"]
-            lines.append(
-                f"  {receipt['status']} artifacts={receipt['artifacts_verified']} "
-                f"db={receipt['database_sha256'][:12]} matches_pins={receipt['matches_pins']}"
-            )
+            if "artifacts_verified" in receipt:
+                lines.append(
+                    f"  {receipt['status']} artifacts={receipt['artifacts_verified']} "
+                    f"db={receipt['database_sha256'][:12]} matches_pins={receipt['matches_pins']}"
+                )
+            else:
+                lines.append(
+                    f"  {receipt['status']} {receipt['archive']} "
+                    f"joined_sha256_ok={receipt['joined_sha256_ok']} "
+                    f"members={receipt.get('members', '?')} "
+                    f"matches_pins={receipt.get('matches_pins', False)}"
+                )
     for check in result.get("checks", []):
         lines.append(f"Check {'PASS' if check['passed'] else 'FAIL'}: {check['command']}")
     return "\n".join(lines)
