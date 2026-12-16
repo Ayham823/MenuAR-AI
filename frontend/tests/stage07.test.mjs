@@ -113,6 +113,17 @@ test("Compare draws two saved levels visually without recomputing", async () => 
       assert.doesNotMatch(await status.textContent(), /Warning/);
       await page.getByLabel("Second level").selectOption("L07-real-food-burger-screening");
       assert.match(await status.textContent(), /^Warning: different evidence classifications/);
+      assert.match(await status.textContent(), /share no comparable metric/);
+      assert.equal(await table.isHidden(), true);
+      await page.locator("#compare-all").check();
+      assert.ok(await table.locator("tr.not-comparable").count() > 0);
+      await page.locator("#compare-all").uncheck();
+      await page.getByLabel("First level").selectOption("L07-real-food-burger-screening");
+      await page.getByLabel("Second level").selectOption("L08-real-food-second-pair-screening");
+      assert.equal(await table.locator("tr.not-comparable").count(), 0);
+      assert.ok(await table.locator("tbody tr, tr").count() > 1);
+      await page.locator("#compare-card-second").getByText("Real food · reported").waitFor();
+      await page.getByLabel("First level").selectOption("L05-p03-incremental-study");
       await page.getByLabel("Second level").selectOption("L05-p03-incremental-study");
       const bars = table.locator("meter");
       assert.ok(await bars.count() >= 2);
@@ -381,7 +392,7 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
     await page.getByRole("button", { name: "Timeline" }).click();
     assert.equal(await page.locator("#gallery").isHidden(), true);
     await page.locator("#timeline .level-card").first().waitFor();
-    for (const path of ["/ai/3d-ar", "/ai/evolution", "/ai"]) {
+    for (const path of ["/ai/3d-ar", "/ai/evolution", "/ai", "/ai/compare", "/ai/studio"]) {
       for (const viewport of [desktop, mobile]) {
         await page.setViewportSize(viewport);
         await page.goto(path);

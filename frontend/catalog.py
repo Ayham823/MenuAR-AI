@@ -37,38 +37,32 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                 Page(
                     "studio",
                     "AI Studio",
-                    "Capture food photos, analyse overlap, follow the next-view request and open "
-                    "progressive reconstruction from one screen. Real-food surfaces and physical "
-                    "scale remain unavailable.",
+                    "Photos, overlap analysis, next-view guidance and the 3D model on one screen.",
                     State.AVAILABLE,
                     "session",
                 ),
                 Page(
                     "3d-ar",
                     "3D & AR",
-                    "Interactive viewers for saved studies, geometry, confidence and AR status. A "
-                    "verified food mesh, materials and true-scale AR are not available yet.",
+                    "Turn and inspect saved 3D results, then open them on a phone. Scale is "
+                    "display-only.",
                 ),
                 Page(
                     "qr",
                     "QR & Sharing",
-                    "A QR code for each saved level and result, for viewing on a phone over an "
-                    "opt-in local share. Sharing is off by default and private results are never "
-                    "published.",
+                    "A QR code per saved result for your phone. Sharing is off by default and "
+                    "nothing is published.",
                 ),
                 Page(
                     "compare",
                     "Compare",
-                    "Compare two saved levels side by side from recorded values, with evidence "
-                    "class warnings, and review the synthetic baseline comparison.",
+                    "Two saved levels side by side, comparable metrics only.",
                     State.AVAILABLE,
                 ),
                 Page(
                     "evolution",
                     "AI Evolution",
-                    "Every preserved development level and experiment with its commit, evidence "
-                    "class, saved results and reproduction command. Reviewed model releases are "
-                    "unavailable.",
+                    "Every saved level and experiment, as a gallery or a timeline.",
                     State.AVAILABLE,
                 ),
                 Page(

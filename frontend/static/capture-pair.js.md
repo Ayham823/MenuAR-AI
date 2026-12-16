@@ -4,6 +4,7 @@ AI Studio checks JPEG headers before allocating full decoded images. The browser
 
 The operator starts with two photos, then adds one photo at a time. Each new photo is screened against the latest kept photo (shown with pixel metrics and bridge guidance) and then against every other kept photo. The session panel shows:
 
+- a small thumbnail of each photo, drawn from the copy already decoded in the tab (nothing extra is uploaded);
 - a matrix of supported correspondences between kept photos;
 - linked groups (union of supported checks) and which photos are not linked;
 - a requested next view: retake toward the previous photo when the newest photo links to nothing, a bridge view when groups are split, otherwise a further small orbit step;

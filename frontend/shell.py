@@ -125,7 +125,7 @@ def _quick_actions(platform: Platform) -> list[dict]:
         {
             "title": "Compare two saved levels",
             "detail": "Side-by-side saved results from the ledger",
-            "url": "/ai/evolution#level-compare-title",
+            "url": "/ai/compare",
             "icon": "compare",
         },
         {

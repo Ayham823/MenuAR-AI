@@ -165,15 +165,23 @@ def _levels_compare(levels: dict, heading: int = 3) -> str:
             for ident, level in levels.items()
         }
     ).replace("<", "\\u003c")
+    from frontend.research import LEVEL_CLASSES, OUTCOMES
+
+    classes = json.dumps({"classes": LEVEL_CLASSES, "outcomes": OUTCOMES}).replace("<", "\\u003c")
     visual = f"""<section class="level-compare" aria-labelledby="level-compare-title">
       <h{heading} id="level-compare-title">Compare two saved levels</h{heading}>
       <div class="compare-pickers">
-        <label for="level-first">First level</label><select id="level-first">{options}</select>
-        <label for="level-second">Second level</label><select id="level-second">{options}</select>
+        <div class="compare-side"><label for="level-first">First level</label><select id="level-first">{options}</select>
+          <div class="compare-card" id="compare-card-first"></div></div>
+        <div class="compare-side"><label for="level-second">Second level</label><select id="level-second">{options}</select>
+          <div class="compare-card" id="compare-card-second"></div></div>
       </div>
       <p role="status" id="level-compare-status">JavaScript draws the comparison from saved values.</p>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels" id="level-compare-table" hidden></table></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels compare-table" id="level-compare-table" hidden></table></div>
+      <p class="compare-toggle" hidden><label><input type="checkbox" id="compare-all">
+        <span id="compare-all-label">Show metrics recorded in only one level</span></label></p>
       <script type="application/json" id="levels-data">{saved}</script>
+      <script type="application/json" id="level-labels">{classes}</script>
       <script type="module" src="{ASSETS}/levels-compare.js"></script>
     </section>"""
     return visual
@@ -399,46 +407,80 @@ def _integration(title: str, section: str, optional: bool = False) -> str:
     return panel.replace('class="panel"', 'class="panel panel--optional"', 1) if optional else panel
 
 
-CAPTURE_WORKBENCH = """    <section class="panel pair-controls">
-    <label for="food-photo">Choose the first two JPEGs in capture order</label>
-    <input id="food-photo" type="file" accept="image/jpeg,.jpg,.jpeg" multiple
-      aria-describedby="pair-limit">
-    <p id="pair-limit">Up to 8 MiB and 16 megapixels per photo. The local server receives reduced
-    grayscale pixels for matching. Originals stay in the browser.</p>
-    <button type="button" id="pair-run" class="button button--secondary">Check overlap</button>
-    <button type="button" id="pair-export" class="button button--secondary" hidden>Save session</button>
-    <p role="status" id="pair-status">Choose two views to start.</p></section>
-    <div id="pair-evidence" hidden>
-      <section class="dashboard-grid pair-grid" aria-label="Compared photos">
-        <div class="panel"><h2 id="pair-label-1">Previous photo</h2><canvas id="pair-view-1"
-          aria-label="Previous photo and tentative matches"></canvas><p id="pair-metrics-1"></p></div>
-        <div class="panel"><h2 id="pair-label-2">New photo</h2><canvas id="pair-view-2"
-          aria-label="New photo and tentative matches"></canvas><p id="pair-metrics-2"></p></div>
+def capture_workbench(model: str = "", steps: str = "") -> str:
+    """Studio board: photos, analysis, next-view guidance and the 3D pane on one screen.
+
+    Element ids are the contract with capture-pair.js; the layout around them is free.
+    """
+    model_pane = (
+        f'<section class="studio-pane studio-model" aria-labelledby="model-pane-title">'
+        f'<h2 id="model-pane-title">{icon("cube")} 3D model</h2>{model}</section>'
+        if model
+        else ""
+    )
+    return f"""<div class="studio-board">
+    <section class="studio-pane studio-photos" aria-labelledby="photos-title">
+      <h2 id="photos-title">{icon("camera")} Photos</h2>
+      <div class="dropzone pair-controls">
+        <label for="food-photo">Choose the first two JPEGs in capture order</label>
+        <input id="food-photo" type="file" accept="image/jpeg,.jpg,.jpeg" multiple
+          aria-describedby="pair-limit">
+        <p id="pair-limit" class="hint">Up to 8 MiB and 16 megapixels per photo. Originals stay in
+        the browser; the local server receives reduced grayscale pixels.</p>
+        <p class="actions"><button type="button" id="pair-run" class="button">Check overlap</button>
+        <button type="button" id="pair-export" class="button button--secondary" hidden>Save session</button></p>
+        <p role="status" id="pair-status">Choose two views to start.</p>
+      </div>
+      <section id="session-panel" hidden aria-labelledby="session-title">
+        <h3 id="session-title">Capture session</h3>
+        <p role="status" id="session-coverage"></p>
+        <ol id="session-views" class="session-views"></ol>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Overlap between kept photos"><table class="levels" id="session-matrix"></table></div>
+        <details class="more"><summary>What linked photos mean</summary><p>Each new photo is
+        checked against every kept photo. Linked photos share supported correspondences; this
+        shows overlap, not a reconstruction, surface coverage or scale.</p></details>
       </section>
-      <section class="panel"><h2>Next capture</h2><p id="pair-result"></p><p id="pair-action"></p>
-      <p>Teal marks meet the provisional epipolar check. Amber marks are tentative.
-      Surface coverage and scale remain unknown until calibrated reconstruction.</p>
-      <h3>Checked pairs</h3><ol id="pair-history"></ol></section>
-    </div>
-    <section class="panel" id="session-panel" hidden aria-labelledby="session-title">
-      <h2 id="session-title">Capture session</h2>
-      <p>Each new photo is checked against every kept photo. Linked photos share supported
-      correspondences; this shows overlap, not a reconstruction, surface coverage or scale.</p>
-      <p role="status" id="session-coverage"></p>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels" id="session-matrix"></table></div>
-      <h3>Requested view</h3><p id="session-request"></p>
-      <h3>Photos</h3><ol id="session-views"></ol>
     </section>
-    <section class="panel pair-controls">
-      <h2>Open a saved capture session</h2>
+    <section class="studio-pane studio-analysis" aria-labelledby="analysis-title">
+      <h2 id="analysis-title">{icon("scan")} Analysis</h2>
+      <div id="pair-evidence" hidden>
+        <div class="pair-grid" aria-label="Compared photos">
+          <figure class="pair-figure"><figcaption><h3 id="pair-label-1">Previous photo</h3></figcaption>
+            <canvas id="pair-view-1" aria-label="Previous photo and tentative matches"></canvas>
+            <p id="pair-metrics-1" class="hint"></p></figure>
+          <figure class="pair-figure"><figcaption><h3 id="pair-label-2">New photo</h3></figcaption>
+            <canvas id="pair-view-2" aria-label="New photo and tentative matches"></canvas>
+            <p id="pair-metrics-2" class="hint"></p></figure>
+        </div>
+        <details class="more"><summary>Checked pairs and how to read the marks</summary>
+          <p>Teal marks meet the provisional epipolar check. Amber marks are tentative. Surface
+          coverage and scale remain unknown until calibrated reconstruction.</p>
+          <ol id="pair-history"></ol></details>
+      </div>
+      <p class="pane-empty">Overlap between your photos appears here after the first check.</p>
+    </section>
+    <aside class="studio-pane studio-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">{icon("flag")} Next view</h2>
+      <p id="pair-result" class="guide-result"></p><p id="pair-action" class="guide-action"></p>
+      <p id="session-request" class="guide-request"></p>
+      <p class="guide-empty">Photograph the same still food from two nearby angles, then check overlap.</p>
+      {steps}
+    </aside>
+    {model_pane}
+    </div>
+    <details class="panel advanced pair-controls" id="saved-session">
+      <summary>Open a saved capture session</summary>
       <label for="pair-summary-file">Approved session or summary JSON</label>
       <input id="pair-summary-file" type="file" accept="application/json,.json">
       <label for="pair-summary-digest">SHA-256 received separately</label>
       <input id="pair-summary-digest" type="text" maxlength="64" autocomplete="off" spellcheck="false">
-      <button type="button" id="pair-import" class="button button--secondary">Open session</button>
+      <p class="actions"><button type="button" id="pair-import" class="button button--secondary">Open session</button></p>
       <p role="status" id="pair-summary-status"></p><ol id="pair-summary-rows"></ol>
-    </section>
+    </details>
 """
+
+
+CAPTURE_WORKBENCH = capture_workbench()
 
 
 def capture_pair(context: str) -> str:
@@ -447,7 +489,7 @@ def capture_pair(context: str) -> str:
     <title>MenuAR AI · Food capture check</title>
     <script src="/workspace-static/theme.js"></script>
     <link rel="stylesheet" href="/workspace-static/workspace.css"></head>
-    <body><main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
+    <body>{sprite()}<main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
     <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
     <header class="page-intro"><h1>Check a food photo pair</h1>
     <p>Compare two views of the same stationary food, then keep adding views. The workspace checks
@@ -478,7 +520,7 @@ def _research(page: Page, root: str, context: str, phone, saved=(), query=None) 
     content = _intro(page)
     integrated = INTEGRATION_PAGES[Platform.RESEARCH].get(slug)
     if slug == "studio":
-        content += research.studio(context, CAPTURE_WORKBENCH)
+        content += research.studio(context, saved)
         content += _integration(*integrated, optional=True)
         content += _panel(
             "Local image diagnostics",
