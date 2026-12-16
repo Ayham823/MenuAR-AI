@@ -280,3 +280,4 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 }
 .side-stack { display: grid; gap: var(--space); min-width: 0; }
 .dashboard-grid + .panel { margin-block-start: var(--space); }
+.phone-qr svg { inline-size: 132px; block-size: auto; background: #fff; border-radius: 6px; }

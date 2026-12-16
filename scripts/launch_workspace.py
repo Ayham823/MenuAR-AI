@@ -96,6 +96,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=Path(".local/menuar-workspace"))
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument(
+        "--phone-ar",
+        action="store_true",
+        help="also serve a read-only, token-guarded phone AR share on this computer's Wi-Fi address",
+    )
+    parser.add_argument("--phone-ar-host", help="private Wi-Fi address to bind (default: detected)")
+    parser.add_argument("--phone-ar-port", type=int, default=8766)
+    parser.add_argument("--phone-ar-models", type=Path, help="folder made by scripts.phone_ar")
     parser.add_argument("--stdio-shutdown", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
@@ -104,10 +112,25 @@ def main():
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", args.port))
             settings, tokens = open_settings(args.state, args.port)
+            phone = None
             try:
+                app = create_app(settings)
+                if args.phone_ar:
+                    from scripts import phone_ar
+
+                    host = args.phone_ar_host or phone_ar.guess_lan_address()
+                    if host is None:
+                        raise ValueError("no private Wi-Fi address found; pass --phone-ar-host")
+                    phone, app.state.phone_share, _ = phone_ar.start(
+                        phone_ar.catalog(args.phone_ar_models),
+                        host,
+                        args.phone_ar_port,
+                        12 * 60,
+                        lan=True,
+                    )
                 server = uvicorn.Server(
                     uvicorn.Config(
-                        create_app(settings),
+                        app,
                         host="127.0.0.1",
                         port=args.port,
                         access_log=False,
@@ -124,8 +147,21 @@ def main():
                     Thread(target=end_on_eof, daemon=True).start()
                 print(f"Research & AI  {settings.workspace_origin}/ai/studio", flush=True)
                 print(f"Control Center {settings.workspace_origin}/control", flush=True)
+                if phone is not None:
+                    print(
+                        f"Phone AR QR board {app.state.phone_share.url()}\n"
+                        "WARNING: phone pages are reachable by devices on this Wi-Fi that have the "
+                        "link (read-only, token-guarded, closes with the workspace).",
+                        flush=True,
+                    )
+                    note = phone_ar.wsl_note(host)
+                    if note:
+                        print(f"NOTE: {note}", flush=True)
                 server.run(sockets=[listener])
             finally:
+                if phone is not None:
+                    phone.shutdown()
+                    phone.server_close()
                 close_settings(settings, tokens)
     except (OSError, ValueError) as error:
         parser.exit(2, f"Workspace startup blocked. {error}\n")
