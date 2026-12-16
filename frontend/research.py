@@ -77,19 +77,56 @@ def stats(items: list[tuple[str, str, str]]) -> str:
     return f'<dl class="stats">{tiles}</dl>'
 
 
-def level_card(level: dict, *, compact: bool = False) -> str:
+CLASS_GROUPS = {
+    "real_reported": "real",
+    "real_verified": "real",
+    "public_real_food": "real",
+    "external_replica": "replica",
+    "authored": "synthetic",
+}
+
+
+def thumb(level: dict, model=None) -> str:
+    """3D preview of the level's saved package, or an honest tile when none was saved."""
+    if model is not None:
+        return (
+            f'<div class="result-thumb"><canvas class="model-canvas model-canvas--thumb" '
+            f'data-model="{escape(model.ident, quote=True)}" width="320" height="180" '
+            f'role="img" aria-label="3D points of {escape(level["title"], quote=True)}"></canvas>'
+            f'<span class="thumb-tag">{icon("cube")} 3D</span></div>'
+        )
+    group = CLASS_GROUPS.get(level["classification"], "other")
+    return (
+        f'<div class="result-thumb result-thumb--{group}" aria-hidden="true">'
+        f'<span class="thumb-id">{escape(short_id(level["id"]))}</span></div>'
+    )
+
+
+def level_card(level: dict, *, compact: bool = False, model=None, gallery: bool = False) -> str:
     metrics = list(level["metrics"].items())[: 2 if compact else 3]
     rows = "".join(
         f"<li><span>{escape(name.replace('_', ' '))}</span><b>{escape(_metric(metric))}</b></li>"
         for name, metric in metrics
     )
     engines = ", ".join(level["engines"]) or "no engine"
-    return f"""<article class="result-card">
+    group = CLASS_GROUPS.get(level["classification"], "other")
+    extra = (
+        f' data-group="{group}" data-outcome="{escape(level["outcome"], quote=True)}"'
+        if gallery
+        else ""
+    )
+    view = (
+        f'<a class="card-action" href="/ai/3d-ar?model={escape(model.ident, quote=True)}">'
+        f"{icon('cube')} Open in 3D</a>"
+        if model is not None
+        else ""
+    )
+    return f"""<article class="result-card"{extra}>{thumb(level, model)}
       <header><span class="result-id">{escape(short_id(level["id"]))}</span>
         {data_class(level["classification"])} {outcome(level["outcome"])}</header>
       <h3><a href="/ai/evolution#level-{escape(level["id"], quote=True)}">{escape(level["title"])}</a></h3>
       <p class="result-meta">{escape(level["stage"])} · {escape(engines)}</p>
-      <ul class="result-metrics">{rows}</ul></article>"""
+      <ul class="result-metrics">{rows}</ul>{view}</article>"""
 
 
 def engine_strip() -> str:
@@ -101,11 +138,25 @@ def engine_strip() -> str:
     return f'<ul class="engine-strip">{chips}</ul>'
 
 
-def home(sessions: str, current_stage: str) -> str:
+def _model_script(saved) -> str:
+    return (
+        '<script type="module" src="/workspace-static/model-viewer.js"></script>' if saved else ""
+    )
+
+
+def home(sessions: str, current_stage: str, saved=()) -> str:
+    from frontend.models import by_level
+
     levels = _levels()
+    linked = by_level(saved)
     if levels:
         latest = list(levels.values())[-3:][::-1]
-        results = '<div class="result-grid">' + "".join(map(level_card, latest)) + "</div>"
+        results = (
+            '<div class="result-grid">'
+            + "".join(level_card(level, model=linked.get(level["id"])) for level in latest)
+            + "</div>"
+            + _model_script(saved)
+        )
     else:
         results = empty(
             "No saved levels in this build",
@@ -186,7 +237,98 @@ def studio(context: str, workbench: str) -> str:
     </details>"""
 
 
-def view3d() -> str:
+MODEL_CLASSES = {
+    "real_reconstruction": ("Real food · sparse points", "warn"),
+    "synthetic": ("Synthetic fixture", "neutral"),
+    "mock": ("Mock", "bad"),
+    "preview": ("Preview", "warn"),
+}
+
+
+def _model_badge(entry) -> str:
+    label, tone = MODEL_CLASSES.get((entry.manifest or {}).get("class"), ("Unknown", "neutral"))
+    return _badge(label, tone)
+
+
+def _model_info(entry, levels: dict, selected: bool) -> str:
+    manifest = entry.manifest or {}
+    level = levels.get(entry.level or "")
+    level_link = (
+        f'<a href="/ai/evolution#level-{escape(entry.level, quote=True)}">'
+        f"{escape(short_id(entry.level))} · {escape(level['title'])}</a>"
+        if level
+        else "—"
+    )
+    if level:
+        level_link += " " + data_class(level["classification"])
+    downloads = "".join(
+        f'<a class="button button--secondary" href="/ai/models/{escape(entry.ident, quote=True)}/download/{kind}" download>'
+        f"{icon('download')} {label}</a>"
+        for kind, label in (("glb", "GLB · Android"), ("usdz", "USDZ · iPhone"))
+        if kind in entry.files
+    )
+    source = manifest.get("input", {})
+    hidden = "" if selected else " hidden"
+    return f"""<div class="model-info" data-model-info="{escape(entry.ident, quote=True)}"{hidden}>
+      <h3>{escape(entry.title)}</h3>
+      <dl class="facts"><div><dt>Saved level</dt><dd>{level_link}</dd></div>
+        <div><dt>Points</dt><dd>{escape(str(source.get("points_kept", "—")))} kept of {escape(str(source.get("points", "—")))}</dd></div>
+        <div><dt>Scale</dt><dd>{escape(manifest.get("scale", {}).get("meaning", "Unknown"))}</dd></div></dl>
+      <p class="actions">{downloads}<a class="button button--secondary" href="/ai/qr">{icon("qr")} Phone AR</a></p>
+      <details class="more"><summary>Source and limitations</summary>
+        <p>{escape(manifest.get("note", ""))}</p><p><small>{escape(manifest.get("source", ""))}</small></p></details>
+    </div>"""
+
+
+def viewer(saved, selected: str | None = None) -> str:
+    """Interactive viewer for saved 3D packages; empty state when none are attached."""
+    if not saved:
+        return (
+            '<section class="panel">'
+            + empty(
+                "No saved 3D models attached",
+                "Start the workspace with <code>--models &lt;folder&gt;</code> pointing at a folder "
+                "made by <code>python -m scripts.phone_ar import-ply</code>. Packages are checked "
+                "against their recorded hashes before they are shown.",
+            )
+            + "</section>"
+        )
+    levels = _levels() or {}
+    ranked = sorted(
+        saved, key=lambda entry: (entry.manifest or {}).get("class") != "real_reconstruction"
+    )
+    current = selected if any(entry.ident == selected for entry in saved) else ranked[0].ident
+    picker = "".join(
+        f'<li><button type="button" class="model-pick" data-pick="{escape(entry.ident, quote=True)}" '
+        f'aria-pressed="{"true" if entry.ident == current else "false"}">'
+        f"<span>{escape(short_id(entry.level) if entry.level else entry.ident)}</span> "
+        f"<strong>{escape(entry.title)}</strong> {_model_badge(entry)}</button></li>"
+        for entry in ranked
+    )
+    info = "".join(_model_info(entry, levels, entry.ident == current) for entry in ranked)
+    return f"""<section class="viewer-stage" aria-labelledby="viewer-title">
+      <h2 id="viewer-title" class="visually-hidden">3D viewer</h2>
+      <div class="viewer-main">
+        <div class="viewer-frame" tabindex="0" role="group"
+          aria-label="3D viewer. Drag or use arrow keys to rotate, plus and minus to zoom.">
+          <canvas id="model-view" class="model-canvas" data-model="{escape(current, quote=True)}"
+            data-interactive="true" width="960" height="600" aria-hidden="true"></canvas>
+          <p class="viewer-status" role="status" data-viewer-status>Loading saved points…</p>
+        </div>
+        <div class="viewer-toolbar">
+          <button type="button" class="button button--secondary" data-view="reset">{icon("refresh")} Reset</button>
+          <button type="button" class="button button--secondary" data-view="spin" aria-pressed="false">{icon("play")} Turn</button>
+          <button type="button" class="button button--secondary" data-view="in" aria-label="Zoom in">+</button>
+          <button type="button" class="button button--secondary" data-view="out" aria-label="Zoom out">−</button>
+          <span class="viewer-hint">Drag to rotate · scroll or pinch to zoom</span>
+        </div>
+      </div>
+      <aside class="viewer-side"><ul class="model-list">{picker}</ul>{info}</aside>
+    </section>
+    <script type="module" src="/workspace-static/model-viewer.js"></script>"""
+
+
+def view3d(saved=(), selected: str | None = None) -> str:
     engines = {e["id"]: e for e in _roadmap()["engines"]}
     cards = "".join(
         f'<li class="engine"><div><span class="stage-id">{e["id"]}</span> <strong>{escape(e["name"])}</strong> '
@@ -206,20 +348,17 @@ def view3d() -> str:
         f"<tr><th scope='row'>{escape(name)}</th><td>{_badge(state, tone)}</td><td>{escape(detail)}</td></tr>"
         for name, detail, tone, state in capability
     )
-    return f"""<section class="panel"><h2>What the 3D viewers can show today</h2>
+    return f"""{viewer(saved, selected)}
+    <details class="panel advanced"><summary>What 3D and AR can show today</summary>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><thead><tr><th scope="col">Capability</th>
       <th scope="col">State</th><th scope="col">Detail</th></tr></thead><tbody>{rows}</tbody></table></div>
-    </section>
-    <section class="panel"><h2>Open a viewer</h2>
       <ul class="viewer-list">
-        <li><a href="/ai/studio">Interactive sparse inspector</a>: orbit, zoom, cameras and extent box for a
-        calibrated study. Studies open from AI Studio or with
-        <code>uv run --locked --no-sync python -m scripts.review_viewer study</code>.</li>
-        <li><a href="/ai/qr">Phone AR preview</a>: QR codes open saved levels on a phone when the
-        local share is running. Scale is display-only.</li>
+        <li><a href="/ai/studio">Calibrated study inspector</a>: before and after revisions with cameras,
+        opened from AI Studio or with <code>uv run --locked --no-sync python -m scripts.review_viewer study</code>.</li>
+        <li><a href="/ai/qr">Phone AR</a>: QR codes open saved levels on a phone while the local share runs. Scale is display-only.</li>
       </ul>
-    </section>
-    <section class="panel"><h2>Engines behind 3D and AR</h2><ul class="engine-list">{cards}</ul></section>"""
+    </details>
+    <details class="panel advanced"><summary>Engines behind 3D and AR</summary><ul class="engine-list">{cards}</ul></details>"""
 
 
 def qr(phone) -> str:
@@ -270,7 +409,9 @@ def compare(levels_widget: str) -> str:
     return levels_widget
 
 
-def evolution(phone=None) -> str:
+def evolution(phone=None, saved=()) -> str:
+    from frontend.models import by_level
+
     levels = _levels()
     if not levels:
         return (
@@ -304,12 +445,43 @@ def evolution(phone=None) -> str:
         f'<li class="timeline-stage"><h3>Stage {escape(stage)}</h3><ol class="timeline-levels">{"".join(items)}</ol></li>'
         for stage, items in stages.items()
     )
+    linked = by_level(saved)
+    groups = {CLASS_GROUPS.get(level["classification"], "other") for level in levels.values()}
+    chips = "".join(
+        f'<button type="button" class="chip" data-filter="{key}" aria-pressed="{"true" if key == "all" else "false"}">{label}</button>'
+        for key, label in (
+            ("all", "All"),
+            ("real", "Real food"),
+            ("replica", "Replica"),
+            ("synthetic", "Synthetic"),
+            ("3d", "With 3D"),
+        )
+        if key == "all" or key in groups or (key == "3d" and linked)
+    )
+    cards = "".join(
+        level_card(level, model=linked.get(level["id"]), gallery=True).replace(
+            "<article ", f'<article data-3d="{"yes" if level["id"] in linked else "no"}" ', 1
+        )
+        for level in list(levels.values())[::-1]
+    )
     return f"""{summary}
-    <p class="notice">Saved values from <code>evaluation/levels.json</code>; viewing never recomputes.
-    Synthetic fixtures are engineering checks, real-food results were reported locally and are not
-    independently rerun, and replica controls use public non-food replicas.
-    <a href="/ai/compare">Compare two levels</a>.</p>
-    <ol class="timeline">{timeline}</ol>"""
+    <div class="view-bar">
+      <div class="chips" role="group" aria-label="Filter results">{chips}</div>
+      <div class="segmented" role="group" aria-label="Layout">
+        <button type="button" data-layout="gallery" aria-pressed="true">{icon("grid")} Gallery</button>
+        <button type="button" data-layout="timeline" aria-pressed="false">{icon("list")} Timeline</button>
+      </div>
+    </div>
+    <p class="filter-status" role="status" data-filter-status></p>
+    <section id="gallery" aria-label="Results gallery"><div class="result-grid result-grid--gallery">{cards}</div></section>
+    <section id="timeline" aria-label="Timeline by stage">
+      <ol class="timeline">{timeline}</ol>
+    </section>
+    <details class="more"><summary>About these values</summary><p>Saved values from
+    <code>evaluation/levels.json</code>; viewing never recomputes. Synthetic fixtures are engineering
+    checks, real-food results were reported locally and are not independently rerun, and replica
+    controls use public non-food replicas. <a href="/ai/compare">Compare two levels</a>.</p></details>
+    <script type="module" src="/workspace-static/gallery.js"></script>{_model_script(saved)}"""
 
 
 def _phone_cell(phone, ident: str) -> str:

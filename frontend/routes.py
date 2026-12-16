@@ -3,7 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from backend.capture_pair import Pair, screen
 from backend.errors import Fault
@@ -12,7 +12,7 @@ from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
-from frontend import comparator, read_api, spatial_study, views
+from frontend import comparator, models, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
 
@@ -141,7 +141,12 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
     except Fault as error:
         return html(views.denied(platform, error.status), error.status)
     phone = getattr(request.app.state, "phone_share", None)
-    response = html(views.render_page(platform, page, platform_root(platform), context, phone))
+    saved = getattr(request.app.state, "ar_models", [])
+    response = html(
+        views.render_page(
+            platform, page, platform_root(platform), context, phone, saved, request.query_params
+        )
+    )
     if platform is Platform.RESEARCH and slug == "studio":
         response.headers["Content-Security-Policy"] = UI_HEADERS["Content-Security-Policy"].replace(
             "img-src 'self'", "img-src 'self' blob:"
@@ -158,6 +163,39 @@ def home() -> RedirectResponse:
 @ui.get("/ai/{slug}")
 def research(request: Request, slug: str = "") -> HTMLResponse:
     return display(request, Platform.RESEARCH, RESEARCH_ALIASES.get(slug, slug))
+
+
+def _model(request: Request, ident: str):
+    """A verified saved 3D package, or None; same access check as the pages."""
+    try:
+        read(
+            request,
+            Platform.RESEARCH,
+            lambda _records, binding: binding.context,
+            require_context=False,
+        )
+    except Fault:
+        return None
+    return models.find(getattr(request.app.state, "ar_models", []), ident)
+
+
+@ui.get("/ai/models/{ident}/points")
+def model_points(request: Request, ident: str) -> Response:
+    entry = _model(request, ident)
+    if entry is None:
+        return JSONResponse({"detail": "not found"}, 404, headers=UI_HEADERS)
+    return JSONResponse(models.points(entry), headers={**UI_HEADERS, "Cache-Control": "no-store"})
+
+
+@ui.get("/ai/models/{ident}/download/{kind}")
+def model_download(request: Request, ident: str, kind: Literal["glb", "usdz"]) -> Response:
+    entry = _model(request, ident)
+    if entry is None or kind not in entry.files:
+        return JSONResponse({"detail": "not found"}, 404, headers=UI_HEADERS)
+    media = "model/gltf-binary" if kind == "glb" else "model/vnd.usdz+zip"
+    return FileResponse(
+        entry.files[kind], media_type=media, filename=entry.files[kind].name, headers=UI_HEADERS
+    )
 
 
 @ui.get("/ai/studio/sessions/{session_id}")

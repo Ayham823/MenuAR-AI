@@ -36,6 +36,7 @@ export async function startWorkspaceFixture(stage) {
     ? ["-m", "backend.spatial_study_demo"]
     : ["-m", "frontend.demo", "--stdio-shutdown", "--fixture-diagnostics"];
   if (stage === "stage09") args.push("--stage09");
+  if (stage === "stage07") args.push("--authored-model");
   const child = spawn(python, args, {
     cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
   });
@@ -81,7 +82,7 @@ export async function startWorkspaceFixture(stage) {
         once(lines, "line"),
         exited.then(({ code, signal }) => { throw new Error("fixture exited before origin (" + (code ?? signal) + ")"); }),
       ]),
-      stage === "stage07" ? 45_000 : 120_000,
+      stage === "stage07" ? 90_000 : 120_000,
       stage + " fixture did not announce its origin before the startup deadline",
     );
     const { origin, study_path: studyPath } = JSON.parse(line);

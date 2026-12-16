@@ -47,6 +47,11 @@ ICONS = {
     "switch": "M7 7h13l-4-4M17 17H4l4 4",
     "menu": "M4 6h16M4 12h16M4 18h16",
     "plus": "M12 5v14M5 12h14",
+    "download": "M12 3v12M7 10l5 5 5-5M4 21h16",
+    "refresh": "M20 11A8 8 0 1 0 18 17M20 4v7h-7",
+    "play": "M7 4v16l13-8z",
+    "grid": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    "list": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
 }
 
 PAGE_ICONS = {
