@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.levels import ROOT, check, compare, load, reproduce
+from scripts.levels import LEDGER, ROOT, check, compare, load, register, reproduce
 
 LEVEL = {
     "id": "T",
@@ -83,6 +83,62 @@ class LedgerTests(unittest.TestCase):
             level["metrics"]["top_ring_sift_homography_dominant"]["value"],
         )
         self.assertEqual(rows["orig-1-12", "orb"]["overlap_supported"], 3)
+
+
+class RegisterTests(unittest.TestCase):
+    def entry(self, **changes):
+        level = {
+            "id": "L99-example",
+            "title": "Example appended level",
+            "stage": "S14",
+            "engines": ["E02"],
+            "classification": "authored",
+            "outcome": "mixed",
+            "commit": subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+            ).stdout.strip(),
+            "sources": ["https://github.com/Ayham823/MenuAR-AI/pull/1"],
+            "reproduce": None,
+            "reproduce_note": "Saved for the registration test only.",
+            "metrics": {"pairs": {"value": 3, "unit": "pairs"}},
+            "limitations": "Test entry.",
+        }
+        level.update(changes)
+        return level
+
+    def test_register_appends_without_touching_earlier_bytes(self):
+        with TemporaryDirectory() as folder:
+            ledger = Path(folder) / "levels.json"
+            original = LEDGER.read_text("utf-8")
+            ledger.write_text(original, "utf-8")
+            self.assertEqual(register(self.entry(), ledger), "L99-example")
+            updated = ledger.read_text("utf-8")
+            prefix = original[: original.rstrip().rfind("\n  ]")]
+            self.assertTrue(updated.startswith(prefix))
+            levels = load(ledger)
+            self.assertEqual(list(levels)[-1], "L99-example")
+            self.assertEqual(list(levels)[:-1], list(load()))
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                register(self.entry(), ledger)
+
+    def test_register_rejects_incomplete_or_unknown_entries(self):
+        with TemporaryDirectory() as folder:
+            ledger = Path(folder) / "levels.json"
+            ledger.write_text(LEDGER.read_text("utf-8"), "utf-8")
+            before = ledger.read_bytes()
+            entry = self.entry()
+            del entry["limitations"]
+            for bad, message in (
+                (entry, "missing fields"),
+                (self.entry(stage="S36"), "stage"),
+                (self.entry(engines=["E09"]), "engines"),
+                (self.entry(classification="real"), "classification"),
+                (self.entry(metrics={"pairs": 3}), "saved value"),
+                (self.entry(commit="0" * 40), "not in this repository"),
+            ):
+                with self.subTest(message), self.assertRaisesRegex(ValueError, message):
+                    register(bad, ledger)
+            self.assertEqual(ledger.read_bytes(), before)
 
 
 class ReproduceTests(unittest.TestCase):
