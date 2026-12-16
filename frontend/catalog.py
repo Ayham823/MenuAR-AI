@@ -27,58 +27,56 @@ class Page:
 CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
     Platform.RESEARCH: (
         (
-            "Workspace",
+            "Research & AI",
             (
                 Page(
                     "",
                     "Home",
-                    "Explore the MenuAR AI research workspace and its verified development capabilities.",
+                    "Latest saved results, recent sessions and a quick start for a new experiment.",
                 ),
                 Page(
                     "studio",
                     "AI Studio",
-                    "Capture food photos, check which views overlap and review saved results. Real reconstruction and physical scale remain unavailable.",
+                    "Capture food photos, analyse overlap, follow the next-view request and open "
+                    "progressive reconstruction from one screen. Real-food surfaces and physical "
+                    "scale remain unavailable.",
                     State.AVAILABLE,
                     "session",
                 ),
                 Page(
-                    "evolution",
-                    "AI Evolution",
-                    "Review every preserved development level and experiment with its commit, evidence class, saved results and reproduction command. Reviewed model releases are unavailable.",
-                    State.AVAILABLE,
+                    "3d-ar",
+                    "3D & AR",
+                    "Interactive viewers for saved studies, geometry, confidence and AR status. A "
+                    "verified food mesh, materials and true-scale AR are not available yet.",
+                ),
+                Page(
+                    "qr",
+                    "QR & Sharing",
+                    "A QR code for each saved level and result, for viewing on a phone over an "
+                    "opt-in local share. Sharing is off by default and private results are never "
+                    "published.",
                 ),
                 Page(
                     "compare",
-                    "Model Comparison",
-                    "Review the synthetic identity baseline comparison. Live model comparisons remain unavailable.",
-                    State.UNAVAILABLE,
+                    "Compare",
+                    "Compare two saved levels side by side from recorded values, with evidence "
+                    "class warnings, and review the synthetic baseline comparison.",
+                    State.AVAILABLE,
                 ),
-            ),
-        ),
-        (
-            "Research",
-            (
+                Page(
+                    "evolution",
+                    "AI Evolution",
+                    "Every preserved development level and experiment with its commit, evidence "
+                    "class, saved results and reproduction command. Reviewed model releases are "
+                    "unavailable.",
+                    State.AVAILABLE,
+                ),
                 Page(
                     "research",
                     "Research",
-                    "Study food-aware next-best-view decisions and learned metric scale under controlled evidence.",
-                ),
-                Page(
-                    "experiments",
-                    "Experiments & Evaluation",
-                    "Review the synthetic scalar experiment, checkpoint recovery and validation evidence.",
-                ),
-                Page(
-                    "inspect",
-                    "3D Inspector",
-                    "Geometry, materials and dimensions require a verified reconstruction asset. Interactive inspection is unavailable.",
-                    State.UNAVAILABLE,
-                ),
-                Page(
-                    "ar",
-                    "AR Viewer",
-                    "True-scale device validation, downloadable AR assets and web 3D fallback are unavailable.",
-                    State.UNAVAILABLE,
+                    "Research priorities, the eight engines, algorithms tried, experiments and "
+                    "scientific evaluation evidence.",
+                    State.AVAILABLE,
                 ),
             ),
         ),
@@ -251,6 +249,10 @@ RECORD_LABELS = {
 
 def pages(platform: Platform) -> dict[str, Page]:
     return {page.slug: page for _, group in CATALOG[platform] for page in group}
+
+
+# Earlier Research & AI addresses keep working and open the page that now holds them.
+RESEARCH_ALIASES = {"inspect": "3d-ar", "ar": "3d-ar", "experiments": "research"}
 
 
 def platform_root(platform: Platform) -> str:

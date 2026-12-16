@@ -133,6 +133,35 @@ def _phone_cell(phone, ident: str) -> str:
     return f'<div class="phone-qr">{svg}</div><small><a href="{escape(link, quote=True)}">phone page</a></small>'
 
 
+def _levels_compare(levels: dict, heading: int = 3) -> str:
+    """Two-level visual comparison drawn in the browser from saved ledger values."""
+    options = "".join(
+        f'<option value="{escape(ident, quote=True)}">{escape(ident.split("-")[0])} · {escape(level["title"])}</option>'
+        for ident, level in levels.items()
+    )
+    saved = json.dumps(
+        {
+            ident: {
+                key: level[key]
+                for key in ("title", "stage", "engines", "classification", "outcome", "metrics")
+            }
+            for ident, level in levels.items()
+        }
+    ).replace("<", "\\u003c")
+    visual = f"""<section class="level-compare" aria-labelledby="level-compare-title">
+      <h{heading} id="level-compare-title">Compare two saved levels</h{heading}>
+      <div class="compare-pickers">
+        <label for="level-first">First level</label><select id="level-first">{options}</select>
+        <label for="level-second">Second level</label><select id="level-second">{options}</select>
+      </div>
+      <p role="status" id="level-compare-status">JavaScript draws the comparison from saved values.</p>
+      <div class="table-scroll"><table class="levels" id="level-compare-table" hidden></table></div>
+      <script type="application/json" id="levels-data">{saved}</script>
+      <script type="module" src="{ASSETS}/levels-compare.js"></script>
+    </section>"""
+    return visual
+
+
 def _levels(phone=None) -> str:
     """Saved development levels from the committed ledger; nothing is recomputed here."""
     from scripts.levels import load
@@ -184,29 +213,7 @@ def _levels(phone=None) -> str:
         "not independently rerun; external_replica results use public non-food replicas as an "
         "auxiliary control. Compare two levels with <code>python -m scripts.levels compare A B</code>.</p>"
     )
-    options = "".join(
-        f'<option value="{escape(ident, quote=True)}">{escape(ident)}</option>' for ident in levels
-    )
-    saved = json.dumps(
-        {
-            ident: {
-                key: level[key]
-                for key in ("title", "stage", "engines", "classification", "outcome", "metrics")
-            }
-            for ident, level in levels.items()
-        }
-    ).replace("<", "\\u003c")
-    visual = f"""<section class="level-compare" aria-labelledby="level-compare-title">
-      <h3 id="level-compare-title">Compare two saved levels</h3>
-      <div class="compare-pickers">
-        <label for="level-first">First level</label><select id="level-first">{options}</select>
-        <label for="level-second">Second level</label><select id="level-second">{options}</select>
-      </div>
-      <p role="status" id="level-compare-status">JavaScript draws the comparison from saved values.</p>
-      <div class="table-scroll"><table class="levels" id="level-compare-table" hidden></table></div>
-      <script type="application/json" id="levels-data">{saved}</script>
-      <script type="module" src="{ASSETS}/levels-compare.js"></script>
-    </section>"""
+    visual = _levels_compare(levels)
     return _panel("Development levels and experiments", note + visual + table)
 
 
@@ -311,7 +318,7 @@ def _engine_status() -> str:
             )
             evidence = f"<small>Saved levels: {links}</small><br>"
         items.append(
-            f'<li class="engine"><div><span class="stage-id">{escape(engine["id"])}</span> '
+            f'<li class="engine" id="engine-{escape(engine["id"])}"><div><span class="stage-id">{escape(engine["id"])}</span> '
             f"<strong>{escape(engine['name'])}</strong> "
             f"{badge(engine['status'], STATE_TONES.get(engine['status'], 'neutral'))}</div>"
             f"<p>{escape(engine['summary'])}</p>{evidence}<small>{action}</small></li>"
@@ -426,7 +433,7 @@ def _lookup(kind: str) -> str:
 INTEGRATION_PAGES = {
     Platform.RESEARCH: {
         "studio": ("Synthetic capture and evidence", "capture"),
-        "experiments": ("Synthetic training and evaluation", "evaluation"),
+        "research": ("Synthetic training and evaluation", "evaluation"),
         "compare": ("Synthetic baseline comparison", "evaluation"),
         "evolution": ("Synthetic candidate review", "evaluation"),
     },
@@ -461,18 +468,7 @@ def _integration(title: str, section: str, optional: bool = False) -> str:
     return panel.replace('class="panel"', 'class="panel panel--optional"', 1) if optional else panel
 
 
-def capture_pair(context: str) -> str:
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MenuAR AI · Food capture check</title>
-    <link rel="stylesheet" href="/workspace-static/workspace.css"></head>
-    <body><main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
-    <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
-    <header class="page-intro"><h1>Check a food photo pair</h1>
-    <p>Compare two views of the same stationary food, then keep adding views. The workspace checks
-    pixel overlap with every kept photo, requests the next view and lets you remove a weak photo
-    before you prepare a calibrated study.</p></header>
-    <section class="panel pair-controls">
+CAPTURE_WORKBENCH = """    <section class="panel pair-controls">
     <label for="food-photo">Choose the first two JPEGs in capture order</label>
     <input id="food-photo" type="file" accept="image/jpeg,.jpg,.jpeg" multiple
       aria-describedby="pair-limit">
@@ -511,8 +507,81 @@ def capture_pair(context: str) -> str:
       <button type="button" id="pair-import" class="button button--secondary">Open session</button>
       <p role="status" id="pair-summary-status"></p><ol id="pair-summary-rows"></ol>
     </section>
+"""
+
+
+def capture_pair(context: str) -> str:
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MenuAR AI · Food capture check</title>
+    <script src="/workspace-static/theme.js"></script>
+    <link rel="stylesheet" href="/workspace-static/workspace.css"></head>
+    <body><main class="content" id="food-pair" data-context="{escape(context, quote=True)}">
+    <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
+    <header class="page-intro"><h1>Check a food photo pair</h1>
+    <p>Compare two views of the same stationary food, then keep adding views. The workspace checks
+    pixel overlap with every kept photo, requests the next view and lets you remove a weak photo
+    before you prepare a calibrated study.</p></header>
+    {CAPTURE_WORKBENCH}
     <script type="module" src="/workspace-static/capture-pair.js"></script>
     </main></body></html>"""
+
+
+def _intro(page: Page) -> str:
+    tone = {State.AVAILABLE: "good", State.UNAVAILABLE: "warn", State.FOUNDATION: "neutral"}[
+        page.state
+    ]
+    return (
+        f'<div class="page-intro">{badge(page.state, tone)}<h1>{escape(page.title)}</h1>'
+        f"<p>{escape(page.summary)}</p></div>"
+    )
+
+
+def _research(page: Page, root: str, context: str, phone) -> str:
+    """Research & AI pages; each holds its advanced tools in expandable sections."""
+    from frontend import research
+
+    slug = page.slug
+    if not slug:
+        return research.home(_sessions(root, "studio"), _current_stage())
+    content = _intro(page)
+    integrated = INTEGRATION_PAGES[Platform.RESEARCH].get(slug)
+    if slug == "studio":
+        content += research.studio(context, CAPTURE_WORKBENCH)
+        content += _integration(*integrated, optional=True)
+        content += _panel(
+            "Local image diagnostics",
+            """<div data-capture-diagnostics hidden>
+            <p id="capture-png-limits">Choose a PNG up to 2 MiB and 1024 × 1024 pixels.
+            Analysis stays in this browser tab. Dark pixels have luma below 35,
+            and bright pixels have luma above 225, on a 0–255 scale.</p>
+            <label for="capture-png">PNG image</label>
+            <input id="capture-png" type="file" accept="image/png,.png"
+              aria-describedby="capture-png-limits" disabled>
+            <p role="status" data-capture-result></p>
+            </div>""",
+        )
+        content += _sessions(root, slug) + _lookup("session")
+    elif slug == "3d-ar":
+        content += research.view3d()
+    elif slug == "qr":
+        content += research.qr(phone)
+    elif slug == "compare":
+        from scripts.levels import load
+
+        try:
+            widget = _levels_compare(load(), heading=2)
+        except (OSError, ValueError, KeyError):
+            widget = "<p>The levels ledger is not available in this build.</p>"
+        content += f'<section class="panel">{widget}</section>'
+        content += _integration(*integrated, optional=True)
+    elif slug == "evolution":
+        content += research.evolution(phone)
+        content += _integration(*integrated, optional=True)
+    elif slug == "research":
+        content += research.research_page(_research_priorities(), _engine_status())
+        content += f'<div id="experiments">{_integration(*integrated, optional=True)}</div>'
+    return content
 
 
 def render_page(
@@ -522,6 +591,15 @@ def render_page(
     context: str,
     phone=None,
 ) -> str:
+    if platform is Platform.RESEARCH:
+        return _layout(
+            page.title,
+            _research(page, root, context, phone),
+            platform,
+            root=root,
+            active=page.slug,
+            context=context,
+        )
     if not page.slug:
         content = _dashboard(platform, root)
     else:

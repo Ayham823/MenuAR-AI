@@ -38,8 +38,9 @@ class RoadmapTests(unittest.TestCase):
 
         research = pages(Platform.RESEARCH)
         home = render_page(Platform.RESEARCH, research[""], "/ai", "c" * 32)
+        engines = render_page(Platform.RESEARCH, research["research"], "/ai", "c" * 32)
         evolution = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32)
-        targets = set(re.findall(r'href="/ai/evolution#(level-[^"]+)"', home))
+        targets = set(re.findall(r'href="/ai/evolution#(level-[^"]+)"', home + engines))
         self.assertIn("level-L05-p03-incremental-study", targets)
         for target in targets:
             self.assertIn(f'id="{target}"', evolution)

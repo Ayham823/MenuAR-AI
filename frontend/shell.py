@@ -59,6 +59,7 @@ PAGE_ICONS = {
         "experiments": "chart",
         "inspect": "cube",
         "ar": "scan",
+        "3d-ar": "cube",
         "qr": "qr",
     },
     Platform.CONTROL: {
