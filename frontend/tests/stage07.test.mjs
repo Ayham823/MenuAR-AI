@@ -100,6 +100,28 @@ test("Control checks Drive pins in the browser and rejects bytes changed in tran
   }, mobile);
 });
 
+test("AI Evolution compares two saved levels visually without recomputing", async () => {
+  for (const viewport of [desktop, mobile]) {
+    await withPage(async (page) => {
+      await page.goto("/ai/evolution");
+      const table = page.locator("#level-compare-table");
+      await table.waitFor();
+      const status = page.locator("#level-compare-status");
+      assert.match(await status.textContent(), /Saved values only\.$/);
+      await page.getByLabel("First level").selectOption("L05-p03-incremental-study");
+      await page.getByLabel("Second level").selectOption("L06-p03-view-choice-trial");
+      assert.doesNotMatch(await status.textContent(), /Warning/);
+      await page.getByLabel("Second level").selectOption("L07-real-food-burger-screening");
+      assert.match(await status.textContent(), /^Warning: different evidence classifications/);
+      await page.getByLabel("Second level").selectOption("L05-p03-incremental-study");
+      const bars = table.locator("meter");
+      assert.ok(await bars.count() >= 2);
+      assert.equal(await bars.first().getAttribute("value"), await bars.nth(1).getAttribute("value"));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }, viewport);
+  }
+});
+
 test("commercial and account routes are inactive while research AR remains navigable", async () => {
   await withPage(async (page) => {
     const id = "d".repeat(32);

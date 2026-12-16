@@ -1,5 +1,6 @@
 """Semantic HTML components for the two direct-loopback workspaces."""
 
+import json
 from html import escape
 
 from frontend.catalog import (
@@ -156,7 +157,30 @@ def _levels() -> str:
         "not independently rerun; external_replica results use public non-food replicas as an "
         "auxiliary control. Compare two levels with <code>python -m scripts.levels compare A B</code>.</p>"
     )
-    return _panel("Development levels and experiments", note + table)
+    options = "".join(
+        f'<option value="{escape(ident, quote=True)}">{escape(ident)}</option>' for ident in levels
+    )
+    saved = json.dumps(
+        {
+            ident: {
+                key: level[key]
+                for key in ("title", "stage", "engines", "classification", "outcome", "metrics")
+            }
+            for ident, level in levels.items()
+        }
+    ).replace("<", "\\u003c")
+    visual = f"""<section class="level-compare" aria-labelledby="level-compare-title">
+      <h3 id="level-compare-title">Compare two saved levels</h3>
+      <div class="compare-pickers">
+        <label for="level-first">First level</label><select id="level-first">{options}</select>
+        <label for="level-second">Second level</label><select id="level-second">{options}</select>
+      </div>
+      <p role="status" id="level-compare-status">JavaScript draws the comparison from saved values.</p>
+      <div class="table-scroll"><table class="levels" id="level-compare-table" hidden></table></div>
+      <script type="application/json" id="levels-data">{saved}</script>
+      <script type="module" src="{ASSETS}/levels-compare.js"></script>
+    </section>"""
+    return _panel("Development levels and experiments", note + visual + table)
 
 
 STATE_TONES = {

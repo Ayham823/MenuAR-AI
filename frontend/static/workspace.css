@@ -228,6 +228,11 @@ main { inline-size: min(100%, 100rem); align-self: center; padding: clamp(1rem, 
 .cloud-view { touch-action: none; cursor: grab; border-radius: .4rem; }
 .cloud-view:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .table-scroll { overflow-x: auto; }
+.level-compare { margin-block: 1rem 1.4rem; }
+.compare-pickers { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .45rem .8rem; align-items: center; max-inline-size: 42rem; }
+.compare-pickers select { max-inline-size: 100%; }
+.compare-bars { display: grid; gap: .2rem; min-inline-size: 7rem; }
+.compare-bars meter { inline-size: 100%; }
 .levels { inline-size: 100%; border-collapse: collapse; font-size: .86rem; }
 .levels caption { text-align: start; color: var(--muted); padding-block-end: .4rem; }
 .levels th, .levels td { text-align: start; vertical-align: top; padding: .55rem .6rem; border-block-start: 1px solid var(--border); }
