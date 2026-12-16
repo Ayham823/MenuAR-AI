@@ -64,7 +64,7 @@ class View {
   reset() {
     this.yaw = -0.6;
     this.pitch = 0.45;
-    this.zoom = 1;
+    this.zoom = 1.4;
     this.draw();
   }
 
