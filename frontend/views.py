@@ -23,7 +23,31 @@ def badge(label: str, tone: str = "neutral") -> str:
     return f'<span class="badge badge--{escape(tone)}">{escape(label)}</span>'
 
 
+SECTION_ICONS = {
+    "Overview": "home",
+    "AI Engines": "chip",
+    "Data Center": "database",
+    "Learning Center": "learning",
+    "Experiments": "chart",
+    "System": "server",
+}
+
+
 def _navigation(platform: Platform, root: str, active: str) -> str:
+    if platform is Platform.CONTROL:
+        # One entry per section; the section's pages appear as tabs on the page.
+        links = []
+        for label, group in CATALOG[platform]:
+            path = f"{root}/{group[0].slug}".rstrip("/")
+            current = ' aria-current="true"' if any(p.slug == active for p in group) else ""
+            links.append(
+                f'<li><a href="{escape(path)}"{current}>{icon(SECTION_ICONS.get(label, "doc"))}'
+                f"<span>{escape(label)}</span></a></li>"
+            )
+        return (
+            '<nav id="workspace-nav" aria-label="Workspace"><ul><li><p>Master Control Center</p>'
+            f"<ul>{''.join(links)}</ul></li></ul></nav>"
+        )
     groups = []
     for label, group in CATALOG[platform]:
         links = []
@@ -104,13 +128,6 @@ def _layout(
 </html>'''
 
 
-def _link(title: str, description: str, url: str, symbol: str) -> str:
-    return f'''<a class="quick-link" href="{escape(url)}">
-      <span class="quick-icon">{icon(symbol)}</span>
-      <span><strong>{escape(title)}</strong><span>{escape(description)}</span></span>
-      <span class="quick-arrow">{icon("arrow")}</span></a>'''
-
-
 def _panel(title: str, content: str, kicker: str = "") -> str:
     detail = f'<p class="panel-kicker">{escape(kicker)}</p>' if kicker else ""
     return f'<section class="panel"><h2>{escape(title)}</h2>{detail}{content}</section>'
@@ -155,7 +172,7 @@ def _levels_compare(levels: dict, heading: int = 3) -> str:
         <label for="level-second">Second level</label><select id="level-second">{options}</select>
       </div>
       <p role="status" id="level-compare-status">JavaScript draws the comparison from saved values.</p>
-      <div class="table-scroll"><table class="levels" id="level-compare-table" hidden></table></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels" id="level-compare-table" hidden></table></div>
       <script type="application/json" id="levels-data">{saved}</script>
       <script type="module" src="{ASSETS}/levels-compare.js"></script>
     </section>"""
@@ -202,7 +219,7 @@ def _levels(phone=None) -> str:
             f"<td>{_phone_cell(phone, level['id'])}</td></tr>"
         )
     table = (
-        '<div class="table-scroll"><table class="levels"><caption>Preserved levels, newest last</caption>'
+        '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><caption>Preserved levels, newest last</caption>'
         '<thead><tr><th scope="col">Level</th><th scope="col">Stage / engines</th>'
         '<th scope="col">Evidence</th><th scope="col">Saved results and limits</th>'
         f'<th scope="col">Commit and reproduction</th><th scope="col">Phone / AR</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
@@ -226,29 +243,6 @@ STATE_TONES = {
     "prototype": "warn",
     "held": "warn",
 }
-
-
-def _roadmap_summary() -> str:
-    from frontend.roadmap import load
-
-    data = load()
-    counts: dict[str, int] = {}
-    for stage in data["stages"]:
-        counts[stage["status"]] = counts.get(stage["status"], 0) + 1
-    current = next((s for s in data["stages"] if s["status"] == "open"), None)
-    items = "".join(
-        f"<div><dt>{escape(state.replace('_', ' '))}</dt>"
-        f"<dd>{count} stage{'s' if count != 1 else ''}</dd></div>"
-        for state, count in counts.items()
-    )
-    lead = (
-        f"<p>Current formal stage: <strong>{escape(current['id'])} {escape(current['name'])}</strong>."
-        if current
-        else "<p>No formal stage is open."
-    )
-    passed = sum(gate["status"] == "passed" for gate in data["gates"])
-    lead += f' Gates passed: {passed} of 7. <a href="/control/roadmap">Open the roadmap</a></p>'
-    return _panel("Formal roadmap", f'{lead}<dl class="roadmap-counts">{items}</dl>')
 
 
 def _roadmap() -> str:
@@ -279,22 +273,14 @@ def _roadmap() -> str:
         f'<section class="phase"><h3>{escape(name)}</h3><ol class="stage-list">{"".join(items)}</ol></section>'
         for name, items in phases.items()
     )
-    engines = "".join(
-        f'<li class="engine"><div><span class="stage-id">{escape(e["id"])}</span> '
-        f"<strong>{escape(e['name'])}</strong> {badge(e['status'], STATE_TONES.get(e['status'], 'neutral'))}</div>"
-        f"<p>{escape(e['summary'])}</p><small>Stages {escape(', '.join(e['stages']))}"
-        f"{' · evidence: ' + escape(', '.join(e['levels'])) if e['levels'] else ''}</small></li>"
-        for e in data["engines"]
-    )
     source = (
         f'<p>Status from <a href="{REPOSITORY}/blob/main/configs/roadmap.json">configs/roadmap.json</a> '
         f"as of {escape(data['as_of'])}. Names and order follow the "
         f'<a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.06-MASTER-BACKLOG.md">Master backlog</a>. '
         "The MVP is a bounded engineering milestone and does not skip gates.</p>"
     )
-    return _panel("Engines", f'<ul class="engine-list">{engines}</ul>') + _panel(
-        "35 stages and 7 gates", source + f'<div class="phase-grid">{stages}</div>'
-    )
+    source += '<p>The eight engines and the pipeline are on <a href="/control/engines">AI Engines</a>.</p>'
+    return _panel("35 stages and 7 gates", source + f'<div class="phase-grid">{stages}</div>')
 
 
 def _engine_status() -> str:
@@ -342,16 +328,6 @@ def _sessions(root: str, slug: str) -> str:
     )
 
 
-def _start_here() -> str:
-    return _panel(
-        "Start here",
-        """<ol class="start-steps">
-        <li><a href="/ai/studio/pair-check">Capture food photos</a>: add photos one at a time and check which views overlap.</li>
-        <li><a href="/ai/evolution">Review saved levels</a>: every experiment and result, with side-by-side comparison.</li>
-        </ol>""",
-    )
-
-
 def _research_priorities() -> str:
     return _panel(
         "Research priorities",
@@ -367,51 +343,6 @@ def _current_stage() -> str:
 
     stage = next((s for s in load()["stages"] if s["status"] == "open"), None)
     return f"Current stage {stage['id']} · {stage['name']}" if stage else "No formal stage open"
-
-
-def _dashboard(platform: Platform, root: str) -> str:
-    if platform is Platform.CONTROL:
-        title = "Project Overview"
-        lead = "Organize datasets, learning evidence and evaluation for the project-owned food-to-3D model."
-        action = ("Open Learning Center", f"{root}/rdls")
-        links = (
-            (
-                "Dataset Registry",
-                "Reference eligibility and dataset lineage",
-                "datasets",
-                "database",
-            ),
-            ("Training & Checkpoints", "Run plans and recovery evidence", "training", "activity"),
-            ("Experiments & Evaluation", "Baseline, metrics and review", "experiments", "chart"),
-        )
-        side = _research_priorities()
-        lower = _roadmap_summary()
-        sessions = _sessions(root, "sessions")
-        engines = ""
-    else:
-        title = "Research & AI Platform"
-        lead = "Developing a project-owned food-to-3D model through guided capture, measured evidence and controlled evaluation."
-        action = ("Explore the research", f"{root}/research")
-        links = (
-            ("AI Studio", "Capture food photos and check overlap", "studio", "camera"),
-            ("AI Evolution", "Preserved levels, experiments and results", "evolution", "evolution"),
-            ("Model Comparison", "See planned comparison inputs", "compare", "compare"),
-        )
-        side = _research_priorities()
-        lower = _start_here()
-        sessions = _sessions(root, "studio")
-        engines = _engine_status()
-    shortcuts = "".join(
-        _link(label, detail, f"{root}/{slug}", symbol) for label, detail, slug, symbol in links
-    )
-    return f'''<section class="hero">
-      <div class="hero-copy"><p class="eyebrow"><span></span>{escape(_current_stage())}</p>
-        <h1>{escape(title)}</h1><p class="hero-summary">{escape(lead)}</p>
-        <a class="button button--hero" href="{escape(action[1])}">{escape(action[0])} <span aria-hidden="true">→</span></a>
-      </div><div class="hero-art" aria-hidden="true"><div class="art-grid"></div><div class="art-rings"></div><div class="art-cube"></div></div>
-    </section>
-    <section class="shortcuts" aria-label="Quick access">{shortcuts}</section>
-    <div class="dashboard-grid">{lower}{side}</div>{engines}{sessions}'''
 
 
 def _lookup(kind: str) -> str:
@@ -494,7 +425,7 @@ CAPTURE_WORKBENCH = """    <section class="panel pair-controls">
       <p>Each new photo is checked against every kept photo. Linked photos share supported
       correspondences; this shows overlap, not a reconstruction, surface coverage or scale.</p>
       <p role="status" id="session-coverage"></p>
-      <div class="table-scroll"><table class="levels" id="session-matrix"></table></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels" id="session-matrix"></table></div>
       <h3>Requested view</h3><p id="session-request"></p>
       <h3>Photos</h3><ol id="session-views"></ol>
     </section>
@@ -584,6 +515,156 @@ def _research(page: Page, root: str, context: str, phone) -> str:
     return content
 
 
+def _control(page: Page, root: str, phone) -> str:
+    """Master Control Center pages; every earlier panel and function is kept."""
+    from frontend import control
+
+    if not page.slug:
+        return control.overview(
+            _sessions(root, "sessions"), _current_stage(), _research_priorities()
+        )
+    platform = Platform.CONTROL
+    content = _intro(page)
+    integrated = INTEGRATION_PAGES[platform].get(page.slug)
+    if page.slug == "engines":
+        content += control.pipeline() + _engine_status()
+    if page.slug == "rdls":
+        content += control.paused(
+            "RDLS",
+            (
+                (
+                    "Stage 11 reuse and build options",
+                    "docs/01-research/stage-11/REUSE-AND-BUILD-OPTIONS.md",
+                ),
+                ("Stage 11 research handoff", "docs/01-research/stage-11/HANDOFF.md"),
+            ),
+        )
+    if page.slug == "faar":
+        content += control.paused(
+            "FAAR",
+            (
+                (
+                    "Stage 03 feasibility: supporting FAAR",
+                    "docs/01-research/stage-03/FEASIBILITY.md",
+                ),
+                ("Stage 03 open questions (OQ-07)", "docs/01-research/stage-03/OPEN-QUESTIONS.md"),
+                (
+                    "Stage 11 reuse and build options",
+                    "docs/01-research/stage-11/REUSE-AND-BUILD-OPTIONS.md",
+                ),
+            ),
+        )
+    if page.slug == "datasets":
+        content += control.data_sources()
+    if page.slug == "assets":
+        content += control.models(phone)
+    if page.slug == "experiments":
+        content += control.charts()
+    if page.slug == "compare":
+        from scripts.levels import load
+
+        try:
+            content += f'<section class="panel">{_levels_compare(load(), heading=2)}</section>'
+        except (OSError, ValueError, KeyError):
+            content += _panel(
+                "Compare two saved levels",
+                "<p>The levels ledger is not available in this build.</p>",
+            )
+    if page.slug == "evolution":
+        content += control.weights()
+    if integrated:
+        content += _integration(*integrated, optional=True)
+    if page.record:
+        if page.record == "session":
+            content += _sessions(root, page.slug)
+        content += _lookup(page.record)
+    if page.slug == "infrastructure":
+        content += _panel(
+            "Local readiness",
+            '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
+        )
+    if page.slug == "monitoring":
+        content += _panel(
+            "Operational evidence",
+            """<div data-operations aria-busy="true">
+            <p role="status">Loading operational evidence…</p>
+            <dl class="details-list" data-measurements hidden></dl>
+            <div data-request-history hidden>
+              <h3>Recent scoped requests</h3>
+              <ul class="operation-requests" data-request-events></ul>
+            </div>
+            <button class="button button--secondary" type="button" data-refresh>Refresh evidence</button>
+            </div>""",
+        )
+    if page.slug == "security":
+        content += _panel(
+            "Local access boundary",
+            "<p>The server uses fixed read-only grants for Research and Control. Locked Test remains under separate custody.</p>",
+        )
+    if page.slug == "backup":
+        content += _panel(
+            "Storage and package verification",
+            """<div class="drive-review" data-drive-review>
+            <p data-drive-space role="status">Checking local storage…</p>
+            <p>Use the catalog hash received separately from the downloaded files.
+            Both selected files are checked in this browser.</p>
+            <form data-drive-form class="drive-form">
+              <div>
+                <label for="drive-catalog">Drive catalog (JSON)</label>
+                <input id="drive-catalog" type="file" accept=".json" required>
+              </div>
+              <div>
+                <label for="drive-archive">Recovery archive (ZIP)</label>
+                <input id="drive-archive" type="file" accept=".zip" required>
+              </div>
+              <div class="drive-trust">
+                <label for="drive-trust">Expected catalog SHA-256</label>
+                <input id="drive-trust" autocomplete="off" spellcheck="false"
+                  maxlength="64" pattern="[a-fA-F0-9]{64}" required>
+              </div>
+              <button class="button" type="submit">Check files</button>
+              <p data-drive-status role="status"></p>
+            </form>
+            <p>Use the recovery command in an independent checkout for a full restore into a new local directory.</p>
+            </div>""",
+        )
+    if page.slug == "docs":
+        content += _panel(
+            "Governing records",
+            '<ul class="doc-list">'
+            f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.02-REQUIREMENTS.md">Stage 01 requirements</a></li>'
+            f'<li><a href="{REPOSITORY}/blob/main/docs/02-architecture/stage-04/PLATFORM-ROUTES.md">Platform access and routes</a></li>'
+            f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-06/VERIFICATION.md">Stage 06 verification</a></li>'
+            f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
+        )
+    if page.slug == "backup":
+        content += control.deliveries()
+    if page.slug == "evolution":
+        content += _levels(phone)
+    if page.slug == "roadmap":
+        content += _roadmap()
+    if page.slug in PLANNED_FIELDS and not integrated:
+        fields = "".join(f"<li>{escape(field)}</li>" for field in PLANNED_FIELDS[page.slug])
+        content += _panel(
+            "Planned record fields",
+            f'<p>These fields describe the future read view.</p><ul class="field-list">{fields}</ul>',
+        )
+    return content
+
+
+def _tabs(active: str) -> str:
+    """Sub-pages of the current Control section as a tab strip."""
+    for label, group in CATALOG[Platform.CONTROL]:
+        if any(page.slug == active for page in group):
+            links = "".join(
+                f'<a href="{escape(f"/control/{page.slug}".rstrip("/"))}"'
+                f"{' aria-current="page"' if page.slug == active else ''}>{escape(page.title)}</a>"
+                for page in group
+            )
+            return f'<nav class="tabs" aria-label="{escape(label)} pages">{links}</nav>'
+    return ""
+
+
 def render_page(
     platform: Platform,
     page: Page,
@@ -600,117 +681,7 @@ def render_page(
             active=page.slug,
             context=context,
         )
-    if not page.slug:
-        content = _dashboard(platform, root)
-    else:
-        tone = {State.AVAILABLE: "good", State.UNAVAILABLE: "warn", State.FOUNDATION: "neutral"}[
-            page.state
-        ]
-        content = f'<div class="page-intro">{badge(page.state, tone)}<h1>{escape(page.title)}</h1><p>{escape(page.summary)}</p></div>'
-        integrated = INTEGRATION_PAGES[platform].get(page.slug)
-        if platform is Platform.RESEARCH and page.slug == "studio":
-            content += _panel(
-                "Food capture",
-                "<p>Add food photos one at a time, see which views link, follow the requested next "
-                "view and remove weak photos.</p>"
-                '<p class="actions"><a class="button" href="/ai/studio/pair-check">Start a capture session</a> '
-                '<a class="button button--secondary" href="/ai/evolution">Review saved levels</a></p>',
-            )
-        if integrated:
-            studio = platform is Platform.RESEARCH and page.slug == "studio"
-            content += _integration(*integrated, optional=studio)
-        if platform is Platform.RESEARCH and page.slug == "studio":
-            content += _panel(
-                "Local image diagnostics",
-                """<div data-capture-diagnostics hidden>
-                <p id="capture-png-limits">Choose a PNG up to 2 MiB and 1024 × 1024 pixels.
-                Analysis stays in this browser tab. Dark pixels have luma below 35,
-                and bright pixels have luma above 225, on a 0–255 scale.</p>
-                <label for="capture-png">PNG image</label>
-                <input id="capture-png" type="file" accept="image/png,.png"
-                  aria-describedby="capture-png-limits" disabled>
-                <p role="status" data-capture-result></p>
-                </div>""",
-            )
-        if page.record:
-            if page.record == "session":
-                content += _sessions(root, page.slug)
-            content += _lookup(page.record)
-        if platform is Platform.CONTROL and page.slug == "infrastructure":
-            content += _panel(
-                "Local readiness",
-                '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
-            )
-        if platform is Platform.CONTROL and page.slug == "monitoring":
-            content += _panel(
-                "Operational evidence",
-                """<div data-operations aria-busy="true">
-                <p role="status">Loading operational evidence…</p>
-                <dl class="details-list" data-measurements hidden></dl>
-                <div data-request-history hidden>
-                  <h3>Recent scoped requests</h3>
-                  <ul class="operation-requests" data-request-events></ul>
-                </div>
-                <button class="button button--secondary" type="button" data-refresh>Refresh evidence</button>
-                </div>""",
-            )
-        if platform is Platform.CONTROL and page.slug == "security":
-            content += _panel(
-                "Local access boundary",
-                "<p>The server uses fixed read-only grants for Research and Control. Locked Test remains under separate custody.</p>",
-            )
-        if platform is Platform.CONTROL and page.slug == "backup":
-            content += _panel(
-                "Storage and package verification",
-                """<div class="drive-review" data-drive-review>
-                <p data-drive-space role="status">Checking local storage…</p>
-                <p>Use the catalog hash received separately from the downloaded files.
-                Both selected files are checked in this browser.</p>
-                <form data-drive-form class="drive-form">
-                  <div>
-                    <label for="drive-catalog">Drive catalog (JSON)</label>
-                    <input id="drive-catalog" type="file" accept=".json" required>
-                  </div>
-                  <div>
-                    <label for="drive-archive">Recovery archive (ZIP)</label>
-                    <input id="drive-archive" type="file" accept=".zip" required>
-                  </div>
-                  <div class="drive-trust">
-                    <label for="drive-trust">Expected catalog SHA-256</label>
-                    <input id="drive-trust" autocomplete="off" spellcheck="false"
-                      maxlength="64" pattern="[a-fA-F0-9]{64}" required>
-                  </div>
-                  <button class="button" type="submit">Check files</button>
-                  <p data-drive-status role="status"></p>
-                </form>
-                <p>Use the recovery command in an independent checkout for a full restore into a new local directory.</p>
-                </div>""",
-            )
-        if platform is Platform.CONTROL and page.slug == "docs":
-            content += _panel(
-                "Governing records",
-                '<ul class="doc-list">'
-                f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-01/01.02-REQUIREMENTS.md">Stage 01 requirements</a></li>'
-                f'<li><a href="{REPOSITORY}/blob/main/docs/02-architecture/stage-04/PLATFORM-ROUTES.md">Platform access and routes</a></li>'
-                f'<li><a href="{REPOSITORY}/blob/main/docs/00-project/stage-06/VERIFICATION.md">Stage 06 verification</a></li>'
-                f'<li><a href="{REPOSITORY}/issues/165">Stage 07 scope and authorization</a></li></ul>',
-            )
-        if page.slug == "evolution":
-            content += _levels(phone)
-        if platform is Platform.CONTROL and page.slug == "roadmap":
-            content += _roadmap()
-        if platform is Platform.RESEARCH and page.slug == "research":
-            content += _research_priorities()
-            content += _panel(
-                "Model development objective",
-                "<p>Develop a project-owned specialized food reconstruction model or integrated trained system. Compare candidates under the research protocol before choosing models and architecture at Stage 16 and Gate 01.</p>",
-            )
-        if page.slug in PLANNED_FIELDS and not integrated:
-            fields = "".join(f"<li>{escape(field)}</li>" for field in PLANNED_FIELDS[page.slug])
-            content += _panel(
-                "Planned record fields",
-                f'<p>These fields describe the future read view.</p><ul class="field-list">{fields}</ul>',
-            )
+    content = _tabs(page.slug) + _control(page, root, phone)
     return _layout(
         page.title,
         content,
