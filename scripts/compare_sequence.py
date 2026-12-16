@@ -45,6 +45,11 @@ def pairs(count: int, step: int, wrap: bool) -> list[tuple[int, int]]:
     return [(i, (i + step) % count) for i in range(max(last, 0)) if (i + step) % count != i]
 
 
+def all_pairs(count: int) -> list[tuple[int, int]]:
+    """Every unordered pair, for handheld captures whose views have no ring order."""
+    return [(i, j) for i in range(count) for j in range(i + 1, count)]
+
+
 def linked_groups(records: list[dict], method: str) -> list[list[str]]:
     """Views joined by overlap_supported pairs for one method, largest group first."""
     parent: dict[str, str] = {}
@@ -100,12 +105,14 @@ def run(
     methods: tuple[str, ...] = METHODS,
     mask_prefix: str = "",
     select: tuple[int, int] | None = None,
+    every_pair: bool = False,
 ) -> dict:
     views = images(folder, select)
+    plan = all_pairs(len(views)) if every_pair else pairs(len(views), step, wrap)
     out.mkdir(parents=True, exist_ok=False)
     records = []
     with (out / "pairs.jsonl").open("x", encoding="utf-8") as stream:
-        for a, b in pairs(len(views), step, wrap):
+        for a, b in plan:
             masks = None
             if mask_dir is not None:
                 masks = (
@@ -121,8 +128,9 @@ def run(
         "schema": "menuar.sequence-comparison.v1",
         "folder_listing_sha256": sha256(listing.encode("utf-8")).hexdigest(),
         "views": [p.name for p in views],
-        "step": step,
-        "wrap": wrap,
+        "step": None if every_pair else step,
+        "wrap": False if every_pair else wrap,
+        "all_pairs": every_pair,
         "foreground_masks": mask_dir is not None,
         "calibration": "unverified",
         "physical_scale": "unknown",
@@ -139,6 +147,9 @@ def main() -> None:
     parser.add_argument("--step", type=int, default=1)
     parser.add_argument(
         "--wrap", action="store_true", help="also pair the last view with the first"
+    )
+    parser.add_argument(
+        "--all-pairs", action="store_true", help="every unordered pair; ignores --step/--wrap"
     )
     parser.add_argument("--mask-dir", type=Path, help="derived foreground images, same names")
     parser.add_argument("--mask-prefix", default="", help="prefix of foreground file names")
@@ -157,6 +168,7 @@ def main() -> None:
         tuple(args.methods),
         args.mask_prefix,
         select,
+        args.all_pairs,
     )
     print(json.dumps(summary, indent=2))
 

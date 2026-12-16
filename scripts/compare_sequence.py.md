@@ -1,7 +1,8 @@
 # Multi-view matcher sequence comparison
 
-`python -m scripts.compare_sequence <folder> --out <new dir> [--step N] [--wrap] [--select A:B] [--mask-dir <dir> [--mask-prefix P]] [--methods ...]`
-runs `scripts.compare_capture` on each neighbouring pair of the naturally sorted views and
+`python -m scripts.compare_sequence <folder> --out <new dir> [--step N] [--wrap | --all-pairs] [--select A:B] [--mask-dir <dir> [--mask-prefix P]] [--methods ...]`
+runs `scripts.compare_capture` on each neighbouring pair of the naturally sorted views (or,
+with `--all-pairs`, every unordered pair, for handheld views without ring order) and
 writes `pairs.jsonl` and `summary.json`. Per method the summary holds: pairs,
 epipolar-overlap-supported pairs, unavailable runs, median tentative matches and inliers,
 the number of linked view groups and the size of the largest group (views joined by
