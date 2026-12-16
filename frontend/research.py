@@ -211,7 +211,7 @@ def view3d() -> str:
       <th scope="col">State</th><th scope="col">Detail</th></tr></thead><tbody>{rows}</tbody></table></div>
     </section>
     <section class="panel"><h2>Open a viewer</h2>
-      <ul class="doc-list">
+      <ul class="viewer-list">
         <li><a href="/ai/studio">Interactive sparse inspector</a>: orbit, zoom, cameras and extent box for a
         calibrated study. Studies open from AI Studio or with
         <code>uv run --locked --no-sync python -m scripts.review_viewer study</code>.</li>

@@ -462,3 +462,5 @@ h4 { margin: .2rem 0 .35rem; font-size: .8rem; color: var(--muted); font-weight:
   .qr-card { grid-template-columns: minmax(0, 1fr); }
   .subnav { position: static; }
 }
+.viewer-list { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.viewer-list li + li { padding-block-start: .7rem; border-block-start: 1px solid var(--border); }
