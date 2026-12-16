@@ -9,7 +9,16 @@ from backend.database import migrate
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from scripts.drive_handoff import CATALOG, _publish
-from scripts.resume import ROOT, blockers, claims, drive_state, failed, next_task, parse_queue
+from scripts.resume import (
+    ROOT,
+    available,
+    blockers,
+    claims,
+    drive_state,
+    failed,
+    next_task,
+    parse_queue,
+)
 
 QUEUE = """# Pending work
 
@@ -38,14 +47,28 @@ class QueueTests(unittest.TestCase):
 
     def test_next_task_skips_unmet_dependencies_and_claims(self):
         rows = parse_queue(QUEUE)
-        self.assertEqual(next_task(rows, {})["id"], "Q4")
         claimed = claims(
             [{"number": 7, "title": "[Q4] Restore on the second PC", "branch": "x/restore"}],
             ["origin/codex/q5-experiment-center", "origin/feat/q30-unrelated-name"],
         )
         self.assertEqual(claimed["Q4"], ["PR #7"])
         self.assertEqual(claimed["Q5"], ["branch origin/codex/q5-experiment-center"])
+        claimed["Q2"] = ["PR #8"]
         self.assertIsNone(next_task(rows, claimed))
+
+    def test_unclaimed_in_progress_work_is_resumable(self):
+        rows = parse_queue(QUEUE)
+        task = next_task(rows, {})
+        self.assertEqual((task["id"], task["resume"]), ("Q2", True))
+        self.assertEqual([row["id"] for row in available(rows, {})], ["Q2", "Q4", "Q5"])
+        self.assertFalse(available(rows, {})[1]["resume"])
+
+    def test_merged_branches_are_not_active_claims(self):
+        branches = ["origin/claude/q2-resume", "origin/claude/q5-levels"]
+        claimed = claims([], branches, merged=["origin/claude/q2-resume"])
+        self.assertNotIn("Q2", claimed)
+        self.assertEqual(claimed["Q5"], ["branch origin/claude/q5-levels"])
+        self.assertEqual(next_task(parse_queue(QUEUE), claimed)["id"], "Q2")
 
     def test_repository_queue_is_parseable(self):
         rows = parse_queue((ROOT / "NEXT_WORK.md").read_text("utf-8"))

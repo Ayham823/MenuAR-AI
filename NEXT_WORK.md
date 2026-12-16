@@ -4,7 +4,7 @@
 
 ## Execution queue
 
-Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Done. A task is claimed by an open PR or remote branch whose name or title contains its ID (for example `claude/q3-real-food-matching`, `[Q3] ...`). `scripts.resume` reads this table from `origin/main` and those claims, and selects nothing while the checkout is unsynchronized, dirty or stale, or while GitHub, #189 or main CI is unknown or not green. Do not keep a second list elsewhere. Update the row in the same PR that changes its state.
+Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Done. A task is claimed by an open PR or unmerged remote branch whose name or title contains its ID (for example `claude/q3-real-food-matching`, `[Q3] ...`); a branch already merged into main is not a claim. An In progress row with no active claim is partial work that any agent resumes in priority order, like a Ready row. `scripts.resume` reads this table from `origin/main` and those claims, and selects nothing while the checkout is unsynchronized, dirty or stale, or while GitHub, #189 or main CI is unknown or not green. Do not keep a second list elsewhere. Update the row in the same PR that changes its state.
 
 | ID | Work | State | Depends on | Entry condition / evidence |
 | --- | --- | --- | --- | --- |
