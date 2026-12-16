@@ -170,3 +170,15 @@ if (dialog && source) {
     }
   });
 }
+
+// Open an expandable section when a link targets it, such as /ai/evolution#level-L12-...
+function openTarget() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id && document.getElementById(id);
+  if (target instanceof HTMLDetailsElement) {
+    target.open = true;
+    target.scrollIntoView({ block: "start" });
+  }
+}
+addEventListener("hashchange", openTarget);
+openTarget();

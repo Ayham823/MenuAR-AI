@@ -14,7 +14,7 @@ from backend.stage09_records import IntegrationView, fixture_thumbnails, project
 from backend.triposr_comparator import owned_asset, owned_receipt
 from frontend import comparator, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
-from frontend.catalog import Platform, pages, platform_root
+from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
 
 api = APIRouter(prefix="/api/v1/workspace", tags=["Stage 07 workspace"])
 ui = APIRouter(include_in_schema=False)
@@ -157,7 +157,7 @@ def home() -> RedirectResponse:
 @ui.get("/ai")
 @ui.get("/ai/{slug}")
 def research(request: Request, slug: str = "") -> HTMLResponse:
-    return display(request, Platform.RESEARCH, slug)
+    return display(request, Platform.RESEARCH, RESEARCH_ALIASES.get(slug, slug))
 
 
 @ui.get("/ai/studio/sessions/{session_id}")

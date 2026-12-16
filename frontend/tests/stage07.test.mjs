@@ -100,10 +100,10 @@ test("Control checks Drive pins in the browser and rejects bytes changed in tran
   }, mobile);
 });
 
-test("AI Evolution compares two saved levels visually without recomputing", async () => {
+test("Compare draws two saved levels visually without recomputing", async () => {
   for (const viewport of [desktop, mobile]) {
     await withPage(async (page) => {
-      await page.goto("/ai/evolution");
+      await page.goto("/ai/compare");
       const table = page.locator("#level-compare-table");
       await table.waitFor();
       const status = page.locator("#level-compare-status");
@@ -131,9 +131,11 @@ test("commercial and account routes are inactive while research AR remains navig
     }
     assert.equal((await page.request.post(api + "/session", { data: {} })).status(), 404);
     assert.equal((await page.request.delete(api + "/session", { data: {} })).status(), 404);
-    await page.goto("/ai/ar");
-    await page.getByRole("heading", { name: "AR Viewer", level: 1 }).waitFor();
-    await page.getByText("Unavailable", { exact: true }).waitFor();
+    for (const path of ["/ai/ar", "/ai/inspect", "/ai/3d-ar"]) {
+      await page.goto(path);
+      await page.getByRole("heading", { name: "3D & AR", level: 1 }).waitFor();
+      await page.getByRole("row", { name: /True-scale AR Unavailable/ }).waitFor();
+    }
   });
 });
 
@@ -316,6 +318,28 @@ test("global search finds pages, saved levels and stages, and the theme choice p
     await page.reload();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
     assert.equal(await theme.getAttribute("aria-label"), "Theme: dark");
+  });
+});
+
+test("Research & AI pages hold capture, saved levels, QR state and research in one place", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai");
+    await page.getByRole("heading", { name: "Latest results" }).waitFor();
+    assert.ok(await page.locator(".result-card").count() >= 1);
+    await page.getByRole("link", { name: /Start a new experiment/ }).click();
+    await page.getByRole("heading", { name: "AI Studio", level: 1 }).waitFor();
+    await page.getByRole("list", { name: "AI Studio workflow" }).waitFor();
+    await page.getByLabel("Choose the first two JPEGs in capture order").waitFor();
+    await page.goto("/ai/evolution#level-L12-real-food-burger-pilot");
+    const card = page.locator("#level-L12-real-food-burger-pilot");
+    assert.equal(await card.evaluate((node) => node.open), true);
+    await card.getByText("Real food · reported").waitFor();
+    assert.equal(await page.locator(".level-card").count(), await page.locator(".level-card[open]").count() + await page.locator(".level-card:not([open])").count());
+    await page.goto("/ai/qr");
+    await page.getByText("Phone sharing is off", { exact: true }).waitFor();
+    await page.goto("/ai/experiments");
+    await page.getByRole("heading", { name: "Research", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Algorithms tried" }).waitFor();
   });
 });
 
