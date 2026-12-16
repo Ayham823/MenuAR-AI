@@ -1,0 +1,16 @@
+# Allow-list for docker/engines.Dockerfile (BuildKit reads <Dockerfile>.dockerignore).
+**
+!pyproject.toml
+!uv.lock
+!ai
+!ai/**/
+!ai/**/*.py
+!backend
+!backend/**/
+!backend/**/*.py
+!backend/migrations/*.sql
+!training
+!training/**/
+!training/**/*.py
+!scripts
+!scripts/*.py

@@ -17,5 +17,30 @@ services:
       interval: 3s
       timeout: 5s
       retries: 10
+  # Heavy processing engines (pycolmap, Blender 4.5.17, torch CPU). Not started by `up`;
+  # run on demand: docker compose run --rm engines check   (see scripts/engines.py.md)
+  engines:
+    profiles: [engines]
+    image: menuar-engines:local
+    build:
+      context: .
+      dockerfile: docker/engines.Dockerfile
+      target: ${MENUAR_ENGINES_TARGET:-engines}
+    platform: linux/amd64
+    network_mode: none
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "${MENUAR_UID:-1000}:${MENUAR_GID:-1000}"
+    mem_limit: ${MENUAR_ENGINES_MEM:-6g}
+    pids_limit: 512
+    tmpfs: [/tmp]
+    environment:
+      MENUAR_DATA_DIR: /data
+      MENUAR_ENGINES_IMAGE: menuar-engines:local
+    volumes:
+      # Same host folder as scripts.sync_data (MENUAR_DATA, default .local/menuar-data).
+      - ${MENUAR_DATA:-./.local/menuar-data}:/data
 volumes:
   workspace-data:
