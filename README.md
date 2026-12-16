@@ -23,6 +23,8 @@ The current official stage is data collection and qualification (Stage 14). The 
 ## Development
 
 For an independent local workspace, run `uv run --locked python -m scripts.launch_workspace`.
+To bring the latest Drive data (3D packages, evidence, photos) onto this computer, download its
+Drive folder and run `uv run --locked python -m scripts.sync_data` first ([how it works](scripts/sync_data.py.md)).
 The launcher prepares a dedicated local database and prints the Research & AI and Control Center
 addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
 Docker mode, resumable review, and optional CPU matcher comparison.

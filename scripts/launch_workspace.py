@@ -92,6 +92,39 @@ def close_settings(settings: Settings, tokens: tuple[str, str]) -> None:
         )
 
 
+def model_folders(args: argparse.Namespace) -> tuple[list[Path], str]:
+    """3D package folders for the viewer and where they came from.
+
+    Explicit flags win; otherwise ``<state>/ar-models``, then every delivery restored by
+    ``scripts.sync_data`` (so restored packages show without flags).
+    """
+    if args.models:
+        return [args.models], "--models"
+    if (args.state / "ar-models").is_dir():
+        return [args.state / "ar-models"], str(args.state / "ar-models")
+    if args.phone_ar_models:
+        return [args.phone_ar_models], "--phone-ar-models"
+    from scripts.sync_data import DATA, active_model_dirs
+
+    folders = active_model_dirs()
+    if folders:
+        return folders, f"{DATA} (scripts.sync_data)"
+    return [], "nowhere: run `python -m scripts.sync_data` after downloading the Drive folder"
+
+
+def load_models(folders: list[Path]) -> list:
+    """Verified packages of every folder; the first folder wins for a repeated id."""
+    from frontend import models
+
+    entries, seen = [], set()
+    for folder in folders:
+        for entry in models.load(folder):
+            if entry.ident not in seen:
+                seen.add(entry.ident)
+                entries.append(entry)
+    return entries
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=Path(".local/menuar-workspace"))
@@ -108,7 +141,8 @@ def main():
         "--models",
         type=Path,
         help="folder of saved 3D packages from scripts.phone_ar for the 3D viewer "
-        "(default: <state>/ar-models when it exists, else --phone-ar-models)",
+        "(default: <state>/ar-models when it exists, else --phone-ar-models, else the "
+        "deliveries restored by scripts.sync_data)",
     )
     parser.add_argument("--stdio-shutdown", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -121,13 +155,8 @@ def main():
             phone = None
             try:
                 app = create_app(settings)
-                from frontend import models
-
-                app.state.ar_models = models.load(
-                    args.models
-                    or (args.state / "ar-models" if (args.state / "ar-models").is_dir() else None)
-                    or args.phone_ar_models
-                )
+                folders, origin = model_folders(args)
+                app.state.ar_models = load_models(folders)
                 if args.phone_ar:
                     from scripts import phone_ar
 
@@ -135,7 +164,7 @@ def main():
                     if host is None:
                         raise ValueError("no private Wi-Fi address found; pass --phone-ar-host")
                     phone, app.state.phone_share, _ = phone_ar.start(
-                        phone_ar.catalog(args.phone_ar_models),
+                        phone_ar.catalog(args.phone_ar_models or next(iter(folders), None)),
                         host,
                         args.phone_ar_port,
                         12 * 60,
@@ -160,6 +189,7 @@ def main():
                     Thread(target=end_on_eof, daemon=True).start()
                 print(f"Research & AI  {settings.workspace_origin}/ai/studio", flush=True)
                 print(f"Control Center {settings.workspace_origin}/control", flush=True)
+                print(f"3D packages    {len(app.state.ar_models)} from {origin}", flush=True)
                 if phone is not None:
                     print(
                         f"Phone AR QR board {app.state.phone_share.url()}\n"
