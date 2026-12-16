@@ -214,17 +214,39 @@ STUDIO_STEPS = (
 
 def studio_steps() -> str:
     steps = "".join(
-        f'<li class="step step--{escape(tone)}"><span class="step-number">{n}</span>'
-        f"<div><strong>{escape(title)}</strong> {_badge(state, tone)}<p>{escape(detail)}</p></div></li>"
-        for n, (title, detail, tone, state) in enumerate(STUDIO_STEPS, 1)
+        f'<li class="mini-step mini-step--{escape(tone)}"><span class="step-number">{n}</span>'
+        f"<span>{escape(title)}</span>{_badge(state, tone)}</li>"
+        for n, (title, _detail, tone, state) in enumerate(STUDIO_STEPS, 1)
     )
-    return f'<ol class="stepper" aria-label="AI Studio workflow">{steps}</ol>'
+    return f'<ol class="mini-steps" aria-label="AI Studio workflow">{steps}</ol>'
 
 
-def studio(context: str, workbench: str) -> str:
-    return f"""{studio_steps()}
-    <div id="food-pair" class="studio-workbench" data-context="{escape(context, quote=True)}">
-    {workbench}
+def studio_model(saved) -> str:
+    """Latest saved reconstruction beside the capture; this session's photos are not rebuilt here."""
+    if not saved:
+        return empty(
+            "No saved 3D model yet",
+            "A model appears here once a reconstruction is packaged and the workspace is started "
+            "with <code>--models</code>.",
+        )
+    entry = sorted(
+        saved, key=lambda item: (item.manifest or {}).get("class") != "real_reconstruction"
+    )[0]
+    return f"""<div class="result-thumb studio-thumb"><canvas class="model-canvas model-canvas--thumb"
+      data-model="{escape(entry.ident, quote=True)}" width="480" height="270" role="img"
+      aria-label="3D points of {escape(entry.title, quote=True)}"></canvas></div>
+      <p><strong>{escape(entry.title)}</strong> {_model_badge(entry)}</p>
+      <p class="hint">Latest saved reconstruction. Photos checked here are not reconstructed in the
+      browser; that needs a calibrated study.</p>
+      <p class="actions"><a class="button button--secondary" href="/ai/3d-ar?model={escape(entry.ident, quote=True)}">{icon("cube")} Open in 3D</a></p>
+      <script type="module" src="/workspace-static/model-viewer.js"></script>"""
+
+
+def studio(context: str, saved=()) -> str:
+    from frontend.views import capture_workbench
+
+    return f"""<div id="food-pair" class="studio-workbench" data-context="{escape(context, quote=True)}">
+    {capture_workbench(studio_model(saved), studio_steps())}
     </div>
     <script type="module" src="/workspace-static/capture-pair.js"></script>
     <details class="panel advanced">

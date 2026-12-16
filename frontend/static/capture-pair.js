@@ -200,6 +200,18 @@ function cell(tag, text) {
   return node;
 }
 
+function thumbnail(view) {
+  // A small copy of the photo already decoded in this tab; nothing is uploaded.
+  const small = document.createElement("canvas");
+  const scale = 112 / Math.max(view.canvas.width, view.canvas.height);
+  small.width = Math.round(view.canvas.width * scale);
+  small.height = Math.round(view.canvas.height * scale);
+  small.className = "session-thumb";
+  small.setAttribute("aria-hidden", "true");
+  small.getContext("2d").drawImage(view.canvas, 0, 0, small.width, small.height);
+  return small;
+}
+
 function showSession() {
   const kept = keptViews();
   const parts = groups();
@@ -227,8 +239,10 @@ function showSession() {
   sessionMatrix.replaceChildren(caption, header, ...body);
   sessionViews.replaceChildren(...views.map((view) => {
     const item = document.createElement("li");
+    item.append(thumbnail(view));
     if (view.removed) {
-      item.textContent = `Photo ${view.number} · removed from the session`;
+      item.classList.add("removed");
+      item.append(`Photo ${view.number} · removed from the session`);
       return item;
     }
     const near = neighbours(view.number);
