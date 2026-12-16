@@ -71,6 +71,19 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(rows["mae"]["comparable"])
         self.assertFalse(rows["flag"]["comparable"])
 
+    def test_replica_level_matches_its_saved_sweep(self):
+        level = load()["L10-nufood-replica-matching-sweep"]
+        self.assertEqual(level["classification"], "external_replica")
+        sweep = json.loads((ROOT / "evaluation/replica/nufood-360x10-matching.json").read_text())
+        self.assertEqual(sweep["classification"], "external_replica")
+        rows = {(row["run"], row["method"]): row for row in sweep["aggregate_all_dishes"]}
+        self.assertEqual(rows["orig-25-36", "sift"]["overlap_supported"], 17)
+        self.assertEqual(
+            rows["orig-25-36", "sift"]["inconclusive_failed_gates"]["homography_dominant"],
+            level["metrics"]["top_ring_sift_homography_dominant"]["value"],
+        )
+        self.assertEqual(rows["orig-1-12", "orb"]["overlap_supported"], 3)
+
 
 class ReproduceTests(unittest.TestCase):
     def test_reproduce_recovery_drill_in_pinned_worktree_and_refuse_reuse(self):

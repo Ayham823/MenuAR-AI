@@ -1,4 +1,4 @@
-"""Compare CPU matchers on one privately authorized JPEG pair."""
+"""Compare CPU matchers on one privately authorized JPEG or PNG pair."""
 
 import argparse
 import json
@@ -11,16 +11,18 @@ from time import perf_counter
 MAX_BYTES = 8 * 1024**2
 MAX_EDGE = 768
 RESIDUAL_PX = 1.5
+SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
+METHODS = ("sift", "orb", "p03_gradient")
 
 
 def read_frame(path, cv, np):
     with path.open("rb") as stream:
         content = stream.read(MAX_BYTES + 1)
-    if not content.startswith(b"\xff\xd8\xff") or not 0 < len(content) <= MAX_BYTES:
-        raise ValueError("Expected a bounded JPEG")
+    if not content.startswith(SIGNATURES) or not 0 < len(content) <= MAX_BYTES:
+        raise ValueError("Expected a bounded JPEG or PNG")
     full = cv.imdecode(np.frombuffer(content, dtype=np.uint8), cv.IMREAD_GRAYSCALE)
     if full is None:
-        raise ValueError("JPEG decoding failed")
+        raise ValueError("Image decoding failed")
     height, width = full.shape
     scale = min(1, MAX_EDGE / max(width, height))
     shape = round(width * scale), round(height * scale)
@@ -106,7 +108,10 @@ def verify(matches, frames, cv, np):
     reserved = len(indexes) // 3
     fit, held = points[indexes[reserved:]], points[indexes[:reserved]]
     cv.setRNGSeed(13)
-    f, _ = cv.findFundamentalMat(fit[:, 0], fit[:, 1], cv.USAC_MAGSAC, RESIDUAL_PX, 0.999, 6000)
+    try:
+        f, _ = cv.findFundamentalMat(fit[:, 0], fit[:, 1], cv.USAC_MAGSAC, RESIDUAL_PX, 0.999, 6000)
+    except cv.error:  # degenerate support, e.g. all matches on one plane or line
+        f = None
     if f is None or f.shape != (3, 3) or not np.isfinite(f).all():
         return {"status": "no_consistent_epipolar_model", "check_matches": reserved}
     check_errors = _residual(f, held[:, 0], held[:, 1], np)
@@ -140,7 +145,16 @@ def verify(matches, frames, cv, np):
     }
 
 
-def compare(paths, bounds=None):
+def foreground(path, shape, cv, np):
+    """Binary mask from a derived foreground image (non-black pixels), resized to shape."""
+    image, _ = read_frame(path, cv, np)
+    mask = (image > 8).astype(np.uint8) * 255
+    if mask.shape != shape:
+        mask = cv.resize(mask, (shape[1], shape[0]), interpolation=cv.INTER_NEAREST)
+    return mask
+
+
+def compare(paths, bounds=None, mask_paths=None, methods=METHODS):
     os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = "16000000"
     import cv2 as cv
     import numpy as np
@@ -148,19 +162,30 @@ def compare(paths, bounds=None):
     cv.setNumThreads(2)
     frames, sources = zip(*(read_frame(path, cv, np) for path in paths), strict=True)
     if sources[0]["sha256"] == sources[1]["sha256"]:
-        raise ValueError("Choose two distinct JPEGs")
-    masks = tuple(
-        _roi(frame, area, np) for frame, area in zip(frames, bounds or (None, None), strict=True)
-    )
-    methods = (
-        ("sift", lambda: _native(cv.SIFT_create(1500), cv.NORM_L2, frames, masks, cv)),
-        ("orb", lambda: _native(cv.ORB_create(1500), cv.NORM_HAMMING, frames, masks, cv)),
-        ("p03_gradient", lambda: _existing(frames, masks)),
-    )
+        raise ValueError("Choose two distinct images")
+    if mask_paths is not None:
+        masks = tuple(
+            foreground(path, frame.shape, cv, np)
+            for path, frame in zip(mask_paths, frames, strict=True)
+        )
+    else:
+        masks = tuple(
+            _roi(frame, area, np)
+            for frame, area in zip(frames, bounds or (None, None), strict=True)
+        )
+    available = {
+        "sift": lambda: _native(cv.SIFT_create(1500), cv.NORM_L2, frames, masks, cv),
+        "orb": lambda: _native(cv.ORB_create(1500), cv.NORM_HAMMING, frames, masks, cv),
+        "p03_gradient": lambda: _existing(frames, masks),
+    }
     results = []
-    for name, method in methods:
+    for name in methods:
         started = perf_counter()
-        matches, corners = method()
+        try:
+            matches, corners = available[name]()
+        except ImportError as error:
+            results.append({"method": name, "status": "unavailable", "reason": str(error)})
+            continue
         metrics = verify(matches, frames, cv, np)
         results.append(
             {
@@ -177,6 +202,7 @@ def compare(paths, bounds=None):
         "numpy": np.__version__,
         "input_frames": sources,
         "manual_rois": bounds,
+        "foreground_masks": None if mask_paths is None else [str(Path(p).name) for p in mask_paths],
         "calibration": "unverified",
         "physical_scale": "unknown",
         "methods": results,

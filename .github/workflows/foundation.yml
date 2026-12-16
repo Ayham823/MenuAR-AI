@@ -51,6 +51,9 @@ jobs:
         run: |
           uv pip install --target .local/capture-extra --only-binary :all: --require-hashes --no-deps -r requirements/capture-comparison.txt
           PYTHONPATH=.local/capture-extra uv run --locked --no-sync python -c "import cv2, numpy; test = numpy.zeros((96, 96), dtype=numpy.uint8); assert all(not method.detect(test) for method in (cv2.SIFT_create(), cv2.ORB_create())); print(cv2.__version__, numpy.__version__)"
+      - name: Run the matcher sequence checks with the isolated SIFT and ORB profile
+        shell: bash
+        run: PYTHONPATH=.local/capture-extra uv run --locked --no-sync python -m unittest discover -s tests -p "test_compare_sequence.py" -v
       - name: Check lint
         run: uv run --locked --no-sync ruff check .
       - name: Check formatting

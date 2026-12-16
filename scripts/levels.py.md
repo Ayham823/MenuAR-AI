@@ -4,7 +4,8 @@
 comparable without a parallel database.
 
 - **Ledger:** `evaluation/levels.json`, append-only. Each level records ID, stage, engines,
-  evidence classification (`authored`, `real_reported`, `real_verified`, `inferred`,
+  evidence classification (`authored`, `real_reported`, `real_verified`,
+  `external_replica` for public non-food replica data used only as a control, `inferred`,
   `unknown`), outcome (negative results are kept), full commit, sources, saved metrics with
   units, limitations and either a reproduction command or the reason it cannot be rerun here.
 - **View saved:** `list`, `show ID` and `compare A B` read the ledger only and never recompute.

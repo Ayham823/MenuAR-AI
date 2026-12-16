@@ -98,7 +98,12 @@ def _panel(title: str, content: str, kicker: str = "") -> str:
     return f'<section class="panel"><h2>{escape(title)}</h2>{detail}{content}</section>'
 
 
-EVIDENCE_TONES = {"authored": "neutral", "real_reported": "warn", "real_verified": "good"}
+EVIDENCE_TONES = {
+    "authored": "neutral",
+    "real_reported": "warn",
+    "real_verified": "good",
+    "external_replica": "warn",
+}
 
 
 def _levels() -> str:
@@ -148,7 +153,8 @@ def _levels() -> str:
     note = (
         "<p>Saved results from <code>evaluation/levels.json</code>. Viewing never recomputes. "
         "Authored results are synthetic fixtures; real_reported results were reported locally and "
-        "not independently rerun. Compare two levels with <code>python -m scripts.levels compare A B</code>.</p>"
+        "not independently rerun; external_replica results use public non-food replicas as an "
+        "auxiliary control. Compare two levels with <code>python -m scripts.levels compare A B</code>.</p>"
     )
     return _panel("Development levels and experiments", note + table)
 
