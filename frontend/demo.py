@@ -53,6 +53,39 @@ def grant_fixture(service: Service, platform: Platform) -> WorkspaceGrant:
     return WorkspaceGrant(scope, reader_token)
 
 
+def demo_models(root: Path) -> list:
+    """Saved 3D packages for the viewer: ``--models DIR`` and/or the authored L05 package.
+
+    ``--authored-model`` packages the authored synthetic P03 study (level L05) into the
+    temporary store; it is labelled synthetic and never stands in for food.
+    """
+    from frontend import models
+
+    entries = []
+    if "--models" in sys.argv:
+        entries += models.load(Path(sys.argv[sys.argv.index("--models") + 1]))
+    if "--authored-model" in sys.argv:
+        from scripts.phone_ar import authored_study_points, package
+
+        folder = root / "ar-models"
+        package(
+            None,
+            folder,
+            ident="l05-authored-sparse",
+            title="P03 authored sparse study, 5 views (level L05)",
+            data_class="synthetic",
+            representation="sparse_points",
+            source="frontend.demo --authored-model (backend.spatial_study_demo)",
+            note="Authored synthetic textured layers, not food. Physical scale unknown.",
+            level="L05-p03-incremental-study",
+            keep=1.0,
+            points=authored_study_points(),
+        )
+        known = {entry.ident for entry in entries}
+        entries += [entry for entry in models.load(folder) if entry.ident not in known]
+    return entries
+
+
 def main() -> None:
     started = monotonic()
     started_cpu = process_time()
@@ -109,9 +142,12 @@ def main() -> None:
             workspace_research=research,
             workspace_control=control,
         )
+        app = create_app(settings)
+        app.state.ar_models = demo_models(root)
+        report("models_attached", models=len(app.state.ar_models))
         server = uvicorn.Server(
             uvicorn.Config(
-                create_app(settings),
+                app,
                 host="127.0.0.1",
                 port=port,
                 proxy_headers=False,

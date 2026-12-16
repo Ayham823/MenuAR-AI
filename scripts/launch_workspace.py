@@ -104,6 +104,12 @@ def main():
     parser.add_argument("--phone-ar-host", help="private Wi-Fi address to bind (default: detected)")
     parser.add_argument("--phone-ar-port", type=int, default=8766)
     parser.add_argument("--phone-ar-models", type=Path, help="folder made by scripts.phone_ar")
+    parser.add_argument(
+        "--models",
+        type=Path,
+        help="folder of saved 3D packages from scripts.phone_ar for the 3D viewer "
+        "(default: <state>/ar-models when it exists, else --phone-ar-models)",
+    )
     parser.add_argument("--stdio-shutdown", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
@@ -115,6 +121,13 @@ def main():
             phone = None
             try:
                 app = create_app(settings)
+                from frontend import models
+
+                app.state.ar_models = models.load(
+                    args.models
+                    or (args.state / "ar-models" if (args.state / "ar-models").is_dir() else None)
+                    or args.phone_ar_models
+                )
                 if args.phone_ar:
                     from scripts import phone_ar
 

@@ -134,6 +134,7 @@ test("commercial and account routes are inactive while research AR remains navig
     for (const path of ["/ai/ar", "/ai/inspect", "/ai/3d-ar"]) {
       await page.goto(path);
       await page.getByRole("heading", { name: "3D & AR", level: 1 }).waitFor();
+      await page.getByText("What 3D and AR can show today").click();
       await page.getByRole("row", { name: /True-scale AR Unavailable/ }).waitFor();
     }
   });
@@ -340,6 +341,56 @@ test("Research & AI pages hold capture, saved levels, QR state and research in o
     await page.goto("/ai/experiments");
     await page.getByRole("heading", { name: "Research", level: 1 }).waitFor();
     await page.getByRole("heading", { name: "Algorithms tried" }).waitFor();
+  });
+});
+
+test("saved 3D packages open in the viewer and the gallery filters every saved level", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai/3d-ar");
+    const canvas = page.locator("#model-view");
+    await page.locator("#model-view[data-ready='true']").waitFor();
+    await page.getByText(/^223 of 223 saved points shown$/).waitFor();
+    await page.getByText("Synthetic fixture").first().waitFor();
+    const before = await canvas.evaluate((node) => node.toDataURL());
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 30, { steps: 4 });
+    await page.mouse.up();
+    assert.notEqual(await canvas.evaluate((node) => node.toDataURL()), before, "dragging turns the model");
+    await page.locator(".viewer-frame").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.getByRole("button", { name: "Turn" }).click();
+    assert.equal(await page.getByRole("button", { name: "Turn" }).getAttribute("aria-pressed"), "true");
+    const download = await page.request.get("/ai/models/l05-authored-sparse/download/glb");
+    assert.equal(download.status(), 200);
+    assert.equal((await download.body()).subarray(0, 4).toString(), "glTF");
+    assert.equal((await page.request.get("/ai/models/absent-model/points")).status(), 404);
+    await page.goto("/ai/evolution");
+    const cards = page.locator("#gallery .result-card");
+    const total = await cards.count();
+    assert.ok(total >= 14);
+    await page.locator("#gallery canvas").scrollIntoViewIfNeeded();
+    await page.locator("#gallery canvas[data-ready='true']").waitFor();
+    await page.getByRole("button", { name: "Real food" }).click();
+    const real = await page.locator("#gallery .result-card:visible").count();
+    assert.ok(real > 0 && real < total);
+    assert.equal(await page.locator("[data-filter-status]").innerText(), `${real} of ${total} saved levels`);
+    await page.getByRole("button", { name: "With 3D" }).click();
+    assert.equal(await page.locator("#gallery .result-card:visible").count(), 1);
+    await page.getByRole("button", { name: "Timeline" }).click();
+    assert.equal(await page.locator("#gallery").isHidden(), true);
+    await page.locator("#timeline .level-card").first().waitFor();
+    for (const path of ["/ai/3d-ar", "/ai/evolution", "/ai"]) {
+      for (const viewport of [desktop, mobile]) {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        await page.evaluate(axe.source);
+        const result = await page.evaluate(() => window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+        assert.deepEqual(result.violations.map(({ id }) => id), [], path + " " + viewport.width);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+      }
+    }
   });
 });
 

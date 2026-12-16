@@ -468,13 +468,13 @@ def _intro(page: Page) -> str:
     )
 
 
-def _research(page: Page, root: str, context: str, phone) -> str:
+def _research(page: Page, root: str, context: str, phone, saved=(), query=None) -> str:
     """Research & AI pages; each holds its advanced tools in expandable sections."""
     from frontend import research
 
     slug = page.slug
     if not slug:
-        return research.home(_sessions(root, "studio"), _current_stage())
+        return research.home(_sessions(root, "studio"), _current_stage(), saved)
     content = _intro(page)
     integrated = INTEGRATION_PAGES[Platform.RESEARCH].get(slug)
     if slug == "studio":
@@ -494,7 +494,7 @@ def _research(page: Page, root: str, context: str, phone) -> str:
         )
         content += _sessions(root, slug) + _lookup("session")
     elif slug == "3d-ar":
-        content += research.view3d()
+        content += research.view3d(saved, (query or {}).get("model"))
     elif slug == "qr":
         content += research.qr(phone)
     elif slug == "compare":
@@ -507,7 +507,7 @@ def _research(page: Page, root: str, context: str, phone) -> str:
         content += f'<section class="panel">{widget}</section>'
         content += _integration(*integrated, optional=True)
     elif slug == "evolution":
-        content += research.evolution(phone)
+        content += research.evolution(phone, saved)
         content += _integration(*integrated, optional=True)
     elif slug == "research":
         content += research.research_page(_research_priorities(), _engine_status())
@@ -671,11 +671,13 @@ def render_page(
     root: str,
     context: str,
     phone=None,
+    saved=(),
+    query=None,
 ) -> str:
     if platform is Platform.RESEARCH:
         return _layout(
             page.title,
-            _research(page, root, context, phone),
+            _research(page, root, context, phone, saved, query),
             platform,
             root=root,
             active=page.slug,
