@@ -13,6 +13,8 @@ MAX_EDGE = 768
 RESIDUAL_PX = 1.5
 SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
 METHODS = ("sift", "orb", "p03_gradient")
+# Opt-in detectors for low-texture views; not in the default set, so saved levels stay comparable.
+EXTRA_METHODS = ("rootsift_dense", "affine_sift")
 
 
 def read_frame(path, cv, np):
@@ -50,10 +52,21 @@ def _roi(image, bounds, np):
     return mask
 
 
-def _native(detector, distance, frames, masks, cv):
-    (ak, a), (bk, b) = (
+def _rootsift(described, np):
+    keypoints, descriptors = described
+    if descriptors is None:
+        return keypoints, None
+    descriptors = descriptors / np.maximum(np.abs(descriptors).sum(1, keepdims=True), 1e-7)
+    return keypoints, np.sqrt(descriptors).astype(np.float32)
+
+
+def _native(detector, distance, frames, masks, cv, transform=None):
+    described = [
         detector.detectAndCompute(frame, mask) for frame, mask in zip(frames, masks, strict=True)
-    )
+    ]
+    if transform is not None:
+        described = [transform(item) for item in described]
+    (ak, a), (bk, b) = described
     if a is None or b is None or min(len(a), len(b)) < 2:
         return (), (len(ak), len(bk))
     matcher = cv.BFMatcher(distance)
@@ -177,6 +190,22 @@ def compare(paths, bounds=None, mask_paths=None, methods=METHODS):
         "sift": lambda: _native(cv.SIFT_create(1500), cv.NORM_L2, frames, masks, cv),
         "orb": lambda: _native(cv.ORB_create(1500), cv.NORM_HAMMING, frames, masks, cv),
         "p03_gradient": lambda: _existing(frames, masks),
+        "rootsift_dense": lambda: _native(
+            cv.SIFT_create(4000, contrastThreshold=0.02),
+            cv.NORM_L2,
+            frames,
+            masks,
+            cv,
+            lambda item: _rootsift(item, np),
+        ),
+        # ASIFT with tilts up to 2 (5 simulated tilts x rotations), 500 SIFT features each.
+        "affine_sift": lambda: _native(
+            cv.AffineFeature_create(cv.SIFT_create(500), 2, 0, 2**0.5, 72),
+            cv.NORM_L2,
+            frames,
+            masks,
+            cv,
+        ),
     }
     results = []
     for name in methods:

@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 from statistics import median
 
-from scripts.compare_capture import METHODS, compare
+from scripts.compare_capture import EXTRA_METHODS, METHODS, compare
 
 SUFFIXES = {".png", ".jpg", ".jpeg"}
 
@@ -45,8 +45,28 @@ def pairs(count: int, step: int, wrap: bool) -> list[tuple[int, int]]:
     return [(i, (i + step) % count) for i in range(max(last, 0)) if (i + step) % count != i]
 
 
+def linked_groups(records: list[dict], method: str) -> list[list[str]]:
+    """Views joined by overlap_supported pairs for one method, largest group first."""
+    parent: dict[str, str] = {}
+
+    def find(view: str) -> str:
+        while parent.setdefault(view, view) != view:
+            view = parent[view]
+        return view
+
+    for record in records:
+        find(record["first"]), find(record["second"])
+        for result in record["methods"]:
+            if result["method"] == method and result["status"] == "overlap_supported":
+                parent[find(record["first"])] = find(record["second"])
+    groups: dict[str, list[str]] = {}
+    for view in parent:
+        groups.setdefault(find(view), []).append(view)
+    return sorted(groups.values(), key=lambda group: (-len(group), group))
+
+
 def summarize(records: list[dict]) -> dict:
-    """Per method: pair count, supported pairs and medians of the match counts."""
+    """Per method: pair count, supported pairs, medians and linked view groups."""
     summary: dict[str, dict] = {}
     for record in records:
         for result in record["methods"]:
@@ -61,10 +81,13 @@ def summarize(records: list[dict]) -> dict:
             entry["overlap_supported"] += result["status"] == "overlap_supported"
             entry["_t"].append(result["tentative_matches"])
             entry["_i"].append(result.get("epipolar_inliers", 0))
-    for entry in summary.values():
+    for method, entry in summary.items():
         tentative, inliers = entry.pop("_t"), entry.pop("_i")
         entry["median_tentative_matches"] = median(tentative) if tentative else None
         entry["median_epipolar_inliers"] = median(inliers) if inliers else None
+        groups = linked_groups(records, method)
+        entry["linked_groups"] = len(groups)
+        entry["largest_linked_group"] = len(groups[0]) if groups else 0
     return summary
 
 
@@ -120,7 +143,9 @@ def main() -> None:
     parser.add_argument("--mask-dir", type=Path, help="derived foreground images, same names")
     parser.add_argument("--mask-prefix", default="", help="prefix of foreground file names")
     parser.add_argument("--select", help="1-based inclusive range of sorted views, e.g. 1:12")
-    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
+    parser.add_argument(
+        "--methods", nargs="+", choices=METHODS + EXTRA_METHODS, default=list(METHODS)
+    )
     args = parser.parse_args()
     select = tuple(int(x) for x in args.select.split(":")) if args.select else None
     summary = run(
