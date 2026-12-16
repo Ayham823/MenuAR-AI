@@ -1,0 +1,1916 @@
+{
+ "schema": "menuar.public-real-food-matching.v1",
+ "classification": "real_reported",
+ "data_class": "public_real_food",
+ "data_class_note": "Real cafeteria food filmed by the dataset authors' rig. Not owner captures, not plastic replicas (L10/L11), not the L12 phone pilot. Results are a local run, not independently rerun.",
+ "not_reconstruction": "Matcher overlap diagnostics only. No calibration, no physical scale, no pose, no reconstruction quality claim. Linked views mean overlap support only.",
+ "dataset_search": {
+  "date": "2026-12-16",
+  "authorized_by": "owner in the project thread 2026-12-16: search, download and use public real data",
+  "candidates": [
+   {
+    "name": "Nutrition5k side-angle videos",
+    "data": "real food, 4 Raspberry Pi cameras at alternating 30/60 degree elevation, each sweeping 90 degrees",
+    "license": "CC BY 4.0 (README, github.com/google-research-datasets/Nutrition5k)",
+    "research_use": true,
+    "host": "gs://nutrition5k_dataset (storage.googleapis.com, allowed)",
+    "size": "about 80 MB per dish, full archive about 181 GB",
+    "decision": "downloaded 7 dishes"
+   },
+   {
+    "name": "CO3D v2",
+    "data": "real object videos, includes food categories (e.g. pizza, donut, sandwich, cake)",
+    "license": "README states CC BY-NC 4.0 for the codebase; separate data terms not confirmed",
+    "research_use": true,
+    "host": "dl.fbaipublicfiles.com (blocked by the session network allowlist)",
+    "size": "about 5.5 TB full, per category archives",
+    "decision": "not downloaded: host blocked; owner may allow it"
+   },
+   {
+    "name": "MetaFood3D / MetaFood CVPR 2024 challenge",
+    "data": "real food RGBD spiral videos and scans",
+    "license": "no data license found in the paper or listing",
+    "research_use": null,
+    "host": "lorenz.ecn.purdue.edu (not allowlisted)",
+    "decision": "not downloaded: license unclear, host blocked"
+   },
+   {
+    "name": "Mip-NeRF 360",
+    "data": "real non-food scenes (kitchen counter, garden, etc.)",
+    "license": "no explicit data license found",
+    "research_use": null,
+    "host": "storage.googleapis.com (allowed)",
+    "decision": "not downloaded: license unclear"
+   },
+   {
+    "name": "DTU MVS, Tanks and Temples",
+    "data": "real non-food objects, calibrated",
+    "license": "not checked further",
+    "research_use": null,
+    "host": "not on the allowlist",
+    "decision": "not downloaded in this round"
+   }
+  ]
+ },
+ "source": {
+  "dataset": "Nutrition5k (Thames et al., CVPR 2021)",
+  "license": "CC BY 4.0",
+  "attribution": "Nutrition5k dataset, Google Research, https://github.com/google-research-datasets/Nutrition5k",
+  "uri_pattern": "gs://nutrition5k_dataset/nutrition5k_dataset/imagery/side_angles/<dish>/camera_<A-D>.h264",
+  "readme_sha256": "8c16918ba399a7351f4acc89cc6f819cee93289bbb0b05f6eae12fb2d1d8a9aa",
+  "metadata_file": "metadata/dish_metadata_cafe1.csv",
+  "metadata_sha256": "881df31f27c2343d0ce219964527e0796f6ddadd60701ce6840fa801e8c2a960",
+  "selection": "7 dishes from cafe1 chosen by ingredient keyword for variety (single-item where possible): bread, apple, orange, steak, cheese pizza, sandwiches, caesar salad",
+  "dishes": {
+   "dish_1550710715": "bread",
+   "dish_1550795690": "apple (cut halves, glossy skin)",
+   "dish_1551236712": "orange",
+   "dish_1557862738": "steak",
+   "dish_1562099053": "cheese pizza (small piece near plate edge)",
+   "dish_1564168739": "pepperoni, sandwiches (metadata labels)",
+   "dish_1566502211": "caesar salad"
+  },
+  "videos": [
+   {
+    "file": "dish_1550710715/camera_A.h264",
+    "sha256": "ce0a27c9ed220256c0a5860ec4115682f6cf40597754bbe9e474eccf6fb7ba7a",
+    "bytes": 19480673
+   },
+   {
+    "file": "dish_1550710715/camera_B.h264",
+    "sha256": "295217b2aefb46a94da4ec90a6e3161b842895efc6bd99566841d35a24abd7fa",
+    "bytes": 20043317
+   },
+   {
+    "file": "dish_1550710715/camera_C.h264",
+    "sha256": "0aa526d33811ab16a3146c0c7e1d6e5f235a792fc27f377ae46a5055578a8696",
+    "bytes": 20049226
+   },
+   {
+    "file": "dish_1550710715/camera_D.h264",
+    "sha256": "5360691e4659735adc432f5e1d94a4aa3704442a6a04699289efbbfadf881e85",
+    "bytes": 20046118
+   },
+   {
+    "file": "dish_1550795690/camera_A.h264",
+    "sha256": "d536ec6128f2caee44ffed82b403b0de2e50fb9467d641633493dbd05d0d2569",
+    "bytes": 20155033
+   },
+   {
+    "file": "dish_1550795690/camera_B.h264",
+    "sha256": "d7e4e0806b9d1f973702b8baaa39b36be4c4eddb2095f0ae7ee7d5c8351a5ec9",
+    "bytes": 24159405
+   },
+   {
+    "file": "dish_1550795690/camera_C.h264",
+    "sha256": "fcb2144764c05faed0030ed7720fa1a3df3c173185f3d7279dd25d371826f0d8",
+    "bytes": 19973009
+   },
+   {
+    "file": "dish_1550795690/camera_D.h264",
+    "sha256": "d9cbccfd02baba73d95eee9a751d30c8f9013e7f1b7b5860f74711d540d685ab",
+    "bytes": 19999387
+   },
+   {
+    "file": "dish_1551236712/camera_A.h264",
+    "sha256": "4c8d4b6c247c589767dde151f8a6117c518f4d766be1ae62b461c893f3614513",
+    "bytes": 19338983
+   },
+   {
+    "file": "dish_1551236712/camera_B.h264",
+    "sha256": "c3a33b79ca100df273cf11f1c502f2281983216184f45b6424bb264fd27af417",
+    "bytes": 19955123
+   },
+   {
+    "file": "dish_1551236712/camera_C.h264",
+    "sha256": "854219cea5ac0be72fa3b27faac49d014a5aa50b9e84abfd960d93b0882a7a18",
+    "bytes": 18548344
+   },
+   {
+    "file": "dish_1551236712/camera_D.h264",
+    "sha256": "4368c28ca137a73ea52f6731d00de4e5cb23c286a3325a2c960b6ffbba84e8d6",
+    "bytes": 18193287
+   },
+   {
+    "file": "dish_1557862738/camera_A.h264",
+    "sha256": "50af08c4c35b3dc5d01116a9fe8b4bc8986069e78e1c1e071b27bf6b1c4c892b",
+    "bytes": 19495731
+   },
+   {
+    "file": "dish_1557862738/camera_B.h264",
+    "sha256": "9e113ac1b87e8d699e0cacaa47d72d85e31b6f54e41ee0aa48d7f12d2eb3ac4c",
+    "bytes": 24750343
+   },
+   {
+    "file": "dish_1557862738/camera_C.h264",
+    "sha256": "c88f5fd03e691e47b8f9b241743fc34c338812cda1dbafee30200c378f6843f8",
+    "bytes": 17352983
+   },
+   {
+    "file": "dish_1557862738/camera_D.h264",
+    "sha256": "0f754db8db0fec7b73f42bcd33334d9f0501ab2ab2c4ae8ef795c8605e25db1a",
+    "bytes": 25327472
+   },
+   {
+    "file": "dish_1562099053/camera_A.h264",
+    "sha256": "1bba46d849355264451312cb117439978557dbcb89e06d50da7fea91174ab34e",
+    "bytes": 1426075
+   },
+   {
+    "file": "dish_1562099053/camera_B.h264",
+    "sha256": "ff8c8e5ef2c86bed498b29c3eb894cd9eb78c16dcb0ae0b0c1c06574673df8c5",
+    "bytes": 1635079
+   },
+   {
+    "file": "dish_1562099053/camera_C.h264",
+    "sha256": "2459852a79a24657d943c48e024ab52ec16a55b34f3fecdf7e17fa2776d3d0ea",
+    "bytes": 2221676
+   },
+   {
+    "file": "dish_1562099053/camera_D.h264",
+    "sha256": "fa1af1b079bbd2d48357f84347e2384533234d2e890de0966863bd2b8dd751af",
+    "bytes": 1855571
+   },
+   {
+    "file": "dish_1564168739/camera_A.h264",
+    "sha256": "07ac1e44f35dde2e0b358ba8fea8573bae4d7faf974fd554d17128282fbe97d8",
+    "bytes": 3826273
+   },
+   {
+    "file": "dish_1564168739/camera_B.h264",
+    "sha256": "f3bf518bbdd2eb8e15ce8a728a55abbd19af2cc890108f1ab00e347ad6e48a3f",
+    "bytes": 3277348
+   },
+   {
+    "file": "dish_1564168739/camera_C.h264",
+    "sha256": "d8ed46ac4b4513dc13355f2fed4da1e846237f36472bbb68cef73316ef2a4738",
+    "bytes": 4454491
+   },
+   {
+    "file": "dish_1564168739/camera_D.h264",
+    "sha256": "8ab88c36bd7ee526bfaa2b97c898e964dc8a721d1fe963a7cbbfeeeba4f6af2c",
+    "bytes": 3844313
+   },
+   {
+    "file": "dish_1566502211/camera_A.h264",
+    "sha256": "e1416e170c7b58d4ee304ab6461e96635b0ece3e2dc0a1076cd5c1c57d3478f4",
+    "bytes": 3963571
+   },
+   {
+    "file": "dish_1566502211/camera_B.h264",
+    "sha256": "d96db86185045209daa04409ef95b441c52226896fb245e6bf7dfb23ec0c49f6",
+    "bytes": 2950165
+   },
+   {
+    "file": "dish_1566502211/camera_C.h264",
+    "sha256": "7b61b2cfc294a366ad0331101744f08ef4a5db431abf1a52e095601fcf50c0af",
+    "bytes": 3372416
+   },
+   {
+    "file": "dish_1566502211/camera_D.h264",
+    "sha256": "6a3effa43a514e93f39008b101f8b895c1def6df491fa999fc8a72d28331d03a",
+    "bytes": 2349533
+   }
+  ],
+  "custody": "Videos and frames are not committed. Public source plus sha256 is enough to refetch. Run outputs and throwaway tools are archived in the project files at public-real-food/nutrition5k-2026-12-16/runs-and-tools.tar.gz (sha256 986f8c128238ea91ad9d47abeada4695fc7437a515371366dfff90212c23bbc2)."
+ },
+ "code_commit": "3051a1de0824816720877f62c357e41f61f773e2",
+ "environment": {
+  "opencv": "5.1.0",
+  "numpy": "2.5.5",
+  "torch": "2.15.0+cpu (uv.lock)",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "profile": "requirements/capture-comparison.txt (--target .local/capture-extra)"
+ },
+ "protocol": {
+  "frames": "per camera video, 8 frames at evenly spaced indices round(k*(n-1)/7), k=0..7 (about 13 degrees of sweep apart, if the sweep is uniform; it is not: early frames are nearly identical), JPEG q2 at 1920x1080. Command: ffmpeg -i camera_X.h264 -vf select=eq(n,i0)+...+eq(n,i7) -vsync 0 -q:v 2 v%02d.jpg",
+  "frames_digest": "sha256 of sorted per-file sha256 list: 0c7148b868b094cb03bd04f01e3cfa507187f945b4157ed839cbe29aae3b956a (224 frames; depends on the ffmpeg build)",
+  "pairs": "within each camera: step 1 (7 pairs), step 3 (5 pairs, about 40 degrees), step 7 (first vs last, about 90 degrees). 7 dishes x 4 cameras: 196, 140 and 28 pairs",
+  "negative_control": "frame v04 of camera A from each of the 7 dishes, every unordered pair (21 cross-dish pairs); a supported pair here is false",
+  "variants": {
+   "full": "whole frame",
+   "mask": "features restricted to a derived saturation mask (HSV S>70 and V>50, open 9x9, dilate 25x25) that drops the white plate, paper and QR fiducials; not a validated food mask, it fails on warm white-balance frames"
+  },
+  "methods": {
+   "sift": "SIFT 1500",
+   "orb": "ORB 1500",
+   "p03_gradient": "project P03 gradient features and matcher, torch CPU",
+   "rootsift_dense": "SIFT 4000, contrast 0.02, RootSIFT",
+   "affine_sift": "ASIFT, SIFT 500 per simulated view, tilts up to 2"
+  },
+  "gates": "unchanged scripts.compare_capture.verify gates, frames downscaled to 768 px long edge; inconclusive_failed_gates are recomputed from the saved per-pair fields",
+  "commands": [
+   "PYTHONPATH=.local/capture-extra python -m scripts.compare_sequence <dish>/<cam> --out <run> --step {1,3,7} --methods sift orb p03_gradient rootsift_dense affine_sift",
+   "same with --mask-dir <masks>/<dish>/<cam> --mask-prefix sat_",
+   "negative: --all-pairs on the 7 v04 frames, with and without masks"
+  ],
+  "runtime": "about 25 minutes for all runs on the cloud CPU"
+ },
+ "results": {
+  "by_variant_step": [
+   {
+    "variant": "full",
+    "step": "s1",
+    "method": "sift",
+    "pairs": 196,
+    "overlap_supported": 96,
+    "status": {
+     "overlap_inconclusive": 94,
+     "overlap_supported": 96,
+     "no_consistent_epipolar_model": 1,
+     "insufficient_matches": 5
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 80,
+     "held_out_check": 15,
+     "few_inliers": 8,
+     "spatial_spread": 5
+    },
+    "median_tentative_matches": 171
+   },
+   {
+    "variant": "full",
+    "step": "s1",
+    "method": "orb",
+    "pairs": 196,
+    "overlap_supported": 77,
+    "status": {
+     "overlap_inconclusive": 101,
+     "overlap_supported": 77,
+     "insufficient_matches": 17,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 84,
+     "few_inliers": 15,
+     "held_out_check": 22,
+     "spatial_spread": 8
+    },
+    "median_tentative_matches": 182
+   },
+   {
+    "variant": "full",
+    "step": "s1",
+    "method": "p03_gradient",
+    "pairs": 196,
+    "overlap_supported": 87,
+    "status": {
+     "overlap_inconclusive": 109,
+     "overlap_supported": 87
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 72,
+     "few_inliers": 15,
+     "held_out_check": 37,
+     "spatial_spread": 1
+    },
+    "median_tentative_matches": 86
+   },
+   {
+    "variant": "full",
+    "step": "s1",
+    "method": "rootsift_dense",
+    "pairs": 196,
+    "overlap_supported": 108,
+    "status": {
+     "overlap_inconclusive": 87,
+     "overlap_supported": 108,
+     "insufficient_matches": 1
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 79,
+     "held_out_check": 10,
+     "spatial_spread": 4,
+     "few_inliers": 6
+    },
+    "median_tentative_matches": 295
+   },
+   {
+    "variant": "full",
+    "step": "s1",
+    "method": "affine_sift",
+    "pairs": 196,
+    "overlap_supported": 105,
+    "status": {
+     "overlap_inconclusive": 89,
+     "overlap_supported": 105,
+     "no_consistent_epipolar_model": 1,
+     "insufficient_matches": 1
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 80,
+     "held_out_check": 9,
+     "spatial_spread": 5,
+     "few_inliers": 4
+    },
+    "median_tentative_matches": 477
+   },
+   {
+    "variant": "full",
+    "step": "s3",
+    "method": "sift",
+    "pairs": 140,
+    "overlap_supported": 56,
+    "status": {
+     "overlap_supported": 56,
+     "overlap_inconclusive": 61,
+     "insufficient_matches": 22,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 30,
+     "few_inliers": 16,
+     "spatial_spread": 18,
+     "homography_dominant": 32
+    },
+    "median_tentative_matches": 47
+   },
+   {
+    "variant": "full",
+    "step": "s3",
+    "method": "orb",
+    "pairs": 140,
+    "overlap_supported": 39,
+    "status": {
+     "overlap_supported": 39,
+     "insufficient_matches": 56,
+     "overlap_inconclusive": 45
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 25,
+     "homography_dominant": 27,
+     "few_inliers": 16,
+     "spatial_spread": 14
+    },
+    "median_tentative_matches": 19
+   },
+   {
+    "variant": "full",
+    "step": "s3",
+    "method": "p03_gradient",
+    "pairs": 140,
+    "overlap_supported": 27,
+    "status": {
+     "overlap_supported": 27,
+     "overlap_inconclusive": 109,
+     "insufficient_matches": 4
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 80,
+     "held_out_check": 93,
+     "spatial_spread": 5,
+     "homography_dominant": 17
+    },
+    "median_tentative_matches": 30
+   },
+   {
+    "variant": "full",
+    "step": "s3",
+    "method": "rootsift_dense",
+    "pairs": 140,
+    "overlap_supported": 68,
+    "status": {
+     "overlap_supported": 68,
+     "overlap_inconclusive": 57,
+     "insufficient_matches": 14,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 14,
+     "held_out_check": 27,
+     "spatial_spread": 17,
+     "homography_dominant": 29
+    },
+    "median_tentative_matches": 74
+   },
+   {
+    "variant": "full",
+    "step": "s3",
+    "method": "affine_sift",
+    "pairs": 140,
+    "overlap_supported": 69,
+    "status": {
+     "overlap_supported": 69,
+     "overlap_inconclusive": 59,
+     "insufficient_matches": 12
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 27,
+     "spatial_spread": 14,
+     "homography_dominant": 22,
+     "few_inliers": 14
+    },
+    "median_tentative_matches": 121
+   },
+   {
+    "variant": "full",
+    "step": "s7",
+    "method": "sift",
+    "pairs": 28,
+    "overlap_supported": 4,
+    "status": {
+     "overlap_inconclusive": 8,
+     "insufficient_matches": 16,
+     "overlap_supported": 4
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 7,
+     "spatial_spread": 4,
+     "homography_dominant": 1,
+     "few_inliers": 3
+    },
+    "median_tentative_matches": 10
+   },
+   {
+    "variant": "full",
+    "step": "s7",
+    "method": "orb",
+    "pairs": 28,
+    "overlap_supported": 2,
+    "status": {
+     "overlap_inconclusive": 4,
+     "insufficient_matches": 22,
+     "overlap_supported": 2
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 3,
+     "held_out_check": 4,
+     "spatial_spread": 2
+    },
+    "median_tentative_matches": 4
+   },
+   {
+    "variant": "full",
+    "step": "s7",
+    "method": "p03_gradient",
+    "pairs": 28,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 26,
+     "no_consistent_epipolar_model": 2
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 26,
+     "held_out_check": 26,
+     "spatial_spread": 3
+    },
+    "median_tentative_matches": 21
+   },
+   {
+    "variant": "full",
+    "step": "s7",
+    "method": "rootsift_dense",
+    "pairs": 28,
+    "overlap_supported": 7,
+    "status": {
+     "overlap_supported": 7,
+     "insufficient_matches": 12,
+     "overlap_inconclusive": 9
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 9,
+     "spatial_spread": 4,
+     "homography_dominant": 2,
+     "few_inliers": 2
+    },
+    "median_tentative_matches": 22
+   },
+   {
+    "variant": "full",
+    "step": "s7",
+    "method": "affine_sift",
+    "pairs": 28,
+    "overlap_supported": 8,
+    "status": {
+     "overlap_supported": 8,
+     "overlap_inconclusive": 13,
+     "insufficient_matches": 7
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 7,
+     "held_out_check": 9,
+     "homography_dominant": 1,
+     "spatial_spread": 7
+    },
+    "median_tentative_matches": 27
+   },
+   {
+    "variant": "mask",
+    "step": "s1",
+    "method": "sift",
+    "pairs": 196,
+    "overlap_supported": 80,
+    "status": {
+     "overlap_inconclusive": 97,
+     "overlap_supported": 80,
+     "insufficient_matches": 18,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 74,
+     "held_out_check": 22,
+     "few_inliers": 11,
+     "spatial_spread": 12
+    },
+    "median_tentative_matches": 103
+   },
+   {
+    "variant": "mask",
+    "step": "s1",
+    "method": "orb",
+    "pairs": 196,
+    "overlap_supported": 69,
+    "status": {
+     "overlap_inconclusive": 99,
+     "overlap_supported": 69,
+     "insufficient_matches": 28
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 80,
+     "few_inliers": 11,
+     "held_out_check": 22,
+     "spatial_spread": 18
+    },
+    "median_tentative_matches": 105
+   },
+   {
+    "variant": "mask",
+    "step": "s1",
+    "method": "p03_gradient",
+    "pairs": 196,
+    "overlap_supported": 70,
+    "status": {
+     "overlap_inconclusive": 118,
+     "overlap_supported": 70,
+     "insufficient_matches": 6,
+     "no_consistent_epipolar_model": 2
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 72,
+     "few_inliers": 26,
+     "held_out_check": 50,
+     "spatial_spread": 11
+    },
+    "median_tentative_matches": 59
+   },
+   {
+    "variant": "mask",
+    "step": "s1",
+    "method": "rootsift_dense",
+    "pairs": 196,
+    "overlap_supported": 96,
+    "status": {
+     "overlap_inconclusive": 92,
+     "overlap_supported": 96,
+     "no_consistent_epipolar_model": 1,
+     "insufficient_matches": 7
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 79,
+     "held_out_check": 18,
+     "few_inliers": 9,
+     "spatial_spread": 12
+    },
+    "median_tentative_matches": 179
+   },
+   {
+    "variant": "mask",
+    "step": "s1",
+    "method": "affine_sift",
+    "pairs": 196,
+    "overlap_supported": 89,
+    "status": {
+     "overlap_inconclusive": 100,
+     "overlap_supported": 89,
+     "insufficient_matches": 7
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 82,
+     "few_inliers": 6,
+     "held_out_check": 17,
+     "spatial_spread": 11
+    },
+    "median_tentative_matches": 333
+   },
+   {
+    "variant": "mask",
+    "step": "s3",
+    "method": "sift",
+    "pairs": 140,
+    "overlap_supported": 44,
+    "status": {
+     "overlap_inconclusive": 53,
+     "overlap_supported": 44,
+     "insufficient_matches": 40,
+     "no_consistent_epipolar_model": 3
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 24,
+     "held_out_check": 33,
+     "few_inliers": 21,
+     "spatial_spread": 16
+    },
+    "median_tentative_matches": 26
+   },
+   {
+    "variant": "mask",
+    "step": "s3",
+    "method": "orb",
+    "pairs": 140,
+    "overlap_supported": 32,
+    "status": {
+     "overlap_inconclusive": 43,
+     "overlap_supported": 32,
+     "insufficient_matches": 65
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 23,
+     "held_out_check": 26,
+     "few_inliers": 14,
+     "spatial_spread": 19
+    },
+    "median_tentative_matches": 15
+   },
+   {
+    "variant": "mask",
+    "step": "s3",
+    "method": "p03_gradient",
+    "pairs": 140,
+    "overlap_supported": 20,
+    "status": {
+     "overlap_supported": 20,
+     "overlap_inconclusive": 94,
+     "insufficient_matches": 24,
+     "no_consistent_epipolar_model": 2
+    },
+    "inconclusive_failed_gates": {
+     "held_out_check": 77,
+     "few_inliers": 68,
+     "homography_dominant": 19,
+     "spatial_spread": 15
+    },
+    "median_tentative_matches": 21
+   },
+   {
+    "variant": "mask",
+    "step": "s3",
+    "method": "rootsift_dense",
+    "pairs": 140,
+    "overlap_supported": 61,
+    "status": {
+     "overlap_inconclusive": 52,
+     "overlap_supported": 61,
+     "insufficient_matches": 25,
+     "no_consistent_epipolar_model": 2
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 25,
+     "few_inliers": 19,
+     "held_out_check": 27,
+     "spatial_spread": 18
+    },
+    "median_tentative_matches": 52
+   },
+   {
+    "variant": "mask",
+    "step": "s3",
+    "method": "affine_sift",
+    "pairs": 140,
+    "overlap_supported": 54,
+    "status": {
+     "overlap_inconclusive": 52,
+     "overlap_supported": 54,
+     "insufficient_matches": 33,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "homography_dominant": 24,
+     "held_out_check": 22,
+     "spatial_spread": 16,
+     "few_inliers": 11
+    },
+    "median_tentative_matches": 60
+   },
+   {
+    "variant": "mask",
+    "step": "s7",
+    "method": "sift",
+    "pairs": 28,
+    "overlap_supported": 4,
+    "status": {
+     "insufficient_matches": 19,
+     "overlap_supported": 4,
+     "overlap_inconclusive": 5
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 4,
+     "held_out_check": 5,
+     "spatial_spread": 2
+    },
+    "median_tentative_matches": 6
+   },
+   {
+    "variant": "mask",
+    "step": "s7",
+    "method": "orb",
+    "pairs": 28,
+    "overlap_supported": 1,
+    "status": {
+     "insufficient_matches": 26,
+     "overlap_supported": 1,
+     "overlap_inconclusive": 1
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 1,
+     "held_out_check": 1
+    },
+    "median_tentative_matches": 3
+   },
+   {
+    "variant": "mask",
+    "step": "s7",
+    "method": "p03_gradient",
+    "pairs": 28,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 19,
+     "insufficient_matches": 8,
+     "no_consistent_epipolar_model": 1
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 19,
+     "held_out_check": 19,
+     "spatial_spread": 4
+    },
+    "median_tentative_matches": 15
+   },
+   {
+    "variant": "mask",
+    "step": "s7",
+    "method": "rootsift_dense",
+    "pairs": 28,
+    "overlap_supported": 7,
+    "status": {
+     "overlap_supported": 7,
+     "insufficient_matches": 16,
+     "overlap_inconclusive": 5
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 1,
+     "held_out_check": 5,
+     "spatial_spread": 4
+    },
+    "median_tentative_matches": 10
+   },
+   {
+    "variant": "mask",
+    "step": "s7",
+    "method": "affine_sift",
+    "pairs": 28,
+    "overlap_supported": 5,
+    "status": {
+     "overlap_inconclusive": 7,
+     "overlap_supported": 5,
+     "insufficient_matches": 14,
+     "no_consistent_epipolar_model": 2
+    },
+    "inconclusive_failed_gates": {
+     "few_inliers": 4,
+     "held_out_check": 5,
+     "spatial_spread": 2
+    },
+    "median_tentative_matches": 12
+   }
+  ],
+  "by_dish": [
+   {
+    "variant": "full",
+    "dish": "dish_1550710715",
+    "method": "sift",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     6,
+     6,
+     3
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550710715",
+    "method": "orb",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     3,
+     3,
+     6
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550710715",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 6,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     3,
+     5,
+     6
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550710715",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 13,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     6,
+     6,
+     3
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550710715",
+    "method": "affine_sift",
+    "supported_s1_of_28": 20,
+    "supported_s3_of_20": 16,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     6,
+     6,
+     6
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550795690",
+    "method": "sift",
+    "supported_s1_of_28": 10,
+    "supported_s3_of_20": 3,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     3,
+     3,
+     2
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550795690",
+    "method": "orb",
+    "supported_s1_of_28": 4,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     2,
+     1,
+     2
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550795690",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 7,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     3,
+     2,
+     2,
+     2
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550795690",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     4,
+     6,
+     3
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1550795690",
+    "method": "affine_sift",
+    "supported_s1_of_28": 15,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     3,
+     3
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1551236712",
+    "method": "sift",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 6,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     6,
+     3,
+     3
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1551236712",
+    "method": "orb",
+    "supported_s1_of_28": 9,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     3,
+     3,
+     3,
+     2
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1551236712",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 13,
+    "supported_s3_of_20": 4,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     2,
+     2,
+     2
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1551236712",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 20,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     6,
+     6,
+     6
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1551236712",
+    "method": "affine_sift",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 10,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     6,
+     4
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1557862738",
+    "method": "sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 10,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     3,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1557862738",
+    "method": "orb",
+    "supported_s1_of_28": 14,
+    "supported_s3_of_20": 8,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     2,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1557862738",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     3,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1557862738",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1557862738",
+    "method": "affine_sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1562099053",
+    "method": "sift",
+    "supported_s1_of_28": 2,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     2,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1562099053",
+    "method": "orb",
+    "supported_s1_of_28": 2,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     1,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1562099053",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 4,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     3,
+     2,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1562099053",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 4,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     3,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1562099053",
+    "method": "affine_sift",
+    "supported_s1_of_28": 4,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     3,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1564168739",
+    "method": "sift",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 14,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1564168739",
+    "method": "orb",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 11,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1564168739",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 6,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1564168739",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 15,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1564168739",
+    "method": "affine_sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 16,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1566502211",
+    "method": "sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 12,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1566502211",
+    "method": "orb",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 6,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     3,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1566502211",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 14,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     2,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1566502211",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 14,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "full",
+    "dish": "dish_1566502211",
+    "method": "affine_sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 10,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550710715",
+    "method": "sift",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 8,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     6,
+     4
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550710715",
+    "method": "orb",
+    "supported_s1_of_28": 15,
+    "supported_s3_of_20": 7,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     4,
+     2,
+     6
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550710715",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 14,
+    "supported_s3_of_20": 4,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     3,
+     3,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550710715",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 12,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550710715",
+    "method": "affine_sift",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 12,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550795690",
+    "method": "sift",
+    "supported_s1_of_28": 10,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     3,
+     2,
+     5,
+     3
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550795690",
+    "method": "orb",
+    "supported_s1_of_28": 3,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     1,
+     1,
+     2
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550795690",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 6,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     1,
+     3,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550795690",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 10,
+    "supported_s3_of_20": 3,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     2,
+     3,
+     3
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1550795690",
+    "method": "affine_sift",
+    "supported_s1_of_28": 12,
+    "supported_s3_of_20": 3,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     6,
+     2,
+     3,
+     2
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1551236712",
+    "method": "sift",
+    "supported_s1_of_28": 6,
+    "supported_s3_of_20": 1,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     2,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1551236712",
+    "method": "orb",
+    "supported_s1_of_28": 5,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     2,
+     2,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1551236712",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 8,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     2,
+     2,
+     2
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1551236712",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 18,
+    "supported_s3_of_20": 8,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1551236712",
+    "method": "affine_sift",
+    "supported_s1_of_28": 12,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     6,
+     2,
+     2
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1557862738",
+    "method": "sift",
+    "supported_s1_of_28": 15,
+    "supported_s3_of_20": 8,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     3,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1557862738",
+    "method": "orb",
+    "supported_s1_of_28": 13,
+    "supported_s3_of_20": 7,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1557862738",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 10,
+    "supported_s3_of_20": 2,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     2,
+     2,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1557862738",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 10,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     5,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1557862738",
+    "method": "affine_sift",
+    "supported_s1_of_28": 14,
+    "supported_s3_of_20": 9,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     4,
+     3,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1562099053",
+    "method": "sift",
+    "supported_s1_of_28": 1,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     2,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1562099053",
+    "method": "orb",
+    "supported_s1_of_28": 0,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1562099053",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 3,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     2,
+     3,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1562099053",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 2,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     3,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1562099053",
+    "method": "affine_sift",
+    "supported_s1_of_28": 1,
+    "supported_s3_of_20": 0,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     1,
+     2,
+     1,
+     1
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1564168739",
+    "method": "sift",
+    "supported_s1_of_28": 15,
+    "supported_s3_of_20": 14,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     4,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1564168739",
+    "method": "orb",
+    "supported_s1_of_28": 17,
+    "supported_s3_of_20": 10,
+    "supported_s7_of_4": 1,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     6,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1564168739",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 6,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1564168739",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 15,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1564168739",
+    "method": "affine_sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 16,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1566502211",
+    "method": "sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 12,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1566502211",
+    "method": "orb",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1566502211",
+    "method": "p03_gradient",
+    "supported_s1_of_28": 13,
+    "supported_s3_of_20": 5,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     2,
+     4,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1566502211",
+    "method": "rootsift_dense",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 13,
+    "supported_s7_of_4": 2,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   {
+    "variant": "mask",
+    "dish": "dish_1566502211",
+    "method": "affine_sift",
+    "supported_s1_of_28": 16,
+    "supported_s3_of_20": 9,
+    "supported_s7_of_4": 0,
+    "largest_linked_group_per_camera_s1": [
+     5,
+     5,
+     5,
+     5
+    ]
+   }
+  ],
+  "negative_control": [
+   {
+    "variant": "full",
+    "method": "sift",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 6,
+     "insufficient_matches": 15
+    }
+   },
+   {
+    "variant": "full",
+    "method": "orb",
+    "pairs": 21,
+    "overlap_supported": 1,
+    "status": {
+     "overlap_inconclusive": 2,
+     "insufficient_matches": 18,
+     "overlap_supported": 1
+    }
+   },
+   {
+    "variant": "full",
+    "method": "p03_gradient",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 17,
+     "insufficient_matches": 4
+    }
+   },
+   {
+    "variant": "full",
+    "method": "rootsift_dense",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 6,
+     "insufficient_matches": 15
+    }
+   },
+   {
+    "variant": "full",
+    "method": "affine_sift",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 6,
+     "insufficient_matches": 15
+    }
+   },
+   {
+    "variant": "mask",
+    "method": "sift",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "insufficient_matches": 21
+    }
+   },
+   {
+    "variant": "mask",
+    "method": "orb",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "insufficient_matches": 21
+    }
+   },
+   {
+    "variant": "mask",
+    "method": "p03_gradient",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "overlap_inconclusive": 10,
+     "insufficient_matches": 11
+    }
+   },
+   {
+    "variant": "mask",
+    "method": "rootsift_dense",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "insufficient_matches": 21
+    }
+   },
+   {
+    "variant": "mask",
+    "method": "affine_sift",
+    "pairs": 21,
+    "overlap_supported": 0,
+    "status": {
+     "insufficient_matches": 21
+    }
+   }
+  ]
+ },
+ "findings": [
+  "Real food on a rig gives far more overlap support than the owner phone pilot (L12): at step 3 (about 40 degrees) affine-SIFT supports 69 of 140 pairs full-frame and 54 of 140 with the saturation mask; SIFT 56 and 44; P03 27 and 20.",
+  "Wide baselines still fail: at step 7 (about 90 degrees) every method supports at most 8 of 28 pairs and P03 supports 0.",
+  "Ranking is stable across variants: RootSIFT-dense and affine-SIFT lead, SIFT next, ORB and P03 last at wider baselines. P03 loses most at step 3 (held-out check and too few inliers).",
+  "Near-identical neighbouring frames (step 1) are mostly rejected as homography-dominant, as intended (about 80 of 196 per method).",
+  "Fixed rig background is a confound: in the full-frame negative control ORB supported 1 of 21 cross-dish pairs (apple vs orange, same camera pose). With the saturation mask all methods supported 0 of 21.",
+  "Hard dishes: the small cheese pizza piece (at most 4 of 28 step-1 pairs for any method) and the glossy apple and orange under the mask (SIFT 10 and 6 of 28). Textured dishes (sandwiches, salad, bread, steak) link 5 to 6 of 8 views per camera.",
+  "No cross-camera (elevation change) pairs were tested; camera-to-camera azimuth alignment is not given by the dataset."
+ ]
+}
