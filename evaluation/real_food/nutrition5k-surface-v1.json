@@ -1,0 +1,348 @@
+{
+ "format": "menuar.surface-evaluation.v1",
+ "version": "colmap-surface-v1",
+ "date": "2026-12-17",
+ "data_class": "public_real_food",
+ "dataset": "Nutrition5k side_angles dish_1550710715 (CC BY 4.0, Google Research)",
+ "source_streams": {
+  "camera_A.h264": "ce0a27c9ed220256c0a5860ec4115682f6cf40597754bbe9e474eccf6fb7ba7a",
+  "camera_B.h264": "295217b2aefb46a94da4ec90a6e3161b842895efc6bd99566841d35a24abd7fa",
+  "camera_C.h264": "0aa526d33811ab16a3146c0c7e1d6e5f235a792fc27f377ae46a5055578a8696",
+  "camera_D.h264": "5360691e4659735adc432f5e1d94a4aa3704442a6a04699289efbbfadf881e85"
+ },
+ "machine": "cloud container, 4 CPU cores, no GPU; reconstruction uses one thread",
+ "runs": {
+  "same14": {
+   "frames": "camera A 24..76 step 4, decoded with OpenCV, JPEG q95, then the app's preparation (1600 px, q92)",
+   "photos": 14,
+   "registered": 14,
+   "sparse_points": 2658,
+   "mean_reprojection_px": 0.66704,
+   "camera_arc_deg": 12.5,
+   "up_method": "dominant_plane",
+   "dense_points": 1564254,
+   "depth_valid_mean": 0.3111,
+   "triangles": 35935,
+   "vertices": 19852,
+   "texture_px": 2048,
+   "texture_coverage": 0.9997,
+   "fringe_faces_removed": 918,
+   "unobserved_side_wall_faces": 7518,
+   "scale": {
+    "status": "display_only",
+    "meaning": "Resized to 0.24 m wide for viewing; not the real size.",
+    "extent_m": [
+     0.24,
+     0.0474,
+     0.1913
+    ]
+   },
+   "glb": {
+    "name": "n5k-1550710715-surface-v1.glb",
+    "sha256": "3eb618e52caaca53f1f3452fd96b3ab140218229c1c6ed9b5d1073a405fd7587",
+    "bytes": 1368948
+   },
+   "usdz": {
+    "name": "n5k-1550710715-surface-v1.usdz",
+    "sha256": "0706db30b05622f7b5f2f17b83363e46cb64657b939a9b77243b544ba7c9a1d3",
+    "bytes": 3044855
+   },
+   "glb_usdz_parity": {
+    "same_triangles": true,
+    "max_position_diff_m": 4.9969387058701464e-08,
+    "max_uv_diff": 7.971801757600261e-08,
+    "same_texture_bytes": true,
+    "ok": true
+   },
+   "timings_s": {
+    "sparse_s": 48.24,
+    "depth_s": 177.49,
+    "surface_s": 66.1,
+    "texture_s": 66.74
+   },
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "0da7c9ac44289ee1cd0260bb729ea44441a14e9aa5e4ef607856338a40caabeb"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "c93a8c0c93fcfa887c8a3dd9c88a4c372d5298c491d15951b245070fe7bb1443"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "f831e10d2504c3b3e2799e5604e183b3bef46ddf72f43114544c08438b924f6a"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "dcdb6d856d147a9fef23ceeb6bd981bdd06a0efcb7a3239520a398ad6614bc82"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "48c89da91f0b0535e7699a4e82aada1665cac919cb555ee3d03f96df2c9fe5d1"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "e352959c29747bffbe289a31daa09477a79db9b193633236c745a9688c33c3d7"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "086655389075672fe15746893d6885b37f662b8ee67be6d4f6db4ef66c2a4057"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "d306cd864960e4d41865329fae21ebb2cb6d4a9e12ad56d6c14d4909bd71569e"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "8d3743191febe9c05b8a6f27169d596a25265d03f3f7639f6713db970ceea0cc"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "e2982ef3a994e9d1b7cf1f9f1ace2c2e5a443f2d4e4e7fae817c5b6f4c34b116"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "6d5a76d68fdb2d0f4e35d38deaabb75d6f2040959c2555b2a9348758588d2780"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "cb16ccc6c7c2556600b608b6d713094fe66c80ad1fa20928a8f3ecb41d75f2cf"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "a85bdee403ac11fc8e0541cdfa200e0100bf3c33b9aeca5c125c91e309306ea5"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "95a9ff68b8fe4acd6d96b37a09b36367c8ad88e41465f196c731f4ba731bb772"
+    }
+   ],
+   "repeat": "a second full run from the same inputs produced a byte-identical GLB (sha256 3eb618e5...)",
+   "held_out_psnr_db": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 27.04,
+     "in_sample_db": 26.05
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 26.93,
+     "in_sample_db": 25.9
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 27.06,
+     "in_sample_db": 26.16
+    }
+   ]
+  },
+  "a27": {
+   "frames": "camera A 56..134 step 3, same preparation",
+   "photos": 27,
+   "registered": 27,
+   "sparse_points": 4002,
+   "mean_reprojection_px": 0.7678,
+   "camera_arc_deg": 35.2,
+   "up_method": "dominant_plane",
+   "dense_points": 2615673,
+   "depth_valid_mean": 0.2691,
+   "triangles": 29747,
+   "vertices": 16380,
+   "texture_px": 2048,
+   "texture_coverage": 0.9997,
+   "fringe_faces_removed": 601,
+   "unobserved_side_wall_faces": 5890,
+   "scale": {
+    "status": "display_only",
+    "meaning": "Resized to 0.24 m wide for viewing; not the real size.",
+    "extent_m": [
+     0.24,
+     0.0492,
+     0.2073
+    ]
+   },
+   "glb": {
+    "name": "n5k-1550710715-surface-v1-a27.glb",
+    "sha256": "914915563e9836c7c782e8e494c3fbc30b75ce70766bbe07d75661d5e29ef2b7",
+    "bytes": 1172556
+   },
+   "usdz": {
+    "name": "n5k-1550710715-surface-v1-a27.usdz",
+    "sha256": "53a497b941cc4b5463daedbc630fa038f63a2c72293f64288051f0705593df74",
+    "bytes": 2544018
+   },
+   "glb_usdz_parity": {
+    "same_triangles": true,
+    "max_position_diff_m": 4.999094009583427e-08,
+    "max_uv_diff": 7.970886228836349e-08,
+    "same_texture_bytes": true,
+    "ok": true
+   },
+   "timings_s": {
+    "sparse_s": 78.34,
+    "depth_s": 322.36,
+    "surface_s": 32.98,
+    "texture_s": 49.43
+   },
+   "inputs": [
+    {
+     "name": "A_056.jpg",
+     "sha256": "8d3743191febe9c05b8a6f27169d596a25265d03f3f7639f6713db970ceea0cc"
+    },
+    {
+     "name": "A_059.jpg",
+     "sha256": "a1a363eb52fc41e097d9e5d0714e9cb6273f244e848a5dfba1d2bea4f82221bd"
+    },
+    {
+     "name": "A_062.jpg",
+     "sha256": "87a022b774c42cfdcb7267a0239e9464ac76242685ef100c79375c383b905b03"
+    },
+    {
+     "name": "A_065.jpg",
+     "sha256": "690f2e96bab353eb012a5e4fea66319f3b2419b1cd6f22fa23b9136b5b7e6649"
+    },
+    {
+     "name": "A_068.jpg",
+     "sha256": "cb16ccc6c7c2556600b608b6d713094fe66c80ad1fa20928a8f3ecb41d75f2cf"
+    },
+    {
+     "name": "A_071.jpg",
+     "sha256": "72ed310b8f56690cc7d256cb98025473eb6e882b37b33163c296134e2d88eb3c"
+    },
+    {
+     "name": "A_074.jpg",
+     "sha256": "88a729246ce434d90a7b18258bd7c7250378ef0c4508e1c9577ba369eb79bde1"
+    },
+    {
+     "name": "A_077.jpg",
+     "sha256": "c00b26585f730d92e715d0806f56c1da2941afc9d338a2d8df4f44ccc2ce38b3"
+    },
+    {
+     "name": "A_080.jpg",
+     "sha256": "7c8d152982b531ba3648462cfd9f66152affe1aed1b5fd15624435c33cbf91fd"
+    },
+    {
+     "name": "A_083.jpg",
+     "sha256": "16375600d38b9883d2ba2fb103dbe40e9d55ce9e4f52028e069491c07b17f822"
+    },
+    {
+     "name": "A_086.jpg",
+     "sha256": "f3ffc716562961295c1d5150f029ae51f0050fb362cd9eee07ef99916afbe887"
+    },
+    {
+     "name": "A_089.jpg",
+     "sha256": "56f3c568a2847ee19408e13a898134dfee9ab29780b0e623b1ac334b8a625823"
+    },
+    {
+     "name": "A_092.jpg",
+     "sha256": "b3264adb0dd0eb57c9ba0789689736ba830178a57c6c08fb617446e3c335cf0a"
+    },
+    {
+     "name": "A_095.jpg",
+     "sha256": "979e702e64015d5ff000c43caf0bacad8bd8862ea7bac1f0d21b7910dc87aaba"
+    },
+    {
+     "name": "A_098.jpg",
+     "sha256": "b0ebc4cd05c195e226d3eeb1086581277d6941b7dd8f7f8436358496509bef49"
+    },
+    {
+     "name": "A_101.jpg",
+     "sha256": "fa90cc68a3ab0d12da0824f2965376a55cd0c06066f3f09b23a9fe97c0cfe7f6"
+    },
+    {
+     "name": "A_104.jpg",
+     "sha256": "2273b07d17fe030e7b0879a217f30f1ae645de3a1ef04e2749ebece3b62948e7"
+    },
+    {
+     "name": "A_107.jpg",
+     "sha256": "7ab16374f106a70f516a804b719d71502c8b4c01efcab219c0282a79573a4906"
+    },
+    {
+     "name": "A_110.jpg",
+     "sha256": "752691720616a3b0e928bf8ff11a08cc6bd9cd704b4ecec95f6a8b149d531322"
+    },
+    {
+     "name": "A_113.jpg",
+     "sha256": "b07516bf96320926a123224637d3e8f3fba8bbf1b5ee423051b0780113b2f8d9"
+    },
+    {
+     "name": "A_116.jpg",
+     "sha256": "02618ff9635f17ec559e69230a116adf3337a33de7a35ac907cb78e979d8761a"
+    },
+    {
+     "name": "A_119.jpg",
+     "sha256": "779f403ef61bc4893d97742a1896547d3a781c9fa941b7b4fff89a0e192e4bdd"
+    },
+    {
+     "name": "A_122.jpg",
+     "sha256": "16d36af4f48259a7a5d56e869ebc84d46a2692f1362e2b22724c85c4e34d911a"
+    },
+    {
+     "name": "A_125.jpg",
+     "sha256": "c854c1b98f48620df8b01c73f850bfe8dbd243db34e8eafb4d8d8431a5324473"
+    },
+    {
+     "name": "A_128.jpg",
+     "sha256": "bc6ac69e212b10914dc8a5689f876a5933be64faac594d9f784683ee5ac0f001"
+    },
+    {
+     "name": "A_131.jpg",
+     "sha256": "bd45e043ddbfe98f9eda3eada0f0e1821bd6e5df25834279f0e48e768ea6dd02"
+    },
+    {
+     "name": "A_134.jpg",
+     "sha256": "009120a65b9285d1952d844d1959a002291d1f4a1146aa5b14f2568e31d7a4b3"
+    }
+   ],
+   "held_out_psnr_db": [
+    {
+     "photo": "A_056.jpg",
+     "psnr_db": 24.66,
+     "in_sample_db": 23.24
+    },
+    {
+     "photo": "A_095.jpg",
+     "psnr_db": 25.89,
+     "in_sample_db": 24.41
+    },
+    {
+     "photo": "A_134.jpg",
+     "psnr_db": 25.74,
+     "in_sample_db": 24.36
+    }
+   ]
+  },
+  "four_cameras": {
+   "outcome": "partial_failure",
+   "photos": 87,
+   "camera_mode": "PER_FOLDER",
+   "models": [
+    22,
+    41,
+    64
+   ],
+   "registered_in_largest": 64,
+   "note": "Largest model shows one slice only, many small holes and colour gains at the 0.7/1.4 clamp (cameras B/C have a green cast). Not packaged."
+  },
+  "burger_l12": {
+   "outcome": "failed",
+   "photos": 8,
+   "reason": "no_registered_model (COLMAP found no initial image pair), same as L12/L14"
+  }
+ },
+ "validators": {
+  "khronos_gltf_validator_2.0.0-dev.3.10": {
+   "errors": 0,
+   "warnings": 0
+  },
+  "usd_core_26.11_UsdValidation_all_30_validators": {
+   "errors": 0
+  }
+ },
+ "browser_viewer": {
+  "page": "/ai/ar?model=n5k-1550710715-surface-v1",
+  "ready_ms": "471-569 (headless Chromium, SwiftShader)",
+  "console_errors": 0
+ }
+}

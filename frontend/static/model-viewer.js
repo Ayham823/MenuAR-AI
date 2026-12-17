@@ -1,5 +1,6 @@
-// Draw saved 3D point packages on <canvas data-model>. Points, colours and counts come from
+// Draw saved 3D packages on <canvas data-model>. Points, colours and counts come from
 // /ai/models/<id>/points, which reads the hash-checked package; nothing is filled in or smoothed.
+// Textured surface packages are drawn from their own GLB with WebGL (photo texture, soft light).
 // Thumbnails render once when visible and turn while dragged; the main viewer adds zoom, reset,
 // a turntable and keyboard control.
 
@@ -13,7 +14,7 @@ function load(id) {
         if (!response.ok) throw new Error("unavailable");
         return response.json();
       })
-      .then(prepare));
+      .then((data) => (data.kind === "mesh" ? loadMesh(data) : prepare(data))));
   }
   return cache.get(id);
 }
@@ -37,8 +38,127 @@ function prepare(data) {
   return { ...data, n, xyz, rgb: data.colors };
 }
 
+async function loadMesh(data) {
+  const response = await fetch(data.glb, { cache: "no-store" });
+  if (!response.ok) throw new Error("unavailable");
+  const bytes = await response.arrayBuffer();
+  const view = new DataView(bytes);
+  if (view.getUint32(0, true) !== 0x46546c67) throw new Error("not glb");
+  const jsonLength = view.getUint32(12, true);
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, jsonLength)));
+  const bin = 20 + jsonLength + 8;
+  const slice = (index) => {
+    const v = doc.bufferViews[index];
+    return bytes.slice(bin + (v.byteOffset || 0), bin + (v.byteOffset || 0) + v.byteLength);
+  };
+  const primitive = doc.meshes[0].primitives[0];
+  const attribute = (name) => slice(doc.accessors[primitive.attributes[name]].bufferView);
+  const position = new Float32Array(attribute("POSITION"));
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < position.length; i += 3) {
+    for (let a = 0; a < 3; a++) {
+      lo[a] = Math.min(lo[a], position[i + a]);
+      hi[a] = Math.max(hi[a], position[i + a]);
+    }
+  }
+  const centre = lo.map((v, a) => (v + hi[a]) / 2);
+  const radius = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
+  for (let i = 0; i < position.length; i += 3) {
+    for (let a = 0; a < 3; a++) position[i + a] = (position[i + a] - centre[a]) / radius;
+  }
+  const image = doc.images[doc.textures[doc.materials[0].pbrMetallicRoughness.baseColorTexture.index].source];
+  const texture = await createImageBitmap(new Blob([slice(image.bufferView)], { type: image.mimeType }));
+  return {
+    ...data,
+    mesh: true,
+    position,
+    normal: new Float32Array(attribute("NORMAL")),
+    uv: new Float32Array(attribute("TEXCOORD_0")),
+    index: new Uint32Array(slice(doc.accessors[primitive.indices].bufferView)),
+    texture,
+  };
+}
+
+const VERTEX = `#version 300 es
+in vec3 p; in vec3 n; in vec2 t;
+uniform mat4 m; uniform mat4 v;
+out vec3 vn; out vec2 vt;
+void main() { vn = mat3(m) * n; vt = t; gl_Position = v * m * vec4(p, 1.0); }`;
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 vn; in vec2 vt; uniform sampler2D tex; out vec4 colour;
+void main() {
+  vec3 n = normalize(vn); if (!gl_FrontFacing) n = -n;
+  float key = max(dot(n, normalize(vec3(0.4, 1.0, 0.5))), 0.0);
+  float sky = 0.5 + 0.5 * n.y;
+  vec3 base = texture(tex, vt).rgb;
+  colour = vec4(min(base * (0.72 + 0.18 * sky + 0.3 * key), vec3(1.0)), 1.0);
+}`;
+
+class Surface {
+  constructor(canvas, model) {
+    const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+    if (!gl) throw new Error("webgl2 unavailable");
+    this.gl = gl;
+    const compile = (type, source) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("shader");
+    this.program = program;
+    const buffer = (name, data, size) => {
+      const location = gl.getAttribLocation(program, name);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+    };
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    buffer("p", model.position, 3);
+    buffer("n", model.normal, 3);
+    buffer("t", model.uv, 2);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
+    this.count = model.index.length;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, model.texture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  draw(width, height, yaw, pitch, zoom) {
+    const gl = this.gl;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(this.program);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // Same turn as the point view: yaw about Y, then pitch towards the viewer (column-major).
+    const model = [cy, sy * sp, sy * cp, 0, 0, cp, -sp, 0, sy, -cy * sp, -cy * cp, 0, 0, 0, 0, 1];
+    const f = 1 / Math.tan(0.35), aspect = width / height, near = 0.1, far = 20;
+    const a = (far + near) / (near - far), b = (2 * far * near) / (near - far);
+    const distance = 4.4 / zoom; // perspective(...) * translate(0, 0, -distance)
+    const view = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, a, -1, 0, 0, b - a * distance, distance];
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.program, "m"), false, model);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.program, "v"), false, view);
+    gl.bindVertexArray(this.vao);
+    gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
+  }
+}
+
 function thin(model, limit) {
-  if (model.n <= limit) return model;
+  if (model.mesh || model.n <= limit) return model;
   const step = Math.ceil(model.n / limit), n = Math.floor(model.n / step);
   const xyz = new Float32Array(n * 3), rgb = new Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -53,7 +173,7 @@ function thin(model, limit) {
 class View {
   constructor(canvas) {
     this.canvas = canvas;
-    this.context = canvas.getContext("2d");
+    this.context = null;
     this.interactive = canvas.dataset.interactive === "true";
     this.status = canvas.parentElement.querySelector("[data-viewer-status]");
     this.reset();
@@ -63,7 +183,8 @@ class View {
 
   reset() {
     this.yaw = -0.6;
-    this.pitch = 0.45;
+    // surfaces rest on the floor (Y up): look down at them; point packages keep their framing
+    this.pitch = this.model?.mesh ? -0.55 : 0.45;
     this.zoom = 1.4;
     this.draw();
   }
@@ -74,8 +195,15 @@ class View {
     try {
       const model = await load(id);
       this.model = this.interactive ? model : thin(model, THUMB_POINTS);
+      if (model.mesh) {
+        this.replaceCanvas();
+        this.surface = new Surface(this.canvas, model);
+        this.pitch = -0.55;
+      }
       if (this.status) {
-        this.status.textContent = `${model.shown.toLocaleString()} of ${model.total.toLocaleString()} saved points shown`;
+        this.status.textContent = model.mesh
+          ? `Textured surface: ${model.triangles?.toLocaleString() ?? "?"} triangles, ${model.texture_px}px photo texture`
+          : `${model.shown.toLocaleString()} of ${model.total.toLocaleString()} saved points shown`;
       }
       this.canvas.dataset.ready = "true";
       this.draw();
@@ -84,6 +212,18 @@ class View {
       if (this.status) this.status.textContent = "This saved model could not be read.";
       this.canvas.dataset.ready = "error";
     }
+  }
+
+  replaceCanvas() {
+    // A canvas keeps the first context type it was asked for; switching between a point
+    // package (2D) and a surface (WebGL) needs a fresh element with the same attributes.
+    if (!this.context && !this.surface) return;
+    const fresh = this.canvas.cloneNode(false);
+    this.canvas.replaceWith(fresh);
+    this.canvas = fresh;
+    this.context = null;
+    this.surface = null;
+    this.bind();
   }
 
   size() {
@@ -101,6 +241,15 @@ class View {
     const model = this.model;
     if (!model) return;
     const { width, height, ratio } = this.size();
+    if (model.mesh) {
+      this.surface?.draw(width, height, this.yaw, this.pitch, this.zoom);
+      return;
+    }
+    if (this.surface) {
+      this.replaceCanvas();
+      return this.draw();
+    }
+    this.context ??= this.canvas.getContext("2d");
     const ctx = this.context;
     ctx.clearRect(0, 0, width, height);
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
@@ -181,6 +330,8 @@ class View {
       event.preventDefault();
       this.scaleBy(event.deltaY < 0 ? 1.1 : 1 / 1.1);
     }, { passive: false });
+    if (this.bound) return;
+    this.bound = true;
     const frame = canvas.closest(".viewer-frame");
     frame?.addEventListener("keydown", (event) => {
       const keys = {
