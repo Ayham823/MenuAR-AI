@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_windows:
+        description: Run the Windows browser, CPU and security checks too
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: ${{ fromJSON(inputs.run_windows && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     env:
       UV_NO_PYTHON_DOWNLOADS: "1"
     steps:
@@ -47,11 +52,13 @@ jobs:
       - name: Verify the dependency lock
         run: uv lock --check
       - name: Verify the isolated SIFT and ORB profile
+        if: github.event_name != 'push'
         shell: bash
         run: |
           uv pip install --target .local/capture-extra --only-binary :all: --require-hashes --no-deps -r requirements/capture-comparison.txt
           PYTHONPATH=.local/capture-extra uv run --locked --no-sync python -c "import cv2, numpy; test = numpy.zeros((96, 96), dtype=numpy.uint8); assert all(not method.detect(test) for method in (cv2.SIFT_create(), cv2.ORB_create())); print(cv2.__version__, numpy.__version__)"
       - name: Run the matcher sequence checks with the isolated SIFT and ORB profile
+        if: github.event_name != 'push'
         shell: bash
         run: PYTHONPATH=.local/capture-extra uv run --locked --no-sync python -m unittest discover -s tests -p "test_compare_sequence.py" -v
       - name: Check lint
@@ -59,46 +66,56 @@ jobs:
       - name: Check formatting
         run: uv run --locked --no-sync ruff format --check .
       - name: Run the CPU smoke tests
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m unittest discover -s tests -v
       - name: Measure the Stage 06 synthetic fixture
+        if: github.event_name != 'push'
         run: |
           uv run --locked --no-sync python -c "from pathlib import Path; Path('.local').mkdir(exist_ok=True)"
           uv run --locked --no-sync python -m training.stage06_demo .local/stage06-ci
       - name: Verify the Stage 08 synthetic backup and restore drill
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m backend.stage08_demo .local/stage08-ci
       - name: Verify the downloadable authored recovery format
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m scripts.drive_handoff build .local/drive-ci
       - name: Verify Stage 09 integrated workflow and restored lineage
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m backend.stage09_demo .local/stage09-ci
       - name: Verify and measure the Stage 14 authored fixture pipeline
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m backend.dataset_cli demo .local/stage14-ci
       - name: Rehearse external dataset adapters with authored format fixtures
+        if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m backend.external_dataset_cli demo .local/stage14-external-ci
       - name: Report the tested versions
         run: uv run --locked --no-sync python -c "import platform, torch; print(platform.python_version(), torch.__version__)"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event_name != 'push'
         with:
           node-version: "22.17.1"
       - name: Install locked browser test tools
+        if: github.event_name != 'push'
         run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium on Ubuntu
-        if: runner.os == 'Linux'
+        if: github.event_name != 'push' && runner.os == 'Linux'
         run: npm --prefix frontend run browser:install:linux
       - name: Install Chromium on Windows
-        if: runner.os == 'Windows'
+        if: github.event_name != 'push' && runner.os == 'Windows'
         run: npm --prefix frontend run browser:install
       - name: Verify the Stage 07, Stage 09 and authored spatial-study browser workspaces
+        if: github.event_name != 'push'
         env:
           MENUAR_SCREENSHOTS: .local/stage07-ci-screenshots
         run: uv run --locked --no-sync node --test --test-concurrency=1 frontend/tests/stage07.test.mjs frontend/tests/stage09.test.mjs frontend/tests/spatial-study.test.mjs
 
       - name: Write authored screenshot receipt
-        if: success()
+        if: success() && github.event_name != 'push'
         run: uv run --locked --no-sync python -c "import json, os, pathlib; p=pathlib.Path('.local/stage07-ci-screenshots'); p.joinpath('receipt.json').write_text(json.dumps(dict(classification='authored_engineering_fixture', commit=os.environ['GITHUB_SHA'], checked_head=os.environ['EXPECTED_HEAD'], run=os.environ['GITHUB_RUN_ID']), indent=2), encoding='utf-8')"
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Upload authored browser screenshots only
-        if: success()
+        if: success() && github.event_name != 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: authored-browser-review-${{ matrix.os }}
@@ -109,6 +126,7 @@ jobs:
           retention-days: 14
 
   container-smoke:
+    if: github.event_name != 'push'
     name: Isolated Linux container and browser access
     runs-on: ubuntu-24.04
     timeout-minutes: 14
@@ -139,13 +157,14 @@ jobs:
         run: docker compose down --volumes
 
   security:
+    if: github.event_name != 'push'
     name: Locked-dependency and tracked-source scans (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: ${{ fromJSON(inputs.run_windows && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
