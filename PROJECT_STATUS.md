@@ -4,7 +4,9 @@
 
 Snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).
-[Main CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912722376) passed.
+Hosted CI did not run on that baseline: the [main run](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912712534)
+was blocked by GitHub billing before its first step. Ruff and 381 Python tests
+(one skip) passed locally on Linux for the combined #230/#231 tree.
 The Drive registry includes delivery 2026-12-16.1. Its archive and pinned files
 were checked on a native Windows checkout, which restored and displayed the
 L05 synthetic and L14 real-food sparse packages. The Windows viewer returned
