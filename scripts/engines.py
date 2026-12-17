@@ -133,16 +133,17 @@ def sfm(args) -> int:
     reader.camera_model = args.camera_model
     extraction_options, matching_options, mapping_options = {}, {}, {}
     if args.cpu_profile:
-        extraction.num_threads = 2
+        threads = args.threads
+        extraction.num_threads = threads
         extraction.use_gpu = False
         extraction.sift.max_num_features = 2048
         extraction_options["device"] = pycolmap.Device.cpu
         matching_options = {
             "device": pycolmap.Device.cpu,
-            "matching_options": pycolmap.FeatureMatchingOptions(num_threads=2, use_gpu=False),
+            "matching_options": pycolmap.FeatureMatchingOptions(num_threads=threads, use_gpu=False),
         }
         mapping_options["options"] = pycolmap.IncrementalPipelineOptions(
-            num_threads=2, ba_use_gpu=False, random_seed=42, min_model_size=3
+            num_threads=threads, ba_use_gpu=False, random_seed=42, min_model_size=3
         )
     pycolmap.extract_features(
         database,
@@ -166,6 +167,7 @@ def sfm(args) -> int:
             "max_image_size": args.max_image_size,
             "matcher": "exhaustive",
             "cpu_profile": args.cpu_profile,
+            "threads": args.threads if args.cpu_profile else None,
             "sift_max_features": extraction.sift.max_num_features,
         },
         "inputs": [
@@ -224,7 +226,15 @@ def main(argv: list[str] | None = None) -> int:
         "--camera-mode", default="AUTO", choices=["AUTO", "SINGLE", "PER_FOLDER", "PER_IMAGE"]
     )
     sparse.add_argument("--max-image-size", type=int, default=1200)
-    sparse.add_argument("--cpu-profile", action="store_true", help="Use the two-thread CPU preset")
+    sparse.add_argument("--cpu-profile", action="store_true", help="Use the CPU preset")
+    sparse.add_argument(
+        "--threads",
+        type=int,
+        default=2,
+        choices=range(1, 65),
+        metavar="1-64",
+        help="CPU threads for --cpu-profile (default 2, the v1 recipe; 1 gives repeatable output)",
+    )
     sparse.set_defaults(run=sfm)
     render = commands.add_parser("blender", help="run Blender in background mode with these args")
     render.add_argument("args", nargs=argparse.REMAINDER)
