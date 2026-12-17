@@ -2,7 +2,16 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-Snapshot: 15 December 2026 (Asia/Jerusalem). Current main includes the portable MVP workspace (#204) and the Drive recovery handoff (#205, merge `c3b7d6b`). Delivery 2026-12-14.1 was independently downloaded from Drive and restored in a fresh directory: 4/4 pins, 64 artifacts, database `6231e0a4…`, Blender 173/173; the physical second-device receipt is still open. Run `python -m scripts.resume` for live state and the next task. Earlier baseline: `f62cd5b0315dc576fc500e2b383e22d2702eea88` (PR #195). See [START_HERE](docs/handoff/START_HERE.md) and [NEXT_WORK](NEXT_WORK.md).
+Snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
+`1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).
+[Main CI](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912722376) passed.
+The Drive registry includes delivery 2026-12-16.1. Its archive and pinned files
+were checked on a native Windows checkout, which restored and displayed the
+L05 synthetic and L14 real-food sparse packages. The Windows viewer returned
+the L14 GLB. Physical phone placement, measured scale and independent
+second-computer acceptance remain open. Run `python -m scripts.resume` for the
+live state and next task. See [START_HERE](docs/handoff/START_HERE.md) and
+[NEXT_WORK](NEXT_WORK.md).
 
 | Stage | Status | Evidence / boundary |
 | --- | --- | --- |
