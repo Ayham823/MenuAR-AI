@@ -41,6 +41,29 @@ uses multiple cameras and 143 images, so these metrics do not establish a
 paired improvement. Plate or rig points may be present. Orientation, food
 surface accuracy, physical scale and native phone placement remain unverified.
 
+## Repeatability check (Linux, 17 December 2026)
+
+The 14 prepared inputs from delivery `2026-12-17.1` were rerun on a 4-core
+Linux container with pycolmap 4.2.1. Original and prepared input hashes
+matched the receipt. Three runs of the v1 recipe (two threads) gave 11, 11 and
+14 registered views with 2,141, 2,263 and 2,753 points, in about 28 s each.
+The Windows record (14 views, 2,763 points) is therefore one sample of a
+variable outcome, not a fixed reference value.
+
+With one thread, five runs gave the same PLY
+(`7301985a1a01be927d3b9683e347df87ecbecf8a3b19b8f97f05f91b30d6e996`):
+14 registered views, 2,749 points, 0.6735 px mean reprojection error, about
+35 s each. Three runs went through the workspace runner with one thread and
+two runs used this command:
+
+```text
+uv run --locked --no-sync python -m scripts.engines sfm <restored-run>/input <new-folder> --camera-mode SINGLE --cpu-profile --threads 1
+```
+
+The single-thread result is repeatable on this Linux host only. Windows has not
+been checked. Run v1 and v2 with `--threads 1` on the same host for the paired
+comparison, or report the spread over repeated two-thread runs.
+
 ## Team recovery
 
 Download the five files from the [private Drive delivery `2026-12-17.1`](https://drive.google.com/drive/folders/15J_2Y5nTdHUt4je7pSsrzui5WaKZWvee).
