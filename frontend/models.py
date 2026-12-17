@@ -1,5 +1,7 @@
 """Saved 3D results (packages made by ``scripts.phone_ar``) for the in-browser viewer.
 
+Textured surface packages (``scripts.surface``) are drawn from their own GLB as lit surfaces.
+
 A package is only listed after ``scripts.phone_ar.load_models`` has checked every file against
 the sha256 in its manifest, so the viewer shows exactly what was packaged. The viewer reads the
 package's own GLB: each saved point is a small octahedron of six vertices, and the point is the
@@ -48,7 +50,23 @@ def _chunks(data: bytes) -> tuple[dict, bytes]:
 
 
 def points(entry, limit: int = POINT_LIMIT) -> dict:
-    """Saved point positions (metres, display scale) and colours, evenly thinned to ``limit``."""
+    """Saved point positions (metres, display scale) and colours, evenly thinned to ``limit``.
+
+    A textured surface package (``representation: textured_mesh``) is not thinned into points:
+    the answer names its hash-checked GLB, which the viewer draws as a lit, textured surface."""
+    manifest = entry.manifest or {}
+    if manifest.get("representation") == "textured_mesh":
+        mesh = manifest.get("mesh", {})
+        return {
+            "id": entry.ident,
+            "title": entry.title,
+            "class": manifest.get("class"),
+            "scale": manifest.get("scale", {}).get("status"),
+            "kind": "mesh",
+            "glb": f"/ai/models/{entry.ident}/download/glb",
+            "triangles": mesh.get("triangles"),
+            "texture_px": mesh.get("texture_px"),
+        }
     document, binary = _chunks(entry.files["glb"].read_bytes())
     if "MenuAR" not in document.get("asset", {}).get("generator", ""):
         raise ValueError("only MenuAR point packages can be opened in the viewer")
