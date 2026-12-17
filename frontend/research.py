@@ -290,7 +290,7 @@ def _phone_block(entry, phone) -> str:
     )
 
 
-def _model_info(entry, levels: dict, selected: bool, phone=None) -> str:
+def _model_info(entry, levels: dict, selected: bool, phone=None, *, local_run=False) -> str:
     manifest = entry.manifest or {}
     level = levels.get(entry.level or "")
     level_link = (
@@ -301,6 +301,13 @@ def _model_info(entry, levels: dict, selected: bool, phone=None) -> str:
     )
     if level:
         level_link += " " + data_class(level["classification"])
+    elif local_run:
+        level_link = escape(entry.level or "Local generation")
+    phone_action = (
+        '<p class="hint">Phone placement has not been recorded for this local run.</p>'
+        if local_run
+        else _phone_block(entry, phone)
+    )
     downloads = "".join(
         f'<a class="button button--secondary" href="/ai/models/{escape(entry.ident, quote=True)}/download/{kind}" download>'
         f"{icon('download')} {label}</a>"
@@ -314,13 +321,13 @@ def _model_info(entry, levels: dict, selected: bool, phone=None) -> str:
       <dl class="facts"><div><dt>Saved level</dt><dd>{level_link}</dd></div>
         <div><dt>Points</dt><dd>{escape(str(source.get("points_kept", "—")))} kept of {escape(str(source.get("points", "—")))}</dd></div>
         <div><dt>Scale</dt><dd>{escape(manifest.get("scale", {}).get("meaning", "Unknown"))}</dd></div></dl>
-      <p class="actions">{downloads}</p>{_phone_block(entry, phone)}
+      <p class="actions">{downloads}</p>{phone_action}
       <details class="more"><summary>Source and limitations</summary>
         <p>{escape(manifest.get("note", ""))}</p><p><small>{escape(manifest.get("source", ""))}</small></p></details>
     </div>"""
 
 
-def viewer(saved, selected: str | None = None, phone=None) -> str:
+def viewer(saved, selected: str | None = None, phone=None, *, local_run=False) -> str:
     """Interactive viewer for saved 3D packages; empty state when none are attached."""
     if not saved:
         return (
@@ -345,7 +352,10 @@ def viewer(saved, selected: str | None = None, phone=None) -> str:
         f"<strong>{escape(entry.title)}</strong> {_model_badge(entry)}</button></li>"
         for entry in ranked
     )
-    info = "".join(_model_info(entry, levels, entry.ident == current, phone) for entry in ranked)
+    info = "".join(
+        _model_info(entry, levels, entry.ident == current, phone, local_run=local_run)
+        for entry in ranked
+    )
     return f"""<section class="viewer-stage" aria-labelledby="viewer-title">
       <h2 id="viewer-title" class="visually-hidden">3D viewer</h2>
       <div class="viewer-main">
@@ -542,6 +552,11 @@ def evolution(phone=None, saved=()) -> str:
         for level in list(levels.values())[::-1]
     )
     return f"""{summary}
+    <section class="panel">
+      <h2>Runnable AI versions</h2>
+      <p>Generate from your own photos, then inspect the original images, engine inputs and saved result.</p>
+      <p><a class="button button--secondary" href="/ai/generate/colmap-sparse-v1">COLMAP sparse reconstruction v1</a></p>
+    </section>
     <div class="view-bar">
       <div class="chips" role="group" aria-label="Filter results">{chips}</div>
       <div class="segmented" role="group" aria-label="Layout">

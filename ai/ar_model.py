@@ -314,8 +314,10 @@ def usdz_data_offset(package: bytes) -> int:
 
 def read_ply(data: bytes):
     """Read vertices and colors from an ASCII or binary little-endian PLY (COLMAP export)."""
-    end = data.find(b"end_header\n")
-    if not data.startswith(b"ply\n") or end < 0:
+    line_end = b"\r\n" if data.startswith(b"ply\r\n") else b"\n"
+    terminator = b"end_header" + line_end
+    end = data.find(line_end + terminator)
+    if not data.startswith(b"ply" + line_end) or end < 0:
         raise ValueError("not a PLY file")
     header = data[:end].decode("ascii").splitlines()
     form = next(line.split()[1] for line in header if line.startswith("format "))
@@ -334,7 +336,7 @@ def read_ply(data: bytes):
     if not {"x", "y", "z"} <= set(names):
         raise ValueError("PLY vertices need x, y and z")
     codes = {"float": "f", "float32": "f", "double": "d", "uchar": "B", "uint8": "B"}
-    body = data[end + len(b"end_header\n") :]
+    body = data[end + len(line_end) + len(terminator) :]
     if form == "ascii":
         rows = [
             [float(value) for value in line.split()] for line in body.decode("ascii").splitlines()

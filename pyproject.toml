@@ -13,8 +13,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["httpx==0.28.1", "ruff==0.15.0"]
-# Heavy processing engines; installed only in docker/engines.Dockerfile (Linux x86_64).
-engines = ["pycolmap==4.2.1; sys_platform == 'linux'"]
+# Optional local and container reconstruction engine.
+engines = ["pycolmap==4.2.1", "pillow==13.0.0"]
 
 [tool.uv]
 required-version = "==0.13.0"

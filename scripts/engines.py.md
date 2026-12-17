@@ -36,3 +36,6 @@ docker compose run --rm engines versions
   `MENUAR_ENGINES_TARGET=no-blender docker compose --profile engines build engines`, then
   `docker compose run --rm engines check --skip-blender`.
 - `docker compose up` still starts only the workspace service; `engines` is behind a profile.
+The `sfm --cpu-profile` option requests two CPU threads for reconstruction,
+sets SIFT's `max_num_features` to 2,048, sets the mapper seed and permits small
+preview models. The versioned workspace uses this preset with `--camera-mode SINGLE`.

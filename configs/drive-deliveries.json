@@ -100,6 +100,57 @@
       },
       "unique_evidence": true,
       "verified_restores": []
+    },
+    {
+      "version": "2026-12-17.1",
+      "kind": "bundle",
+      "source_pr": 231,
+      "source_commit": "48f7e2c34d11f47d7810e2e8fd3dda8d0d0c6491",
+      "drive_folder": "My Drive/MenuAR-AI/READY-FOR-DRIVE/2026-12-17.1-colmap-v1",
+      "scope": "Public Nutrition5k COLMAP sparse v1 developer run: exact original and prepared frames, receipt, selected PLY and GLB/USDZ preview",
+      "archive": {
+        "name": "menuar-colmap-v1-2026-12-17.1.tar.gz",
+        "parts": [
+          "menuar-colmap-v1-2026-12-17.1.tar.gz.part00",
+          "menuar-colmap-v1-2026-12-17.1.tar.gz.part01",
+          "menuar-colmap-v1-2026-12-17.1.tar.gz.part02"
+        ],
+        "bytes": 13113064,
+        "sha256": "7c0a1329135f9b98bb116fc38f7bd29d9b2bf61394929044d3d147afa6618381",
+        "expected_members": 36
+      },
+      "files": {
+        "menuar-colmap-v1-2026-12-17.1.tar.gz.part00": {
+          "bytes": 5000000,
+          "sha256": "ace6595e880c4169b5a24ef3d8b2acd7578cfad53d8ce43e54793af8373cdc90"
+        },
+        "menuar-colmap-v1-2026-12-17.1.tar.gz.part01": {
+          "bytes": 5000000,
+          "sha256": "13637c4afe70d14555c85adfe25df449a3ffefbde85c6148b24e9e87e65246ef"
+        },
+        "menuar-colmap-v1-2026-12-17.1.tar.gz.part02": {
+          "bytes": 3113064,
+          "sha256": "5ac4e866ea178f2c83d560760f7852fc02be4af8795626e0fe7e4ffe96b51263"
+        },
+        "README.md": {
+          "bytes": 1192,
+          "sha256": "93e8acb5ae1132e65825e853ae401e0906328238b2d937d7a6cf45329bd4da76"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 518,
+          "sha256": "72206b05b6d130288f4753bde9dd91923720522e6241d1501fb679e005e029cb"
+        }
+      },
+      "unique_evidence": true,
+      "verified_restores": [
+        {
+          "date": "2026-12-17",
+          "host": "windows-drive-readback",
+          "receipt": "evaluation/real_food/COLMAP-VERSIONED-V1-WINDOWS.md#verified-restore",
+          "artifacts": 36
+        }
+      ],
+      "drive_folder_id": "15J_2Y5nTdHUt4je7pSsrzui5WaKZWvee"
     }
   ]
 }
