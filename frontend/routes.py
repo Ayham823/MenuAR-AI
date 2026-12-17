@@ -11,13 +11,13 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from backend.capture_pair import Pair, screen
 from backend.errors import Fault
-from backend.level_generation import LEVEL, MAX_BODY_BYTES, GenerationBusy
+from backend.level_generation import MAX_BODY_BYTES, GenerationBusy
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
-from frontend import comparator, generation, models, read_api, spatial_study, views
+from frontend import comparator, models, read_api, results, spatial_study, versions, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
 
@@ -147,9 +147,24 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
         return html(views.denied(platform, error.status), error.status)
     phone = getattr(request.app.state, "phone_share", None)
     saved = getattr(request.app.state, "ar_models", [])
+    extra = ""
+    if platform is Platform.RESEARCH and slug == "evolution":
+        extra = results.versions_section(request.app.state)
+    elif platform is Platform.RESEARCH and slug == "compare":
+        pair = [versions.find_run(request.app.state, request.query_params.get(k, "")) for k in "ab"]
+        if all(pair):
+            return html(results.compare_runs(context, *pair))
+        extra = results.run_picker(request.app.state)
     response = html(
         views.render_page(
-            platform, page, platform_root(platform), context, phone, saved, request.query_params
+            platform,
+            page,
+            platform_root(platform),
+            context,
+            phone,
+            saved,
+            request.query_params,
+            extra,
         )
     )
     if platform is Platform.RESEARCH and slug == "studio":
@@ -166,8 +181,55 @@ def home() -> RedirectResponse:
 
 @ui.get("/ai")
 @ui.get("/ai/{slug}")
-def research(request: Request, slug: str = "") -> HTMLResponse:
-    return display(request, Platform.RESEARCH, RESEARCH_ALIASES.get(slug, slug))
+def research(request: Request, slug: str = "") -> Response:
+    slug = RESEARCH_ALIASES.get(slug, slug)
+    if slug == "3d-ar":
+        # The 3D view, AR and QR of a result now live on its one result page.
+        return RedirectResponse(
+            _result_for_model(request, request.query_params.get("model", "")),
+            status_code=307,
+            headers=UI_HEADERS,
+        )
+    return display(request, Platform.RESEARCH, slug)
+
+
+def _result_for_model(request: Request, ident: str) -> str:
+    if ident.startswith("run-") and versions.find_run(request.app.state, ident):
+        return f"/ai/results/{ident}"
+    entry = models.find(getattr(request.app.state, "ar_models", []), ident)
+    levels = research_levels()
+    if entry is not None and entry.level in levels:
+        return f"/ai/results/{entry.level}"
+    return "/ai/evolution"
+
+
+def research_levels() -> dict:
+    from frontend.research import _levels
+
+    return _levels() or {}
+
+
+@ui.get("/ai/results/{ident}")
+def result_view(request: Request, ident: str) -> Response:
+    try:
+        context = read(
+            request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    state = request.app.state
+    found = versions.find_run(state, ident)
+    if found is not None:
+        version, store, receipt = found
+        return HTMLResponse(
+            results.run_page(context, state, version, store, receipt),
+            headers={**UI_HEADERS, "Cache-Control": "no-store"},
+        )
+    level = research_levels().get(ident)
+    if level is None:
+        return html(views.denied(Platform.RESEARCH, 404), 404)
+    entry = models.by_level(getattr(state, "ar_models", [])).get(ident)
+    return html(results.level_page(context, level, entry, getattr(state, "phone_share", None)))
 
 
 def _model(request: Request, ident: str):
@@ -182,22 +244,35 @@ def _model(request: Request, ident: str):
     except Fault:
         return None
     saved = models.find(getattr(request.app.state, "ar_models", []), ident)
-    store = getattr(request.app.state, "generation", None)
-    return saved or (store.model(ident) if store else None)
+    if saved is not None:
+        return saved
+    found = versions.find_run(request.app.state, ident)
+    return found[1].model(ident) if found else None
 
 
 @ui.get("/ai/generate/{version}")
 @ui.get("/ai/generate/{version}/{run_id}")
 def generate_view(request: Request, version: str, run_id: UUID | None = None) -> Response:
-    context = read(
-        request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
-    )
-    store = getattr(request.app.state, "generation", None)
-    record = store.read(run_id) if store is not None and run_id is not None else None
-    if version != LEVEL or (run_id is not None and record is None):
+    try:
+        context = read(
+            request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
+    known = versions.get(version)
+    store = versions.store(request.app.state, version)
+    if known is None:
         return html(views.denied(Platform.RESEARCH, 404), 404)
+    if run_id is not None:
+        # Earlier run addresses keep working; the run's one page is its result page.
+        if store is None or store.read(run_id) is None:
+            return html(views.denied(Platform.RESEARCH, 404), 404)
+        return RedirectResponse(
+            f"/ai/results/run-{run_id.hex}", status_code=307, headers=UI_HEADERS
+        )
     return HTMLResponse(
-        generation.page(context, store, record), headers={**UI_HEADERS, "Cache-Control": "no-store"}
+        results.version_page(context, request.app.state, known),
+        headers={**UI_HEADERS, "Cache-Control": "no-store"},
     )
 
 
@@ -206,8 +281,8 @@ def generation_photo(
     request: Request, version: str, run_id: UUID, kind: Literal["original", "input"], index: int
 ) -> Response:
     read(request, Platform.RESEARCH, lambda *_: None, require_context=False)
-    store = getattr(request.app.state, "generation", None)
-    receipt = store.read(run_id) if store and version == LEVEL else None
+    store = versions.store(request.app.state, version)
+    receipt = store.read(run_id) if store else None
     if receipt is None or not 0 <= index < len(receipt["photos"]):
         raise Fault(404, "generation_photo_unavailable")
     path = store.directory(run_id) / kind / f"{index:02d}.jpg"
@@ -223,11 +298,45 @@ def generation_photo(
     )
 
 
+def _run_reference(value) -> UUID:
+    if not isinstance(value, str):
+        raise ValueError("Unknown earlier run.")
+    try:
+        return UUID(hex=value)
+    except ValueError as exc:
+        raise ValueError("Unknown earlier run.") from exc
+
+
+def _photos_for(state, store, data: dict) -> tuple[list, dict | None]:
+    """New photos, the same session plus added photos, or another run's photos unchanged."""
+    photos = data.get("photos")
+    if data.get("parent") is not None:
+        parent = _run_reference(data["parent"])
+        earlier = store.originals(parent)
+        if not isinstance(photos, list) or not photos:
+            raise ValueError("Add at least one new JPEG photo.")
+        return earlier + photos, {
+            "kind": "added",
+            "run": parent.hex,
+            "earlier_photos": len(earlier),
+        }
+    if data.get("source") is not None:
+        source = _run_reference(data["source"])
+        origin = versions.store(state, str(data.get("source_level", "")))
+        if origin is None:
+            raise ValueError("Unknown earlier run.")
+        return origin.originals(source), {
+            "kind": "same_photos",
+            "run": source.hex,
+            "version": data["source_level"],
+        }
+    return photos, None
+
+
 @api.post("/research/generation", openapi_extra=CONTEXT_PARAMETER)
 async def start_generation(request: Request) -> Response:
     read(request, Platform.RESEARCH, lambda *_: None)
-    store = getattr(request.app.state, "generation", None)
-    if store is None:
+    if not versions.stores(request.app.state):
         raise Fault(503, "generation_disabled")
     if request.headers.get("content-type", "").split(";")[0] != "application/json":
         raise Fault(415, "generation_json_required")
@@ -238,26 +347,32 @@ async def start_generation(request: Request) -> Response:
         body.extend(chunk)
     try:
         data = json.loads(body)
-        if not isinstance(data, dict) or data.get("level") != LEVEL:
+        if not isinstance(data, dict) or not isinstance(data.get("level"), str):
+            raise ValueError("Unknown generation version.")
+        store = versions.store(request.app.state, data["level"])
+        if store is None or versions.get(data["level"]) is None:
             raise ValueError("Unknown generation version.")
         read(request, Platform.RESEARCH, lambda *_: None)
-        run_id = await run_in_threadpool(store.submit, data.get("photos"))
+        photos, lineage = await run_in_threadpool(_photos_for, request.app.state, store, data)
+        if lineage is None:
+            run_id = await run_in_threadpool(store.submit, photos)
+        else:
+            run_id = await run_in_threadpool(store.submit, photos, lineage)
     except GenerationBusy:
         return JSONResponse({"message": "A generation is already running."}, status_code=409)
-    except (ValueError, RecursionError) as exc:
+    except (ValueError, RecursionError, OSError) as exc:
         message = str(exc) if type(exc) is ValueError else "Invalid upload payload."
         return JSONResponse({"message": message}, status_code=422)
-    return JSONResponse({"url": f"/ai/generate/{LEVEL}/{run_id.hex}"}, status_code=202)
+    return JSONResponse({"url": f"/ai/results/run-{run_id.hex}"}, status_code=202)
 
 
 @api.get("/research/generation/{run_id}", openapi_extra=CONTEXT_PARAMETER)
 def generation_status(request: Request, run_id: UUID) -> Response:
     read(request, Platform.RESEARCH, lambda *_: None)
-    store = getattr(request.app.state, "generation", None)
-    receipt = store.read(run_id) if store else None
-    if receipt is None:
+    found = versions.find_run(request.app.state, f"run-{run_id.hex}")
+    if found is None:
         raise Fault(404, "generation_run_unavailable")
-    return JSONResponse({"status": receipt["status"]}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"status": found[2]["status"]}, headers={"Cache-Control": "no-store"})
 
 
 @ui.get("/ai/models/{ident}/points")

@@ -52,6 +52,8 @@ def _navigation(platform: Platform, root: str, active: str) -> str:
     for label, group in CATALOG[platform]:
         links = []
         for page in group:
+            if not page.listed:
+                continue
             path = f"{root}/{page.slug}".rstrip("/")
             current = ' aria-current="page"' if page.slug == active else ""
             links.append(
@@ -67,8 +69,8 @@ TABBAR = {
     Platform.RESEARCH: (
         ("", "Home"),
         ("studio", "Studio"),
-        ("3d-ar", "3D"),
         ("evolution", "Results"),
+        ("compare", "Compare"),
     ),
     Platform.CONTROL: (
         ("", "Overview"),
@@ -541,7 +543,9 @@ def _intro(page: Page) -> str:
     )
 
 
-def _research(page: Page, root: str, context: str, phone, saved=(), query=None) -> str:
+def _research(
+    page: Page, root: str, context: str, phone, saved=(), query=None, extra: str = ""
+) -> str:
     """Research & AI pages; each holds its advanced tools in expandable sections."""
     from frontend import research
 
@@ -577,10 +581,10 @@ def _research(page: Page, root: str, context: str, phone, saved=(), query=None) 
             widget = _levels_compare(load(), heading=2)
         except (OSError, ValueError, KeyError):
             widget = "<p>The levels ledger is not available in this build.</p>"
-        content += f'<section class="panel">{widget}</section>'
+        content += extra + f'<section class="panel">{widget}</section>'
         content += _integration(*integrated, optional=True)
     elif slug == "evolution":
-        content += research.evolution(phone, saved)
+        content += research.evolution(phone, saved, extra)
         content += _integration(*integrated, optional=True)
     elif slug == "research":
         content += research.research_page(_research_priorities(), _engine_status())
@@ -746,11 +750,12 @@ def render_page(
     phone=None,
     saved=(),
     query=None,
+    extra: str = "",
 ) -> str:
     if platform is Platform.RESEARCH:
         return _layout(
             page.title,
-            _research(page, root, context, phone, saved, query),
+            _research(page, root, context, phone, saved, query, extra),
             platform,
             root=root,
             active=page.slug,

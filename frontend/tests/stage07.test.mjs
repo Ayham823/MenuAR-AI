@@ -143,10 +143,10 @@ test("commercial and account routes are inactive while research AR remains navig
     assert.equal((await page.request.post(api + "/session", { data: {} })).status(), 404);
     assert.equal((await page.request.delete(api + "/session", { data: {} })).status(), 404);
     for (const path of ["/ai/ar", "/ai/inspect", "/ai/3d-ar"]) {
+      // Each result now holds its own 3D view, AR and QR; the old addresses lead to the results.
       await page.goto(path);
-      await page.getByRole("heading", { name: "3D & AR", level: 1 }).waitFor();
-      await page.getByText("What 3D and AR can show today").click();
-      await page.getByRole("row", { name: /True-scale AR Unavailable/ }).waitFor();
+      await page.getByRole("heading", { name: "AI Evolution", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: "Runnable AI versions" }).waitFor();
     }
   });
 });
@@ -357,7 +357,8 @@ test("Research & AI pages hold capture, saved levels, QR state and research in o
 
 test("saved 3D packages open in the viewer and the gallery filters every saved level", async () => {
   await withPage(async (page) => {
-    await page.goto("/ai/3d-ar");
+    await page.goto("/ai/results/L05-p03-incremental-study");
+    await page.getByRole("heading", { name: /L05/, level: 1 }).waitFor();
     const canvas = page.locator("#model-view");
     await page.locator("#model-view[data-ready='true']").waitFor();
     await page.getByText(/^223 of 223 saved points shown$/).waitFor();
@@ -395,16 +396,17 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
     await page.setViewportSize(mobile);
     await page.goto("/ai");
     const quick = page.getByRole("navigation", { name: "Quick pages" });
-    await quick.getByRole("link", { name: "3D" }).click();
-    await page.getByRole("heading", { name: "3D & AR", level: 1 }).waitFor();
+    await quick.getByRole("link", { name: "Compare" }).click();
+    await page.getByRole("heading", { name: "Compare", level: 1 }).waitFor();
     await page.waitForLoadState("load");
-    assert.equal(await quick.getByRole("link", { name: "3D" }).getAttribute("aria-current"), "true");
+    assert.equal(await quick.getByRole("link", { name: "Compare" }).getAttribute("aria-current"), "true");
     await quick.getByRole("button", { name: "Search" }).click();
     await page.getByRole("dialog", { name: "Search and quick actions" }).waitFor();
     await page.keyboard.press("Escape");
     await page.setViewportSize(desktop);
     assert.equal(await quick.isVisible(), false);
-    for (const path of ["/ai/3d-ar", "/ai/evolution", "/ai", "/ai/compare", "/ai/studio"]) {
+    for (const path of ["/ai/results/L05-p03-incremental-study", "/ai/results/L12-real-food-burger-pilot",
+      "/ai/evolution", "/ai", "/ai/compare", "/ai/studio"]) {
       for (const viewport of [desktop, mobile]) {
         await page.setViewportSize(viewport);
         await page.goto(path);

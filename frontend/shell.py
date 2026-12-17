@@ -123,8 +123,8 @@ def _quick_actions(platform: Platform) -> list[dict]:
             "icon": "camera",
         },
         {
-            "title": "Compare two saved levels",
-            "detail": "Side-by-side saved results from the ledger",
+            "title": "Compare two results",
+            "detail": "Two runs on the same photos, or two saved records",
             "url": "/ai/compare",
             "icon": "compare",
         },
@@ -162,6 +162,8 @@ def search_index(platform: Platform) -> dict:
         root = platform_root(owner)
         for group, entries in CATALOG[owner]:
             for page in entries:
+                if not page.listed:
+                    continue
                 pages.append(
                     {
                         "title": page.title,
@@ -181,7 +183,7 @@ def search_index(platform: Platform) -> dict:
                     "title": f"{ident.split('-')[0]} · {level['title']}",
                     "detail": f"{level['classification']} · {level['outcome']} · {level['stage']}",
                     "group": "Saved levels",
-                    "url": f"/ai/evolution#level-{ident}",
+                    "url": f"/ai/results/{ident}",
                     "icon": "evolution",
                 }
             )

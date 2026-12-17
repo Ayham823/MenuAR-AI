@@ -36,7 +36,7 @@ function card(target, id, level) {
   tag.textContent = short(id);
   head.append(tag, " ", badge(label, tone), " ", badge(level.outcome, labels.outcomes[level.outcome] || "neutral"));
   const title = document.createElement("a");
-  title.href = "/ai/evolution#level-" + id;
+  title.href = "/ai/results/" + id;
   title.textContent = level.title;
   const meta = document.createElement("p");
   meta.className = "hint";
@@ -107,8 +107,15 @@ function draw(levels) {
 try {
   const levels = JSON.parse(data.textContent);
   const ids = Object.keys(levels);
-  // Start with the newest adjacent pair that shares a comparable metric.
-  for (let i = ids.length - 1; i > 0; i--) {
+  // A link such as /ai/compare?a=L13-...&b=L14-... opens that pair; otherwise start with the
+  // newest adjacent pair that shares a comparable metric.
+  const query = new URLSearchParams(location.search);
+  const asked = [query.get("a"), query.get("b")];
+  if (asked[0] in levels) {
+    first.value = asked[0];
+    const index = ids.indexOf(asked[0]);
+    second.value = asked[1] in levels ? asked[1] : ids[index > 0 ? index - 1 : Math.min(1, ids.length - 1)];
+  } else for (let i = ids.length - 1; i > 0; i--) {
     if (sharedCount(levels[ids[i - 1]], levels[ids[i]]) > 0) {
       first.value = ids[i - 1];
       second.value = ids[i];

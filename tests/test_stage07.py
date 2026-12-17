@@ -110,7 +110,10 @@ class WorkspaceTests(unittest.TestCase):
                     response = self.client.get(path)
                     self.assertEqual(response.status_code, 200, path)
                     self.assertIn('<main id="main-content"', response.text)
-                    self.assertEqual(response.text.count('aria-current="page"'), 1)
+                    # Unlisted pages keep their address but have no navigation entry; 3D & AR
+                    # forwards to the results, where each result holds its own 3D view and QR.
+                    current = 1 if page.listed or page.slug == "3d-ar" else 0
+                    self.assertEqual(response.text.count('aria-current="page"'), current, path)
                     self.assertIn(f'class="workspace-link" href="{other}"', response.text)
                     self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
                     self.assertEqual(response.headers["Cache-Control"], "no-store")

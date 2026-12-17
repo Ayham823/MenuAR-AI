@@ -55,7 +55,7 @@ class GenerationRoutes(unittest.TestCase):
         submit.assert_not_called()
         response = self.client.post(self.api, headers=self.headers, json=request)
         self.assertEqual(response.status_code, 202)
-        self.assertEqual(response.json()["url"], f"{self.page}/{run_id.hex}")
+        self.assertEqual(response.json()["url"], f"/ai/results/run-{run_id.hex}")
         submit.assert_called_once_with(photos)
 
     def test_history_and_local_photos_survive_restart(self):
@@ -77,7 +77,8 @@ class GenerationRoutes(unittest.TestCase):
         self.app.state.generation = Generation(self.state)
         page = self.client.get(f"{self.page}/{item.hex}")
         self.assertIn("Interrupted", page.text)
-        self.assertIn("Original 1", page.text)
+        self.assertIn("Original photo 1", page.text)
+        self.assertTrue(str(page.url).endswith(f"/ai/results/run-{item.hex}"))
         photo = f"{self.page}/{item.hex}/photo/original/0"
         self.assertEqual(self.client.get(photo).content, b"private photo fixture")
         self.assertEqual(

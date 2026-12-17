@@ -184,7 +184,8 @@ class PhoneShareTest(unittest.TestCase):
     def test_evolution_page_shows_a_qr_per_level_when_shared(self):
         research = pages(Platform.RESEARCH)
         plain = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32)
-        self.assertIn("--phone-ar", plain)
+        self.assertIn("Phone sharing is off", plain)
+        self.assertNotIn('href="/ai/qr"', plain)
         share = phone_ar.Share(phone_ar.catalog(None), "http://192.168.1.20:8766", 5)
         shared = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32, share)
         self.assertEqual(shared.count('class="phone-qr"'), len(load()))

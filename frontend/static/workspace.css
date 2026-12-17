@@ -647,3 +647,48 @@ details.more[open] > summary { margin-block-end: .4rem; }
   .tabbar a[aria-current] { color: var(--accent); font-weight: 700; }
   body.with-sidebar .workspace { padding-block-end: 4.2rem; }
 }
+
+/* One result page: original → processed → 3D, photo strip, run comparison, versions. */
+.result-head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.result-head .eyebrow a { color: inherit; }
+.result-actions { margin-block: .4rem 1rem; align-items: center; }
+.result-actions [role="status"] { margin: 0; font-size: .85rem; color: var(--muted); }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.35fr); align-items: start; gap: .75rem; margin-block: 1rem; }
+.flow-step { margin: 0; min-width: 0; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.flow-step figcaption { display: flex; align-items: center; gap: .5rem; margin-block-end: .6rem; font-weight: 650; }
+.flow-step img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
+.flow-step .hint { margin-block-start: .5rem; }
+.flow-step .viewer-frame { aspect-ratio: 4 / 3; }
+.flow-step .viewer-toolbar { margin-block-start: .5rem; }
+.flow-arrow { align-self: center; color: var(--muted); }
+.photo-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; margin: .6rem 0 0; padding: 0; list-style: none; }
+.photo-pick { display: grid; gap: .25rem; inline-size: 100%; padding: .3rem; border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: .78rem; text-align: start; cursor: pointer; }
+.photo-pick[aria-pressed="true"] { border-color: var(--accent); }
+.photo-pick img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .35rem; }
+.photo-pick .badge { justify-self: start; }
+.guidance { margin-block: .8rem; padding: .8rem 1rem; border-radius: var(--radius-sm); background: var(--info-bg); color: var(--info-text); }
+.guidance h3 { margin: 0 0 .4rem; font-size: .95rem; }
+.guidance ol { margin: 0; padding-inline-start: 1.2rem; }
+.guidance .hint { color: inherit; opacity: .85; margin-block-start: .4rem; }
+.add-form { display: grid; gap: .5rem; justify-items: start; }
+.version-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .9rem; margin-block-end: 1rem; }
+.version-card { padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.version-card header { display: flex; gap: .5rem; align-items: center; }
+.version-card h3 { margin: .5rem 0 .3rem; font-size: 1.05rem; }
+.version-card p { margin: .3rem 0; font-size: .88rem; }
+.compare-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-block-end: 1rem; }
+.compare-run { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
+.compare-run h3 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0; padding: .7rem .9rem; font-size: .95rem; }
+.photo-compare { border-collapse: collapse; inline-size: 100%; }
+.photo-compare th, .photo-compare td { padding: .35rem; border-block-end: 1px solid var(--border); vertical-align: top; text-align: start; }
+.photo-compare img { display: block; inline-size: min(100%, 11rem); aspect-ratio: 4 / 3; object-fit: cover; border-radius: .35rem; margin-block-end: .25rem; }
+@media (max-width: 62rem) {
+  .flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .flow-arrow { display: none; }
+  .flow-step--3d { grid-column: 1 / -1; }
+}
+@media (max-width: 40rem) {
+  .flow, .compare-runs { grid-template-columns: minmax(0, 1fr); }
+}
+.wrap-code, .wrap-code code { overflow-wrap: anywhere; }
+.result-head h1 .badge { font-size: .78rem; font-weight: 600; letter-spacing: 0; }

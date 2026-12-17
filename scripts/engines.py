@@ -186,6 +186,18 @@ def sfm(args) -> int:
                 "mean_track_length": reconstruction.compute_mean_track_length(),
                 "ply": ply.name,
                 "ply_sha256": sha256(ply.read_bytes()).hexdigest(),
+                "cameras": [
+                    {
+                        "name": image.name,
+                        "center": [round(float(v), 6) for v in image.projection_center()],
+                        "direction": [round(float(v), 6) for v in image.viewing_direction()],
+                        "points": image.num_points3D,
+                    }
+                    for image in sorted(
+                        (reconstruction.image(i) for i in reconstruction.reg_image_ids()),
+                        key=lambda image: image.name,
+                    )
+                ],
             }
         )
     (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")

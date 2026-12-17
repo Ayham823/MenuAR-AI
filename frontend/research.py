@@ -115,16 +115,16 @@ def level_card(level: dict, *, compact: bool = False, model=None, gallery: bool 
         if gallery
         else ""
     )
+    target = f"/ai/results/{escape(level['id'], quote=True)}"
     view = (
-        f'<a class="card-action" href="/ai/3d-ar?model={escape(model.ident, quote=True)}">'
-        f"{icon('cube')} Open in 3D</a>"
+        f'<a class="card-action" href="{target}">{icon("cube")} Open result and 3D</a>'
         if model is not None
-        else ""
+        else f'<a class="card-action" href="{target}">Open result</a>'
     )
     return f"""<article class="result-card"{extra}>{thumb(level, model)}
       <header><span class="result-id">{escape(short_id(level["id"]))}</span>
         {data_class(level["classification"])} {outcome(level["outcome"])}</header>
-      <h3><a href="/ai/evolution#level-{escape(level["id"], quote=True)}">{escape(level["title"])}</a></h3>
+      <h3><a href="{target}">{escape(level["title"])}</a></h3>
       <p class="result-meta">{escape(level["stage"])} · {escape(engines)}</p>
       <ul class="result-metrics">{rows}</ul>{view}</article>"""
 
@@ -238,7 +238,7 @@ def studio_model(saved) -> str:
       <p><strong>{escape(entry.title)}</strong> {_model_badge(entry)}</p>
       <p class="hint">Latest saved reconstruction. Photos checked here are not reconstructed in the
       browser; that needs a calibrated study.</p>
-      <p class="actions"><a class="button button--secondary" href="/ai/3d-ar?model={escape(entry.ident, quote=True)}">{icon("cube")} Open in 3D</a></p>
+      <p class="actions"><a class="button button--secondary" href="/ai/3d-ar?model={escape(entry.ident, quote=True)}">{icon("cube")} Open result</a></p>
       <script type="module" src="/workspace-static/model-viewer.js"></script>"""
 
 
@@ -278,10 +278,9 @@ def _phone_block(entry, phone) -> str:
         phone.model_qr(entry.ident) if phone is not None and hasattr(phone, "model_qr") else None
     )
     if found is None:
-        return (
-            f'<p class="actions"><a class="button button--secondary" href="/ai/qr">{icon("qr")} '
-            "Phone AR</a></p>"
-        )
+        # No button to a general page: the QR lives on this result once its share runs.
+        return '<p class="hint">Phone sharing is off for this result.</p>'
+
     link, svg = found
     return (
         f'<div class="phone-inline"><div class="qr-code">{svg}</div><p class="hint">Scan with the '
@@ -496,7 +495,7 @@ def compare(levels_widget: str) -> str:
     return levels_widget
 
 
-def evolution(phone=None, saved=()) -> str:
+def evolution(phone=None, saved=(), runnable: str = "") -> str:
     from frontend.models import by_level
 
     levels = _levels()
@@ -551,12 +550,12 @@ def evolution(phone=None, saved=()) -> str:
         )
         for level in list(levels.values())[::-1]
     )
-    return f"""{summary}
-    <section class="panel">
-      <h2>Runnable AI versions</h2>
-      <p>Generate from your own photos, then inspect the original images, engine inputs and saved result.</p>
-      <p><a class="button button--secondary" href="/ai/generate/colmap-sparse-v1">COLMAP sparse reconstruction v1</a></p>
-    </section>
+    return f"""{runnable}
+    <section class="section" id="history" aria-labelledby="history-title">
+    <div class="section-head"><h2 id="history-title">Experiment history</h2></div>
+    <p class="hint">Saved matching, recovery and reconstruction experiments L01–L14. They are records,
+    not versions you can run. Negative and mixed results stay, such as the L12 burger pilot.</p>
+    {summary}
     <div class="view-bar">
       <div class="chips" role="group" aria-label="Filter results">{chips}</div>
       <div class="segmented" role="group" aria-label="Layout">
@@ -573,6 +572,7 @@ def evolution(phone=None, saved=()) -> str:
     <code>evaluation/levels.json</code>; viewing never recomputes. Synthetic fixtures are engineering
     checks, real-food results were reported locally and are not independently rerun, and replica
     controls use public non-food replicas. <a href="/ai/compare">Compare two levels</a>.</p></details>
+    </section>
     <script type="module" src="/workspace-static/gallery.js"></script>{_model_script(saved)}"""
 
 
@@ -580,8 +580,8 @@ def _phone_cell(phone, ident: str) -> str:
     found = phone.level_qr(ident) if phone is not None and hasattr(phone, "level_qr") else None
     if found is None:
         return (
-            "<p>Start the workspace with <code>--phone-ar</code> for a phone QR "
-            '(<a href="/ai/qr">QR &amp; Sharing</a>).</p>'
+            f'<p>Phone sharing is off. <a href="/ai/results/{escape(ident, quote=True)}">'
+            "Open the result</a> for its 3D view and phone QR.</p>"
         )
     link, svg = found
     return f'<div class="phone-qr">{svg}</div><p><a href="{escape(link, quote=True)}">Open on phone</a></p>'

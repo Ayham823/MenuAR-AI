@@ -22,6 +22,9 @@ class Page:
     summary: str
     state: State = State.FOUNDATION
     record: str | None = None
+    # Unlisted pages keep their address but leave the navigation: each result now has one
+    # page (/ai/results/<id>) that holds its 3D view, AR and QR.
+    listed: bool = True
 
 
 CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
@@ -46,23 +49,25 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
                     "3D & AR",
                     "Turn and inspect saved 3D results, then open them on a phone. Scale is "
                     "display-only.",
+                    listed=False,
                 ),
                 Page(
                     "qr",
                     "QR & Sharing",
                     "A QR code per saved result for your phone. Sharing is off by default and "
                     "nothing is published.",
+                    listed=False,
                 ),
                 Page(
                     "compare",
                     "Compare",
-                    "Two saved levels side by side, comparable metrics only.",
+                    "Two runs or two saved records side by side, comparable values only.",
                     State.AVAILABLE,
                 ),
                 Page(
                     "evolution",
                     "AI Evolution",
-                    "Every saved level and experiment, as a gallery or a timeline.",
+                    "Runnable AI versions and their results first, then the experiment history.",
                     State.AVAILABLE,
                 ),
                 Page(

@@ -105,7 +105,21 @@ class Generation:
             record for path in receipts if (record := self.read(UUID(path.parent.name))) is not None
         ]
 
-    def submit(self, photos) -> UUID:
+    def originals(self, run_id: UUID) -> list[str]:
+        """A finished run's original JPEGs, verified against its receipt, ready to resubmit."""
+        receipt = self.read(run_id)
+        if receipt is None or receipt["status"] == "processing":
+            raise ValueError("The earlier result is not available.")
+        kept = []
+        for index, photo in enumerate(receipt["photos"]):
+            raw = (self.directory(run_id) / "original" / f"{index:02d}.jpg").read_bytes()
+            if sha256(raw).hexdigest() != photo["sha256"]:
+                raise ValueError("An earlier photo no longer matches its recorded digest.")
+            kept.append(base64.b64encode(raw).decode("ascii"))
+        return kept
+
+    def submit(self, photos, lineage: dict | None = None) -> UUID:
+        """Start a run; ``lineage`` records the earlier run whose photos it reuses."""
         if not self.lock.acquire(blocking=False):
             raise GenerationBusy
         run_id = uuid4()
@@ -119,6 +133,9 @@ class Generation:
             "created_at": datetime.now(UTC).isoformat(),
             "engine_source_sha256": sha256(engine.read_bytes()).hexdigest(),
         }
+        if lineage:
+            # The earlier result stays untouched; this run only points back to it.
+            receipt["lineage"] = lineage
         try:
             with TemporaryDirectory(dir=self.root) as temporary:
                 staging = Path(temporary)

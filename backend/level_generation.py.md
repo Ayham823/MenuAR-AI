@@ -12,3 +12,8 @@ scale. The archived L14 multi-camera benchmark retains its original inputs and o
 Only the existing same-origin Research workspace can access a run. The owner running the workspace
 selects images cleared for local use. Its photos and generated packages are local and excluded from
 the existing saved-result LAN share. Use the existing delivery process for authorized sharing.
+
+`Generation.originals` returns a finished run's original JPEGs after checking each digest, so a
+new run can reuse them: adding photos to the same session (`lineage.kind = "added"`) or running
+the same photos with another version (`"same_photos"`). The earlier run is never changed. The
+engine summary now records each registered photo's camera centre and viewing direction.
