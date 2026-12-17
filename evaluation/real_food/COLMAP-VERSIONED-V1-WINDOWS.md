@@ -40,3 +40,51 @@ to repeat the test. This run uses a subset of one camera's sequence. Archived L1
 uses multiple cameras and 143 images, so these metrics do not establish a
 paired improvement. Plate or rig points may be present. Orientation, food
 surface accuracy, physical scale and native phone placement remain unverified.
+
+## Team recovery
+
+Download the five files from the [private Drive delivery `2026-12-17.1`](https://drive.google.com/drive/folders/15J_2Y5nTdHUt4je7pSsrzui5WaKZWvee).
+Use a checkout containing the [delivery pin](../../configs/drive-deliveries.json)
+from [PR #231](https://github.com/Ayham823/MenuAR-AI/pull/231). Pass the
+downloaded folder or its Drive ZIP to the existing restore command:
+
+```text
+uv run --locked python -m scripts.sync_data --delivery 2026-12-17.1 --from <download-path>
+```
+
+Keep the three archive parts and the two text files together. The command
+verifies all file hashes and the joined archive, restores 36 members to
+`<MENUAR_DATA>/restored/2026-12-17.1`, and registers the 3D package for the
+next workspace launch. The default data directory is `.local/menuar-data`.
+The archive also holds all 14 original JPEGs, all 14 prepared JPEGs, the run
+receipt, the engine summary and the selected PLY.
+
+Use the requested delivery version explicitly when you need a prior backup.
+Each delivery registers its models independently.
+
+To replay v1, follow the [generation instructions](../../docs/handoff/MVP_WORKSPACE.md#versioned-reconstruction-on-windows-or-linux)
+and choose the 14 restored `original` files for a new run. To reopen the exact
+historical result with its original/processed photo pairs, copy the restored
+run into a fresh local workspace. The commands below use the default data
+directory. Substitute your `MENUAR_DATA` path if configured.
+
+```text
+uv sync --locked --group engines
+uv run --locked --no-sync python -c "from pathlib import Path; from shutil import copytree; run = Path('generation/colmap-sparse-v1/22d0af90ceed490d87f9b4c4815386c4'); copytree(Path('.local/menuar-data/restored/2026-12-17.1') / run, Path('.local/colmap-v1-review') / run)"
+uv run --locked --no-sync python -m scripts.launch_workspace --state .local/colmap-v1-review --enable-generation
+```
+
+From **AI Evolution**, open **COLMAP sparse reconstruction v1** and select
+the restored run. The copy operation refuses to overwrite that run. The
+registry and the recovered files remain available for later launches.
+
+### Verified restore
+
+On 17 December 2026, all five files were downloaded from Drive into a fresh
+Windows directory. `scripts.sync_data` verified the five file pins and the
+joined archive SHA-256, extracted 36 members, and registered the GLB/USDZ
+package. A separate check verified all 35 digests in `SOURCE-SHA256.txt` and
+opened the recovered generation record with its 14 original/prepared pairs
+through the same loader the app uses. This receipt covers the recovery on
+the development PC. The second-device recovery and physical phone AR checks
+remain open.
