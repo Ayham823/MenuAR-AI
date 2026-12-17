@@ -64,12 +64,19 @@ Each delivery registers its models independently.
 
 To replay v1, follow the [generation instructions](../../docs/handoff/MVP_WORKSPACE.md#versioned-reconstruction-on-windows-or-linux)
 and choose the 14 restored `original` files for a new run. To reopen the exact
-historical result with its original/processed photo pairs, copy the restored
-run into a fresh local workspace. The commands below use the default data
-directory. Substitute your `MENUAR_DATA` path if configured.
+historical result with its original/processed photo pairs, initialize a fresh
+local workspace first:
 
 ```text
 uv sync --locked --group engines
+uv run --locked --no-sync python -m scripts.launch_workspace --state .local/colmap-v1-review --enable-generation
+```
+
+Once the workspace starts, stop it with `Ctrl+C`. Then copy the restored run
+and relaunch. The copy command uses the default data directory. Substitute
+your `MENUAR_DATA` path if configured.
+
+```text
 uv run --locked --no-sync python -c "from pathlib import Path; from shutil import copytree; run = Path('generation/colmap-sparse-v1/22d0af90ceed490d87f9b4c4815386c4'); copytree(Path('.local/menuar-data/restored/2026-12-17.1') / run, Path('.local/colmap-v1-review') / run)"
 uv run --locked --no-sync python -m scripts.launch_workspace --state .local/colmap-v1-review --enable-generation
 ```
@@ -85,6 +92,7 @@ Windows directory. `scripts.sync_data` verified the five file pins and the
 joined archive SHA-256, extracted 36 members, and registered the GLB/USDZ
 package. A separate check verified all 35 digests in `SOURCE-SHA256.txt` and
 opened the recovered generation record with its 14 original/prepared pairs
-through the same loader the app uses. This receipt covers the recovery on
-the development PC. The second-device recovery and physical phone AR checks
-remain open.
+through the same loader the app uses. A fresh local workspace then served
+the historical result, all 28 matching image responses and both matching
+model downloads. This receipt covers the recovery on the development PC.
+The second-device recovery and physical phone AR checks remain open.
