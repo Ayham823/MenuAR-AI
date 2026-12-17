@@ -1,13 +1,15 @@
 # Training-free food and plate masks
 
-`segment(image)` returns two full-resolution boolean masks: food, and food plus plate. It runs on
-CPU with NumPy and Pillow only and has no learned weights (`METHOD = hsv-edge-hull-v1`).
+`segment(image, method)` returns two full-resolution boolean masks: food, and food plus plate.
+CPU only (NumPy, Pillow), deterministic, no learned weights. About 0.2 s per 1600 px photo.
 
-- Food: warm, saturated pixels in HSV, opened, small components dropped, closed and hole-filled.
-- Plate: bright low-saturation pixels grown from a ring 15–25 px outside the food, stopped at
-  image edges, then closed with a convex hull. Plates are assumed convex.
+- `plate-contrast-v1` (v2 default): the plate is the largest bright, low-saturation, edge-free
+  region near the centre. Food is any pixel inside the plate hull whose CIELAB chroma differs
+  from the plate median, or that is much darker than the local plate brightness. Food colour does
+  not matter. Pale food on a white plate and non-white plates are untested.
+- `hsv-edge-hull-v1`: warm, saturated pixels are food. The plate grows from a ring around the
+  food and is closed by a convex hull. It finds no green food.
 
-Work happens at a 480 px long edge and is resized back with nearest neighbour. `label_points`
-labels each 3D point food, plate or background by the majority of its observed detections.
-Tuned on one dish (dark bread on a white plate). Each new food or plate needs its own reference
-check before the masks are trusted.
+`parameters(method)` returns the fixed settings recorded in receipts. `label_points` labels each
+3D point food, plate or background by the majority of its observed detections. Connected
+components use a vectorised union-find. Results: `evaluation/real_food/FOOD-MASK-V2.md`.

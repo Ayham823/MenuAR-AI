@@ -40,11 +40,11 @@ VERSIONS: tuple[Version, ...] = (
         "COLMAP sparse reconstruction v2, food only",
         "v2",
         "Same engine settings as v1, pinned to one CPU thread so repeat runs are identical. "
-        "Each photo gets a training-free food mask and a food + plate mask. The full photos still "
-        "link the cameras; afterwards, 3D points seen mostly outside the food are removed. On the "
-        "14 bread photos this removed 87% of plate and background detections while every photo "
-        "stayed linked.",
-        "v1 recipe with 1 thread · ai.food_mask hsv-edge-hull-v1 masks (CPU, no weights) · "
+        "Each photo gets a training-free mask that finds the plate first and marks anything on it "
+        "that differs in colour as food. The full photos still link the cameras; afterwards, 3D "
+        "points seen mostly outside the food are removed. On bread and broccoli every photo stayed "
+        "linked and non-food detections fell from about 23% to 4–9%.",
+        "v1 recipe with 1 thread · ai.food_mask plate-contrast-v1 masks (CPU, no weights) · "
         "post-reconstruction majority-vote filter keeps food points · GLB and USDZ",
         baseline="colmap-sparse-v1",
         status="candidate",

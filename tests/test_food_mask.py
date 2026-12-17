@@ -16,16 +16,14 @@ from ai import food_mask
 from backend.level_generation import LEVEL, LEVEL_V2, RECIPES, Generation, prepare
 
 
-def plated(width=640, height=360):
-    """Dark table, white plate, brown food: the layout of the bread benchmark."""
+def plated(width=640, height=360, colour=(110, 60, 30)):
+    """Dark table, white plate, one food item: the layout of the Nutrition5k benchmarks."""
     image = Image.new("RGB", (width, height), (45, 40, 38))
     draw = ImageDraw.Draw(image)
     plate = (80, 30, 560, 330)
     food = (200, 110, 430, 250)
     draw.rounded_rectangle(plate, radius=40, fill=(235, 233, 225))
-    draw.ellipse(food, fill=(110, 60, 30))
-    truth_food = np.zeros((height, width), bool)
-    truth_plate = np.zeros((height, width), bool)
+    draw.ellipse(food, fill=colour)
     canvas = Image.new("L", (width, height))
     ImageDraw.Draw(canvas).ellipse(food, fill=255)
     truth_food = np.asarray(canvas) > 127
@@ -48,6 +46,36 @@ class FoodMask(unittest.TestCase):
         self.assertGreater(iou(masks.plate, plate), 0.9)
         self.assertFalse((masks.food & ~plate).any())
         self.assertTrue((masks.plate >= masks.food).all())
+
+    def test_plate_contrast_handles_food_of_any_colour(self):
+        for colour in ((110, 60, 30), (60, 120, 40), (90, 30, 60)):
+            image, food, plate = plated(colour=colour)
+            masks = food_mask.segment(image, "plate-contrast-v1")
+            self.assertGreater(iou(masks.food, food), 0.9, colour)
+            self.assertGreater(iou(masks.plate, plate), 0.9, colour)
+        green, food, _ = plated(colour=(60, 120, 40))
+        self.assertLess(iou(food_mask.segment(green).food, food), 0.1)
+
+    def test_unknown_method_is_refused(self):
+        with self.assertRaises(ValueError):
+            food_mask.segment(plated()[0], "unknown")
+
+    def test_components_match_breadth_first_labelling(self):
+        rng = np.random.default_rng(7)
+        mask = rng.random((60, 90)) < 0.55
+        labels, sizes = food_mask._components(mask)
+        self.assertTrue(((labels > 0) == mask).all())
+        for label in range(1, len(sizes)):
+            ys, xs = np.nonzero(labels == label)
+            seen, stack = {(ys[0], xs[0])}, [(ys[0], xs[0])]
+            while stack:
+                y, x = stack.pop()
+                for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    inside = 0 <= yy < 60 and 0 <= xx < 90
+                    if inside and mask[yy, xx] and (yy, xx) not in seen:
+                        seen.add((yy, xx))
+                        stack.append((yy, xx))
+            self.assertEqual(len(seen), sizes[label])
 
     def test_is_deterministic_and_saves_colmap_masks(self):
         image, _, _ = plated()
@@ -98,7 +126,7 @@ class FoodMaskRecipe(unittest.TestCase):
         self.assertEqual(receipt["level"], LEVEL_V2)
         self.assertEqual(receipt["status"], "failed")
         self.assertEqual(receipt["reason"], "no_registered_model")
-        self.assertEqual(receipt["mask"]["method"], food_mask.METHOD)
+        self.assertEqual(receipt["mask"]["method"], RECIPES[LEVEL_V2]["mask_method"])
         self.assertEqual(len(receipt["mask"]["images"]), 4)
         self.assertEqual([m.name for m in masks], [f"{n:02d}.jpg.png" for n in range(4)])
         self.assertEqual(len(plates), 4)

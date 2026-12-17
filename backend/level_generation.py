@@ -27,6 +27,7 @@ RECIPES = {
     LEVEL_V2: {
         "title": "COLMAP sparse reconstruction, food masks",
         "mask": "food_post",
+        "mask_method": "plate-contrast-v1",
         "threads": 1,
     },
 }
@@ -98,7 +99,7 @@ def prepare(value, directory):
     return recorded
 
 
-def write_masks(directory: Path) -> list[dict]:
+def write_masks(directory: Path, method: str) -> list[dict]:
     """Write food and food+plate masks (COLMAP PNG convention) for every prepared input."""
     from PIL import Image
 
@@ -109,7 +110,7 @@ def write_masks(directory: Path) -> list[dict]:
     recorded = []
     for path in sorted((directory / "input").glob("*.jpg")):
         with Image.open(path) as image:
-            masks = food_mask.segment(image)
+            masks = food_mask.segment(image, method)
         entry = {"name": path.name, **masks.summary()}
         for kind, mask in zip(MASK_KINDS, (masks.food, masks.plate), strict=True):
             output = directory / "mask" / kind / f"{path.name}.png"
@@ -246,14 +247,15 @@ class Generation:
                 str(self.recipe["threads"]),
             ]
             if variant:
-                from ai.food_mask import METHOD, PARAMETERS
+                from ai.food_mask import parameters
 
                 masked = monotonic()
-                masks = write_masks(directory)
+                method = self.recipe["mask_method"]
+                masks = write_masks(directory, method)
                 receipt["mask"] = {
                     "variant": variant,
-                    "method": METHOD,
-                    "parameters": PARAMETERS,
+                    "method": method,
+                    "parameters": parameters(method),
                     "seconds": round(monotonic() - masked, 2),
                     "images": masks,
                 }

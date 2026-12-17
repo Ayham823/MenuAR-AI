@@ -25,7 +25,7 @@ from time import monotonic
 
 import numpy as np
 
-from ai.food_mask import label_points, lookup
+from ai.food_mask import METHOD, METHODS, label_points, lookup
 
 CONFIGS = ("v1", "food_pre", "plate_pre", "food_post", "plate_post")
 CELL = 32  # px grid on the 1600 px prepared input for coverage
@@ -288,10 +288,10 @@ def run_repeat(out, runs, repeat, food, plate, reference, report) -> dict:
                 ply,
                 out / "models" / config,
                 ident=f"food-mask-{config.replace('_', '-')}",
-                title=f"Bread {config}",
+                title=f"{report['subject']['title']} {config}",
                 data_class="preview",
                 representation="sparse_points",
-                source="Nutrition5k dish_1550710715 camera A (CC BY 4.0)",
+                source=report["subject"]["source"],
                 note="Sparse CPU preview. Unknown physical scale and no measured geometry accuracy.",
                 level="colmap-sparse-v1" if config == "v1" else "colmap-sparse-v2-foodmask",
             )
@@ -305,6 +305,14 @@ def main(argv=None) -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--repeats", type=int, default=1, help="engine repeats per config")
+    parser.add_argument(
+        "--masks-only", action="store_true", help="stop after masks and their reference scores"
+    )
+    parser.add_argument("--method", choices=METHODS, default=METHOD, help="mask method")
+    parser.add_argument("--title", default="Bread", help="short subject name for packages")
+    parser.add_argument(
+        "--source", default="Nutrition5k dish_1550710715 camera A (CC BY 4.0)", help="data source"
+    )
     args = parser.parse_args(argv)
     from PIL import Image
 
@@ -322,7 +330,11 @@ def main(argv=None) -> int:
         "host": {"python": platform.python_version(), "machine": platform.machine()},
         "sources": [{"file": p.name, "sha256": sha256(p.read_bytes()).hexdigest()} for p in photos],
         "photos": prepare(raw, out),
-        "mask": {"method": food_mask.METHOD, "parameters": food_mask.PARAMETERS},
+        "subject": {"title": args.title, "source": args.source},
+        "mask": {
+            "method": args.method,
+            "parameters": food_mask.parameters(args.method),
+        },
         "configs": {},
     }
     names = [p["name"] for p in report["photos"]]
@@ -331,7 +343,7 @@ def main(argv=None) -> int:
     started = monotonic()
     for name in names:
         with Image.open(out / "input" / name) as image:
-            masks = food_mask.segment(image)
+            masks = food_mask.segment(image, args.method)
         food_mask.save_png(masks.food, out / "masks" / "food" / f"{name}.png")
         food_mask.save_png(masks.plate, out / "masks" / "plate" / f"{name}.png")
     report["mask"]["seconds_all_images"] = round(monotonic() - started, 2)
@@ -360,6 +372,10 @@ def main(argv=None) -> int:
             "mask_quality": mask_quality(food, plate, reference),
         }
 
+    if args.masks_only:
+        (out / "comparison.json").write_text(json.dumps(report, indent=1), "utf-8")
+        print(json.dumps(report.get("reference", {}).get("mask_quality", {}), indent=1))
+        return 0
     runs = out / "runs"
     runs.mkdir()
     for config in CONFIGS:

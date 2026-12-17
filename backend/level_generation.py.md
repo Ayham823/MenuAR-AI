@@ -20,7 +20,7 @@ engine summary now records each registered photo's camera centre and viewing dir
 
 Version `colmap-sparse-v2-foodmask` (`RECIPES`) keeps the v1 inputs and engine settings but pins
 the engine to one thread, writes `mask/food/<name>.png` and `mask/plate/<name>.png` for every input
-(`ai.food_mask`), reconstructs from the full photos and then drops points whose detections fall
+(`ai.food_mask`, method `plate-contrast-v1`), reconstructs from the full photos and then drops points whose detections fall
 mostly outside the food (`mask_variant food_post`). The receipt adds `mask` (method, parameters,
 per-image digests, filter label counts) and flat `food_metrics` for comparison pages. Pre-matching
 variants (`food_pre`, `plate_pre`) pass the masks to COLMAP with `sfm --mask-dir`. One process-wide

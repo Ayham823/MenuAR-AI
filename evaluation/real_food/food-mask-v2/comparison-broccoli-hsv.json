@@ -1,0 +1,632 @@
+{
+ "format": "menuar.food-mask-compare.v1",
+ "host": {
+  "python": "3.12.3",
+  "machine": "x86_64"
+ },
+ "sources": [
+  {
+   "file": "00.jpg",
+   "sha256": "9736b31f9c588b15e1c72c2427240d96bea476e573b85d620e0e53e477014389"
+  },
+  {
+   "file": "01.jpg",
+   "sha256": "be14b0a67bd596449fbab984e77c7267cb1c977cd40255c5f47f954f28c8a3c4"
+  },
+  {
+   "file": "02.jpg",
+   "sha256": "cd1a74cdd6a004abdf79da76de27e995a14f31c8383769d25ddaf7d26866bd59"
+  },
+  {
+   "file": "03.jpg",
+   "sha256": "5ad9102776106a011f2bfe364d72c37e94366191a7d3289c4a47363b79a8d57f"
+  },
+  {
+   "file": "04.jpg",
+   "sha256": "0b1866186fbf941caa6a28a633a582525f517db213899b500e478db2a79039f9"
+  },
+  {
+   "file": "05.jpg",
+   "sha256": "2a81d7aeec9f0c0064171a4364df8158cc84369e1b8c86c595e456d41c1f6661"
+  },
+  {
+   "file": "06.jpg",
+   "sha256": "792f6b2a2e00519a0704d9ff3d6aeb5d78d06c9a39d0e93d7cd787ba9e6b8028"
+  },
+  {
+   "file": "07.jpg",
+   "sha256": "d67d85f1ab0d6cdd70afb60f3bad7b1a2e3a041a671c7b4a7247b708523e3256"
+  },
+  {
+   "file": "08.jpg",
+   "sha256": "824ed4e2c8d81d9ec806b0ab37778544b2643762c2a942e1777d58ae77a08137"
+  },
+  {
+   "file": "09.jpg",
+   "sha256": "578de0b90aba1a00475c553f4f3a94e12dca7b8286f7e39a83dd871cfc778bc8"
+  },
+  {
+   "file": "10.jpg",
+   "sha256": "20a4f175e064e06820e041f3b20f341961ac3f82b18ea38939b25e2b545836d7"
+  },
+  {
+   "file": "11.jpg",
+   "sha256": "12b7e81061209948216c01796b34d53a0bb957babcf2ca046fb2280dbb5d09da"
+  },
+  {
+   "file": "12.jpg",
+   "sha256": "7ed46f7d05d44c344f0a6b145503e8fe95ddf1f1a40562424a0f83a87b05cdd0"
+  },
+  {
+   "file": "13.jpg",
+   "sha256": "df384df041b6b7a149664841d789fbcbc49e681eae25c6ef0cf6a906e604d2a0"
+  }
+ ],
+ "photos": [
+  {
+   "name": "00.jpg",
+   "sha256": "9736b31f9c588b15e1c72c2427240d96bea476e573b85d620e0e53e477014389",
+   "input_sha256": "f137e4aad4cbba287f53448069fa34e0446af7044b0d77f24b4dd2d63ede9081"
+  },
+  {
+   "name": "01.jpg",
+   "sha256": "be14b0a67bd596449fbab984e77c7267cb1c977cd40255c5f47f954f28c8a3c4",
+   "input_sha256": "fbdb91273277f662ee8aa4e0f89a9d4e2ef7f8fdfef5c8737b7b0b383fcd6d1b"
+  },
+  {
+   "name": "02.jpg",
+   "sha256": "cd1a74cdd6a004abdf79da76de27e995a14f31c8383769d25ddaf7d26866bd59",
+   "input_sha256": "a0edc0bf44f0476f7da14ff5d31bf87a37c93c0836e81aeda2318d4653840f8f"
+  },
+  {
+   "name": "03.jpg",
+   "sha256": "5ad9102776106a011f2bfe364d72c37e94366191a7d3289c4a47363b79a8d57f",
+   "input_sha256": "139b809ea73e57f6431d2069bb5f2630555a95229bd948975b7e85a91b8da380"
+  },
+  {
+   "name": "04.jpg",
+   "sha256": "0b1866186fbf941caa6a28a633a582525f517db213899b500e478db2a79039f9",
+   "input_sha256": "56e503c2e5428fbc9e60b3148ed00c68aa8f12ebdcaff5c11d153c73ecace7eb"
+  },
+  {
+   "name": "05.jpg",
+   "sha256": "2a81d7aeec9f0c0064171a4364df8158cc84369e1b8c86c595e456d41c1f6661",
+   "input_sha256": "02420c602827fd9bdc537ccda95ecb67389dfb6d18ec670d4f924a581b2ada79"
+  },
+  {
+   "name": "06.jpg",
+   "sha256": "792f6b2a2e00519a0704d9ff3d6aeb5d78d06c9a39d0e93d7cd787ba9e6b8028",
+   "input_sha256": "272bc97228926dcce03bdd7865b2c6c29968cc7710ab901c45b25f63895c32f6"
+  },
+  {
+   "name": "07.jpg",
+   "sha256": "d67d85f1ab0d6cdd70afb60f3bad7b1a2e3a041a671c7b4a7247b708523e3256",
+   "input_sha256": "4da9c4dec1868d559acdc0926a04bc1d8226ff966cae72023ac18a4a56effa99"
+  },
+  {
+   "name": "08.jpg",
+   "sha256": "824ed4e2c8d81d9ec806b0ab37778544b2643762c2a942e1777d58ae77a08137",
+   "input_sha256": "0a985682bf4319f43e6273692faf67cbfe18ba9e2041abb959da87785310444d"
+  },
+  {
+   "name": "09.jpg",
+   "sha256": "578de0b90aba1a00475c553f4f3a94e12dca7b8286f7e39a83dd871cfc778bc8",
+   "input_sha256": "df5768c940a66e504bdf107ce609f493654e672db3173ee70153c850c19daf30"
+  },
+  {
+   "name": "10.jpg",
+   "sha256": "20a4f175e064e06820e041f3b20f341961ac3f82b18ea38939b25e2b545836d7",
+   "input_sha256": "26387a34eed02d4f7bd1c322bab8352fe6f50467246fb43e80ad0d18a5f4a618"
+  },
+  {
+   "name": "11.jpg",
+   "sha256": "12b7e81061209948216c01796b34d53a0bb957babcf2ca046fb2280dbb5d09da",
+   "input_sha256": "f3b1b6b743968dc2459f0a06b6f9b5804bc2610cca4fbe016c086255034c6452"
+  },
+  {
+   "name": "12.jpg",
+   "sha256": "7ed46f7d05d44c344f0a6b145503e8fe95ddf1f1a40562424a0f83a87b05cdd0",
+   "input_sha256": "0e5652295eede08e59fbb694d132e64aa0ffb2fe473f62e3d9382843e5455c71"
+  },
+  {
+   "name": "13.jpg",
+   "sha256": "df384df041b6b7a149664841d789fbcbc49e681eae25c6ef0cf6a906e604d2a0",
+   "input_sha256": "811e5fae66a23dda90e195b09c728097e08c53cde5cccfd5569d26173dd89182"
+  }
+ ],
+ "subject": {
+  "title": "Broccoli",
+  "source": "Nutrition5k dish_1551226363 camera A (CC BY 4.0)"
+ },
+ "mask": {
+  "method": "hsv-edge-hull-v1",
+  "parameters": {
+   "work_long_edge": 480,
+   "food_hue_max": 32,
+   "food_hue_wrap_min": 245,
+   "food_saturation_min": 110,
+   "food_value": [
+    25,
+    235
+   ],
+   "food_min_component_fraction": 0.05,
+   "plate_saturation_max": 120,
+   "plate_value_min": 110,
+   "edge_blur": 1.5,
+   "edge_threshold": 3.0,
+   "plate_seed_ring_px": [
+    15,
+    25
+   ]
+  },
+  "seconds_all_images": 2.51,
+  "sha256": {
+   "food/00.jpg.png": "3cc37fe0a7422afbed9ac9944529f9f09810712ad2ed5bda8c0eff7c4bed969b",
+   "food/01.jpg.png": "813c5c567c5cea92775838449c3b86a928878a6326c38a4fd8af9b72b3e86794",
+   "food/02.jpg.png": "80004753e7ec443e01d492087827356cdba0ad01712d7626093a1563af12b66b",
+   "food/03.jpg.png": "6fcc11adc5ccfbe45e201b1d8f709c9d596ce9159239565c1208d4df1e0fd0a2",
+   "food/04.jpg.png": "624fdfb9c615ad8875dd4668f21df8ae9c620d031cd28e2da0b787c52623eb48",
+   "food/05.jpg.png": "afc28ad3ad26e2c1f9e3926a519089206a5eeedcb0ae65449a17fb01067c1867",
+   "food/06.jpg.png": "0feafc0c3b25419e046eac530904d68f3bf9b86b03b7c2c49a6ae5a9f563fb03",
+   "food/07.jpg.png": "0bf854a15e791ec8a906c8349c1a5db1a1709893206ea2f9774abe4b8120159d",
+   "food/08.jpg.png": "5639937afe647d801eff226c7e7f5a505ddb1d12cb46dd978ba65131aab40125",
+   "food/09.jpg.png": "52b46ae40909cfe57d1a273c63f0545a54774f3adaa0bd02bcfb4ca9f0bf90a0",
+   "food/10.jpg.png": "a8705328fbfd0ec91104b7d7c1b70377719ca65a9d0153bec7d9619a70540b09",
+   "food/11.jpg.png": "738d84d3e15f38c1dafd53d58c35ca779d064bc81e652737292b739f6c7c28a9",
+   "food/12.jpg.png": "7ef4f229d76463af3896251d98057f95a996d0d0a9e00be28f0a50e6950b860b",
+   "food/13.jpg.png": "72636cd8162f7ad2cd5ff1777917bf996b09c834be791d815ccf1cd63889f24e",
+   "plate/00.jpg.png": "3cc37fe0a7422afbed9ac9944529f9f09810712ad2ed5bda8c0eff7c4bed969b",
+   "plate/01.jpg.png": "813c5c567c5cea92775838449c3b86a928878a6326c38a4fd8af9b72b3e86794",
+   "plate/02.jpg.png": "80004753e7ec443e01d492087827356cdba0ad01712d7626093a1563af12b66b",
+   "plate/03.jpg.png": "6fcc11adc5ccfbe45e201b1d8f709c9d596ce9159239565c1208d4df1e0fd0a2",
+   "plate/04.jpg.png": "624fdfb9c615ad8875dd4668f21df8ae9c620d031cd28e2da0b787c52623eb48",
+   "plate/05.jpg.png": "afc28ad3ad26e2c1f9e3926a519089206a5eeedcb0ae65449a17fb01067c1867",
+   "plate/06.jpg.png": "0feafc0c3b25419e046eac530904d68f3bf9b86b03b7c2c49a6ae5a9f563fb03",
+   "plate/07.jpg.png": "0bf854a15e791ec8a906c8349c1a5db1a1709893206ea2f9774abe4b8120159d",
+   "plate/08.jpg.png": "5639937afe647d801eff226c7e7f5a505ddb1d12cb46dd978ba65131aab40125",
+   "plate/09.jpg.png": "52b46ae40909cfe57d1a273c63f0545a54774f3adaa0bd02bcfb4ca9f0bf90a0",
+   "plate/10.jpg.png": "a8705328fbfd0ec91104b7d7c1b70377719ca65a9d0153bec7d9619a70540b09",
+   "plate/11.jpg.png": "738d84d3e15f38c1dafd53d58c35ca779d064bc81e652737292b739f6c7c28a9",
+   "plate/12.jpg.png": "7ef4f229d76463af3896251d98057f95a996d0d0a9e00be28f0a50e6950b860b",
+   "plate/13.jpg.png": "5b3088b019e724a299d0acf396c9efe274b75904a0567cbd13701c2d43703309"
+  }
+ },
+ "configs": {
+  "v1": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 40.09,
+     "models": [
+      {
+       "registered": 14,
+       "points": 3119,
+       "mean_reprojection_px": 0.4837635695338908
+      }
+     ],
+     "total_seconds": 40.09,
+     "mean_reprojection_px": 0.48376,
+     "registered": 14,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "points": 3119,
+     "auto_labels": {
+      "food": 0,
+      "plate": 2,
+      "background": 3117
+     },
+     "auto_food_share": 0.0,
+     "auto_background_share": 0.9994,
+     "auto_non_food_share": 1.0,
+     "food_coverage_auto_all_views": 0.0,
+     "reference": {
+      "views": {
+       "00.jpg": {
+        "registered": true,
+        "detections": 2045,
+        "on_food": 1574,
+        "on_plate_only": 222,
+        "off_plate": 249,
+        "food_coverage": 0.9794
+       },
+       "13.jpg": {
+        "registered": true,
+        "detections": 1452,
+        "on_food": 1124,
+        "on_plate_only": 179,
+        "off_plate": 149,
+        "food_coverage": 0.9485
+       }
+      },
+      "non_food_detection_share": 0.2285,
+      "off_plate_detection_share": 0.1138,
+      "mean_food_coverage": 0.964
+     },
+     "ply": "runs/v1/r0/model0.ply",
+     "ply_sha256": "0d3ec0684659c6694a0f25b577d3ae96a55b901d7ef7682a8cfb255ebb645089",
+     "status": "succeeded"
+    }
+   ],
+   "summary": {
+    "succeeded": "1/1",
+    "registered": [
+     14
+    ],
+    "points": [
+     3119
+    ],
+    "total_seconds": [
+     40.09
+    ],
+    "ref_non_food_share": [
+     0.2285
+    ],
+    "ref_off_plate_share": [
+     0.1138
+    ],
+    "ref_food_coverage": [
+     0.964
+    ]
+   }
+  },
+  "food_pre": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": true,
+      "threads": 1
+     },
+     "engine_seconds": 18.09,
+     "models": [],
+     "status": "failed",
+     "reason": "no_model"
+    }
+   ],
+   "summary": {
+    "succeeded": "0/1",
+    "registered": [
+     0
+    ],
+    "points": [
+     0
+    ],
+    "total_seconds": [
+     null
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "plate_pre": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": true,
+      "threads": 1
+     },
+     "engine_seconds": 18.52,
+     "models": [],
+     "status": "failed",
+     "reason": "no_model"
+    }
+   ],
+   "summary": {
+    "succeeded": "0/1",
+    "registered": [
+     0
+    ],
+    "points": [
+     0
+    ],
+    "total_seconds": [
+     null
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "food_post": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 40.09,
+     "models": [
+      {
+       "registered": 14,
+       "points": 3119,
+       "mean_reprojection_px": 0.4837635695338908
+      }
+     ],
+     "filter_seconds": 0.26,
+     "total_seconds": 42.86,
+     "mean_reprojection_px": 0.48376,
+     "registered": 14,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "points": 0,
+     "auto_labels": {
+      "food": 0,
+      "plate": 0,
+      "background": 0
+     },
+     "auto_food_share": 0.0,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 0.0,
+     "food_coverage_auto_all_views": 0.0,
+     "reference": {
+      "views": {
+       "00.jpg": {
+        "registered": true,
+        "detections": 0,
+        "on_food": 0,
+        "on_plate_only": 0,
+        "off_plate": 0,
+        "food_coverage": 0.0
+       },
+       "13.jpg": {
+        "registered": true,
+        "detections": 0,
+        "on_food": 0,
+        "on_plate_only": 0,
+        "off_plate": 0,
+        "food_coverage": 0.0
+       }
+      },
+      "non_food_detection_share": 0.0,
+      "off_plate_detection_share": 0.0,
+      "mean_food_coverage": 0.0
+     },
+     "ply": "runs/food_post/r0/model.ply",
+     "ply_sha256": "04d1d99f714005071481a74451f2224cdcc93a201c21f9fc3371d370f41d2565",
+     "status": "failed",
+     "reason": "insufficient_points"
+    }
+   ],
+   "summary": {
+    "succeeded": "0/1",
+    "registered": [
+     14
+    ],
+    "points": [
+     0
+    ],
+    "total_seconds": [
+     42.86
+    ],
+    "ref_non_food_share": [
+     0.0
+    ],
+    "ref_off_plate_share": [
+     0.0
+    ],
+    "ref_food_coverage": [
+     0.0
+    ]
+   }
+  },
+  "plate_post": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 40.09,
+     "models": [
+      {
+       "registered": 14,
+       "points": 3119,
+       "mean_reprojection_px": 0.4837635695338908
+      }
+     ],
+     "filter_seconds": 0.26,
+     "total_seconds": 42.86,
+     "mean_reprojection_px": 0.48376,
+     "registered": 14,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "points": 2,
+     "auto_labels": {
+      "food": 0,
+      "plate": 2,
+      "background": 0
+     },
+     "auto_food_share": 0.0,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 1.0,
+     "food_coverage_auto_all_views": 0.0,
+     "reference": {
+      "views": {
+       "00.jpg": {
+        "registered": true,
+        "detections": 0,
+        "on_food": 0,
+        "on_plate_only": 0,
+        "off_plate": 0,
+        "food_coverage": 0.0
+       },
+       "13.jpg": {
+        "registered": true,
+        "detections": 2,
+        "on_food": 1,
+        "on_plate_only": 0,
+        "off_plate": 1,
+        "food_coverage": 0.0052
+       }
+      },
+      "non_food_detection_share": 0.5,
+      "off_plate_detection_share": 0.5,
+      "mean_food_coverage": 0.0026
+     },
+     "ply": "runs/plate_post/r0/model.ply",
+     "ply_sha256": "de46a883b9ee56dcdd5ce8daea4ba5277d20c93bc95f358c97be2c6c253d1852",
+     "status": "failed",
+     "reason": "insufficient_points"
+    }
+   ],
+   "summary": {
+    "succeeded": "0/1",
+    "registered": [
+     14
+    ],
+    "points": [
+     2
+    ],
+    "total_seconds": [
+     42.86
+    ],
+    "ref_non_food_share": [
+     0.5
+    ],
+    "ref_off_plate_share": [
+     0.5
+    ],
+    "ref_food_coverage": [
+     0.0026
+    ]
+   }
+  }
+ },
+ "reference": {
+  "file": "evaluation/real_food/food-mask-v2/reference-polygons-broccoli.json",
+  "sha256": "15d40540fc4cfa2f4de73bd8d012e849a7449d74544a07b56327c0df44e3e307",
+  "annotator": "Claude (AI), coarse polygons traced by eye on gridded 800x450 previews, independent of both mask methods; not a human annotation. Owner or student review pending.",
+  "mask_quality": {
+   "00.jpg": {
+    "food_iou": 0.0,
+    "food_recall": 0.0,
+    "food_precision": 0.0,
+    "plate_iou": 0.0,
+    "plate_recall": 0.0
+   },
+   "13.jpg": {
+    "food_iou": 0.0,
+    "food_recall": 0.0,
+    "food_precision": 0.0,
+    "plate_iou": 0.7719,
+    "plate_recall": 0.9997
+   }
+  }
+ },
+ "contact_sheets": [
+  "contact-00.jpg",
+  "contact-13.jpg"
+ ]
+}
