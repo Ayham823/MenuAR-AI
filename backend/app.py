@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from backend.database import migrate
 from backend.errors import Fault
-from backend.level_generation import LEVEL, MAX_BODY_BYTES, Generation
+from backend.level_generation import LEVEL, MAX_BODY_BYTES, RECIPES, Generation
 from backend.operations import RequestEvents
 from backend.routes import router
 from backend.schemas import ErrorResponse
@@ -193,9 +193,9 @@ def create_app(settings: Settings | None = None, *, enable_generation: bool = Fa
         app.state.local_workspace = LocalWorkspace(app.state.service)
         app.state.request_events = events
         if enable_generation:
-            app.state.generation = Generation(settings.root)
             # One store per runnable version id; see frontend/versions.py.
-            app.state.generations = {LEVEL: app.state.generation}
+            app.state.generations = {level: Generation(settings.root, level) for level in RECIPES}
+            app.state.generation = app.state.generations[LEVEL]
         yield
 
     app = FastAPI(

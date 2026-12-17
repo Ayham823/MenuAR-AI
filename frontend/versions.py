@@ -35,6 +35,20 @@ VERSIONS: tuple[Version, ...] = (
         "sparse points packaged as GLB and USDZ",
         status="reference",
     ),
+    Version(
+        "colmap-sparse-v2-foodmask",
+        "COLMAP sparse reconstruction v2, food only",
+        "v2",
+        "Same engine settings as v1, pinned to one CPU thread so repeat runs are identical. "
+        "Each photo gets a training-free food mask and a food + plate mask. The full photos still "
+        "link the cameras; afterwards, 3D points seen mostly outside the food are removed. On the "
+        "14 bread photos this removed 87% of plate and background detections while every photo "
+        "stayed linked.",
+        "v1 recipe with 1 thread · ai.food_mask hsv-edge-hull-v1 masks (CPU, no weights) · "
+        "post-reconstruction majority-vote filter keeps food points · GLB and USDZ",
+        baseline="colmap-sparse-v1",
+        status="candidate",
+    ),
 )
 STATUS_TONES = {"reference": "good", "candidate": "warn", "retired": "neutral"}
 

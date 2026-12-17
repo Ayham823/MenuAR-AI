@@ -131,18 +131,21 @@ def sfm(args) -> int:
     extraction.max_image_size = args.max_image_size
     reader = pycolmap.ImageReaderOptions()
     reader.camera_model = args.camera_model
+    if args.mask_dir:
+        reader.mask_path = str(args.mask_dir.resolve())
     extraction_options, matching_options, mapping_options = {}, {}, {}
     if args.cpu_profile:
-        extraction.num_threads = 2
+        threads = args.threads
+        extraction.num_threads = threads
         extraction.use_gpu = False
         extraction.sift.max_num_features = 2048
         extraction_options["device"] = pycolmap.Device.cpu
         matching_options = {
             "device": pycolmap.Device.cpu,
-            "matching_options": pycolmap.FeatureMatchingOptions(num_threads=2, use_gpu=False),
+            "matching_options": pycolmap.FeatureMatchingOptions(num_threads=threads, use_gpu=False),
         }
         mapping_options["options"] = pycolmap.IncrementalPipelineOptions(
-            num_threads=2, ba_use_gpu=False, random_seed=42, min_model_size=3
+            num_threads=threads, ba_use_gpu=False, random_seed=42, min_model_size=3
         )
     pycolmap.extract_features(
         database,
@@ -167,6 +170,8 @@ def sfm(args) -> int:
             "matcher": "exhaustive",
             "cpu_profile": args.cpu_profile,
             "sift_max_features": extraction.sift.max_num_features,
+            "feature_masks": bool(args.mask_dir),
+            "threads": args.threads if args.cpu_profile else None,
         },
         "inputs": [
             {"name": str(p.relative_to(images)), "sha256": sha256(p.read_bytes()).hexdigest()}
@@ -237,6 +242,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     sparse.add_argument("--max-image-size", type=int, default=1200)
     sparse.add_argument("--cpu-profile", action="store_true", help="Use the two-thread CPU preset")
+    sparse.add_argument(
+        "--threads",
+        type=int,
+        default=2,
+        choices=[1, 2],
+        help="CPU profile threads; 1 gives byte-identical repeat runs",
+    )
+    sparse.add_argument(
+        "--mask-dir", type=Path, help="COLMAP feature masks named <image name>.png (black = drop)"
+    )
     sparse.set_defaults(run=sfm)
     render = commands.add_parser("blender", help="run Blender in background mode with these args")
     render.add_argument("args", nargs=argparse.REMAINDER)

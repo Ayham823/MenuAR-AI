@@ -19,6 +19,25 @@ from uuid import UUID, uuid4
 from scripts.phone_ar import load_models, package
 
 LEVEL = "colmap-sparse-v1"
+LEVEL_V2 = "colmap-sparse-v2-foodmask"
+# Immutable recipes. v2 adds training-free food masks to the same v1 engine settings.
+RECIPES = {
+    LEVEL: {"title": "COLMAP sparse reconstruction", "mask": None, "threads": 2},
+    # One engine thread: the two-thread mapper registered 10-14 of the same 14 views across repeats.
+    LEVEL_V2: {
+        "title": "COLMAP sparse reconstruction, food masks",
+        "mask": "food_post",
+        "threads": 1,
+    },
+}
+MASK_KINDS = ("food", "plate")
+# where: "pre" masks features before matching; "post" filters points after reconstruction.
+MASK_VARIANTS = {
+    "food_pre": ("pre", {"food"}),
+    "plate_pre": ("pre", {"food", "plate"}),
+    "food_post": ("post", {"food"}),
+    "plate_post": ("post", {"food", "plate"}),
+}
 ENGINE_VERSIONS = {"pycolmap": "4.2.1", "pillow": "13.0.0"}
 MIN_IMAGES = 4
 MAX_IMAGES = 24
@@ -26,6 +45,8 @@ MAX_IMAGE_BYTES = 8 * 1024**2
 MAX_PHOTO_BYTES = 40 * 1024**2
 MAX_BODY_BYTES = 56 * 1024**2
 TIMEOUT = 300
+# One CPU reconstruction per process, whichever version requested it.
+CPU_LOCK = Lock()
 
 
 class GenerationBusy(Exception):
@@ -77,11 +98,61 @@ def prepare(value, directory):
     return recorded
 
 
+def write_masks(directory: Path) -> list[dict]:
+    """Write food and food+plate masks (COLMAP PNG convention) for every prepared input."""
+    from PIL import Image
+
+    from ai import food_mask
+
+    for kind in MASK_KINDS:
+        (directory / "mask" / kind).mkdir(parents=True)
+    recorded = []
+    for path in sorted((directory / "input").glob("*.jpg")):
+        with Image.open(path) as image:
+            masks = food_mask.segment(image)
+        entry = {"name": path.name, **masks.summary()}
+        for kind, mask in zip(MASK_KINDS, (masks.food, masks.plate), strict=True):
+            output = directory / "mask" / kind / f"{path.name}.png"
+            food_mask.save_png(mask, output)
+            entry[f"{kind}_sha256"] = sha256(output.read_bytes()).hexdigest()
+        recorded.append(entry)
+    return recorded
+
+
+def filter_points(directory: Path, model: Path, ply: Path, keep: set[str]) -> dict:
+    """Drop reconstructed points whose detections fall mostly outside the kept mask labels."""
+    import numpy as np
+    import pycolmap
+    from PIL import Image
+
+    from ai.food_mask import label_points
+
+    masks = {
+        kind: {
+            path.name[: -len(".png")]: np.asarray(Image.open(path)) > 127
+            for path in (directory / "mask" / kind).glob("*.png")
+        }
+        for kind in MASK_KINDS
+    }
+    reconstruction = pycolmap.Reconstruction(str(model))
+    labels = label_points(reconstruction, masks["food"], masks["plate"])
+    for point, label in labels.items():
+        if label not in keep:
+            reconstruction.delete_point3D(point)
+    reconstruction.export_PLY(str(ply))
+    counts = {k: sum(1 for v in labels.values() if v == k) for k in ("food", "plate", "background")}
+    return {"labels": counts, "kept": reconstruction.num_points3D()}
+
+
 class Generation:
-    def __init__(self, root: Path):
-        self.root = (root / "generation" / LEVEL).resolve()
+    def __init__(self, root: Path, level: str = LEVEL):
+        if level not in RECIPES:
+            raise ValueError(f"Unknown generation version {level!r}.")
+        self.level = level
+        self.recipe = RECIPES[level]
+        self.root = (root / "generation" / level).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
-        self.lock = Lock()
+        self.lock = CPU_LOCK
         self.current: UUID | None = None
 
     def directory(self, run_id: UUID) -> Path:
@@ -128,7 +199,7 @@ class Generation:
         engine = Path(__file__).resolve().parents[1] / "scripts" / "engines.py"
         receipt = {
             "id": run_id.hex,
-            "level": LEVEL,
+            "level": self.level,
             "status": "processing",
             "created_at": datetime.now(UTC).isoformat(),
             "engine_source_sha256": sha256(engine.read_bytes()).hexdigest(),
@@ -159,25 +230,49 @@ class Generation:
         started = monotonic()
         directory = self.directory(run_id)
         output = directory / "engine"
+        variant = self.recipe["mask"]
         try:
+            command = [
+                sys.executable,
+                "-m",
+                "scripts.engines",
+                "sfm",
+                str(directory / "input"),
+                str(output),
+                "--camera-mode",
+                "SINGLE",
+                "--cpu-profile",
+                "--threads",
+                str(self.recipe["threads"]),
+            ]
+            if variant:
+                from ai.food_mask import METHOD, PARAMETERS
+
+                masked = monotonic()
+                masks = write_masks(directory)
+                receipt["mask"] = {
+                    "variant": variant,
+                    "method": METHOD,
+                    "parameters": PARAMETERS,
+                    "seconds": round(monotonic() - masked, 2),
+                    "images": masks,
+                }
+                where, keep = MASK_VARIANTS[variant]
+                if where == "pre":
+                    kind = "food" if keep == {"food"} else "plate"
+                    command += ["--mask-dir", str(directory / "mask" / kind)]
             with (directory / "engine.log").open("wb") as log:
                 result = subprocess.run(
-                    [
-                        sys.executable,
-                        "-m",
-                        "scripts.engines",
-                        "sfm",
-                        str(directory / "input"),
-                        str(output),
-                        "--camera-mode",
-                        "SINGLE",
-                        "--cpu-profile",
-                    ],
+                    command,
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     timeout=TIMEOUT,
                     check=False,
-                    env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2"},
+                    env={
+                        **os.environ,
+                        "OMP_NUM_THREADS": str(self.recipe["threads"]),
+                        "OPENBLAS_NUM_THREADS": str(self.recipe["threads"]),
+                    },
                 )
             if result.returncode not in (0, 2):
                 raise ValueError("engine_failed")
@@ -190,17 +285,39 @@ class Generation:
             if best["registered"] < 3 or best["points"] < 4:
                 receipt.update(status="failed", reason="insufficient_geometry", metrics=best)
                 return
+            ply = output / best["ply"]
+            if variant and MASK_VARIANTS[variant][0] == "post":
+                ply = output / f"model{best['id']}-{variant}.ply"
+                filtered = filter_points(
+                    directory, output / "sparse" / str(best["id"]), ply, MASK_VARIANTS[variant][1]
+                )
+                receipt["mask"]["filter"] = filtered
+                labels = filtered["labels"]
+                total = max(sum(labels.values()), 1)
+                receipt["food_metrics"] = {
+                    "points_before_filter": best["points"],
+                    "food_points_kept": filtered["kept"],
+                    "plate_points_removed": labels["plate"],
+                    "background_points_removed": labels["background"],
+                    "non_food_share_removed": round(
+                        (labels["plate"] + labels["background"]) / total, 4
+                    ),
+                    "mask_seconds": receipt["mask"]["seconds"],
+                }
+                if filtered["kept"] < 4:
+                    receipt.update(status="failed", reason="no_food_points", metrics=best)
+                    return
             model_id = f"run-{run_id.hex}"
             package(
-                output / best["ply"],
+                ply,
                 directory / "model",
                 ident=model_id,
-                title="COLMAP sparse reconstruction",
+                title=self.recipe["title"],
                 data_class="preview",
                 representation="sparse_points",
-                source=f"Private {LEVEL} run {run_id.hex}",
+                source=f"Private {self.level} run {run_id.hex}",
                 note="Sparse CPU preview. Unknown physical scale and no measured geometry accuracy.",
-                level=LEVEL,
+                level=self.level,
             )
             receipt.update(status="succeeded", model=model_id, metrics=best)
         except subprocess.TimeoutExpired:
