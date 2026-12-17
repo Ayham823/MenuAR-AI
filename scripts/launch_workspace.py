@@ -145,7 +145,26 @@ def main():
         "deliveries restored by scripts.sync_data)",
     )
     parser.add_argument("--stdio-shutdown", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--enable-generation",
+        action="store_true",
+        help="allow local versioned reconstruction from approved photos",
+    )
     args = parser.parse_args()
+    if args.enable_generation:
+        from importlib.metadata import PackageNotFoundError, version
+
+        from backend.level_generation import ENGINE_VERSIONS
+
+        try:
+            installed = {name: version(name) for name in ENGINE_VERSIONS}
+        except PackageNotFoundError:
+            installed = {}
+        if installed != ENGINE_VERSIONS:
+            parser.error(
+                "this generation version requires the locked engines group "
+                "(uv sync --locked --group engines)"
+            )
     if not 1024 <= args.port <= 65535:
         parser.error("port must be in 1024–65535")
     try:
@@ -154,7 +173,7 @@ def main():
             settings, tokens = open_settings(args.state, args.port)
             phone = None
             try:
-                app = create_app(settings)
+                app = create_app(settings, enable_generation=args.enable_generation)
                 folders, origin = model_folders(args)
                 app.state.ar_models = load_models(folders)
                 if args.phone_ar:

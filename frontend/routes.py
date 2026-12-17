@@ -1,18 +1,23 @@
 """Two local workspace surfaces and their typed read API."""
 
+import json
+from hashlib import sha256
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from backend.capture_pair import Pair, screen
 from backend.errors import Fault
+from backend.level_generation import LEVEL, MAX_BODY_BYTES, GenerationBusy
 from backend.operations import OperationalSnapshot, describe_operations
 from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
-from frontend import comparator, models, read_api, spatial_study, views
+from frontend import comparator, generation, models, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
 
@@ -176,7 +181,83 @@ def _model(request: Request, ident: str):
         )
     except Fault:
         return None
-    return models.find(getattr(request.app.state, "ar_models", []), ident)
+    saved = models.find(getattr(request.app.state, "ar_models", []), ident)
+    store = getattr(request.app.state, "generation", None)
+    return saved or (store.model(ident) if store else None)
+
+
+@ui.get("/ai/generate/{version}")
+@ui.get("/ai/generate/{version}/{run_id}")
+def generate_view(request: Request, version: str, run_id: UUID | None = None) -> Response:
+    context = read(
+        request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
+    )
+    store = getattr(request.app.state, "generation", None)
+    record = store.read(run_id) if store is not None and run_id is not None else None
+    if version != LEVEL or (run_id is not None and record is None):
+        return html(views.denied(Platform.RESEARCH, 404), 404)
+    return HTMLResponse(
+        generation.page(context, store, record), headers={**UI_HEADERS, "Cache-Control": "no-store"}
+    )
+
+
+@ui.get("/ai/generate/{version}/{run_id}/photo/{kind}/{index}")
+def generation_photo(
+    request: Request, version: str, run_id: UUID, kind: Literal["original", "input"], index: int
+) -> Response:
+    read(request, Platform.RESEARCH, lambda *_: None, require_context=False)
+    store = getattr(request.app.state, "generation", None)
+    receipt = store.read(run_id) if store and version == LEVEL else None
+    if receipt is None or not 0 <= index < len(receipt["photos"]):
+        raise Fault(404, "generation_photo_unavailable")
+    path = store.directory(run_id) / kind / f"{index:02d}.jpg"
+    try:
+        photo = path.read_bytes()
+    except FileNotFoundError as exc:
+        raise Fault(404, "generation_photo_unavailable") from exc
+    expected = receipt["photos"][index]["sha256" if kind == "original" else "input_sha256"]
+    if sha256(photo).hexdigest() != expected:
+        raise Fault(409, "generation_photo_digest_mismatch")
+    return Response(
+        photo, media_type="image/jpeg", headers={**UI_HEADERS, "Cache-Control": "no-store"}
+    )
+
+
+@api.post("/research/generation", openapi_extra=CONTEXT_PARAMETER)
+async def start_generation(request: Request) -> Response:
+    read(request, Platform.RESEARCH, lambda *_: None)
+    store = getattr(request.app.state, "generation", None)
+    if store is None:
+        raise Fault(503, "generation_disabled")
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise Fault(415, "generation_json_required")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_BODY_BYTES:
+            raise Fault(413, "generation_upload_too_large")
+        body.extend(chunk)
+    try:
+        data = json.loads(body)
+        if not isinstance(data, dict) or data.get("level") != LEVEL:
+            raise ValueError("Unknown generation version.")
+        read(request, Platform.RESEARCH, lambda *_: None)
+        run_id = await run_in_threadpool(store.submit, data.get("photos"))
+    except GenerationBusy:
+        return JSONResponse({"message": "A generation is already running."}, status_code=409)
+    except (ValueError, RecursionError) as exc:
+        message = str(exc) if type(exc) is ValueError else "Invalid upload payload."
+        return JSONResponse({"message": message}, status_code=422)
+    return JSONResponse({"url": f"/ai/generate/{LEVEL}/{run_id.hex}"}, status_code=202)
+
+
+@api.get("/research/generation/{run_id}", openapi_extra=CONTEXT_PARAMETER)
+def generation_status(request: Request, run_id: UUID) -> Response:
+    read(request, Platform.RESEARCH, lambda *_: None)
+    store = getattr(request.app.state, "generation", None)
+    receipt = store.read(run_id) if store else None
+    if receipt is None:
+        raise Fault(404, "generation_run_unavailable")
+    return JSONResponse({"status": receipt["status"]}, headers={"Cache-Control": "no-store"})
 
 
 @ui.get("/ai/models/{ident}/points")

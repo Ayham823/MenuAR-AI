@@ -47,6 +47,15 @@ def package(directory: Path, **overrides) -> dict:
 
 
 class ArModelTest(unittest.TestCase):
+    def test_reads_windows_colmap_binary_ply(self):
+        header = (
+            "ply\r\nformat binary_little_endian 1.0\r\nelement vertex 1\r\n"
+            "property float x\r\nproperty float y\r\nproperty float z\r\n"
+            "property uchar red\r\nproperty uchar green\r\nproperty uchar blue\r\nend_header\r\n"
+        ).encode("ascii")
+        payload = struct.pack("<fffBBB", 1.5, -2.0, 3.25, 13, 10, 200)
+        self.assertEqual(read_ply(header + payload), ([(1.5, -2.0, 3.25)], [(13, 10, 200)]))
+
     def test_ply_points_become_valid_glb(self):
         points, colors = read_ply(PLY)
         self.assertEqual(len(points), 5)

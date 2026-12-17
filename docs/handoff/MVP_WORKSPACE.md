@@ -22,6 +22,21 @@ The image runs as a non-root user in an isolated network namespace with a read-o
 
 ## Capture and review
 
+### Versioned reconstruction on Windows or Linux
+
+On an authorized local workspace use `uv sync --locked --group engines`, then
+`uv run --locked --no-sync python -m scripts.launch_workspace --enable-generation`.
+In **AI Evolution** open **COLMAP sparse reconstruction v1**. Use 4–24 distinct
+overlapping JPEGs taken with one camera. The preview preserves original bytes,
+the oriented JPEGs actually sent to the engine, configuration and the output
+or failure status under `<state>/generation/colmap-sparse-v1`. From the same
+version page reopen any run or start a new one. The historic multi-camera L14
+benchmark is maintained as a separate evidence record.
+
+Saved points use display scale. Review them for background contamination before
+drawing quality conclusions. The runnable recipe is separate from phone-sharing
+catalog entries and is enabled explicitly for the local Research workspace.
+
 AI Studio screens two JPEGs, then compares additional views and saves summaries locally. Open a saved summary with its separately supplied SHA-256. Importing the summary displays aggregate observations without rerunning matching, transferring a database or producing a dataset pin. Exported summaries still follow the project transfer policy. The [CR-017 exchange](../00-project/cr-017/EXCHANGE.md) governs approved synthetic artifacts.
 
 The calibrated study displays original photos, sparse revisions, estimated cameras, reprojection, and registration-first next-view guidance. Count caps and diminishing sparse support pause capture for review. A calibrated final surface, physical scale, and a trained FA-MONBV decision are separate evidence.

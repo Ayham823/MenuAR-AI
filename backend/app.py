@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from backend.database import migrate
 from backend.errors import Fault
+from backend.level_generation import MAX_BODY_BYTES, Generation
 from backend.operations import RequestEvents
 from backend.routes import router
 from backend.schemas import ErrorResponse
@@ -26,7 +27,8 @@ from backend.services import Service
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from backend.wire import MAX_INTEGER
-from frontend.access import LocalWorkspace
+from frontend.access import LocalWorkspace, read
+from frontend.catalog import Platform
 from frontend.routes import api as workspace_api
 from frontend.routes import ui as workspace_ui
 
@@ -70,11 +72,19 @@ def _bounded_integer(value):
 
 
 class RequestBoundary:
-    def __init__(self, app, limit: int, body_timeout_s: float, events: RequestEvents) -> None:
+    def __init__(
+        self,
+        app,
+        limit: int,
+        body_timeout_s: float,
+        events: RequestEvents,
+        enable_generation: bool = False,
+    ) -> None:
         self.app = app
         self.limit = limit
         self.body_timeout_s = body_timeout_s
         self.events = events
+        self.enable_generation = enable_generation
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -119,9 +129,17 @@ class RequestBoundary:
             return
         data = bytearray()
         try:
+            limit = self.limit
+            if (
+                self.enable_generation
+                and scope["method"] == "POST"
+                and scope["path"] == "/api/v1/workspace/research/generation"
+            ):
+                read(request, Platform.RESEARCH, lambda *_: None)
+                limit = MAX_BODY_BYTES
             async with timeout(self.body_timeout_s):
                 async for chunk in request.stream():
-                    if len(chunk) + len(data) > self.limit:
+                    if len(chunk) + len(data) > limit:
                         raise Fault(413, "request_too_large")
                     data.extend(chunk)
             body = bytes(data)
@@ -164,7 +182,7 @@ def prepare(settings: Settings) -> ArtifactStore:
     return store
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, enable_generation: bool = False) -> FastAPI:
     settings = settings if settings is not None else Settings.from_environment()
     events = RequestEvents()
 
@@ -174,6 +192,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.service = Service(settings, store)
         app.state.local_workspace = LocalWorkspace(app.state.service)
         app.state.request_events = events
+        if enable_generation:
+            app.state.generation = Generation(settings.root)
         yield
 
     app = FastAPI(
@@ -205,6 +225,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit=settings.max_request_bytes,
         body_timeout_s=settings.request_body_timeout_s,
         events=events,
+        enable_generation=enable_generation,
     )
 
     @app.exception_handler(Fault)

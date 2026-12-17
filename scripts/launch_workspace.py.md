@@ -9,3 +9,5 @@ existing stores are rejected before migrations or provisioning.
 `--phone-ar-models`, else every delivery restored by `scripts.sync_data` (newest first; a
 repeated package id keeps the first). Every package is re-checked against its manifest hashes
 when loaded. The startup lines say how many packages were loaded and from where.
+`--enable-generation` opts in to the local versioned reconstruction workspace
+using the locked engines group and a workspace-owned generation directory.

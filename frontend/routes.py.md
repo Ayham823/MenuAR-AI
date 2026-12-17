@@ -5,3 +5,6 @@ Serves semantic pages and typed workspace reads. Browser scopes come from authen
 The Research Studio thumbnail endpoint is scoped to the current authored integration session. Its successful responses use `Cache-Control: no-store`.
 
 See the [workspace runbook](README.md) for verification commands.
+The optional local generation route validates Research origin and context
+before accepting a bounded photo set. Run images are digest-checked before
+return. Saved run models use the same Research read guard as existing packages.
