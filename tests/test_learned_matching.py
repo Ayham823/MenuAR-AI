@@ -1,11 +1,16 @@
+"""scripts.learned_matching with fake ONNX sessions; needs the engines group (NumPy)."""
+
+import importlib.util
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-import numpy as np
-
 from scripts import learned_matching
+
+HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+if HAS_NUMPY:
+    import numpy as np
 
 
 class _Session:
@@ -18,6 +23,7 @@ class _Session:
         return self.outputs
 
 
+@unittest.skipUnless(HAS_NUMPY, "engines dependency group not installed")
 class LearnedMatchingTest(unittest.TestCase):
     def test_pad_replicates_the_right_and_bottom_edges_to_a_multiple_of_32(self):
         chw = np.arange(2 * 33 * 40, dtype=np.float32).reshape(2, 33, 40)
