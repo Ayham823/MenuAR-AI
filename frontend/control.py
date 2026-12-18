@@ -98,12 +98,17 @@ def overview(sessions: str, current_stage: str, priorities: str) -> str:
     rows = queue.load()
     if rows:
         tasks = "".join(
-            f"<tr><th scope='row'>{escape(row['id'])}</th><td>{escape(row['work'])}</td>"
+            f'<tr><th scope="row"><a rel="noreferrer" aria-label="{row["id"]} open pull requests on GitHub" '
+            f'href="{REPOSITORY}/pulls?q=is%3Apr+is%3Aopen+in%3Atitle+{row["id"]}">'
+            f"{escape(row['id'])}</a></th><td>{escape(row['work'])}</td>"
             f"<td>{_badge(row['state'], QUEUE_TONES.get(row['state'], 'neutral'))}</td>"
             f"<td>{escape(row['depends'])}</td></tr>"
             for row in rows
         )
         task_table = (
+            f"<p>{len(rows)} tasks from <code>NEXT_WORK.md</code> in priority order. "
+            f'<a rel="noreferrer" href="{REPOSITORY}/issues/189">Team assignments</a> on GitHub. '
+            "Select an ID to see open pull requests.</p>"
             '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="levels"><thead><tr><th scope="col">ID</th>'
             '<th scope="col">Work</th><th scope="col">State</th><th scope="col">Depends on</th>'
             f"</tr></thead><tbody>{tasks}</tbody></table></div>"
@@ -137,7 +142,7 @@ def overview(sessions: str, current_stage: str, priorities: str) -> str:
       <p>Status as of {escape(data["as_of"])}. <a href="/control/roadmap">Open every stage</a>.</p>
       {stage_track(data)}</section>
     <div class="dashboard-grid">
-      <section class="panel"><h2>Tasks</h2><p>The single execution queue from <code>NEXT_WORK.md</code>, in priority order.</p>{task_table}</section>
+      <section class="panel"><h2>Tasks</h2>{task_table}</section>
       <div class="side-stack"><section class="panel"><h2>Blockers</h2><ul class="blocker-list">{block_list}</ul></section>{priorities}</div>
     </div>{sessions}"""
 

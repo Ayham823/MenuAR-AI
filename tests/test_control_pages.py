@@ -8,6 +8,7 @@ from frontend import control, queue
 from frontend.catalog import CATALOG, Platform, pages
 from frontend.views import render_page
 from scripts.levels import load
+from scripts.resume import parse_queue
 
 
 class ControlPagesTest(unittest.TestCase):
@@ -28,9 +29,37 @@ class ControlPagesTest(unittest.TestCase):
 
     def test_queue_comes_from_next_work_and_missing_file_is_empty(self):
         rows = queue.load()
-        self.assertEqual(rows[0]["id"], "Q1")
-        self.assertTrue(all(row["id"].startswith("Q") for row in rows))
+        expected = parse_queue(queue.NEXT_WORK.read_text("utf-8"))
+        self.assertTrue(expected)
+        self.assertEqual([row["id"] for row in rows], [row["id"] for row in expected])
+        page = self.render("")
+        self.assertIn(f"{len(rows)} tasks", page)
+        self.assertIn(f'{control.REPOSITORY}/issues/189"', page)
+        for row in rows:
+            self.assertIn(f'in%3Atitle+{row["id"]}">', page)
         self.assertEqual(queue.load(Path(tempfile.gettempdir()) / "missing-next-work.md"), [])
+
+    def test_queue_accepts_optional_final_pipe_only_inside_the_queue(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "NEXT_WORK.md"
+            path.write_text(
+                "| Q1 | Earlier | Held | — | Earlier row |\n"
+                "## Execution queue\n"
+                "| Q8 | **Control** | In progress | Q2 | [Review](url)\n"
+                "| Q10 | Release | Blocked | Q7, Q8 | Wait |\n"
+                "## History\n"
+                "| Q11 | Later | Done | — | Later row |\n",
+                encoding="utf-8",
+            )
+            rows = queue.load(path)
+            self.assertEqual([row["id"] for row in rows], ["Q8", "Q10"])
+            self.assertEqual(rows[0]["work"], "Control")
+            self.assertEqual(rows[0]["entry"], "Review")
+            self.assertFalse(rows[0]["blocking"])
+            self.assertTrue(rows[1]["blocking"])
+            self.assertEqual(rows[1]["depends"], "Q7, Q8")
+            path.write_bytes(b"\xff")
+            self.assertEqual(queue.load(path), [])
 
     def test_overview_tracks_35_stages_and_7_gates(self):
         page = self.render("").split('class="stage-track"', 1)[1].split("</ol>", 1)[0]
