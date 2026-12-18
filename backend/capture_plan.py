@@ -23,7 +23,7 @@ model's own arbitrary frame: a heuristic, not measured surface coverage.
 
 from math import atan2, degrees, radians
 
-from backend.capture_coverage import SAME_VIEW_DEGREES, WEAK_SHARE, _center
+from backend.capture_coverage import SAME_VIEW_DEGREES, WEAK_SHARE, _center, coverage
 
 # Target angle between neighbouring photos around the dish. On the Nutrition5k bread and olives
 # replays (evaluation/real_food/ADAPTIVE-CAPTURE.md) 10 degree steps reached the whole recorded
@@ -319,7 +319,8 @@ def plan(receipt: dict) -> dict | None:
         span_degrees=round(360.0 - largest[0], 1),
         largest_gap_degrees=round(largest[0], 1),
         elevation_spread_degrees=round(spread, 1),
-        distinct=len(kept),
+        # Same count as the repeated-photo advice (3D directions from the dish).
+        distinct=(coverage(receipt) or {}).get("distinct") or len(kept),
     )
     one_sided = largest[0] > 180.0
     for width, start, end in sorted(gaps, key=lambda gap: -gap[0]):

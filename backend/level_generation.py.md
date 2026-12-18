@@ -28,3 +28,8 @@ CPU lock serves every version.
 
 `Generation.mask_view(run, n)` renders one prepared photo with its saved masks
 (`ai.food_mask.overlay`) after checking the input and mask digests, for the result pages.
+
+A run that adds photos to an earlier run (`lineage.kind == "added"`) may hold up to 48 photos and
+160 MiB in total (`MAX_SESSION_IMAGES`, `MAX_SESSION_BYTES`), because only the new photos are
+uploaded; a first upload still takes 4–24. The child process timeout is 900 s. The engine summary
+also saves each model's table plane (`ground`), which `backend.capture_plan` uses as "up".

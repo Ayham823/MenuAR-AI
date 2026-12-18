@@ -27,7 +27,8 @@ docker compose run --rm engines versions
 
 - `check` prints JSON (`"ok": true`) and exits 1 if any engine fails.
 - `sfm` writes `summary.json` (`menuar.engines-sfm.v1`: options, input SHA-256s, per-model
-  registered images, points, reprojection error, PLY SHA-256), `model<N>.ply`, `sparse/` and
+  registered images, points, reprojection error, PLY SHA-256, camera poses and the table plane
+  `ground` from `backend.capture_plan.ground_plane`), `model<N>.ply`, `sparse/` and
   `database.db`. Exit 2 means no model was reconstructed.
 - Container hardening matches the workspace service: no network, read-only root, all
   capabilities dropped, non-root (`MENUAR_UID`/`MENUAR_GID`, default 1000), memory limit
