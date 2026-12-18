@@ -37,9 +37,28 @@ WEIGHTS = {
 CONFIGS: dict[str, dict] = {
     "aliked-lg": {"max_image_size": 1600, "max_num_features": 2048},
     "aliked-lg-4k": {"max_image_size": 1600, "max_num_features": 4096},
+    # Small or dark photos (NU FOOD is 720 px on black) keep only ~200 keypoints at 0.2.
+    "aliked-lg-low": {"max_image_size": 1600, "max_num_features": 2048, "keypoint_min_score": 0.05},
 }
 KEYPOINT_MIN_SCORE = 0.2
 MATCH_MIN_SCORE = 0.1
+
+
+def consecutive_rotations(rec) -> list[float]:
+    """Rotation in degrees between photos that follow each other by name in the model.
+
+    For a known capture path (for example NU FOOD's 30 degree turntable steps) this shows false
+    registrations that the photo count hides.
+    """
+    import numpy as np
+
+    images = sorted(rec.images.values(), key=lambda image: image.name)
+    steps = []
+    for a, b in zip(images, images[1:]):
+        rotation = b.cam_from_world().rotation.matrix() @ a.cam_from_world().rotation.matrix().T
+        cosine = np.clip((np.trace(rotation) - 1) / 2, -1, 1)
+        steps.append(round(float(np.degrees(np.arccos(cosine))), 1))
+    return steps
 
 
 def check_weights(folder: Path) -> dict[str, Path]:
@@ -93,7 +112,7 @@ def pad32(chw):
     return np.pad(chw, ((0, 0), (0, padded_h - height), (0, padded_w - width)), mode="edge")
 
 
-def extract(session, array, max_num_features: int):
+def extract(session, array, max_num_features: int, min_score: float = KEYPOINT_MIN_SCORE):
     """ALIKED keypoints in COLMAP pixel convention (pixel centre at +0.5) and descriptors."""
     import numpy as np
 
@@ -105,14 +124,14 @@ def extract(session, array, max_num_features: int):
         {
             "image": padded,
             "max_keypoints": np.array(max_num_features, dtype=np.int64),
-            "min_score": np.array(KEYPOINT_MIN_SCORE, dtype=np.float32),
+            "min_score": np.array(min_score, dtype=np.float32),
         },
     )
     keypoints, descriptors, scores = keypoints[0], descriptors[0], scores[0]
     scale = np.array([0.5 * (padded.shape[3] - 1), 0.5 * (padded.shape[2] - 1)], np.float32)
     pixels = (keypoints + 1.0) * scale + 0.5
     keep = (
-        (scores >= KEYPOINT_MIN_SCORE)
+        (scores >= min_score)
         & (pixels[:, 0] >= 0)
         & (pixels[:, 0] < width)
         & (pixels[:, 1] >= 0)
@@ -140,6 +159,42 @@ def match(session, kp0, desc0, size0, kp1, desc1, size1):
     return np.stack([idx0, matches0[idx0]], axis=1).astype(np.uint32)
 
 
+def reconstruct(database: Path, images: Path, out: Path, threads: int = 1):
+    """PyCOLMAP geometric verification (RANSAC seed 42) and the v1 mapper on stored matches."""
+    import pycolmap
+
+    started = time.perf_counter()
+    verification = pycolmap.TwoViewGeometryOptions()
+    # The default seed (-1) draws a new RANSAC seed per run, so inlier sets and points change.
+    verification.ransac.random_seed = 42
+    pycolmap.verify_matches(database, out / "pairs.txt", options=verification)
+    verified = time.perf_counter()
+    mapping = pycolmap.IncrementalPipelineOptions(
+        num_threads=threads, ba_use_gpu=False, random_seed=42, min_model_size=3
+    )
+    maps = pycolmap.incremental_mapping(database, images, out / "sparse", options=mapping)
+    finished = time.perf_counter()
+    models = []
+    for key, rec in sorted(maps.items()):
+        ply = out / f"model{key}.ply"
+        rec.export_PLY(ply)
+        models.append(
+            {
+                "id": key,
+                "registered": rec.num_reg_images(),
+                "images": sorted(rec.images[i].name for i in rec.reg_image_ids()),
+                "points": rec.num_points3D(),
+                "mean_reprojection_px": round(rec.compute_mean_reprojection_error(), 4),
+                "mean_track_length": round(rec.compute_mean_track_length(), 3),
+                "distinct_views": distinct_views(rec),
+                "consecutive_rotations_deg": consecutive_rotations(rec),
+                "ply_sha256": sha256(ply.read_bytes()).hexdigest(),
+            }
+        )
+    seconds = {"verify": round(verified - started, 1), "map": round(finished - verified, 1)}
+    return _verified_pairs(database, verification.min_num_inliers), models, seconds
+
+
 def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: int = 1) -> dict:
     import numpy as np
     import pycolmap
@@ -161,7 +216,12 @@ def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: i
         ids = {image.name: image.image_id for image in db.read_all_images()}
         for path in files:
             array, size, (sx, sy) = load_rgb(path, cfg["max_image_size"])
-            kp, desc = extract(extractor, array, cfg["max_num_features"])
+            kp, desc = extract(
+                extractor,
+                array,
+                cfg["max_num_features"],
+                cfg.get("keypoint_min_score", KEYPOINT_MIN_SCORE),
+            )
             kp = kp * np.array([sx, sy], np.float32)
             rows = np.zeros((len(kp), 6), np.float32)
             rows[:, :2], rows[:, 2], rows[:, 5] = kp, 1.0, 1.0  # identity affine shape
@@ -180,30 +240,8 @@ def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: i
     finally:
         db.close()
     (out / "pairs.txt").write_text("\n".join(pairs) + "\n", encoding="utf-8")
-    verification = pycolmap.TwoViewGeometryOptions()
-    pycolmap.verify_matches(database, out / "pairs.txt", options=verification)
     matched = time.perf_counter()
-    mapping = pycolmap.IncrementalPipelineOptions(
-        num_threads=threads, ba_use_gpu=False, random_seed=42, min_model_size=3
-    )
-    maps = pycolmap.incremental_mapping(database, images, out / "sparse", options=mapping)
-    finished = time.perf_counter()
-    models = []
-    for key, rec in sorted(maps.items()):
-        ply = out / f"model{key}.ply"
-        rec.export_PLY(ply)
-        models.append(
-            {
-                "id": key,
-                "registered": rec.num_reg_images(),
-                "images": sorted(rec.images[i].name for i in rec.reg_image_ids()),
-                "points": rec.num_points3D(),
-                "mean_reprojection_px": round(rec.compute_mean_reprojection_error(), 4),
-                "mean_track_length": round(rec.compute_mean_track_length(), 3),
-                "distinct_views": distinct_views(rec),
-                "ply_sha256": sha256(ply.read_bytes()).hexdigest(),
-            }
-        )
+    verified_pairs, models, seconds = reconstruct(database, images, out, threads)
     largest = max(models, key=lambda m: (m["registered"], m["points"]), default=None)
     linked = sorted({n for m in models for n in m["images"]})
     import onnxruntime
@@ -212,8 +250,8 @@ def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: i
         "format": "menuar.learned-matching.v1",
         "config": name,
         "settings": {
-            **cfg,
             "keypoint_min_score": KEYPOINT_MIN_SCORE,
+            **cfg,
             "match_min_score": MATCH_MIN_SCORE,
         },
         "weights": {n: {"url": f"{RELEASE}/{n}", "sha256": d} for n, d in WEIGHTS.items()},
@@ -228,7 +266,7 @@ def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: i
         "photos": len(files),
         "keypoints_mean": round(sum(len(f[0]) for f in features.values()) / len(features), 1),
         "raw_matches": raw_matches,
-        "verified_pairs": _verified_pairs(database, verification.min_num_inliers),
+        "verified_pairs": verified_pairs,
         "models": models,
         "largest_registered": largest["registered"] if largest else 0,
         "largest_points": largest["points"] if largest else 0,
@@ -238,8 +276,9 @@ def run(name: str, images: Path, weights: dict[str, Path], out: Path, threads: i
         "seconds": {
             "extract": round(extracted - started, 1),
             "match": round(matched - extracted, 1),
-            "map": round(finished - matched, 1),
-            "total": round(finished - started, 1),
+            "verify": seconds["verify"],
+            "map": seconds["map"],
+            "total": round(matched - started + seconds["verify"] + seconds["map"], 1),
         },
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")

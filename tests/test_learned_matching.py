@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 import numpy as np
 
@@ -47,6 +48,20 @@ class LearnedMatchingTest(unittest.TestCase):
         np.testing.assert_array_equal(pairs, [[0, 2]])
         np.testing.assert_allclose(session.feeds["kpts0"][0, 0], [0.0, 0.0])
         np.testing.assert_allclose(session.feeds["image_size0"], [[10, 8]])
+
+    def test_consecutive_rotations_follow_photo_names(self):
+        def image(name, degrees):
+            c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+            matrix = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+            pose = mock.Mock()
+            pose.rotation.matrix.return_value = matrix
+            return mock.Mock(name=name, cam_from_world=mock.Mock(return_value=pose))
+
+        images = [image("02.jpg", 60), image("00.jpg", 0), image("01.jpg", 30)]
+        for item, name in zip(images, ["02.jpg", "00.jpg", "01.jpg"]):
+            item.name = name
+        rec = mock.Mock(images={i: item for i, item in enumerate(images)})
+        self.assertEqual(learned_matching.consecutive_rotations(rec), [30.0, 30.0])
 
     def test_refuses_weights_that_differ_from_the_pinned_digest(self):
         with TemporaryDirectory() as root:
