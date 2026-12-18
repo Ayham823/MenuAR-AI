@@ -190,6 +190,44 @@ class Generation:
             kept.append(base64.b64encode(raw).decode("ascii"))
         return kept
 
+    def mask_view(self, run_id: UUID, index: int) -> bytes | None:
+        """JPEG of one prepared photo with its saved food and plate masks shown on it.
+
+        Every file is checked against the receipt first, so the view always matches what the
+        engine used. None when the run kept no masks (v1) or the photo is out of range.
+        """
+        receipt = self.read(run_id)
+        masks = (receipt or {}).get("mask", {}).get("images")
+        if not masks or not 0 <= index < len(receipt["photos"]):
+            return None
+        from io import BytesIO
+
+        import numpy as np
+        from PIL import Image
+
+        from ai.food_mask import overlay
+
+        directory = self.directory(run_id)
+        name = f"{index:02d}.jpg"
+        entry = next((item for item in masks if item["name"] == name), None)
+        if entry is None:
+            return None
+        files = {"input": directory / "input" / name}
+        files |= {kind: directory / "mask" / kind / f"{name}.png" for kind in MASK_KINDS}
+        raw = {kind: path.read_bytes() for kind, path in files.items()}
+        expected = {"input": receipt["photos"][index]["input_sha256"]}
+        expected |= {kind: entry[f"{kind}_sha256"] for kind in MASK_KINDS}
+        if any(sha256(raw[kind]).hexdigest() != expected[kind] for kind in raw):
+            raise ValueError("A saved photo or mask no longer matches its recorded digest.")
+        with Image.open(BytesIO(raw["input"])) as image:
+            food, plate = (
+                np.asarray(Image.open(BytesIO(raw[kind])).convert("L")) > 127 for kind in MASK_KINDS
+            )
+            view = overlay(image, food, plate)
+        buffer = BytesIO()
+        view.save(buffer, format="JPEG", quality=88)
+        return buffer.getvalue()
+
     def submit(self, photos, lineage: dict | None = None) -> UUID:
         """Start a run; ``lineage`` records the earlier run whose photos it reuses."""
         if not self.lock.acquire(blocking=False):

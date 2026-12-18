@@ -5,6 +5,7 @@ import json
 import re
 import unittest
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -201,8 +202,90 @@ class Pages(unittest.TestCase):
         receipt = json.loads((store.directory(earlier) / "run.json").read_text("utf-8"))
         self.assertNotIn("lineage", receipt)
 
+    def test_v2_run_shows_its_masks_and_links_the_v1_comparison(self):
+        import numpy as np
+        from PIL import Image
+
+        from ai import food_mask
+        from backend.level_generation import LEVEL_V2, MASK_KINDS
+        from tests.test_food_mask import plated
+
+        v1, v2 = Generation(self.state), Generation(self.state, LEVEL_V2)
+        self.app.state.generations = {LEVEL: v1, LEVEL_V2: v2}
+        self.app.state.generation = v1
+        photos = [b"same photo 0", b"same photo 1", b"same photo 2"]
+        first = self.run_fixture(v1, photos, {"registered": 3, "points": 900})
+        second = self.run_fixture(v2, photos, {"registered": 3, "points": 900})
+        folder = v2.directory(second)
+        receipt = json.loads((folder / "run.json").read_text("utf-8"))
+        image, food, plate = plated()
+        images = []
+        for index, entry in enumerate(receipt["photos"]):
+            buffer = BytesIO()
+            image.save(buffer, format="JPEG", quality=90)
+            (folder / "input" / entry["name"]).write_bytes(buffer.getvalue())
+            entry["input_sha256"] = sha256(buffer.getvalue()).hexdigest()
+            item = {"name": entry["name"]}
+            for kind, mask in zip(MASK_KINDS, (food, plate), strict=True):
+                path = folder / "mask" / kind / f"{entry['name']}.png"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                food_mask.save_png(mask, path)
+                item[f"{kind}_sha256"] = sha256(path.read_bytes()).hexdigest()
+            images.append(item)
+        receipt["level"] = LEVEL_V2
+        receipt["mask"] = {"variant": "food_post", "method": "plate-contrast-v1", "seconds": 0.4}
+        receipt["mask"]["images"] = images
+        receipt["food_metrics"] = {"food_points_kept": 700, "non_food_share_removed": 0.2222}
+        v2.write(folder, receipt)
+
+        page = self.client.get(f"/ai/results/run-{second.hex}").text
+        self.assertIn(f"/ai/generate/{LEVEL_V2}/{second.hex}/photo/mask/0", page)
+        self.assertIn("plate-contrast-v1 mask saved with this run", page)
+        self.assertIn(f"/ai/compare?a=run-{first.hex}&amp;b=run-{second.hex}", page)
+        self.assertIn("Compare v1 vs v2 on these photos", page)
+        self.assertIn("22.2%", page)
+        # The v1 page links the same pair in the same order.
+        self.assertIn("Compare v1 vs v2", self.client.get(f"/ai/results/run-{first.hex}").text)
+        view = self.client.get(f"/ai/generate/{LEVEL_V2}/{second.hex}/photo/mask/1")
+        self.assertEqual(view.status_code, 200)
+        shown = np.asarray(Image.open(BytesIO(view.content)))
+        self.assertGreater(shown[food].mean(), shown[~plate].mean() + 20)  # food kept bright
+        compare = self.client.get(f"/ai/compare?a=run-{first.hex}&b=run-{second.hex}").text
+        self.assertIn("Food points kept", compare)
+        self.assertIn(f"{second.hex}/photo/mask/2", compare)
+        self.assertIn(f"{first.hex}/photo/input/2", compare)
+        # v1 keeps no masks; a changed mask is refused, never shown.
+        self.assertEqual(
+            self.client.get(f"/ai/generate/{LEVEL}/{first.hex}/photo/mask/0").status_code, 404
+        )
+        (folder / "mask" / "food" / "01.jpg.png").write_bytes(b"changed")
+        self.assertEqual(
+            self.client.get(f"/ai/generate/{LEVEL_V2}/{second.hex}/photo/mask/1").status_code, 409
+        )
+
 
 class Coverage(unittest.TestCase):
+    def test_photos_from_one_spot_count_as_one_viewpoint(self):
+        cameras = ring(6)
+        for copy in (1, 2):  # photos 2 and 3 repeat photo 1's position
+            cameras[copy] = {**cameras[0], "name": f"{copy:02d}.jpg"}
+        found = coverage(
+            {
+                "photos": [{"name": f"{i:02d}.jpg"} for i in range(6)],
+                "metrics": {"cameras": cameras},
+            }
+        )
+        self.assertEqual(found["distinct"], 4)
+        self.assertEqual(found["repeated"], [1, 2])
+        self.assertIn("Photos 2, 3 were taken from the same spot", advice(found)[0])
+        full = coverage(
+            {
+                "photos": [{"name": f"{i:02d}.jpg"} for i in range(6)],
+                "metrics": {"cameras": ring(6)},
+            }
+        )
+        self.assertEqual((full["distinct"], full["repeated"]), (6, []))
+
     def test_open_side_and_unlinked_photo_are_named(self):
         receipt = {
             "photos": [{"name": f"{index:02d}.jpg"} for index in range(12)],

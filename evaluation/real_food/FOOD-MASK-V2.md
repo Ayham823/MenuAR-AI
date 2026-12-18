@@ -142,3 +142,25 @@ uv run --locked --no-sync python -m scripts.food_mask_compare <jpeg-folder> <new
     --method plate-contrast-v1 --reference evaluation/real_food/food-mask-v2/reference-polygons.json
 # add --masks-only to score masks without running COLMAP; --repeats 2 to check repeatability
 ```
+
+## v1 and v2 in the workspace (18 December 2026)
+
+The 14 bread frames were decoded again from the same stream with OpenCV 4.12.0.88. All 14 JPEG
+digests matched `decode.json`. They were uploaded to v1 through
+`launch_workspace --enable-generation`, then run with v2 using **Run these photos with v2**
+(lineage `same_photos`, 4-core Linux container, pycolmap 4.2.1).
+
+| Run | Linked | Distinct viewpoints | Points | Reprojection | Time |
+| --- | --- | --- | --- | --- | --- |
+| v1 (2 threads, recipe) | 14/14 | 7 | 2,762 | 0.677 px | 19.2 s |
+| v2 (1 thread) | 14/14 | 7 | 2,749 before filter, 2,200 food kept | 0.673 px | 26.7 s |
+
+v2 removed 140 plate points and 409 background points (20.0% of the points) after 2.0 s of
+masks. Its unfiltered PLY (`7301985a…`) is byte-identical to the single-thread v1 PLY in the
+[repeatability check](COLMAP-VERSIONED-V1-WINDOWS.md#repeatability-check-linux-17-december-2026).
+So the cameras are the same, and v2 only removes points. The two-thread v1 run is one sample
+of a variable outcome. Its 13 extra points are not a v2 effect.
+
+The run page flagged photos 2–8 as taken from the same spot as an earlier photo. This matches
+the L15 finding that these frames have no camera motion. Both versions therefore rest on 7
+viewpoints. Screenshots are in the private project folder `v2-results/2026-12-18/`.

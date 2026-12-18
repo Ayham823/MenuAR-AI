@@ -10,6 +10,9 @@ from math import atan2, degrees
 
 WEAK_SHARE = 0.3  # a photo seeing under 30 % of the median photo's points is weakly linked
 STEP_DEGREES = 20  # suggested angular step between neighbouring photos
+# Photos whose view of the dish differs by less than this are the same viewpoint (L15 sweep:
+# video frames without camera motion linked "14/14" while giving only 7 distinct views).
+SAME_VIEW_DEGREES = 0.5
 
 
 def _center(cameras, np):
@@ -43,6 +46,8 @@ def coverage(receipt: dict) -> dict | None:
         "gap_degrees": None,
         "gap_after": None,
         "gap_before": None,
+        "distinct": None,
+        "repeated": [],
     }
     counts = sorted(camera.get("points", 0) for camera in cameras)
     median = counts[len(counts) // 2]
@@ -57,6 +62,18 @@ def coverage(receipt: dict) -> dict | None:
 
     center = _center(cameras, np)
     offsets = np.array([camera["center"] for camera in cameras], float) - center
+    kept, repeated = [], []
+    for offset, camera in sorted(
+        zip(offsets, cameras, strict=True), key=lambda pair: names.index(pair[1]["name"])
+    ):
+        ray = offset / (np.linalg.norm(offset) or 1.0)
+        if all(
+            degrees(np.arccos(np.clip(ray @ other, -1, 1))) >= SAME_VIEW_DEGREES for other in kept
+        ):
+            kept.append(ray)
+        else:
+            repeated.append(names.index(camera["name"]))
+    result.update(distinct=len(kept), repeated=repeated)
     # The orbit plane is spanned by the two largest directions of camera spread.
     _, _, axes = np.linalg.svd(offsets - offsets.mean(axis=0))
     first, second = axes[0], axes[1]
@@ -96,6 +113,13 @@ def advice(found: dict | None) -> list[str]:
         tips.append(
             f"{_photos(found['weak'])} shares few points with the model. Retake closer, sharper "
             "or with more overlap."
+        )
+    if found.get("repeated"):
+        tips.append(
+            f"{_photos(found['repeated'])} {'was' if len(found['repeated']) == 1 else 'were'} taken "
+            f"from the same spot as an earlier photo (under {SAME_VIEW_DEGREES}° apart), so "
+            f"only {found['distinct']} of the linked photos are distinct viewpoints. Move the "
+            "camera between photos; from a video, take frames where the camera is moving."
         )
     gap, span = found.get("gap_degrees"), found.get("span_degrees")
     if gap is not None and gap > 180:

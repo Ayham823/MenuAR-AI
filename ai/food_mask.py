@@ -266,6 +266,27 @@ def save_png(mask: np.ndarray, path) -> None:
     Image.fromarray(mask.astype(np.uint8) * 255).save(path, format="PNG")
 
 
+def overlay(image: Image.Image, food: np.ndarray, plate: np.ndarray) -> Image.Image:
+    """What the engine keeps: food in full colour, plate dimmed, background dark grey.
+
+    A view of the saved masks for people; the reconstruction itself never sees this image.
+    """
+    rgb = np.asarray(image.convert("RGB"))
+    if food.shape != rgb.shape[:2] or plate.shape != rgb.shape[:2]:
+        raise ValueError("Mask and photo sizes differ.")
+    grey = rgb.mean(axis=2, keepdims=True).astype(np.uint16)
+    out = (grey // 4 + 24).astype(np.uint8).repeat(3, axis=2)
+    plate_only = plate & ~food
+    out[plate_only] = (rgb[plate_only].astype(np.uint16) * 2 // 5 + 60).astype(np.uint8)
+    out[food] = rgb[food]
+    edge = food & ~(
+        np.roll(food, 1, 0) & np.roll(food, -1, 0) & np.roll(food, 1, 1) & np.roll(food, -1, 1)
+    )
+    edge = edge | np.roll(edge, 1, 0) | np.roll(edge, 1, 1)
+    out[edge] = (64, 220, 120)
+    return Image.fromarray(out)
+
+
 def lookup(mask: np.ndarray, xy) -> bool:
     x, y = int(round(xy[0])), int(round(xy[1]))
     return 0 <= y < mask.shape[0] and 0 <= x < mask.shape[1] and bool(mask[y, x])

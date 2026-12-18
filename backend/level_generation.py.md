@@ -25,3 +25,6 @@ mostly outside the food (`mask_variant food_post`). The receipt adds `mask` (met
 per-image digests, filter label counts) and flat `food_metrics` for comparison pages. Pre-matching
 variants (`food_pre`, `plate_pre`) pass the masks to COLMAP with `sfm --mask-dir`. One process-wide
 CPU lock serves every version.
+
+`Generation.mask_view(run, n)` renders one prepared photo with its saved masks
+(`ai.food_mask.overlay`) after checking the input and mask digests, for the result pages.

@@ -278,13 +278,30 @@ def generate_view(request: Request, version: str, run_id: UUID | None = None) ->
 
 @ui.get("/ai/generate/{version}/{run_id}/photo/{kind}/{index}")
 def generation_photo(
-    request: Request, version: str, run_id: UUID, kind: Literal["original", "input"], index: int
+    request: Request,
+    version: str,
+    run_id: UUID,
+    kind: Literal["original", "input", "mask"],
+    index: int,
 ) -> Response:
     read(request, Platform.RESEARCH, lambda *_: None, require_context=False)
     store = versions.store(request.app.state, version)
     receipt = store.read(run_id) if store else None
     if receipt is None or not 0 <= index < len(receipt["photos"]):
         raise Fault(404, "generation_photo_unavailable")
+    if kind == "mask":
+        # Drawn from the saved input and masks after checking their digests; never stored.
+        try:
+            view = store.mask_view(run_id, index)
+        except FileNotFoundError as exc:
+            raise Fault(404, "generation_photo_unavailable") from exc
+        except ValueError as exc:
+            raise Fault(409, "generation_photo_digest_mismatch") from exc
+        if view is None:
+            raise Fault(404, "generation_photo_unavailable")
+        return Response(
+            view, media_type="image/jpeg", headers={**UI_HEADERS, "Cache-Control": "no-store"}
+        )
     path = store.directory(run_id) / kind / f"{index:02d}.jpg"
     try:
         photo = path.read_bytes()

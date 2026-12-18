@@ -28,10 +28,46 @@ FAILURES = {
 # (label, receipt metric key, format, better): better is "up", "down" or None (no direction).
 RUN_METRICS = (
     ("Photos linked", "registered", "{:,}", "up"),
+    ("Distinct viewpoints", "distinct_views", "{:,}", "up"),
     ("3D points", "points", "{:,}", None),
     ("Mean reprojection error", "mean_reprojection_px", "{:.3f} px", "down"),
     ("Mean track length", "mean_track_length", "{:.2f}", "up"),
 )
+# Food-separation measures saved by masked versions (receipt ``food_metrics``):
+# (label, better) in display order; unknown keys are still shown with their raw name.
+FOOD_METRICS = {
+    "points_before_filter": ("3D points before food filter", None),
+    "food_points_kept": ("Food points kept", None),
+    "plate_points_removed": ("Plate points removed", None),
+    "background_points_removed": ("Background points removed", None),
+    "non_food_share_removed": ("Share of points removed as non-food", None),
+    "mask_seconds": ("Mask time", "down"),
+}
+
+
+def _food_label(key: str) -> str:
+    return FOOD_METRICS.get(key, (key.replace("_", " "), None))[0]
+
+
+def _food_value(key: str, value) -> str:
+    if key == "non_food_share_removed" and isinstance(value, int | float):
+        return f"{value:.1%}"
+    if key == "mask_seconds" and isinstance(value, int | float):
+        return f"{value:.1f} s"
+    return f"{value:,}" if isinstance(value, int) else str(value)
+
+
+def _masked(receipt: dict) -> bool:
+    return bool((receipt.get("mask") or {}).get("images"))
+
+
+def with_views(receipt: dict) -> dict:
+    """Run metrics plus distinct viewpoints read from the saved camera poses."""
+    metrics = dict(receipt.get("metrics") or {})
+    found = coverage(receipt)
+    if found and found.get("distinct") is not None:
+        metrics["distinct_views"] = found["distinct"]
+    return metrics
 
 
 def run_id(receipt: dict) -> str:
@@ -148,12 +184,15 @@ def counterparts(receipt: dict, runs) -> list[tuple[str, dict, str]]:
 
 
 def _run_stats(receipt: dict) -> str:
-    metrics = receipt.get("metrics") or {}
+    metrics = with_views(receipt)
     items = []
     if "registered" in metrics:
         total = len(receipt.get("photos", []))
         tone = "good" if metrics["registered"] == total else "warn"
         items.append((f"{metrics['registered']}/{total}", "photos linked", tone))
+    if "distinct_views" in metrics:
+        tone = "good" if metrics["distinct_views"] == metrics.get("registered") else "warn"
+        items.append((str(metrics["distinct_views"]), "distinct viewpoints", tone))
     if "points" in metrics:
         items.append((f"{metrics['points']:,}", "3D points", "neutral"))
     if "mean_reprojection_px" in metrics:
@@ -161,7 +200,8 @@ def _run_stats(receipt: dict) -> str:
     if receipt.get("elapsed_seconds") is not None:
         items.append((f"{receipt['elapsed_seconds']:.1f} s", "processing time", "neutral"))
     for name, value in (receipt.get("food_metrics") or {}).items():
-        items.append((str(value), name.replace("_", " "), "info"))
+        label = _food_label(name)
+        items.append((_food_value(name, value), label[0].lower() + label[1:], "info"))
     return research.stats(items) if items else ""
 
 
@@ -214,6 +254,46 @@ def _rerun(version: str, receipt: dict, state_stores: dict) -> str:
     return buttons
 
 
+def _processed_note(version_id: str, receipt: dict) -> str:
+    if _masked(receipt):
+        mask = receipt["mask"]
+        where = "post" if str(mask.get("variant", "")).endswith("_post") else "pre"
+        how = (
+            "The engine still received the full photo, so the plate and table help link the "
+            "cameras; afterwards each 3D point seen mostly outside the food was removed."
+            if where == "post"
+            else "Features outside the mask were dropped before matching."
+        )
+        return escape(
+            f"Food in full colour, plate dimmed, background dark: the {mask.get('method', '')} "
+            f"mask saved with this run ({len(mask['images'])} photos in "
+            f"{mask.get('seconds', 0):.1f} s, no learned weights). {how}"
+        )
+    if version_id == "colmap-sparse-v1":
+        return (
+            "Rotated upright from the camera tag and resized to at most 1600 px. "
+            "Nothing is masked in v1."
+        )
+    return "Prepared by this version before the engine; see what changed above."
+
+
+def _paired(version_id: str, ident: str, others) -> str:
+    """A direct link to the same photos run with another version, the main comparison."""
+    for other_version, other, reason in others:
+        if reason != "same photos" or other_version == version_id:
+            continue
+        mine, theirs = versions.get(version_id), versions.get(other_version)
+        if mine is None or theirs is None:
+            continue
+        left, right = (theirs, mine) if mine.baseline == theirs.ident else (mine, theirs)
+        a, b = (f"run-{other['id']}", ident) if left is theirs else (ident, f"run-{other['id']}")
+        return (
+            f'<a class="button" href="/ai/compare?a={escape(a)}&amp;b={escape(b)}">'
+            f"{icon('compare')} Compare {escape(left.short)} vs {escape(right.short)} on these photos</a>"
+        )
+    return ""
+
+
 def run_page(context: str, state, version_id: str, store, receipt: dict) -> str:
     version = versions.get(version_id)
     title = version.title if version else version_id
@@ -230,7 +310,14 @@ def run_page(context: str, state, version_id: str, store, receipt: dict) -> str:
         original = _photo(
             version_id, receipt, "original", 0, "Original photo 1", data_flow="original"
         )
-        processed = _photo(version_id, receipt, "input", 0, "Processed photo 1", data_flow="input")
+        processed = _photo(
+            version_id,
+            receipt,
+            "mask" if _masked(receipt) else "input",
+            0,
+            "Processed photo 1",
+            data_flow="input",
+        )
     else:
         original = processed = '<p class="hint">No photos recorded.</p>'
     if entry is not None:
@@ -253,14 +340,7 @@ def run_page(context: str, state, version_id: str, store, receipt: dict) -> str:
         + "</button></li>"
         for index in range(len(photos))
     )
-    flow = _flow(
-        original,
-        processed,
-        model,
-        "Rotated upright from the camera tag and resized to at most 1600 px. Nothing is masked in v1."
-        if version_id == "colmap-sparse-v1"
-        else "Prepared by this version before the engine; see what changed above.",
-    )
+    flow = _flow(original, processed, model, _processed_note(version_id, receipt))
     lineage = receipt.get("lineage") or {}
     session = ""
     if lineage.get("run"):
@@ -318,6 +398,7 @@ def run_page(context: str, state, version_id: str, store, receipt: dict) -> str:
       {session}
       <div class="result-actions actions">
         <a class="button" href="/ai/generate/{escape(version_id)}">{icon("plus")} Generate with this version</a>
+        {_paired(version_id, ident, others)}
         {_rerun(version_id, receipt, versions.stores(state))}
         <a class="button button--secondary" href="#add-photos">{icon("plus")} Add photos</a>
         <a class="button button--secondary" href="#compare">{icon("compare")} Compare</a>
@@ -517,7 +598,7 @@ def compare_runs(context: str, left: tuple, right: tuple) -> str:
             "warn",
         )
     rows = []
-    ma, mb = a.get("metrics") or {}, b.get("metrics") or {}
+    ma, mb = with_views(a), with_views(b)
     for label, key, fmt, better in RUN_METRICS:
         if key not in ma and key not in mb:
             continue
@@ -535,10 +616,14 @@ def compare_runs(context: str, left: tuple, right: tuple) -> str:
         f"<td>{'—' if eb is None else f'{eb:.1f} s'}</td><td>{_delta(ea, eb, 'down')}</td></tr>"
     )
     fa, fb = a.get("food_metrics") or {}, b.get("food_metrics") or {}
-    for key in sorted(set(fa) | set(fb)):
+    order = [key for key in FOOD_METRICS if key in fa or key in fb]
+    order += sorted((set(fa) | set(fb)) - set(order))
+    for key in order:
+        better = FOOD_METRICS.get(key, ("", None))[1]
+        cell = lambda m: escape(_food_value(key, m[key])) if key in m else "—"  # noqa: E731
         rows.append(
-            f"<tr><th scope='row'>{escape(key.replace('_', ' '))}</th><td>{escape(str(fa.get(key, '—')))}</td>"
-            f"<td>{escape(str(fb.get(key, '—')))}</td><td>{_delta(fa.get(key), fb.get(key), None)}</td></tr>"
+            f"<tr><th scope='row'>{escape(_food_label(key))}</th><td>{cell(fa)}</td>"
+            f"<td>{cell(fb)}</td><td>{_delta(fa.get(key), fb.get(key), better)}</td></tr>"
         )
     models = []
     for version_id, store, receipt, name in (
@@ -569,7 +654,8 @@ def compare_runs(context: str, left: tuple, right: tuple) -> str:
                 if index in found["linked"]
                 else _badge("not linked", "bad")
             )
-        return f"<td>{_photo(version_id, receipt, 'input', index, f'Processed photo {index + 1}')}{state}</td>"
+        kind = "mask" if _masked(receipt) else "input"
+        return f"<td>{_photo(version_id, receipt, kind, index, f'Processed photo {index + 1}')}{state}</td>"
 
     photo_rows = "".join(
         f"<tr><th scope='row'>{index + 1}</th>{cell(va, a, found_a, index)}{cell(vb, b, found_b, index)}</tr>"
