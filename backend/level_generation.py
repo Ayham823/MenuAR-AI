@@ -42,10 +42,14 @@ MASK_VARIANTS = {
 ENGINE_VERSIONS = {"pycolmap": "4.2.1", "pillow": "13.0.0"}
 MIN_IMAGES = 4
 MAX_IMAGES = 24
+# A session grown by adding photos (adaptive capture) may hold more: only the new photos are
+# uploaded, the earlier ones are reused from the verified run.
+MAX_SESSION_IMAGES = 48
 MAX_IMAGE_BYTES = 8 * 1024**2
 MAX_PHOTO_BYTES = 40 * 1024**2
+MAX_SESSION_BYTES = 160 * 1024**2
 MAX_BODY_BYTES = 56 * 1024**2
-TIMEOUT = 300
+TIMEOUT = 900  # 48 photos, exhaustive matching, one CPU thread
 # One CPU reconstruction per process, whichever version requested it.
 CPU_LOCK = Lock()
 
@@ -54,12 +58,18 @@ class GenerationBusy(Exception):
     """The local CPU worker already has a run."""
 
 
-def prepare(value, directory):
-    """Save original JPEG bytes and derived oriented inputs with shared ordering."""
+def prepare(value, directory, session: bool = False):
+    """Save original JPEG bytes and derived oriented inputs with shared ordering.
+
+    ``session`` is a run that adds photos to an earlier one: it may hold up to
+    ``MAX_SESSION_IMAGES`` photos and ``MAX_SESSION_BYTES`` in total.
+    """
     from PIL import Image, ImageOps
 
-    if not isinstance(value, list) or not MIN_IMAGES <= len(value) <= MAX_IMAGES:
-        raise ValueError(f"Select {MIN_IMAGES}–{MAX_IMAGES} JPEG photos.")
+    most = MAX_SESSION_IMAGES if session else MAX_IMAGES
+    budget = MAX_SESSION_BYTES if session else MAX_PHOTO_BYTES
+    if not isinstance(value, list) or not MIN_IMAGES <= len(value) <= most:
+        raise ValueError(f"Select {MIN_IMAGES}–{most} JPEG photos.")
     originals, inputs = directory / "original", directory / "input"
     originals.mkdir()
     inputs.mkdir()
@@ -74,8 +84,10 @@ def prepare(value, directory):
             raise ValueError("Invalid JPEG upload encoding.") from exc
         digest = sha256(raw).hexdigest()
         total += len(raw)
-        if total > MAX_PHOTO_BYTES:
-            raise ValueError("The total size of all photos must be at most 40 MiB.")
+        if total > budget:
+            raise ValueError(
+                f"The total size of all photos must be at most {budget // 1024**2} MiB."
+            )
         if len(raw) > MAX_IMAGE_BYTES or any(photo["sha256"] == digest for photo in recorded):
             raise ValueError("Use distinct JPEG photos under 8 MiB per photo.")
         filename = f"{number:02d}.jpg"
@@ -249,7 +261,8 @@ class Generation:
         try:
             with TemporaryDirectory(dir=self.root) as temporary:
                 staging = Path(temporary)
-                receipt["photos"] = prepare(photos, staging)
+                added = bool(lineage) and lineage.get("kind") == "added"
+                receipt["photos"] = prepare(photos, staging, session=added)
                 self.write(staging, receipt)
                 staging.rename(directory)
             Thread(target=self.run, args=(run_id, receipt), daemon=True).start()

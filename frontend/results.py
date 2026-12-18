@@ -7,7 +7,9 @@ except the coverage guidance, which only reads the saved camera poses (``backend
 """
 
 from html import escape
+from uuid import UUID
 
+from backend import capture_plan
 from backend.capture_coverage import advice, coverage
 from frontend import research, versions, views
 from frontend.catalog import Platform
@@ -205,23 +207,145 @@ def _run_stats(receipt: dict) -> str:
     return research.stats(items) if items else ""
 
 
+KIND_LABELS = {
+    "retake": ("retake", "bad"),
+    "fill": ("open side", "warn"),
+    "extend": ("walk on", "info"),
+    "height": ("new height", "info"),
+}
+
+
+def _degrees(value) -> str:
+    return "—" if value is None else f"{value:.0f}°"
+
+
 def _guidance(receipt: dict) -> str:
-    found = coverage(receipt)
-    tips = advice(found)
-    if not tips and receipt.get("reason") in ("no_registered_model", "insufficient_geometry"):
-        tips = [
-            "The engine could not link enough of these photos into one model. Add photos taken "
-            "between the existing ones, so each new photo shows most of the dish seen in its "
-            "neighbours, then generate again."
-        ]
-    if not tips:
+    """The next round of photos: a top-view map and a lettered list (``backend.capture_plan``)."""
+    found = capture_plan.plan(receipt)
+    repeated = [tip for tip in advice(coverage(receipt)) if "same spot" in tip]
+    if found is None:
         return ""
-    items = "".join(f"<li>{escape(tip)}</li>" for tip in tips)
-    return (
-        '<div class="guidance"><h3>Which photo to add next</h3>'
-        f'<ol>{items}</ol><p class="hint">Read from the saved camera positions of this run, '
-        "in the model's own frame; a heuristic, not a measured coverage.</p></div>"
+    if (
+        receipt.get("reason") in ("no_registered_model", "insufficient_geometry")
+        and not (found["geometry"])
+    ):
+        found["shots"] = [
+            {
+                "kind": "extend",
+                "label": "A",
+                "text": "The engine could not link enough of these photos into one model. Add "
+                "photos taken between the existing ones, so each new photo shows most of the "
+                "dish seen in its neighbours, then generate again.",
+            }
+        ]
+    if found["status"] == "complete":
+        heading = "Capture complete"
+        intro = (
+            f"Every photo is linked, no open side is wider than {capture_plan.OPEN:.0f}° and the "
+            "photos have more than one height. More photos are optional."
+        )
+    elif found["status"] == "full":
+        heading = "This session is full"
+        intro = (
+            f"A run takes at most {capture_plan.MAX_SESSION} photos. Start a new session with "
+            "the linked photos that matter most, then add the shots below."
+        )
+    else:
+        count = len(found["shots"])
+        heading = f"Next {count} photo{'s' if count != 1 else ''} to take"
+        intro = "Take them in this order, add them below and generate again."
+        if found["more"]:
+            intro += f" {found['more']} more will follow in the next round."
+    numbers = ""
+    if found["span_degrees"] is not None:
+        numbers = (
+            f'<p class="capture-plan__now">Now: {found["linked"]} of {found["total"]} photos linked, '
+            f"{found['distinct']} distinct viewpoints, {_degrees(found['span_degrees'])} around the "
+            f"dish, largest open side {_degrees(found['largest_gap_degrees'])}, heights spread "
+            f"{_degrees(found['elevation_spread_degrees'])}.</p>"
+        )
+    items = "".join(
+        f'<li><span class="capture-plan__label">{escape(shot.get("label", ""))}</span> '
+        f"{_badge(*KIND_LABELS[shot['kind']])} {escape(shot['text'])}</li>"
+        for shot in found["shots"]
     )
+    items += "".join(f"<li>{escape(tip)}</li>" for tip in repeated)
+    listing = f'<ol class="capture-plan__shots">{items}</ol>' if items else ""
+    return (
+        f'<div class="guidance capture-plan" data-plan-status="{found["status"]}">'
+        f"<h3>{escape(heading)}</h3><p>{escape(intro)}</p>{numbers}"
+        f'<div class="capture-plan__body">{capture_plan.svg(found)}{listing}</div>'
+        '<p class="hint">Top view: numbered dots are your linked photos (photo 1 at the bottom), '
+        "letters are the planned shots, the inner ring is a new height. Read from the saved "
+        "camera positions of this run, in the model's own frame; a heuristic, not a measured "
+        "coverage.</p></div>"
+    )
+
+
+def _progress(store, receipt: dict) -> str:
+    """Before and after for a run made by adding photos to an earlier run of this session."""
+    lineage = receipt.get("lineage") or {}
+    if lineage.get("kind") != "added" or receipt["status"] == "processing":
+        return ""
+    try:
+        parent = store.read(UUID(hex=lineage["run"]))
+    except (KeyError, ValueError):
+        return ""
+    found = capture_plan.progress(parent, receipt) if parent else None
+    if found is None:
+        return ""
+    before, after = found["before"], found["after"]
+    rows = (
+        ("Photos", "photos", None),
+        ("Linked", "linked", "up"),
+        ("Distinct viewpoints", "distinct", "up"),
+        ("Around the dish", "span_degrees", "up"),
+        ("Largest open side", "largest_gap_degrees", "down"),
+        ("Heights spread", "elevation_spread_degrees", "up"),
+        ("3D points", "points", "up"),
+        ("Photos still planned", "shots_planned", "down"),
+    )
+    body = "".join(
+        f'<tr><th scope="row">{label}</th><td>{_value(before[key], key)}</td>'
+        f"<td>{_value(after[key], key)}</td><td>{_delta(before[key], after[key], better) if better is not None else ''}</td></tr>"
+        for label, key, better in rows
+    )
+    shots = "".join(
+        f"<li>{_badge('filled', 'good') if shot['filled_by'] is not None else _badge('still open', 'warn')} "
+        + escape(shot["text"])
+        + (
+            f' <span class="hint">(photo {shot["filled_by"] + 1})</span>'
+            if isinstance(shot["filled_by"], int)
+            else ""
+        )
+        + "</li>"
+        for shot in found["shots"]
+    )
+    alignment = found["alignment"]
+    caution = ""
+    if alignment is None or not alignment["reliable"]:
+        caution = (
+            '<p class="notice">The two runs share too few linked photos to place the earlier plan '
+            "in this model reliably, so filled shots are uncertain.</p>"
+        )
+    return f"""<section class="panel" id="capture-progress" aria-labelledby="progress-title">
+      <h2 id="progress-title">What the added photos changed</h2>
+      <p>{found["added_linked"]} of {found["added"]} added photos linked{f" ({found['added_weak']} weakly, asked again)" if found["added_weak"] else ""}. They filled
+      {found["filled"]} of the {len(found["shots"])} shots the earlier run asked for.</p>
+      {caution}
+      <table class="compare-table"><thead><tr><th></th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th></tr></thead>
+      <tbody>{body}</tbody></table>
+      {f'<ol class="plain-list">{shots}</ol>' if shots else ""}
+      <p class="hint">The earlier plan is placed in this model through the photos both runs linked
+      (mean mismatch {alignment["residual_degrees"] if alignment else "—"}°); a shot counts as
+      filled when an added photo landed within {capture_plan.FILLED:g}° of it.</p>
+    </section>"""
+
+
+def _value(value, key: str) -> str:
+    if value is None:
+        return "—"
+    return _degrees(value) if key.endswith("_degrees") else str(value)
 
 
 def _add_photos(version: str, receipt: dict) -> str:
@@ -405,6 +529,7 @@ def run_page(context: str, state, version_id: str, store, receipt: dict) -> str:
         <p role="status" data-rerun-status></p>
       </div>
       {_run_stats(receipt)}
+      {_progress(store, receipt)}
       {changed}
       {flow}
       <section class="panel"><h2>All photos</h2><p class="hint">Choose a photo to see its original and processed version above.</p>

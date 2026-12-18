@@ -202,6 +202,51 @@ class Pages(unittest.TestCase):
         receipt = json.loads((store.directory(earlier) / "run.json").read_text("utf-8"))
         self.assertNotIn("lineage", receipt)
 
+    def test_run_page_plans_the_next_photos_and_child_shows_what_they_filled(self):
+        from backend.capture_plan import STEP, plan
+
+        store = Generation(self.state)
+        self.app.state.generation = store
+        self.app.state.generations = {LEVEL: store}
+        ground = {"normal": [0, 0, 1], "point": [0, 0, 0], "inlier_share": 0.6}
+        arc = [{**camera, "points": 500} for camera in ring(36)[:7]]  # 0-60 degrees, one side
+        parent_metrics = {"registered": 7, "points": 900, "cameras": arc, "ground": ground}
+        parent = self.run_fixture(store, [f"p{i}".encode() for i in range(7)], parent_metrics)
+        page = self.client.get(f"/ai/results/run-{parent.hex}").text
+        self.assertIn("Next 8 photos to take", page)
+        self.assertIn('class="capture-map"', page)
+        self.assertIn("Keep walking the same way past photo 7", page)
+        shots = plan(json.loads((store.directory(parent) / "run.json").read_text("utf-8")))
+        first = shots["shots"][0]
+        self.assertEqual(round(first["azimuth"]), 60 + STEP)
+        # The child adds one photo at shot A, in a model turned by 90 degrees.
+        from math import cos, radians, sin
+
+        cameras = []
+        for index, angle in enumerate([*range(0, 61, 10), 60 + STEP]):
+            a = radians(angle + 90)
+            center = [cos(a), sin(a), 0.2]
+            cameras.append(
+                {
+                    "name": f"{index:02d}.jpg",
+                    "center": center,
+                    "direction": [-center[0], -center[1], -0.2],
+                    "points": 500,
+                }
+            )
+        child = self.run_fixture(
+            store,
+            [f"p{i}".encode() for i in range(7)] + [b"new"],
+            {"registered": 8, "points": 1100, "cameras": cameras, "ground": ground},
+            lineage={"kind": "added", "run": parent.hex, "earlier_photos": 7},
+        )
+        page = self.client.get(f"/ai/results/run-{child.hex}").text
+        self.assertIn("What the added photos changed", page)
+        self.assertIn("1 of 1 added photos linked", page)
+        self.assertIn("They filled\n      1 of the 8 shots", page)
+        self.assertIn("(photo 8)", page)
+        self.assertEqual(page.count("still open"), 7)
+
     def test_v2_run_shows_its_masks_and_links_the_v1_comparison(self):
         import numpy as np
         from PIL import Image

@@ -179,9 +179,12 @@ def sfm(args) -> int:
         ],
         "models": [],
     }
+    from backend.capture_plan import ground_plane
+
     for key, reconstruction in maps.items():
         ply = out / f"model{key}.ply"
         reconstruction.export_PLY(ply)
+        xyz = [point.xyz for point in reconstruction.points3D.values()]
         summary["models"].append(
             {
                 "id": key,
@@ -191,6 +194,14 @@ def sfm(args) -> int:
                 "mean_track_length": reconstruction.compute_mean_track_length(),
                 "ply": ply.name,
                 "ply_sha256": sha256(ply.read_bytes()).hexdigest(),
+                # Dominant point plane (table or plate): "up" for capture guidance.
+                "ground": ground_plane(
+                    xyz,
+                    [
+                        reconstruction.image(i).projection_center()
+                        for i in reconstruction.reg_image_ids()
+                    ],
+                ),
                 "cameras": [
                     {
                         "name": image.name,

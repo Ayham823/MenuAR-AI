@@ -1,0 +1,2698 @@
+{
+ "format": "menuar.adaptive-capture-replay.v1",
+ "date": "2026-12-18",
+ "data_class": "public_real_food",
+ "source": "Nutrition5k side_angles camera_A-D.h264 (CC BY 4.0), dishes 1550710715 (bread) and 1551489812 (olives); every 4th frame 52-136 (A every 2nd frame decoded, every 4th used)",
+ "videos_sha256": {
+  "1550710715": {
+   "A": "ce0a27c9ed220256c0a5860ec4115682f6cf40597754bbe9e474eccf6fb7ba7a",
+   "B": "295217b2aefb46a94da4ec90a6e3161b842895efc6bd99566841d35a24abd7fa",
+   "C": "0aa526d33811ab16a3146c0c7e1d6e5f235a792fc27f377ae46a5055578a8696",
+   "D": "5360691e4659735adc432f5e1d94a4aa3704442a6a04699289efbbfadf881e85"
+  },
+  "1551489812": {
+   "A": "6a9e74edf7ab88abae5e2f997676cd159469ad2953bab38353ce728f31f71e1b",
+   "B": "0624cb3b48ea2c9e3641ce24c887905bccd9a3da84d8160f8b3c61a311672d89",
+   "C": "0235812614f2255c0606c9bf1d6f73bfda06e99f594e3e6d29ca974b9db817b3",
+   "D": "0d445467847540d082756e8ae69284de5d8bf487f0e06e8bb12e2a895bfdf56a"
+  }
+ },
+ "level": "colmap-sparse-v2-foodmask (one engine thread, repeatable)",
+ "planner": "backend.capture_plan orbit-gap-plan-v1, STEP 10 degrees, FILLED 5, height match 12",
+ "truth": "true_span = arc covered by the strongly linked photos, measured in the reference reconstruction of all 88 frames per dish (64 bread / 66 olives registered); pose_err = per-run azimuth mismatch against that reference after a circular fit",
+ "note": "Engine seconds are wall time with up to 6 runs sharing 4 CPU cores.",
+ "runs": {
+  "bread-arc-plan": {
+   "baseline": "plan",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Cf096.jpg",
+     "Cf108.jpg",
+     "Cf120.jpg",
+     "Cf128.jpg"
+    ],
+    [
+     "Cf136.jpg"
+    ],
+    [
+     "Cf132.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 128.2,
+      "frame": "Cf096.jpg",
+      "frame_azimuth": 129.7,
+      "result": "taken"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 83.9,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 138.2,
+      "frame": "Cf108.jpg",
+      "frame_azimuth": 137.2,
+      "result": "taken"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 73.9,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 148.2,
+      "frame": "Cf120.jpg",
+      "frame_azimuth": 147.9,
+      "result": "taken"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 63.9,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 158.2,
+      "frame": "Cf128.jpg",
+      "frame_azimuth": 157.0,
+      "result": "taken"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 93.9,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ],
+    [
+     {
+      "label": "A",
+      "kind": "retake",
+      "target": null,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "retake_only"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 158.8,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 83.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 168.8,
+      "frame": "Cf136.jpg",
+      "frame_azimuth": 168.4,
+      "result": "taken"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 73.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 178.8,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 63.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 93.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ],
+    [
+     {
+      "label": "A",
+      "kind": "retake",
+      "target": null,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "retake_only"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 168.1,
+      "frame": "Cf132.jpg",
+      "frame_azimuth": 164.0,
+      "result": "taken"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 83.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 178.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 73.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 188.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 63.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 93.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf072.jpg": "c1391f2e429f3b510e8c82ed7bd47fc04c817976af581ffaa71cec54eee6ccac",
+    "Cf076.jpg": "15dd7a1645798d115958e4d4fa48778cf300155034eb8bc404de05ce23467cd9",
+    "Cf080.jpg": "6e5c4e747c31d658f33492c93896e3df7aeea3407d54b49168685809230f5930",
+    "Cf096.jpg": "223e9270cd03f5308f87c2170c1e80b4fba17240f08aa62119bdf287a3cf1fcd",
+    "Cf108.jpg": "fecd63f8b15ea9b0c911937684ab6e8704a3d66f76b170364e4d80f61ebe83dc",
+    "Cf120.jpg": "1ede7b2ead3b3ff900260490d44440069ea5ed1fbe17b876f60b9e4849413da9",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Cf132.jpg": "6d327f97238c9e4957b0834c117196bcb83ef89930cb2a3459a217bd514ad3c3",
+    "Cf136.jpg": "8100eeebe91c958f0d01c94ecaa6d17a7a627c1044be02bffe53b1205161e8bb"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    19.91,
+    29.19,
+    27.78,
+    30.96
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.3,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.5,
+     "points": 1767,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 12,
+     "strong": 11,
+     "true_span": 53.5,
+     "model_span": 55.2,
+     "pose_err_mean": 0.4,
+     "pose_err_max": 1.0,
+     "points": 2229,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 5,
+     "photos": 13,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 62.6,
+     "model_span": 64.6,
+     "pose_err_mean": 0.5,
+     "pose_err_max": 1.2,
+     "points": 2363,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 6,
+     "photos": 14,
+     "linked": 14,
+     "strong": 14,
+     "true_span": 74.0,
+     "model_span": 76.5,
+     "pose_err_mean": 0.8,
+     "pose_err_max": 1.4,
+     "points": 2688,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-arc-random-1": {
+   "baseline": "random",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg",
+     "Bf124.jpg",
+     "Cf128.jpg",
+     "Df052.jpg"
+    ],
+    [
+     "Af068.jpg",
+     "Cf124.jpg"
+    ],
+    [
+     "Bf052.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf124.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf128.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Df052.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af068.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf124.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf052.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af068.jpg": "34b98e4bc6efe38f8a027f76ab64421e0c6d54c69440222bafa5a0ad349d2b9d",
+    "Af084.jpg": "8ed3867977a5bb90e31a8e1b906620915e602f61b630f667b0db97a801697b28",
+    "Bf052.jpg": "11661aa4ddbf770dbda07688b85169077e66d3f0350310ea3e36656f1d6e7d88",
+    "Bf124.jpg": "3a8441f0ad7be2cd8bd368f5a8763cada8acb8b05161147ce1c0b1a14b3025ec",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf072.jpg": "c1391f2e429f3b510e8c82ed7bd47fc04c817976af581ffaa71cec54eee6ccac",
+    "Cf076.jpg": "15dd7a1645798d115958e4d4fa48778cf300155034eb8bc404de05ce23467cd9",
+    "Cf080.jpg": "6e5c4e747c31d658f33492c93896e3df7aeea3407d54b49168685809230f5930",
+    "Cf124.jpg": "16650b2f50685547eb0c93ebf956cc5c9dbc898b030eaa052b9bdd203a059b67",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Df052.jpg": "64039f0aac59209731eb28893dde4ea1a638ba1f19763ea67a491eb6bfd5cd48"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    27.23,
+    39.91,
+    52.11,
+    35.85
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.3,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.5,
+     "points": 1767,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 10,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.3,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.5,
+     "points": 1795,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 6,
+     "photos": 14,
+     "linked": 11,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.0,
+     "pose_err_mean": 0.2,
+     "pose_err_max": 0.3,
+     "points": 1813,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 7,
+     "photos": 15,
+     "linked": 12,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.2,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.4,
+     "points": 1830,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-arc-random-2": {
+   "baseline": "random",
+   "seed": 2,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af064.jpg",
+     "Af072.jpg",
+     "Df052.jpg",
+     "Df056.jpg"
+    ],
+    [
+     "Af080.jpg",
+     "Bf080.jpg"
+    ],
+    [
+     "Af104.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af064.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af072.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Df052.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Df056.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af080.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf080.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af104.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af064.jpg": "e851eed280c2375cf6ae3238b004a048bfe969e250a7514daf7bfceb6bced5b7",
+    "Af072.jpg": "da3e4d79100a8f476cbc49ae8ba5e7cfa49823562188ca33319ebac81bed6ab5",
+    "Af080.jpg": "505d5d1f8a01c98d5b1718b6659deccbc8e8bf7cf071e2d906684d7b04a37ce2",
+    "Af104.jpg": "d9fe3fd7da2ddb03cf658876418be54d2620802b0533cf3fcd305d9057641c47",
+    "Bf080.jpg": "670c0dcbb86da3b4dc3854ef1f12e8f3fbdbcb6870aa65a4580a7795a8f9ec09",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf072.jpg": "c1391f2e429f3b510e8c82ed7bd47fc04c817976af581ffaa71cec54eee6ccac",
+    "Cf076.jpg": "15dd7a1645798d115958e4d4fa48778cf300155034eb8bc404de05ce23467cd9",
+    "Cf080.jpg": "6e5c4e747c31d658f33492c93896e3df7aeea3407d54b49168685809230f5930",
+    "Df052.jpg": "64039f0aac59209731eb28893dde4ea1a638ba1f19763ea67a491eb6bfd5cd48",
+    "Df056.jpg": "eb60cb3965a1a5432281c01ea8ba245d59935f463cf37b7a02e115188dfad5eb"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    26.48,
+    39.12,
+    52.91,
+    38.45
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.3,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.5,
+     "points": 1767,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.1,
+     "pose_err_mean": 0.2,
+     "pose_err_max": 0.4,
+     "points": 1768,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 6,
+     "photos": 14,
+     "linked": 9,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.2,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.4,
+     "points": 1771,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 7,
+     "photos": 15,
+     "linked": 9,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.2,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.4,
+     "points": 1771,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-arc-random-3": {
+   "baseline": "random",
+   "seed": 3,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg",
+     "Af112.jpg",
+     "Bf116.jpg",
+     "Bf128.jpg"
+    ],
+    [
+     "Bf080.jpg",
+     "Cf092.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf116.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf128.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf080.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf092.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af084.jpg": "8ed3867977a5bb90e31a8e1b906620915e602f61b630f667b0db97a801697b28",
+    "Af112.jpg": "6e7c162f981ceb59ccc89bb6d3a6de6b9a12d4a70f6428cfec229b6305c6a730",
+    "Bf080.jpg": "670c0dcbb86da3b4dc3854ef1f12e8f3fbdbcb6870aa65a4580a7795a8f9ec09",
+    "Bf116.jpg": "9c4128337809361af6c667bbb27ab3225af1f3eefe3020b3e33a71a003560a05",
+    "Bf128.jpg": "ce854214bbb95fd48afaf22c09eb2e2fa3c8f827d47fc524915ecee76c66d7df",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf072.jpg": "c1391f2e429f3b510e8c82ed7bd47fc04c817976af581ffaa71cec54eee6ccac",
+    "Cf076.jpg": "15dd7a1645798d115958e4d4fa48778cf300155034eb8bc404de05ce23467cd9",
+    "Cf080.jpg": "6e5c4e747c31d658f33492c93896e3df7aeea3407d54b49168685809230f5930",
+    "Cf092.jpg": "d9416bc93824167c158f218fe8b0ec5eb62d2df90540be91d2dd407b9ef96f87"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    25.72,
+    39.92,
+    54.21
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 24.3,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.5,
+     "points": 1767,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 10,
+     "strong": 8,
+     "true_span": 23.4,
+     "model_span": 28.0,
+     "pose_err_mean": 1.3,
+     "pose_err_max": 2.5,
+     "points": 1835,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 6,
+     "photos": 14,
+     "linked": 12,
+     "strong": 9,
+     "true_span": 30.7,
+     "model_span": 26.0,
+     "pose_err_mean": 1.2,
+     "pose_err_max": 3.1,
+     "points": 1846,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-gap-plan": {
+   "baseline": "plan",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Cf072.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 162.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 108.6,
+      "frame": "Cf072.jpg",
+      "frame_azimuth": 108.4,
+      "result": "taken"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 172.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 98.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 182.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 88.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 192.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 118.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf072.jpg": "c1391f2e429f3b510e8c82ed7bd47fc04c817976af581ffaa71cec54eee6ccac",
+    "Cf112.jpg": "48606a0d2cf42e0980f9b6140382493fff0fbad196794e0d3d275f6044f9b3da",
+    "Cf116.jpg": "e3c9d6466a6abce0b63e95714dc347f1b94d1c9a3425129a8b3f7826af6a5e1b",
+    "Cf120.jpg": "1ede7b2ead3b3ff900260490d44440069ea5ed1fbe17b876f60b9e4849413da9",
+    "Cf124.jpg": "16650b2f50685547eb0c93ebf956cc5c9dbc898b030eaa052b9bdd203a059b67",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Cf132.jpg": "6d327f97238c9e4957b0834c117196bcb83ef89930cb2a3459a217bd514ad3c3",
+    "Cf136.jpg": "8100eeebe91c958f0d01c94ecaa6d17a7a627c1044be02bffe53b1205161e8bb"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    35.1,
+    32.09
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.0,
+     "pose_err_mean": 20.0,
+     "pose_err_max": 24.4,
+     "points": 2431,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 13,
+     "strong": 13,
+     "true_span": 74.0,
+     "model_span": 33.7,
+     "pose_err_mean": 20.4,
+     "pose_err_max": 22.4,
+     "points": 2718,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-gap-random-1": {
+   "baseline": "random",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg"
+    ],
+    [
+     "Bf128.jpg"
+    ],
+    [
+     "Df052.jpg"
+    ],
+    [
+     "Af068.jpg"
+    ]
+   ],
+   "stopped": [],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf128.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Df052.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af068.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af068.jpg": "34b98e4bc6efe38f8a027f76ab64421e0c6d54c69440222bafa5a0ad349d2b9d",
+    "Af084.jpg": "8ed3867977a5bb90e31a8e1b906620915e602f61b630f667b0db97a801697b28",
+    "Bf128.jpg": "ce854214bbb95fd48afaf22c09eb2e2fa3c8f827d47fc524915ecee76c66d7df",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf112.jpg": "48606a0d2cf42e0980f9b6140382493fff0fbad196794e0d3d275f6044f9b3da",
+    "Cf116.jpg": "e3c9d6466a6abce0b63e95714dc347f1b94d1c9a3425129a8b3f7826af6a5e1b",
+    "Cf120.jpg": "1ede7b2ead3b3ff900260490d44440069ea5ed1fbe17b876f60b9e4849413da9",
+    "Cf124.jpg": "16650b2f50685547eb0c93ebf956cc5c9dbc898b030eaa052b9bdd203a059b67",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Cf132.jpg": "6d327f97238c9e4957b0834c117196bcb83ef89930cb2a3459a217bd514ad3c3",
+    "Cf136.jpg": "8100eeebe91c958f0d01c94ecaa6d17a7a627c1044be02bffe53b1205161e8bb",
+    "Df052.jpg": "64039f0aac59209731eb28893dde4ea1a638ba1f19763ea67a491eb6bfd5cd48"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    27.14,
+    31.73,
+    30.58,
+    30.86,
+    36.47
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.0,
+     "pose_err_mean": 20.0,
+     "pose_err_max": 24.4,
+     "points": 2431,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 31.7,
+     "pose_err_mean": 20.5,
+     "pose_err_max": 25.3,
+     "points": 2461,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 2,
+     "photos": 14,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 35.6,
+     "pose_err_mean": 19.6,
+     "pose_err_max": 24.0,
+     "points": 2459,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 3,
+     "photos": 15,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 35.8,
+     "pose_err_mean": 19.6,
+     "pose_err_max": 24.0,
+     "points": 2459,
+     "status": "succeeded"
+    },
+    {
+     "round": 4,
+     "added": 4,
+     "photos": 16,
+     "linked": 13,
+     "strong": 7,
+     "true_span": 25.6,
+     "model_span": 99.6,
+     "pose_err_mean": 26.0,
+     "pose_err_max": 44.3,
+     "points": 1501,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-gap-random-2": {
+   "baseline": "random",
+   "seed": 2,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af064.jpg"
+    ],
+    [
+     "Af076.jpg"
+    ],
+    [
+     "Af080.jpg"
+    ],
+    [
+     "Bf084.jpg"
+    ]
+   ],
+   "stopped": [],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af064.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af076.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af080.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af064.jpg": "e851eed280c2375cf6ae3238b004a048bfe969e250a7514daf7bfceb6bced5b7",
+    "Af076.jpg": "df6af7a3786b5b01a2316dfcfafc161ede46b2def5852add9ac5d7a2914c5947",
+    "Af080.jpg": "505d5d1f8a01c98d5b1718b6659deccbc8e8bf7cf071e2d906684d7b04a37ce2",
+    "Bf084.jpg": "5509cadc9804e219cdfb50e73ede70ef687e459eedf82c22d7692cf0432ac395",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf112.jpg": "48606a0d2cf42e0980f9b6140382493fff0fbad196794e0d3d275f6044f9b3da",
+    "Cf116.jpg": "e3c9d6466a6abce0b63e95714dc347f1b94d1c9a3425129a8b3f7826af6a5e1b",
+    "Cf120.jpg": "1ede7b2ead3b3ff900260490d44440069ea5ed1fbe17b876f60b9e4849413da9",
+    "Cf124.jpg": "16650b2f50685547eb0c93ebf956cc5c9dbc898b030eaa052b9bdd203a059b67",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Cf132.jpg": "6d327f97238c9e4957b0834c117196bcb83ef89930cb2a3459a217bd514ad3c3",
+    "Cf136.jpg": "8100eeebe91c958f0d01c94ecaa6d17a7a627c1044be02bffe53b1205161e8bb"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    25.89,
+    28.34,
+    30.22,
+    31.62,
+    38.61
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.0,
+     "pose_err_mean": 20.0,
+     "pose_err_max": 24.4,
+     "points": 2431,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 33.1,
+     "pose_err_mean": 20.2,
+     "pose_err_max": 24.6,
+     "points": 2433,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 2,
+     "photos": 14,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 35.3,
+     "pose_err_mean": 19.6,
+     "pose_err_max": 23.9,
+     "points": 2449,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 3,
+     "photos": 15,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 32.6,
+     "pose_err_mean": 20.3,
+     "pose_err_max": 24.8,
+     "points": 2443,
+     "status": "succeeded"
+    },
+    {
+     "round": 4,
+     "added": 4,
+     "photos": 16,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 33.5,
+     "pose_err_mean": 20.0,
+     "pose_err_max": 24.4,
+     "points": 2492,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "bread-gap-random-3": {
+   "baseline": "random",
+   "seed": 3,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af112.jpg"
+    ],
+    [
+     "Bf132.jpg"
+    ],
+    [
+     "Bf120.jpg"
+    ],
+    [
+     "Af084.jpg"
+    ]
+   ],
+   "stopped": [],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf132.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf120.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af084.jpg": "8ed3867977a5bb90e31a8e1b906620915e602f61b630f667b0db97a801697b28",
+    "Af112.jpg": "6e7c162f981ceb59ccc89bb6d3a6de6b9a12d4a70f6428cfec229b6305c6a730",
+    "Bf120.jpg": "137145b0d9748fc808a167b22f7fb69f5277a313858b9f2a47f6280903a96414",
+    "Bf132.jpg": "9dabe6aedd326703e5224a346d52eef86d986f71a59e12fb41b4bf2e867db795",
+    "Cf052.jpg": "3ca0bfa0205d0db0c554bb14b82b3e9a6c471517f8fc364a6d5e9cc164339cd6",
+    "Cf056.jpg": "38e0aff13dcbe0250d772f6085e0f3390810ac146b81e2bf7fb659e328c838e4",
+    "Cf060.jpg": "e249aae9e9b39ac31fe2639ba181f748ea60d23f23c20bc383fce2d44ed8cc66",
+    "Cf064.jpg": "87091a147f82c8c9ec237e8ca461a189a832d57872f05cfae0f4f564acc53326",
+    "Cf068.jpg": "8c6d63e8bebb1579f4ade4676bea9e00b2505b61d865358c99169e6e4eb603a6",
+    "Cf112.jpg": "48606a0d2cf42e0980f9b6140382493fff0fbad196794e0d3d275f6044f9b3da",
+    "Cf116.jpg": "e3c9d6466a6abce0b63e95714dc347f1b94d1c9a3425129a8b3f7826af6a5e1b",
+    "Cf120.jpg": "1ede7b2ead3b3ff900260490d44440069ea5ed1fbe17b876f60b9e4849413da9",
+    "Cf124.jpg": "16650b2f50685547eb0c93ebf956cc5c9dbc898b030eaa052b9bdd203a059b67",
+    "Cf128.jpg": "0afcc5358d22a0365ab43e4a6d57470e9779117f5f0cf89e4a6aa4743663bf88",
+    "Cf132.jpg": "6d327f97238c9e4957b0834c117196bcb83ef89930cb2a3459a217bd514ad3c3",
+    "Cf136.jpg": "8100eeebe91c958f0d01c94ecaa6d17a7a627c1044be02bffe53b1205161e8bb"
+   },
+   "reference": {
+    "summary_sha256": "7b43b8c6448c82b50ff0f887544cd749165019b47411a6fced96ba710293e91e",
+    "registered": 64,
+    "span_degrees": 272.7
+   },
+   "engine_seconds": [
+    27.0,
+    31.29,
+    30.06,
+    31.79,
+    36.31
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.0,
+     "pose_err_mean": 20.0,
+     "pose_err_max": 24.4,
+     "points": 2431,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.8,
+     "pose_err_mean": 19.7,
+     "pose_err_max": 24.1,
+     "points": 2451,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 2,
+     "photos": 14,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 34.1,
+     "pose_err_mean": 19.9,
+     "pose_err_max": 24.3,
+     "points": 2473,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 3,
+     "photos": 15,
+     "linked": 14,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 32.3,
+     "pose_err_mean": 20.6,
+     "pose_err_max": 25.1,
+     "points": 2499,
+     "status": "succeeded"
+    },
+    {
+     "round": 4,
+     "added": 4,
+     "photos": 16,
+     "linked": 14,
+     "strong": 12,
+     "true_span": 74.0,
+     "model_span": 37.3,
+     "pose_err_mean": 19.0,
+     "pose_err_max": 23.4,
+     "points": 2518,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-arc-plan": {
+   "baseline": "plan",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Cf096.jpg",
+     "Cf108.jpg",
+     "Cf116.jpg",
+     "Cf128.jpg"
+    ],
+    [
+     "Cf136.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 234.4,
+      "frame": "Cf096.jpg",
+      "frame_azimuth": 231.6,
+      "result": "taken"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 275.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 224.4,
+      "frame": "Cf108.jpg",
+      "frame_azimuth": 224.1,
+      "result": "taken"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 285.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 214.4,
+      "frame": "Cf116.jpg",
+      "frame_azimuth": 214.3,
+      "result": "taken"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 295.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 204.4,
+      "frame": "Cf128.jpg",
+      "frame_azimuth": 205.0,
+      "result": "taken"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 265.1,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ],
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 194.6,
+      "frame": "Cf136.jpg",
+      "frame_azimuth": 191.9,
+      "result": "taken"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 275.2,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 184.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 285.2,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 174.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 295.2,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 164.6,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 265.2,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf072.jpg": "f18e3e2871768a8dc6f46207363a836ec66a99de51adf2b6305a81f9c6be922b",
+    "Cf076.jpg": "e226c96be4294a65fbf0820e9ad28f60e167c9c05068fd6337767e12d64619a1",
+    "Cf080.jpg": "fff142655beeb5f0f575255c559a09634efec00b096a3dd379bc8e10245fe600",
+    "Cf096.jpg": "2644230741a29375e8aa5e6eeb8f93c18609e34c71d1979d4bfa5959b613a87f",
+    "Cf108.jpg": "a94aa11c3b1d482baa25e0bf67da9f437de6f8fe8376d305609c0f45552c1125",
+    "Cf116.jpg": "1859072a740ce21c7f1f5ee2e1fb031dcea10abb77a61d9e490c8e09b4d8cc24",
+    "Cf128.jpg": "2ef1c680e75cc6c7c21d879d534df609ac5566d3ffa022ff102f8cc6f20352b1",
+    "Cf136.jpg": "eb0fec678736ae3dd5c68172ccc44b9ab4562b1c50247e0d9fe7e9f0d95fe9e3"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    20.17,
+    26.35,
+    25.93
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.7,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.2,
+     "points": 1257,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 60.1,
+     "model_span": 60.6,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.4,
+     "points": 1651,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 5,
+     "photos": 13,
+     "linked": 13,
+     "strong": 13,
+     "true_span": 73.2,
+     "model_span": 72.5,
+     "pose_err_mean": 0.3,
+     "pose_err_max": 0.4,
+     "points": 1751,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-arc-random-1": {
+   "baseline": "random",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg",
+     "Bf108.jpg",
+     "Cf112.jpg",
+     "Cf124.jpg"
+    ],
+    [
+     "Af068.jpg",
+     "Af120.jpg",
+     "Cf108.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf108.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf124.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af068.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af120.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf108.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af068.jpg": "9c9fe0d271f6bcc18b202accd46e4482f0c7438bc1796185ce5cf7d93c316a79",
+    "Af084.jpg": "4f9037786d2b47eeea4b2f1981a3801fd67d85e12de3651f4722d7f2f5492e75",
+    "Af120.jpg": "5ba496d028baba8a1843867e8282c364e75f8d9cfd3539fed74968972102ea7d",
+    "Bf108.jpg": "cc91264f366103dbba1827852d7f2f3ab5d936aa4174e7948ce3a99edba5396e",
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf072.jpg": "f18e3e2871768a8dc6f46207363a836ec66a99de51adf2b6305a81f9c6be922b",
+    "Cf076.jpg": "e226c96be4294a65fbf0820e9ad28f60e167c9c05068fd6337767e12d64619a1",
+    "Cf080.jpg": "fff142655beeb5f0f575255c559a09634efec00b096a3dd379bc8e10245fe600",
+    "Cf108.jpg": "a94aa11c3b1d482baa25e0bf67da9f437de6f8fe8376d305609c0f45552c1125",
+    "Cf112.jpg": "e68f0ef59efdd55ce6cf9ae34145bd80d132e64863abd044d50586a12d684ffd",
+    "Cf124.jpg": "3d94efac43e1c18823937c3ed4643652aef4587eb7ce32724c920b691eadf1e1"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    23.15,
+    40.56,
+    59.41
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.7,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.2,
+     "points": 1257,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 11,
+     "strong": 10,
+     "true_span": 55.6,
+     "model_span": 19.9,
+     "pose_err_mean": 11.5,
+     "pose_err_max": 30.3,
+     "points": 1378,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 7,
+     "photos": 15,
+     "linked": 12,
+     "strong": 11,
+     "true_span": 55.6,
+     "model_span": 172.3,
+     "pose_err_mean": 24.9,
+     "pose_err_max": 177.7,
+     "points": 1714,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-arc-random-2": {
+   "baseline": "random",
+   "seed": 2,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af064.jpg",
+     "Af072.jpg",
+     "Cf124.jpg",
+     "Cf128.jpg"
+    ],
+    [
+     "Af080.jpg",
+     "Bf064.jpg"
+    ],
+    [
+     "Af104.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af064.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af072.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf124.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf128.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af080.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf064.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af104.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af064.jpg": "0b0acbde654989690aba27f87d6a5569e70d4297f4924af8e75fcd2c33b2a420",
+    "Af072.jpg": "17f305bc69d545f9b04a8f98a17c4f6a68befe226ca18b52ea152b6ca9a52faa",
+    "Af080.jpg": "096b901603ead932968cf86ec8007f925452e4b9fa3e020c161a6e6b3f702b3d",
+    "Af104.jpg": "27b399df79f906656c68bb315c1c9c07a265b785a73e74ebcfb6b0cdcaca6440",
+    "Bf064.jpg": "a591d1bfd0d546fd7e7465a3a148e027e2d3c6aa62216ba4adacafdebacb02f5",
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf072.jpg": "f18e3e2871768a8dc6f46207363a836ec66a99de51adf2b6305a81f9c6be922b",
+    "Cf076.jpg": "e226c96be4294a65fbf0820e9ad28f60e167c9c05068fd6337767e12d64619a1",
+    "Cf080.jpg": "fff142655beeb5f0f575255c559a09634efec00b096a3dd379bc8e10245fe600",
+    "Cf124.jpg": "3d94efac43e1c18823937c3ed4643652aef4587eb7ce32724c920b691eadf1e1",
+    "Cf128.jpg": "2ef1c680e75cc6c7c21d879d534df609ac5566d3ffa022ff102f8cc6f20352b1"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    23.2,
+    43.11,
+    56.1,
+    39.98
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.7,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.2,
+     "points": 1257,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 10,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.4,
+     "pose_err_mean": 0.2,
+     "pose_err_max": 0.3,
+     "points": 1341,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 6,
+     "photos": 14,
+     "linked": 11,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.8,
+     "pose_err_mean": 0.0,
+     "pose_err_max": 0.1,
+     "points": 1358,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 7,
+     "photos": 15,
+     "linked": 11,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.5,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.3,
+     "points": 1334,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-arc-random-3": {
+   "baseline": "random",
+   "seed": 3,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf072.jpg",
+    "Cf076.jpg",
+    "Cf080.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg",
+     "Af112.jpg",
+     "Bf100.jpg",
+     "Bf112.jpg"
+    ],
+    [
+     "Bf064.jpg",
+     "Bf132.jpg"
+    ],
+    [
+     "Bf096.jpg",
+     "Cf092.jpg"
+    ],
+    [
+     "Cf084.jpg"
+    ]
+   ],
+   "stopped": [],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf100.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf064.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf132.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf096.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf092.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af084.jpg": "4f9037786d2b47eeea4b2f1981a3801fd67d85e12de3651f4722d7f2f5492e75",
+    "Af112.jpg": "475fbd84ab245ec7fbd6a7aaefd8ed9f9b117520ff1ba2899abf991d60278126",
+    "Bf064.jpg": "a591d1bfd0d546fd7e7465a3a148e027e2d3c6aa62216ba4adacafdebacb02f5",
+    "Bf096.jpg": "0e37aa302087b405509f564be24b49e33bb02b6004db93d557dedc54d5141df2",
+    "Bf100.jpg": "1d8eaaefbdb78adbf931cb0dae608205e012923292224e28781070b7bfcae067",
+    "Bf112.jpg": "d5cafbc88cb38a7d437ed4e0739c6c57e0fd1f9325575e6b572cdbee4188c9a9",
+    "Bf132.jpg": "031eba61185376c894fc50455eae071ddc56375b3192df2cc1c624ae4aff6b59",
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf072.jpg": "f18e3e2871768a8dc6f46207363a836ec66a99de51adf2b6305a81f9c6be922b",
+    "Cf076.jpg": "e226c96be4294a65fbf0820e9ad28f60e167c9c05068fd6337767e12d64619a1",
+    "Cf080.jpg": "fff142655beeb5f0f575255c559a09634efec00b096a3dd379bc8e10245fe600",
+    "Cf084.jpg": "1e8c98ca6f6a799cddaffeed92c2e3cbddd2b6581523bec0ac863fc5eef9ac3e",
+    "Cf092.jpg": "cc717b75b36e55d503b770d7b139bed7f06d1c3086e32e9e8f9beb7ef680738e"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    23.53,
+    42.0,
+    53.33,
+    44.55,
+    40.33
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 8,
+     "linked": 8,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 20.7,
+     "pose_err_mean": 0.1,
+     "pose_err_max": 0.2,
+     "points": 1257,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 4,
+     "photos": 12,
+     "linked": 10,
+     "strong": 8,
+     "true_span": 20.9,
+     "model_span": 21.0,
+     "pose_err_mean": 0.0,
+     "pose_err_max": 0.0,
+     "points": 1312,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 6,
+     "photos": 14,
+     "linked": 12,
+     "strong": 9,
+     "true_span": 20.9,
+     "model_span": 56.7,
+     "pose_err_mean": 7.8,
+     "pose_err_max": 33.0,
+     "points": 695,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 8,
+     "photos": 16,
+     "linked": 14,
+     "strong": 10,
+     "true_span": 27.8,
+     "model_span": 189.0,
+     "pose_err_mean": 50.4,
+     "pose_err_max": 131.1,
+     "points": 906,
+     "status": "succeeded"
+    },
+    {
+     "round": 4,
+     "added": 9,
+     "photos": 17,
+     "linked": 15,
+     "strong": 13,
+     "true_span": 178.3,
+     "model_span": 127.0,
+     "pose_err_mean": 21.0,
+     "pose_err_max": 61.0,
+     "points": 1438,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-gap-plan": {
+   "baseline": "plan",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Cf076.jpg"
+    ],
+    [
+     "Cf072.jpg"
+    ]
+   ],
+   "stopped": [
+    "no planned shot is in the recording"
+   ],
+   "shots_taken": [
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 200.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 250.3,
+      "frame": "Cf076.jpg",
+      "frame_azimuth": 248.5,
+      "result": "taken"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 190.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 260.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 180.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 270.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 170.5,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 240.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ],
+    [
+     {
+      "label": "A",
+      "kind": "extend",
+      "target": 201.7,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "B",
+      "kind": "extend",
+      "target": 252.3,
+      "frame": "Cf072.jpg",
+      "frame_azimuth": 253.1,
+      "result": "taken"
+     },
+     {
+      "label": "C",
+      "kind": "extend",
+      "target": 191.7,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "D",
+      "kind": "extend",
+      "target": 262.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "E",
+      "kind": "extend",
+      "target": 181.7,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "F",
+      "kind": "extend",
+      "target": 272.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "G",
+      "kind": "extend",
+      "target": 171.7,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     },
+     {
+      "label": "H",
+      "kind": "height",
+      "target": 242.3,
+      "frame": null,
+      "frame_azimuth": null,
+      "result": "not_in_recording"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf072.jpg": "f18e3e2871768a8dc6f46207363a836ec66a99de51adf2b6305a81f9c6be922b",
+    "Cf076.jpg": "e226c96be4294a65fbf0820e9ad28f60e167c9c05068fd6337767e12d64619a1",
+    "Cf112.jpg": "e68f0ef59efdd55ce6cf9ae34145bd80d132e64863abd044d50586a12d684ffd",
+    "Cf116.jpg": "1859072a740ce21c7f1f5ee2e1fb031dcea10abb77a61d9e490c8e09b4d8cc24",
+    "Cf120.jpg": "08baaf0ff7028e394b72d0096fa86918386230a4747ace99cdd263c833e1ae8b",
+    "Cf124.jpg": "3d94efac43e1c18823937c3ed4643652aef4587eb7ce32724c920b691eadf1e1",
+    "Cf128.jpg": "2ef1c680e75cc6c7c21d879d534df609ac5566d3ffa022ff102f8cc6f20352b1",
+    "Cf132.jpg": "c53d7ab33ead225fde0d7df7d359d4ff02697af9e15b19b9fe43f4a3ce9aa1b5",
+    "Cf136.jpg": "eb0fec678736ae3dd5c68172ccc44b9ab4562b1c50247e0d9fe7e9f0d95fe9e3"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    28.32,
+    27.46,
+    28.62
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 73.2,
+     "model_span": 29.8,
+     "pose_err_mean": 19.9,
+     "pose_err_max": 24.8,
+     "points": 1777,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 13,
+     "strong": 13,
+     "true_span": 73.2,
+     "model_span": 30.6,
+     "pose_err_mean": 19.9,
+     "pose_err_max": 22.8,
+     "points": 1871,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 2,
+     "photos": 14,
+     "linked": 14,
+     "strong": 14,
+     "true_span": 73.2,
+     "model_span": 31.7,
+     "pose_err_mean": 19.4,
+     "pose_err_max": 21.2,
+     "points": 2148,
+     "status": "succeeded"
+    }
+   ]
+  },
+  "olives-gap-random-1": {
+   "baseline": "random",
+   "seed": 1,
+   "start": [
+    "Cf052.jpg",
+    "Cf056.jpg",
+    "Cf060.jpg",
+    "Cf064.jpg",
+    "Cf068.jpg",
+    "Cf112.jpg",
+    "Cf116.jpg",
+    "Cf120.jpg",
+    "Cf124.jpg",
+    "Cf128.jpg",
+    "Cf132.jpg",
+    "Cf136.jpg"
+   ],
+   "added_per_round": [
+    [
+     "Af084.jpg"
+    ],
+    [
+     "Bf112.jpg"
+    ],
+    [
+     "Cf096.jpg",
+     "Cf108.jpg"
+    ],
+    [
+     "Af068.jpg"
+    ]
+   ],
+   "stopped": [],
+   "shots_taken": [
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af084.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Bf112.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf096.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     },
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Cf108.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ],
+    [
+     {
+      "label": null,
+      "kind": null,
+      "target": null,
+      "frame": "Af068.jpg",
+      "frame_azimuth": null,
+      "result": "random"
+     }
+    ]
+   ],
+   "frames_sha256": {
+    "Af068.jpg": "9c9fe0d271f6bcc18b202accd46e4482f0c7438bc1796185ce5cf7d93c316a79",
+    "Af084.jpg": "4f9037786d2b47eeea4b2f1981a3801fd67d85e12de3651f4722d7f2f5492e75",
+    "Bf112.jpg": "d5cafbc88cb38a7d437ed4e0739c6c57e0fd1f9325575e6b572cdbee4188c9a9",
+    "Cf052.jpg": "d28337d67f5201286a2e0bc2550b2e666978c0c12b208aaa8b4f40225d8414a9",
+    "Cf056.jpg": "1bb02b01dec133a4af1b31287277df1c00a455c97aa46af4419cb7f78bceb5c4",
+    "Cf060.jpg": "4f9ffdbb1ee518632aebbd259c16e17bdf655ef4e985ae68beba42ccd3b780a8",
+    "Cf064.jpg": "4c44489a115bb80436698e0ac2119f8147a57204f7816fdac21e113e29be489b",
+    "Cf068.jpg": "6ac466f120f70e679e8ac050b55156fd53095bb17a038fa804178994d6edf80a",
+    "Cf096.jpg": "2644230741a29375e8aa5e6eeb8f93c18609e34c71d1979d4bfa5959b613a87f",
+    "Cf108.jpg": "a94aa11c3b1d482baa25e0bf67da9f437de6f8fe8376d305609c0f45552c1125",
+    "Cf112.jpg": "e68f0ef59efdd55ce6cf9ae34145bd80d132e64863abd044d50586a12d684ffd",
+    "Cf116.jpg": "1859072a740ce21c7f1f5ee2e1fb031dcea10abb77a61d9e490c8e09b4d8cc24",
+    "Cf120.jpg": "08baaf0ff7028e394b72d0096fa86918386230a4747ace99cdd263c833e1ae8b",
+    "Cf124.jpg": "3d94efac43e1c18823937c3ed4643652aef4587eb7ce32724c920b691eadf1e1",
+    "Cf128.jpg": "2ef1c680e75cc6c7c21d879d534df609ac5566d3ffa022ff102f8cc6f20352b1",
+    "Cf132.jpg": "c53d7ab33ead225fde0d7df7d359d4ff02697af9e15b19b9fe43f4a3ce9aa1b5",
+    "Cf136.jpg": "eb0fec678736ae3dd5c68172ccc44b9ab4562b1c50247e0d9fe7e9f0d95fe9e3"
+   },
+   "reference": {
+    "summary_sha256": "50b6c73b85ef89bcc8c91704682a681c46ed80cde68428b4eb52e633169e1d32",
+    "registered": 66,
+    "span_degrees": 248.9
+   },
+   "engine_seconds": [
+    22.82,
+    29.24,
+    30.69,
+    33.28,
+    38.2
+   ],
+   "rounds": [
+    {
+     "round": 0,
+     "added": 0,
+     "photos": 12,
+     "linked": 12,
+     "strong": 12,
+     "true_span": 73.2,
+     "model_span": 29.8,
+     "pose_err_mean": 19.9,
+     "pose_err_max": 24.8,
+     "points": 1777,
+     "status": "succeeded"
+    },
+    {
+     "round": 1,
+     "added": 1,
+     "photos": 13,
+     "linked": 13,
+     "strong": 12,
+     "true_span": 73.2,
+     "model_span": 31.3,
+     "pose_err_mean": 19.5,
+     "pose_err_max": 24.2,
+     "points": 1797,
+     "status": "succeeded"
+    },
+    {
+     "round": 2,
+     "added": 2,
+     "photos": 14,
+     "linked": 14,
+     "strong": 12,
+     "true_span": 73.2,
+     "model_span": 32.0,
+     "pose_err_mean": 19.3,
+     "pose_err_max": 23.8,
+     "points": 1708,
+     "status": "succeeded"
+    },
+    {
+     "round": 3,
+     "added": 4,
+     "photos": 16,
+     "linked": 16,
+     "strong": 14,
+     "true_span": 73.2,
+     "model_span": 38.5,
+     "pose_err_mean": 18.0,
+     "pose_err_max": 26.0,
+     "points": 1873,
+     "status": "succeeded"
+    },
+    {
+     "round": 4,
+     "added": 5,
+     "photos": 17,
+     "linked": 17,
+     "strong": 14,
+     "true_span": 73.2,
+     "model_span": 40.7,
+     "pose_err_mean": 17.6,
+     "pose_err_max": 25.2,
+     "points": 2055,
+     "status": "succeeded"
+    }
+   ]
+  }
+ }
+}

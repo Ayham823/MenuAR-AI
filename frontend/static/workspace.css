@@ -692,3 +692,21 @@ details.more[open] > summary { margin-block-end: .4rem; }
 }
 .wrap-code, .wrap-code code { overflow-wrap: anywhere; }
 .result-head h1 .badge { font-size: .78rem; font-weight: 600; letter-spacing: 0; }
+
+/* Adaptive capture plan (backend.capture_plan) */
+.capture-plan__body { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 1rem; align-items: start; margin-block-start: .6rem; }
+.capture-plan__shots { display: grid; gap: .35rem; list-style: none; padding-inline-start: 0; }
+.capture-plan__label { display: inline-grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; background: var(--accent, #2563eb); color: #fff; font-weight: 700; font-size: .8rem; }
+.capture-plan__now { font-size: .9rem; }
+.capture-map { inline-size: 100%; block-size: auto; }
+.capture-map__orbit { fill: none; stroke: currentColor; stroke-opacity: .25; stroke-dasharray: 4 4; }
+.capture-map__dish { fill: currentColor; fill-opacity: .12; }
+.capture-map text { font: 700 10px system-ui, sans-serif; text-anchor: middle; }
+.capture-map__photo circle { fill: var(--good-text, #15803d); }
+.capture-map__photo text { fill: #fff; }
+.capture-map__shot circle { fill: none; stroke: var(--accent, #2563eb); stroke-width: 2.5; stroke-dasharray: 3 2; }
+.capture-map__shot--fill circle { stroke: var(--warn-text, #b45309); }
+.capture-map__shot--height circle { stroke-dasharray: 1 3; }
+.capture-map__shot text { fill: currentColor; }
+@media (max-width: 640px) { .capture-plan__body { grid-template-columns: 1fr; } .capture-map { max-inline-size: 260px; margin-inline: auto; } }
+.capture-map__photo--weak circle { fill: var(--bad-text, #962020); fill-opacity: .55; }
