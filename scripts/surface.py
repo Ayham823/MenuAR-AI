@@ -1,4 +1,5 @@
-"""Build a textured, AR-ready surface from food photos (version ``colmap-surface-v1``).
+"""Build a textured, AR-ready surface from food photos (``colmap-surface-v2``; ``--version v1``
+replays ``colmap-surface-v1`` exactly).
 
     python -m scripts.surface build <photos> <new-folder> [--marker-mm 50] [--models <folder>]
     python -m scripts.surface marker <file.png> [--mm 50]
@@ -65,18 +66,30 @@ def package(
     if not ok:
         raise RuntimeError("texture could not be encoded")
     texture = encoded.tobytes()
-    glb_bytes = glb(positions, mesh["faces"], mesh["uvs"], texture)
-    usdz_bytes = usdz(positions, mesh["faces"], mesh["uvs"], texture)
+    orm = None
+    if mesh.get("orm") is not None:
+        ok, encoded = cv2.imencode(
+            ".jpg",
+            cv2.cvtColor(mesh["orm"], cv2.COLOR_RGB2BGR),
+            [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY],
+        )
+        if not ok:
+            raise RuntimeError("material map could not be encoded")
+        orm = encoded.tobytes()
+    glb_bytes = glb(positions, mesh["faces"], mesh["uvs"], texture, orm_jpeg=orm)
+    usdz_bytes = usdz(positions, mesh["faces"], mesh["uvs"], texture, orm_jpeg=orm)
     a, b = read_glb(glb_bytes), read_usdz(usdz_bytes)
     parity = {
         "same_triangles": bool(np.array_equal(a["faces"], b["faces"])),
         "max_position_diff_m": float(np.abs(a["positions"] - b["positions"]).max()),
         "max_uv_diff": float(np.abs(a["uvs"] - b["uvs"]).max()),
         "same_texture_bytes": a["texture"] == b["texture"] == texture,
+        "same_material_map": a["orm"] == b["orm"] == orm,
     }
     parity["ok"] = (
         parity["same_triangles"]
         and parity["same_texture_bytes"]
+        and parity["same_material_map"]
         and parity["max_position_diff_m"] < 1e-5
         and parity["max_uv_diff"] < 1e-5
     )
@@ -86,6 +99,8 @@ def package(
     targets["glb"].write_bytes(glb_bytes)
     targets["usdz"].write_bytes(usdz_bytes)
     (out / "texture.jpg").write_bytes(texture)
+    if orm:
+        (out / "orm.jpg").write_bytes(orm)
     manifest = {
         "schema": SCHEMA,
         "id": ident,
@@ -107,6 +122,7 @@ def package(
             "vertices": int(len(positions)),
             "texture_px": int(mesh["texture"].shape[0]),
             "texture_coverage": summary["texture"]["coverage"],
+            "material_maps": ["occlusion", "roughness"] if orm else [],
             "parity": parity,
         },
         "files": {
@@ -126,7 +142,7 @@ def build(args) -> int:
         raise SystemExit(f"no photos in {photos}")
     if out.exists() and any(out.iterdir()) and not args.resume:
         raise SystemExit(f"refusing to write into non-empty {out}; choose a new folder")
-    options = surface.Options(camera_mode=args.camera_mode)
+    options = surface.Options.preset(args.version, camera_mode=args.camera_mode)
     summary, mesh = surface.run(photos, out, options, marker_mm=args.marker_mm, resume=args.resume)
     if mesh is not None:
         manifest = package(
@@ -134,7 +150,7 @@ def build(args) -> int:
             summary,
             out,
             ident=args.id,
-            title=args.title,
+            title=args.title or f"Textured surface ({options.version})",
             data_class=args.data_class,
             source=args.source,
             note=args.note,
@@ -190,10 +206,16 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help="photos -> textured GLB/USDZ package")
     b.add_argument("photos", type=Path)
     b.add_argument("out", type=Path)
+    b.add_argument(
+        "--version",
+        default="v2",
+        choices=["v1", "v2"],
+        help="v2 (default): closed holes, textured walls, occlusion/roughness; v1: as recorded",
+    )
     b.add_argument("--camera-mode", default="SINGLE", choices=["SINGLE", "PER_FOLDER"])
     b.add_argument("--marker-mm", type=float, help="printed ArUco side length for real size")
     b.add_argument("--id", default="surface-result")
-    b.add_argument("--title", default="Textured surface (colmap-surface-v1)")
+    b.add_argument("--title", help="default: Textured surface (<version>)")
     b.add_argument("--class", dest="data_class", default="preview")
     b.add_argument("--source", default="Local photos")
     b.add_argument("--note", default="CPU surface reconstruction; check scale status before use.")

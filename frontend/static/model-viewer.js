@@ -1,6 +1,7 @@
 // Draw saved 3D packages on <canvas data-model>. Points, colours and counts come from
 // /ai/models/<id>/points, which reads the hash-checked package; nothing is filled in or smoothed.
-// Textured surface packages are drawn from their own GLB with WebGL (photo texture, soft light).
+// Textured surface packages are drawn from their own GLB with WebGL (photo texture, soft light,
+// and the baked ambient occlusion of colmap-surface-v2 packages when present).
 // Thumbnails render once when visible and turn while dragged; the main viewer adds zoom, reset,
 // a turntable and keyboard control.
 
@@ -66,8 +67,13 @@ async function loadMesh(data) {
   for (let i = 0; i < position.length; i += 3) {
     for (let a = 0; a < 3; a++) position[i + a] = (position[i + a] - centre[a]) / radius;
   }
-  const image = doc.images[doc.textures[doc.materials[0].pbrMetallicRoughness.baseColorTexture.index].source];
-  const texture = await createImageBitmap(new Blob([slice(image.bufferView)], { type: image.mimeType }));
+  const bitmap = (index) => {
+    const image = doc.images[doc.textures[index].source];
+    return createImageBitmap(new Blob([slice(image.bufferView)], { type: image.mimeType }));
+  };
+  const material = doc.materials[0];
+  const texture = await bitmap(material.pbrMetallicRoughness.baseColorTexture.index);
+  const occlusion = material.occlusionTexture ? await bitmap(material.occlusionTexture.index) : null;
   return {
     ...data,
     mesh: true,
@@ -76,6 +82,7 @@ async function loadMesh(data) {
     uv: new Float32Array(attribute("TEXCOORD_0")),
     index: new Uint32Array(slice(doc.accessors[primitive.indices].bufferView)),
     texture,
+    occlusion,
   };
 }
 
@@ -86,13 +93,14 @@ out vec3 vn; out vec2 vt;
 void main() { vn = mat3(m) * n; vt = t; gl_Position = v * m * vec4(p, 1.0); }`;
 const FRAGMENT = `#version 300 es
 precision highp float;
-in vec3 vn; in vec2 vt; uniform sampler2D tex; out vec4 colour;
+in vec3 vn; in vec2 vt; uniform sampler2D tex; uniform sampler2D orm; out vec4 colour;
 void main() {
   vec3 n = normalize(vn); if (!gl_FrontFacing) n = -n;
   float key = max(dot(n, normalize(vec3(0.4, 1.0, 0.5))), 0.0);
   float sky = 0.5 + 0.5 * n.y;
+  float ao = mix(1.0, texture(orm, vt).r, 0.6);
   vec3 base = texture(tex, vt).rgb;
-  colour = vec4(min(base * (0.72 + 0.18 * sky + 0.3 * key), vec3(1.0)), 1.0);
+  colour = vec4(min(base * ((0.72 + 0.18 * sky) * ao + 0.3 * key), vec3(1.0)), 1.0);
 }`;
 
 class Surface {
@@ -127,13 +135,26 @@ class Surface {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
     this.count = model.index.length;
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, model.texture);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const upload = (unit, source) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      if (source) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      } else {
+        // no occlusion map: one white texel (nothing occluded)
+        const white = new Uint8Array([255, 255, 255, 255]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, white);
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+    upload(0, model.texture);
+    upload(1, model.occlusion);
+    gl.useProgram(program);
+    gl.uniform1i(gl.getUniformLocation(program, "tex"), 0);
+    gl.uniform1i(gl.getUniformLocation(program, "orm"), 1);
   }
 
   draw(width, height, yaw, pitch, zoom) {

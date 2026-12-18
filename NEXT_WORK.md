@@ -28,8 +28,12 @@ TripoSR (P02) remains held for host, runtime, weight and input releases. Histori
 - **Textured surface v1 (`colmap-surface-v1`, Q6/Q8):** photos → depth maps → fused surface with
   photo texture → GLB/USDZ resting on the table, ArUco marker for real size. Same 14 photos as
   v1: 35,935 triangles, 99.97 % texture coverage, held-out PSNR ≈ 27 dB; failures kept
-  ([record](evaluation/real_food/SURFACE-V1.md)). Next: owner capture with the printed marker,
-  then v2 masks before fusion, then the phone test.
+  ([record](evaluation/real_food/SURFACE-V1.md)).
+- **Textured surface v2 (`colmap-surface-v2`, default):** fixes v1's pits, seam walls and lost
+  pieces, adds occlusion and roughness maps. Same 14 photos: held-out PSNR 27.0 → 32.3 dB
+  (v1 protocol), 31,897 triangles; marker scale error 0.13 % on a semi-synthetic check
+  ([record](evaluation/real_food/SURFACE-V2.md)). Next: owner capture with the printed marker,
+  phone test (Scene Viewer and Quick Look), then v2 food masks before fusion.
 
 - **Q6 development comparison.** Keep the existing v1 recipe runnable. The first v2 candidate isolates food from the plate and background before reconstruction. Compare v1 and v2 on the identical 14 original frames from delivery `2026-12-17.1`. Keep camera settings, COLMAP version, feature budget and hardware fixed, and run both with `--threads 1`: two-thread v1 runs on identical inputs registered 11–14 views ([repeatability check](evaluation/real_food/COLMAP-VERSIONED-V1-WINDOWS.md#repeatability-check-linux-17-december-2026)). Save the original, mask, processed input, 3D and AR files, settings, hashes, and outcomes for both runs. Compare registered views, reprojection error, tracked food coverage, background contamination and runtime. Define the food region and measure food retention and background rejection independently; a reduction in total points alone cannot establish improvement. Keep failures in the comparison. Record physical-device AR evidence per candidate before marking it AR-verified.
 - **Q8 interface simplification.** Lead with capture and generation in AI Studio. Use AI Evolution for runnable versions and their histories, Compare for paired runs of the same input, and each result page for its original/processed images, 3D viewer, QR and phone evidence. Keep Project Tools focused on research and team documentation. Preserve existing links and saved runs. Check both desktop and phone layouts before accepting the change.

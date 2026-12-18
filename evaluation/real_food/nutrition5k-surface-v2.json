@@ -1,0 +1,204 @@
+{
+ "format": "menuar.surface-evaluation.v1",
+ "version": "colmap-surface-v2",
+ "date": "2026-12-18",
+ "data_class": "public_real_food",
+ "dataset": "Nutrition5k side_angles dish_1550710715 (CC BY 4.0, Google Research)",
+ "inputs": "the same 14 photos as COLMAP v1 and surface v1 (camera_A.h264 sha256 ce0a27c9..., frames 24..76 step 4, app preparation 1600 px q92); all 14 input sha256 match nutrition5k-surface-v1.json",
+ "machine": "cloud container, 4 CPU cores, no GPU; reconstruction uses one thread",
+ "v1_replay": {
+  "glb_sha256": "3eb618e52caaca53f1f3452fd96b3ab140218229c1c6ed9b5d1073a405fd7587",
+  "note": "--version v1 on this branch reproduces the recorded v1 GLB byte for byte (fresh run and --resume)"
+ },
+ "v1_defects_found": {
+  "open_edges_split_vertices": 3839,
+  "open_edges_after_welding": 2063,
+  "meaning": "v1 dropped side walls from ~1,776 UV-seam edges (hidden walls inside the food, 1,820 non-manifold edges) and from 99 small interior holes (pits down to the table)",
+  "lost_piece": "with a marker in the photos the two bread slices fuse as separate parts and v1 keeps only the larger (21,686 triangles, one slice); v2 keeps parts with >= 25 % of the largest part's area"
+ },
+ "same14": {
+  "v1": {
+   "triangles": 35935,
+   "wall_triangles": 7518,
+   "texture_coverage": 0.9997,
+   "timings_s": {
+    "sparse_s": 33.51,
+    "depth_s": 134.49,
+    "surface_s": 17.17,
+    "texture_s": 31.04,
+    "note": "fresh run alone"
+   }
+  },
+  "v2": {
+   "triangles": 31897,
+   "vertices": 19203,
+   "wall_triangles": 2934,
+   "holes": {
+    "holes_filled": 112,
+    "holes_left_open": 2,
+    "fill_faces": 629
+   },
+   "texture_coverage": 0.9986,
+   "realism": {
+    "before_walls": {
+     "open_edges": 1537,
+     "non_manifold_edges": 0,
+     "boundary_loops": 10
+    },
+    "after_walls": {
+     "open_edges": 1549,
+     "non_manifold_edges": 6,
+     "boundary_loops": 11
+    },
+    "wall_texels_painted": 74481,
+    "occlusion_mean_surface": 0.8983,
+    "occlusion_mean_walls": 0.3723,
+    "roughness": {
+     "method": "cross-photo brightness spread (heuristic)",
+     "spread_median": 0.067,
+     "spread_p95": 0.1213,
+     "roughness_range": [
+      0.55,
+      0.92
+     ],
+     "mean_surface": 0.8467
+    },
+    "orm_size": 1024
+   },
+   "scale": {
+    "status": "display_only",
+    "meaning": "Resized to 0.24 m wide for viewing; not the real size.",
+    "extent_m": [
+     0.24,
+     0.047,
+     0.1918
+    ]
+   },
+   "files": {
+    "glb": {
+     "name": "n5k-1550710715-surface-v2.glb",
+     "sha256": "13242b8361a8344f55f0c915710f1336f8e4d76a880379b22094df7b73896510",
+     "bytes": 1455196
+    },
+    "usdz": {
+     "name": "n5k-1550710715-surface-v2.usdz",
+     "sha256": "9fc73a165f7c436547417a0f3decaaccba338c39f7b508e6a5cf7953e20df95f",
+     "bytes": 3067710
+    }
+   },
+   "parity": {
+    "same_triangles": true,
+    "max_position_diff_m": 4.999837875663271e-08,
+    "max_uv_diff": 7.978668215002926e-08,
+    "same_texture_bytes": true,
+    "same_material_map": true,
+    "ok": true
+   },
+   "timings_s": {
+    "sparse_s": 48.2,
+    "depth_s": 154.16,
+    "surface_s": 56.43,
+    "texture_s": 58.72,
+    "realism_s": 13.26
+   },
+   "repeat": "two fresh full runs gave byte-identical GLB and USDZ",
+   "timings_note": "fresh run while a second identical run used another core"
+  },
+  "held_out_psnr_original_protocol": {
+   "protocol": "as recorded for v1: texture re-baked without photo k (walls included, coloured from the other photos), model rendered from photo k, PSNR over covered pixels",
+   "v1": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 27.04
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 26.93
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 27.06
+    }
+   ],
+   "v2": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 32.99
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 32.12
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 31.83
+    }
+   ]
+  },
+  "held_out_psnr_top_surface_only": {
+   "protocol": "same, but walls left out of bake and render (top surface appearance only)",
+   "v1": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 34.76,
+     "covered_px": 288742
+    },
+    {
+     "photo": "04.jpg",
+     "psnr_db": 34.7,
+     "covered_px": 288623
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 33.62,
+     "covered_px": 289193
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 33.48,
+     "covered_px": 280979
+    }
+   ],
+   "v2": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 34.74,
+     "covered_px": 297246
+    },
+    {
+     "photo": "04.jpg",
+     "psnr_db": 34.69,
+     "covered_px": 297103
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 33.56,
+     "covered_px": 297401
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 33.45,
+     "covered_px": 288044
+    }
+   ],
+   "v1_mean_db": 34.14,
+   "v2_mean_db": 34.11,
+   "v2_texture_4096_mean_db": 34.11
+  }
+ },
+ "marker_check": {
+  "kind": "semi-synthetic: a 50 mm ArUco sheet drawn on the table plane into the 14 real photos with the recovered cameras and lens distortion; truth defined by the drawn size",
+  "views_with_marker": 14,
+  "relative_scale_error_default_corners": 0.00333,
+  "side_spread_default_corners": 0.00621,
+  "relative_scale_error_subpixel_corners": 0.00125,
+  "side_spread_subpixel_corners": 0.00358,
+  "v2_triangles": 32310
+ },
+ "validators": {
+  "khronos_gltf_validator": "2.0.0-dev.3.10: 0 errors, 0 warnings (same14 and marker packages)",
+  "usd_core": "26.11, 30 UsdValidation validators incl. UsdzPackageValidator: 0 errors; roughness <- ORM.g, occlusion <- ORM.r"
+ },
+ "phone_ar_page": "launch_workspace --phone-ar served the package page with Scene Viewer and Quick Look links; GLB/USDZ downloads match the manifest sha256; USDZ content type model/vnd.usdz+zip",
+ "not_measured": "real physical size (no marker in these photos), shape accuracy against ground truth, side walls (unphotographed, invented and counted), roughness truth (heuristic), behaviour on a real phone (owner test)"
+}
