@@ -241,13 +241,14 @@ def main(argv: list[str] | None = None) -> int:
         "--camera-mode", default="AUTO", choices=["AUTO", "SINGLE", "PER_FOLDER", "PER_IMAGE"]
     )
     sparse.add_argument("--max-image-size", type=int, default=1200)
-    sparse.add_argument("--cpu-profile", action="store_true", help="Use the two-thread CPU preset")
+    sparse.add_argument("--cpu-profile", action="store_true", help="Use the CPU preset")
     sparse.add_argument(
         "--threads",
         type=int,
         default=2,
-        choices=[1, 2],
-        help="CPU profile threads; 1 gives byte-identical repeat runs",
+        choices=range(1, 65),
+        metavar="1-64",
+        help="CPU threads for --cpu-profile (default 2, the v1 recipe; 1 gives repeatable output)",
     )
     sparse.add_argument(
         "--mask-dir", type=Path, help="COLMAP feature masks named <image name>.png (black = drop)"

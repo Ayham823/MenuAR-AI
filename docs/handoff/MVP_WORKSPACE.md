@@ -20,6 +20,26 @@ python -m scripts.container_bridge --start
 
 The image runs as a non-root user in an isolated network namespace with a read-only base and a dedicated data volume. The local bridge forwards the browser connection without opening a container network port or replacing origin checks. To stop the container while preserving its volume, run `docker compose down`. The container supports the browser screening workspace. Use the native locked checkout for workflows that pin Git provenance. Review external authentication, HTTPS, separate custody, storage, and operating approvals before any public deployment. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [uv in containers](https://docs.astral.sh/uv/guides/integration/docker/)
 
+## Load saved 3D results on Windows and Docker
+
+Download the pinned Drive delivery, then run this from the checkout:
+
+```text
+uv run --locked python -m scripts.sync_data --delivery 2026-12-16.1 --from PATH_TO_DOWNLOAD
+uv run --locked python -m scripts.sync_data --status
+```
+
+Restart the native launcher or rebuild the Compose workspace after syncing.
+Open `http://127.0.0.1:8765/ai/ar` and select L05 or L14. The launcher loads
+verified packages from the delivery registry. To check a separate directory
+of packages, start the native launcher with `--models PATH_TO_MODELS`.
+
+The Compose workspace mounts the same `MENUAR_DATA` directory read-only at
+`/deliveries`. Its writable workspace database remains in the `workspace-data`
+volume. Set `MENUAR_DATA` in the shell before running both the sync and Compose
+commands if you use a directory other than `.local/menuar-data`. The Compose
+viewer does not need the optional `engines` service to open saved results.
+
 ## Capture and review
 
 ### Versioned reconstruction on Windows or Linux

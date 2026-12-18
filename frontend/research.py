@@ -268,8 +268,29 @@ MODEL_CLASSES = {
 
 
 def _model_badge(entry) -> str:
-    label, tone = MODEL_CLASSES.get((entry.manifest or {}).get("class"), ("Unknown", "neutral"))
+    manifest = entry.manifest or {}
+    label, tone = MODEL_CLASSES.get(manifest.get("class"), ("Unknown", "neutral"))
+    if manifest.get("representation") == "textured_mesh" and manifest.get("class") == (
+        "real_reconstruction"
+    ):
+        label, tone = "Real food · textured surface", "good"
     return _badge(label, tone)
+
+
+def _geometry_fact(manifest: dict) -> str:
+    """Points for point packages; triangles, texture and photos for textured surfaces."""
+    source = manifest.get("input", {})
+    mesh = manifest.get("mesh")
+    if manifest.get("representation") == "textured_mesh" and mesh:
+        photos = f"{source.get('registered', '—')} of {source.get('photos', '—')} photos"
+        return (
+            f"<div><dt>Surface</dt><dd>{int(mesh.get('triangles', 0)):,} triangles · "
+            f"{escape(str(mesh.get('texture_px', '—')))} px photo texture · {escape(photos)}</dd></div>"
+        )
+    return (
+        f"<div><dt>Points</dt><dd>{escape(str(source.get('points_kept', '—')))} kept of "
+        f"{escape(str(source.get('points', '—')))}</dd></div>"
+    )
 
 
 def _phone_block(entry, phone) -> str:
@@ -313,12 +334,11 @@ def _model_info(entry, levels: dict, selected: bool, phone=None, *, local_run=Fa
         for kind, label in (("glb", "GLB · Android"), ("usdz", "USDZ · iPhone"))
         if kind in entry.files
     )
-    source = manifest.get("input", {})
     hidden = "" if selected else " hidden"
     return f"""<div class="model-info" data-model-info="{escape(entry.ident, quote=True)}"{hidden}>
       <h3>{escape(entry.title)}</h3>
       <dl class="facts"><div><dt>Saved level</dt><dd>{level_link}</dd></div>
-        <div><dt>Points</dt><dd>{escape(str(source.get("points_kept", "—")))} kept of {escape(str(source.get("points", "—")))}</dd></div>
+        {_geometry_fact(manifest)}
         <div><dt>Scale</dt><dd>{escape(manifest.get("scale", {}).get("meaning", "Unknown"))}</dd></div></dl>
       <p class="actions">{downloads}</p>{phone_action}
       <details class="more"><summary>Source and limitations</summary>

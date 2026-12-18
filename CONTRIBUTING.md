@@ -12,6 +12,13 @@ Keep earlier implementation, ignored artifacts and archives in their designated 
 
 ## Coding and verification
 
+Pull requests run the complete Ubuntu checks, including the browser, Docker
+and security scans. A push to `main` verifies the checked-out commit, locked
+environment, lint and formatting. For a Windows change or release verification,
+dispatch **MenuAR AI foundation and security** with **run_windows** selected
+on the revision under review. A lightweight post-merge run is a different
+check from the full pull-request or manually dispatched run.
+
 - Use Python 3.12, UTF-8 and the repository's EditorConfig and Ruff configuration. Format with `uv run --locked ruff format .` and lint with `uv run --locked ruff check .`.
 - Use descriptive names and type annotations for public contracts. Keep I/O, units and failure behavior explicit. Use synthetic fixtures for foundation checks.
 - Run the [locked CPU checks](README.md#development) before review. When changing dependencies, update `pyproject.toml` and regenerate `uv.lock` with the pinned uv version. Record versions and results.

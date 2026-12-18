@@ -39,5 +39,9 @@ docker compose run --rm engines versions
 The `sfm --cpu-profile` option requests two CPU threads for reconstruction,
 sets SIFT's `max_num_features` to 2,048, sets the mapper seed and permits small
 preview models. The versioned workspace uses this preset with `--camera-mode SINGLE`.
+`--threads N` changes the thread count for that preset and is written to the
+summary. With two threads, repeated runs on identical inputs can register
+different views. Use `--threads 1` for paired comparisons that must repeat
+byte-for-byte.
 `sfm --mask-dir` passes COLMAP feature masks (`<image name>.png`, black pixels drop
 features); the summary records `feature_masks`. Version `colmap-sparse-v2-foodmask` uses it.
