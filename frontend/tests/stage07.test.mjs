@@ -176,6 +176,120 @@ test("loading, malformed projection, retry and empty list", async () => {
   });
 });
 
+test("Control shows capture and processing separately with pausable, scoped refresh", async () => {
+  await withPage(async (page) => {
+    await page.clock.install();
+    const session = { kind: "session", id: "a".repeat(32), label: "Plate <one>", status: "open", processing_status: "incomplete" };
+    let reads = 0;
+    await page.route("**" + api + "/control/overview", (route) => {
+      reads++;
+      return route.fulfill({ json: { source: "scoped_development", sessions: [session] } });
+    });
+    await page.goto("/control");
+    await sessionsReady(page);
+    const panel = page.locator("[data-sessions]");
+    const link = panel.getByRole("link", { name: /Plate <one>/ });
+    assert.match(await link.innerText(), /Capture open/);
+    assert.match(await link.innerText(), /Incomplete/);
+    assert.match(await panel.innerText(), /Last checked/);
+    assert.match(await panel.innerText(), /Live engine activity is unavailable/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const pause = panel.getByRole("button", { name: "Pause updates" });
+    await pause.click();
+    await page.clock.fastForward(31000);
+    assert.equal(reads, 1);
+    session.processing_status = "awaiting_capture";
+    await panel.getByRole("button", { name: "Refresh now" }).click();
+    await panel.getByText("Awaiting capture").waitFor();
+    await page.clock.fastForward(16000);
+    assert.equal(reads, 2);
+    await panel.getByRole("button", { name: "Resume updates" }).click();
+    await sessionsReady(page);
+    session.status = "closed";
+    session.processing_status = "complete";
+    await link.focus();
+    await page.clock.fastForward(16000);
+    await panel.getByText("Complete", { exact: true }).waitFor();
+    assert.match(await link.innerText(), /Capture closed/);
+    assert.ok(await link.evaluate((a) => a === document.activeElement));
+    assert.equal(reads, 4);
+    await page.goto("/ai");
+    await sessionsReady(page);
+    assert.equal(await page.getByRole("button", { name: "Pause updates" }).count(), 0);
+  }, mobile);
+});
+
+test("Control waits while hidden and never overlaps slow session reads", async () => {
+  await withPage(async (page) => {
+    await page.clock.install();
+    await page.goto("/control");
+    await sessionsReady(page);
+    const visibility = (hidden) => page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+    let reads = 0;
+    const { promise: held, resolve: release } = Promise.withResolvers();
+    const endpoint = "**" + api + "/control/overview";
+    await page.route(endpoint, async (route) => {
+      reads++;
+      await held;
+      await route.continue();
+    });
+    try {
+      await visibility(true);
+      await page.clock.fastForward(31000);
+      assert.equal(reads, 0);
+      const requested = page.waitForRequest(endpoint);
+      await visibility(false);
+      await requested;
+      await visibility(true);
+      await visibility(false);
+      await page.clock.fastForward(31000);
+      assert.equal(reads, 1);
+      assert.ok(await page.getByRole("button", { name: "Refresh now" }).isDisabled());
+    } finally {
+      release();
+    }
+    await sessionsReady(page);
+    assert.equal(reads, 1);
+  });
+});
+
+test("Control clears stale rows on a failed refresh and stops polling after context loss", async () => {
+  await withPage(async (page) => {
+    await page.clock.install();
+    await page.goto("/control");
+    await sessionsReady(page);
+    const panel = page.locator("[data-sessions]");
+    const endpoint = "**" + api + "/control/overview";
+    assert.match(await panel.innerText(), /Synthetic plate capture/);
+    let reads = 0;
+    await page.route(endpoint, (route) => {
+      reads++;
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.clock.fastForward(16000);
+    await panel.getByRole("button", { name: "Retry" }).waitFor();
+    assert.equal(await panel.locator("li").count(), 0);
+    assert.doesNotMatch(await panel.innerText(), /Last checked/);
+    await page.clock.fastForward(31000);
+    assert.equal(reads, 1);
+    await page.unroute(endpoint);
+    await panel.getByRole("button", { name: "Retry" }).click();
+    await panel.getByText("Synthetic plate capture").waitFor();
+    await page.route(endpoint, (route) => {
+      reads++;
+      return route.fulfill({ status: 409, json: { error: { code: "workspace_context_stale" } } });
+    });
+    await page.clock.fastForward(16000);
+    await page.getByRole("heading", { name: "Workspace context changed" }).waitFor();
+    await page.clock.fastForward(31000);
+    assert.equal(reads, 2);
+    assert.equal(await panel.count(), 0);
+  });
+});
+
 test("readiness distinguishes a failed check from a ready store", async () => {
   await withPage(async (page) => {
     await page.route("**" + api + "/control/readiness", (route) => route.fulfill({ status: 503 }), { times: 1 });

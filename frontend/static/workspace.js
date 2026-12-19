@@ -29,6 +29,7 @@ function element(name, text, className) {
 }
 
 function clearWorkspace() {
+  stopSessionUpdates?.();
   captureReview?.reset();
   resetDriveReview?.();
   const content = document.getElementById("main-content");
@@ -90,45 +91,129 @@ function initMenu(toggle) {
   synchronize();
 }
 
-async function loadSessions(section) {
+let stopSessionUpdates;
+const refreshSeconds = 15;
+const processingTones = { complete: "good", incomplete: "warn", awaiting_capture: "info" };
+
+function sessionRow(path, entry) {
+  const item = element("li");
+  const link = element("a");
+  link.href = `${path}?record=${entry.id}`;
+  const label = element("span", entry.label, "record-label");
+  if (platform === "control") {
+    const description = element("span");
+    description.append(label, element("br"), element("small", `Capture ${entry.status}`));
+    const tone = processingTones[entry.processing_status] ?? "neutral";
+    link.append(description, element("span", copy[entry.processing_status], `badge badge--${tone}`));
+  } else {
+    const tone = entry.status === "open" ? "good" : "neutral";
+    link.append(label, element("span", copy[entry.status], `badge badge--${tone}`));
+  }
+  item.append(link);
+  return item;
+}
+
+function bindSessions(section) {
   const list = section.querySelector("ul");
   const status = section.querySelector("[role='status']");
   const retry = section.querySelector("[data-retry]");
-  section.setAttribute("aria-busy", "true");
-  retry.hidden = true;
-  list.hidden = true;
-  status.hidden = false;
-  status.classList.remove("visually-hidden");
-  status.textContent = "Loading sessions…";
-  try {
-    const sessions = await recentSessions(page);
-    page.assertCurrent();
-    if (sessions.length === 0) {
-      status.textContent = copy.empty;
-      section.dataset.empty = "";
-      return;
-    }
-    delete section.dataset.empty;
-    const rows = sessions.map((entry) => {
-      const item = element("li");
-      const link = element("a");
-      link.href = `${section.dataset.sessions}?record=${entry.id}`;
-      const label = element("span", entry.label, "record-label");
-      const state = element("span", copy[entry.status], `badge badge--${entry.status === "open" ? "good" : "neutral"}`);
-      link.append(label, state);
-      item.append(link);
-      return item;
-    });
-    list.replaceChildren(...rows);
-    list.hidden = false;
-    status.textContent = `${sessions.length} recent ${sessions.length === 1 ? "session" : "sessions"} loaded.`;
-    status.classList.add("visually-hidden");
-  } catch (error) {
-    status.textContent = errorMessage(error);
-    retry.hidden = false;
-  } finally {
-    section.setAttribute("aria-busy", "false");
+  const monitor = platform === "control";
+  const checked = element("p", "", "panel-kicker");
+  const pause = element("button", "Pause updates", "button button--secondary");
+  let paused = false;
+  let pending = false;
+  let failed = false;
+  let stopped = false;
+  let lastChecked;
+  let timer;
+
+  function showLastCheck() {
+    const mode = paused ? "Updates paused" : `Updates every ${refreshSeconds} seconds`;
+    checked.textContent = `Last checked at ${lastChecked} · ${mode}`;
   }
+
+  const canRefresh = () => monitor && !paused && !document.hidden && !failed && !stopped && section.isConnected;
+  async function refresh() {
+    if (pending || stopped || !section.isConnected) return;
+    clearTimeout(timer);
+    pending = true;
+    section.setAttribute("aria-busy", "true");
+    retry.disabled = true;
+    try {
+      const sessions = await recentSessions(page);
+      page.assertCurrent();
+      if (stopped) return;
+      failed = false;
+      const focused = list.contains(document.activeElement) ? document.activeElement.href : null;
+      list.replaceChildren(...sessions.map((entry) => sessionRow(section.dataset.sessions, entry)));
+      list.hidden = !sessions.length;
+      if (sessions.length) delete section.dataset.empty;
+      else section.dataset.empty = "";
+      const summary = sessions.length
+        ? `${sessions.length} recent ${sessions.length === 1 ? "session" : "sessions"} loaded.`
+        : copy.empty;
+      if (status.textContent !== summary) status.textContent = summary;
+      status.classList.toggle("visually-hidden", Boolean(sessions.length));
+      retry.hidden = !monitor;
+      retry.textContent = monitor ? "Refresh now" : "Retry";
+      if (monitor) {
+        lastChecked = new Date().toLocaleTimeString();
+        showLastCheck();
+      }
+      if (focused) {
+        const next = Array.from(list.querySelectorAll("a")).find((link) => link.href === focused);
+        next?.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      failed = true;
+      delete section.dataset.empty;
+      list.replaceChildren();
+      list.hidden = true;
+      checked.textContent = "";
+      status.classList.remove("visually-hidden");
+      status.textContent = errorMessage(error);
+      retry.textContent = "Retry";
+      retry.hidden = false;
+    } finally {
+      pending = false;
+      retry.disabled = false;
+      pause.hidden = failed;
+      section.setAttribute("aria-busy", "false");
+      if (canRefresh()) timer = setTimeout(refresh, refreshSeconds * 1000);
+    }
+  }
+
+  retry.addEventListener("click", refresh);
+  if (monitor) {
+    const note = element("p", "Badges show session processing. Live engine activity is unavailable. ", "panel-kicker");
+    const jobs = element("a", "View recorded job counts");
+    jobs.href = "/control/monitoring";
+    note.append(jobs);
+    const actions = element("div", undefined, "actions");
+    pause.type = "button";
+    pause.hidden = true;
+    actions.append(retry, pause);
+    section.prepend(note);
+    section.append(checked, actions);
+    const resumeIfVisible = () => {
+      clearTimeout(timer);
+      if (canRefresh()) void refresh();
+    };
+    pause.addEventListener("click", () => {
+      paused = !paused;
+      pause.textContent = paused ? "Resume updates" : "Pause updates";
+      showLastCheck();
+      resumeIfVisible();
+    });
+    document.addEventListener("visibilitychange", resumeIfVisible);
+    stopSessionUpdates = () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resumeIfVisible);
+    };
+    addEventListener("pagehide", stopSessionUpdates, { once: true });
+  }
+  void refresh();
 }
 
 const labels = {
@@ -341,10 +426,7 @@ async function loadIntegration(section) {
 const menu = document.querySelector(".nav-toggle");
 if (menu) initMenu(menu);
 if (page) page.verify().catch(() => {});
-for (const section of document.querySelectorAll("[data-sessions]")) {
-  section.querySelector("[data-retry]").addEventListener("click", () => loadSessions(section));
-  loadSessions(section);
-}
+for (const section of document.querySelectorAll("[data-sessions]")) bindSessions(section);
 for (const form of document.querySelectorAll("[data-lookup]")) initLookup(form);
 for (const section of document.querySelectorAll("[data-readiness]")) {
   section.querySelector("[data-retry]").addEventListener("click", () => loadReadiness(section));
