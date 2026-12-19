@@ -3,8 +3,9 @@
 import re
 from pathlib import Path
 
+from scripts.resume import parse_queue
+
 NEXT_WORK = Path(__file__).resolve().parent.parent / "NEXT_WORK.md"
-ROW = re.compile(r"^\| (Q\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*) \|\s*$")
 LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 BLOCKING = {"Blocked", "Awaiting owner", "Held"}
 
@@ -23,22 +24,17 @@ def first_sentence(text: str, limit: int = 220) -> str:
 def load(path: Path = NEXT_WORK) -> list[dict]:
     """Rows in priority order; an unreadable file gives an empty queue, never invented rows."""
     try:
-        lines = path.read_text("utf-8").splitlines()
-    except OSError:
+        text = path.read_text("utf-8")
+    except (OSError, UnicodeDecodeError):
         return []
-    rows = []
-    for line in lines:
-        match = ROW.match(line)
-        if match:
-            ident, work, state, depends, entry = match.groups()
-            rows.append(
-                {
-                    "id": ident,
-                    "work": plain(work),
-                    "state": state.strip(),
-                    "depends": plain(depends).strip(),
-                    "entry": first_sentence(entry),
-                    "blocking": state.strip() in BLOCKING,
-                }
-            )
-    return rows
+    return [
+        {
+            "id": row["id"],
+            "work": plain(row["work"]),
+            "state": row["state"],
+            "depends": ", ".join(row["depends"]) or "—",
+            "entry": first_sentence(row["entry"]),
+            "blocking": row["state"] in BLOCKING,
+        }
+        for row in parse_queue(text)
+    ]
