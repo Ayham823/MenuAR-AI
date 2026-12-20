@@ -12,6 +12,8 @@ COPY scripts scripts
 COPY training training
 COPY evaluation/levels.json evaluation/levels.json
 COPY configs/roadmap.json configs/roadmap.json
+COPY configs/drive-deliveries.json configs/drive-deliveries.json
+COPY NEXT_WORK.md NEXT_WORK.md
 RUN mkdir /data && chown 10001:10001 /data
 USER 10001:10001
 CMD ["python", "-m", "scripts.launch_workspace", "--state", "/data"]
