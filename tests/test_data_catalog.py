@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -47,7 +48,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(self.query(second, "SELECT availability FROM gaps"), [("changed",)])
         self.assertEqual(h, catalog.digest(Path(first["catalog"])))
         self.assertEqual(first["levels"], len(levels.load()))
-        self.assertEqual(self.query(first, "pragma user_version"), [(1,)])
+        self.assertEqual(self.query(first, "pragma user_version"), [(2,)])
 
     def test_missing_and_unexpected(self):
         self.image.rename(self.payload / "other.jpg")
@@ -126,3 +127,90 @@ class CatalogTests(unittest.TestCase):
             self.skipTest("symlinks unavailable")
         with self.assertRaises(ValueError):
             catalog.build(self.data)
+
+    def test_review_separates_listings_from_files_and_keeps_named_members(self):
+        h = catalog.digest(self.image)
+        (self.payload / "report.json").write_text(
+            json.dumps({"folder_listing_sha256": h, "sha256": {"a.png": h, "b.png": "0" * 64}})
+        )
+        self.pin()
+        report = catalog.build(self.data)
+        self.assertEqual(
+            self.query(
+                report,
+                "select evidence from digest_review join assets using(data_id) where source='wsl-receipt' order by evidence",
+            ),
+            [("listing",), ("local-bytes",), ("not-in-index",)],
+        )
+
+    def test_declared_license_requires_matching_hash_without_conflict(self):
+        h = catalog.digest(self.image)
+        for name, terms, expected in [
+            ("manifest.json", "A", "declared: A"),
+            ("assigned.json", "B", "unknown"),
+        ]:
+            (self.payload / name).write_text(
+                json.dumps({"records": [{"image_sha256": h, "license": terms}]})
+            )
+            self.pin()
+            self.assertEqual(
+                self.query(
+                    catalog.build(self.data), "select license from assets where path='input.jpg'"
+                ),
+                [(expected,)],
+            )
+
+    def test_roles_never_grant_rights_and_duplicate_groups_are_stable(self):
+        for name in ("preprocessed.png", "mask-review.jpg", "unknown.jpg"):
+            (self.payload / name).write_bytes(b"test")
+        self.pin()
+        first = catalog.build(self.data)
+        second = catalog.build(self.data)
+        sql = "select data_id,representative_id from duplicate_members order by data_id"
+        self.assertEqual(self.query(first, sql), self.query(second, sql))
+        self.assertEqual(
+            self.query(
+                first,
+                "select count(distinct representative_id) from duplicate_members where location='recovered/v1'",
+            ),
+            [(1,)],
+        )
+        self.assertEqual(
+            self.query(
+                first,
+                "select category from assets where source='wsl-receipt' and license='unknown' order by category",
+            ),
+            [("image-unresolved",), ("mask-review",), ("original",), ("processed",)],
+        )
+
+    def test_derived_metadata_never_proves_input_custody(self):
+        h = "e" * 64
+        inputs = [{"name": "left.jpg", "sha256": h}]
+        listing = hashlib.sha256(("left.jpg " + h).encode()).hexdigest()
+        summary = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        (self.payload / "study.json").write_text(
+            json.dumps(
+                {
+                    "capture": {"views": [{"view": "left.jpg", "sha256": h}]},
+                    "folder_listing_sha256": listing,
+                    "inputs": inputs,
+                }
+            )
+        )
+        (self.payload / "model.json").write_text(
+            json.dumps(
+                {
+                    "schema": "menuar.ar-model.v1",
+                    "input": {"name": "summary.json", "sha256": summary},
+                }
+            )
+        )
+        self.pin()
+        report = catalog.build(self.data)
+        self.assertEqual(
+            self.query(
+                report,
+                "select evidence from digest_review join assets using(data_id) where source='wsl-receipt' order by evidence",
+            ),
+            [("not-in-index",), ("verified-metadata",), ("verified-metadata",)],
+        )

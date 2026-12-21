@@ -15,7 +15,7 @@ from pathlib import Path
 from scripts import levels, sync_data
 
 SCHEMA = """
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE assets(
  data_id TEXT PRIMARY KEY, artifact_id TEXT, experiment_id TEXT, level_id TEXT,
  source TEXT NOT NULL, path TEXT NOT NULL, file_type TEXT, size INTEGER, sha256 TEXT,
@@ -28,8 +28,30 @@ CREATE TABLE relationships(data_id TEXT REFERENCES assets, kind TEXT, target TEX
 CREATE TABLE databases(data_id TEXT PRIMARY KEY REFERENCES assets, integrity TEXT,
  schema_version INTEGER, tables_json TEXT);
 CREATE TABLE levels(id TEXT PRIMARY KEY, commit_id TEXT, classification TEXT);
+CREATE TABLE declarations(location TEXT, sha256 TEXT, license TEXT, manifest_id TEXT REFERENCES assets,
+ PRIMARY KEY(location,sha256,license,manifest_id));
+CREATE TABLE level_sources(level_id TEXT REFERENCES levels,source TEXT,
+ PRIMARY KEY(level_id,source));
 CREATE VIEW duplicates AS SELECT sha256,count(*) copies,sum(size)-max(size) redundant_bytes
  FROM assets WHERE sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1;
+CREATE VIEW duplicate_members AS
+ SELECT a.sha256, a.data_id, a.location, a.path, a.availability,
+ first_value(a.data_id) OVER (PARTITION BY a.sha256 ORDER BY
+  CASE a.availability WHEN 'verified' THEN 0 WHEN 'observed' THEN 1 ELSE 2 END,
+  a.location,a.path) AS representative_id
+ FROM assets a INNER JOIN duplicates d ON a.sha256=d.sha256;
+CREATE TABLE derived(data_id TEXT REFERENCES assets, method TEXT, digest TEXT,
+ PRIMARY KEY(data_id,method));
+CREATE VIEW digest_review AS
+ SELECT data_id,kind,target,CASE
+ WHEN EXISTS (SELECT 1 FROM derived WHERE digest=target AND
+ ((kind='folder_listing_sha256' AND method='sequence-list') OR
+ (kind='surface_inputs_sha256' AND method='surface-inputs'))) THEN 'verified-metadata'
+ WHEN kind='surface_inputs_sha256' THEN 'input-list'
+ WHEN kind='folder_listing_sha256' THEN 'listing'
+ WHEN EXISTS (SELECT 1 FROM assets WHERE sha256=target AND availability IN ('verified','observed'))
+ THEN 'local-bytes' ELSE 'not-in-index' END AS evidence
+ FROM relationships WHERE kind LIKE '%sha256';
 CREATE VIEW gaps AS SELECT location,path,availability FROM assets
  WHERE availability NOT IN ('verified','observed');
 CREATE VIEW unresolved AS SELECT DISTINCT target FROM relationships
@@ -61,6 +83,27 @@ def classify(path):
         return "results"
     if path.stem in {"run", "experiment", "cohort"} or "experiments" in parts:
         return "experiments"
+    if ext in {".png", ".jpg", ".jpeg", ".webp"}:
+        if "TripoSR" in parts and path.parent.name in {"examples", "figures"}:
+            return "upstream-example" if path.parent.name == "examples" else "upstream-figure"
+        if "manifest_v0_1" in parts and path.stem.startswith("fixture-"):
+            return "fixture"
+        if "evaluation_v0_1" in parts and path.stem == "reference":
+            return "evaluation-reference"
+        if path.stem in {"preprocessed", "normalized"} or (
+            "prepared-256" in parts and path.stem.startswith("image-")
+        ):
+            return "processed"
+        if path.stem.endswith("-mask") or path.stem == "mask":
+            return "mask"
+        if path.stem == "mask-review":
+            return "mask-review"
+        if path.stem == "faar-pilot-mse":
+            return "metric-plot"
+        if path.stem in {"matched-views", "triposr-cpu-views"} or (
+            path.stem == "views" and "mesh-density" in parts
+        ):
+            return "comparison"
     if path.stem in {"input", "original", "source"} or "raw" in parts:
         return "original"
     if path.stem in {"processed", "mask", "preview"} or "processed" in parts:
@@ -102,11 +145,48 @@ def links(value):
         for k, v in value.items():
             if k.endswith("sha256") and isinstance(v, str) and HASH.fullmatch(v):
                 yield k, v
+            elif k.endswith("sha256") and isinstance(v, dict):
+                for member in v.values():
+                    if isinstance(member, str) and HASH.fullmatch(member):
+                        yield "member_sha256", member
+                yield from links(v)
             elif isinstance(v, (list, dict)):
                 yield from links(v)
     elif isinstance(value, list):
         for v in value:
             yield from links(v)
+
+
+def derived_digests(obj):
+    """Match the two serialization contracts without asserting custody of any input."""
+    if not isinstance(obj, dict):
+        return
+    inputs = obj.get("inputs")
+    if (
+        isinstance(inputs, list)
+        and inputs
+        and all(
+            isinstance(x, dict)
+            and isinstance(x.get("name"), str)
+            and HASH.fullmatch(str(x.get("sha256")))
+            for x in inputs
+        )
+    ):
+        yield (
+            "surface-inputs",
+            hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest(),
+        )
+    capture = obj.get("capture")
+    if isinstance(capture, dict) and isinstance(capture.get("views"), list) and capture["views"]:
+        views = capture["views"]
+        if all(
+            isinstance(x, dict)
+            and isinstance(x.get("view"), str)
+            and HASH.fullmatch(str(x.get("sha256")))
+            for x in views
+        ):
+            listing = "\n".join(x["view"] + " " + x["sha256"] for x in views)
+            yield "sequence-list", hashlib.sha256(listing.encode()).hexdigest()
 
 
 def walk(root):
@@ -210,7 +290,44 @@ def scan(db, label, root, version, pins=None, ledger=None):
                         category = "metrics"
                     else:
                         obj = [json.loads(line) for line in lines if line.strip()]
+                if (
+                    state == "verified"
+                    and path.name in {"manifest.json", "source-manifest.json", "assigned.json"}
+                    and isinstance(obj, dict)
+                    and isinstance(obj.get("records"), list)
+                ):
+                    for item in obj["records"]:
+                        if not isinstance(item, dict):
+                            continue
+                        claim = item.get("image_sha256")
+                        terms = item.get("license")
+                        if (
+                            isinstance(claim, str)
+                            and HASH.fullmatch(claim)
+                            and isinstance(terms, str)
+                            and terms.strip()
+                        ):
+                            db.execute(
+                                "INSERT OR IGNORE INTO declarations VALUES(?,?,?,?)",
+                                (label, claim, terms.strip(), ident),
+                            )
+                for method, calculated in derived_digests(obj):
+                    db.execute("INSERT INTO derived VALUES(?,?,?)", (ident, method, calculated))
+                package = isinstance(obj, dict) and obj.get("schema") == "menuar.ar-model.v1"
+                packet = obj.get("input") if package else None
+                if package and isinstance(obj.get("level"), str):
+                    db.execute(
+                        "INSERT OR IGNORE INTO relationships VALUES(?,?,?)",
+                        (ident, "declared-level", obj["level"]),
+                    )
                 for key, target in links(obj):
+                    if (
+                        isinstance(packet, dict)
+                        and packet.get("name") == "summary.json"
+                        and key == "sha256"
+                        and packet.get("sha256") == target
+                    ):
+                        key = "surface_inputs_sha256"
                     db.execute(
                         "INSERT OR IGNORE INTO relationships VALUES(?,?,?)", (ident, key, target)
                     )
@@ -280,6 +397,9 @@ def build(data, extras=None, evaluation=levels.LEDGER.parent, output=None):
                 "INSERT INTO levels VALUES(?,?,?)",
                 [(k, v["commit"], v["classification"]) for k, v in ledger.items()],
             )
+            for key, entry in ledger.items():
+                for source in entry["sources"]:
+                    db.execute("INSERT OR IGNORE INTO level_sources VALUES(?,?)", (key, source))
             for folder in ("recovered", "restored", "inbox"):
                 parent = data / folder
                 if parent.is_symlink() or parent.is_junction():
@@ -307,6 +427,12 @@ def build(data, extras=None, evaluation=levels.LEDGER.parent, output=None):
                     )
             for label, root in sources.items():
                 scan(db, label, root, None, ledger=ledger if label == "evaluation" else None)
+            db.execute("""UPDATE assets SET license='declared: ' || (
+                SELECT min(d.license) FROM declarations d
+                WHERE d.location=assets.location AND d.sha256=assets.sha256)
+                WHERE availability='verified' AND category NOT IN ('runtime','weights')
+                AND (SELECT count(DISTINCT d.license) FROM declarations d
+                WHERE d.location=assets.location AND d.sha256=assets.sha256)=1""")
             if db.execute("PRAGMA foreign_key_check").fetchone() or db.execute(
                 "PRAGMA integrity_check"
             ).fetchone() != ("ok",):

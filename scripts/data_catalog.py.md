@@ -38,7 +38,7 @@ credentials, the index directory or a live database tree.
 
 ## Identity, verification and recovery
 
-Schema v1 is rebuilt from scratch under a fresh name on a hard-link capable
+Schema v2 is rebuilt from scratch under a fresh name on a hard-link capable
 filesystem (NTFS or Linux). Existing databases are never migrated in place.
 Use a new build for a new schema. Recheck the old and new row counts and IDs
 before using the new file. Keep original receipts and delivery versions.
@@ -69,3 +69,28 @@ receipt and project release requirements are satisfied.
 
 DEV-04 may consume content IDs, pinned versions and manifests after approval.
 This step does not configure DVC or write to Drive.
+
+## Reconciliation
+
+Rebuild beside v1, then compare data IDs, paths, sizes and hashes. The private
+views below keep one row per occurrence. A representative is a stable grouping
+key for the same inventory. It never grants permission to discard other paths.
+
+    SELECT * FROM duplicate_members ORDER BY sha256, location, path;
+    SELECT evidence, kind, count(*) FROM digest_review GROUP BY 1,2;
+    SELECT * FROM level_sources;
+    SELECT * FROM declarations;
+
+The unresolved view retains raw digest targets without local file bytes.
+Use digest_review to distinguish metadata from missing bytes. The sequence
+listing follows scripts.compare_sequence and the sorted input array follows
+scripts.surface. Verified metadata does not prove original media availability.
+The view also captures named hashes in dictionaries. A new count can include
+previously unindexed masks and video references.
+
+Image roles describe the local layout. Unknown authorship stays unknown.
+A license declaration is associated only by matching digest inside one verified
+recovery collection. Conflicts remain unknown. Declarations are not clearances.
+Declared level links are claims from packages. Verify each GLB and USDZ against
+the package separately before using it. The authoritative research ledger
+uses full IDs. Numeric prefixes alone can collide across branches.

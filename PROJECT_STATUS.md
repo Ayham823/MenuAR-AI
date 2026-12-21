@@ -2,7 +2,7 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-DEV-01 and DEV-02 merged in #243 and #244. [DEV-03](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) is under development for Stage 14. Independent workstation stores remain authoritative.
+DEV-01 and DEV-02 merged in #243 and #244. [DEV-03](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) is in review in #246 for Stage 14. Catalog v2 preserves historical IDs and distinguishes metadata digests from available bytes. The 14 accepted ledger entries remain separate from branch-only candidates. Independent workstation stores remain authoritative.
 
 Snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).

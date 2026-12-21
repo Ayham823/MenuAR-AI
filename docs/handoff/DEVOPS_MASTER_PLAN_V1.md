@@ -42,3 +42,27 @@ active data and identities. Select and validate assets before importing them
 into an active view or offering them for exchange. See
 [Where things live](WHERE_THINGS_LIVE.md) and the
 [engineering runbook](../00-project/cr-017/DEVELOPMENT.md).
+
+## DEV-03 closeout and outstanding decisions
+
+[PR #246](https://github.com/Ayham823/MenuAR-AI/pull/246) adds private catalog
+v2 and report checks. Recovery covered 391 paths and eight closed SQLite
+snapshots. Rebuild and readback are independent of live stores. The local
+reconciliation records role evidence, duplicate membership, external hash
+coverage and missing inputs. Keep the per-file audit private.
+
+- Review reported data separately from repeatable experiments. The main
+  ledger still has 14 entries. Keep alternative L15 and L16 IDs and the L17
+  candidate on their own branches until a reviewed integration decision.
+- Never count an aggregate digest as a missing photo. Preserve unresolved
+  sources, licensing questions, negative outcomes and package-only results.
+- [FoodKit source receipts](../05-datasets/stage-13/SOURCE-RECEIPTS.md)
+  concern the publisher deposit. The local subset remains subject to
+  [selection review](../05-datasets/stage-14/FOODKIT-PILOT-SELECTION.json).
+  [NU FOOD](https://www.cs.is.i.nagoya-u.ac.jp/opensource/nufood/) is CC BY-SA
+  4.0 and [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k)
+  is CC BY 4.0. Check exact files, attribution and permitted operations.
+  The [TripoSR notice](https://github.com/VAST-AI-Research/TripoSR) does not
+  establish provenance of each example or authorize weight use here.
+- Keep DEV-04 on hold. Independent review, a second-device restore receipt
+  and disposition of unverified custody and rights remain outstanding.

@@ -21,7 +21,7 @@ Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Do
 | Q11 | Formal stages S14→S35 under their gates | Held | — | [#180](https://github.com/Ayham823/MenuAR-AI/issues/180), [Master backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md); MVP does not skip gates. |
 | Q12 | Pinned processing-engines Docker image (pycolmap 4.2.1, Blender 4.5.17, torch 2.15.0+cpu) on the shared `MENUAR_DATA` folder | Done | Q13 | DEV-02 merged in #244 after #243. Windows offline recreation passed. See [runtime](scripts/container_bridge.py.md). Owner-approved 2026-12-16. Cloud: `no-blender` target built, `check` and `sfm` ran. Owner PC (Docker Desktop + WSL), full image: `check --render` ok, Blender 4.5.17 (executable `ea081285…`), Cycles CPU frame rendered ([commands](scripts/engines.py.md)). |
 | Q13 | DEV-01: restore CI, CPU packaging, engine checks and workspace smoke coverage | Done | Q2 | Merged #243. Owner review exception limited to #243 and #244. |
-| Q14 | DEV-03 local data architecture and independent SQLite catalog | In progress | Q12 | [DevOps plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md). Verify recovery and local integrity only. Q4 and Q9 remain separate. |
+| Q14 | DEV-03 local data architecture and independent SQLite catalog | In progress | Q12 | [DevOps plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md). [PR #246](https://github.com/Ayham823/MenuAR-AI/pull/246) adds catalog v2, duplicate groups, source roles, digest review and ledger checks. Independent review and unresolved custody remain open. Q4 and Q9 remain separate. |
 
 TripoSR (P02) remains held for host, runtime, weight and input releases. Historical PRs #127 and #130–#143 are selective-reuse references, not queue items.
 
