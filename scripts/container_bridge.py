@@ -1,5 +1,7 @@
 """Forward a host-only browser socket through Docker Compose exec without publishing a port."""
 
+import json
+import re
 import socket
 import socketserver
 import subprocess
@@ -84,18 +86,93 @@ class LocalBridge(socketserver.ThreadingTCPServer):
     allow_reuse_address = os_name != "nt"
 
 
+def compose(*args):
+    return subprocess.run(
+        ["docker", "compose", *args], cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE
+    ).stdout.strip()
+
+
+def image_id(tag):
+    value = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", tag],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout.strip()
+    if not re.fullmatch("sha256:[0-9a-f]{64}", value):
+        raise ValueError("Invalid local image ID")
+    return value
+
+
+def prepare_data(config, build):
+    mounts = config["services"]["workspace"]["volumes"]
+    delivery = next(item for item in mounts if item["target"] == "/deliveries")
+    if delivery["type"] != "bind" or not delivery.get("read_only"):
+        raise ValueError("Expected read-only /deliveries bind")
+    folder = Path(delivery["source"])
+    if not folder.is_absolute() or folder.is_symlink() or folder.is_junction():
+        raise ValueError("Use an absolute data directory without links")
+    runs = folder / "runs"
+    if runs.is_symlink() or runs.is_junction():
+        raise ValueError("Use a dedicated runs directory without links")
+    if build:
+        runs.mkdir(parents=True, exist_ok=True)
+    elif not folder.is_dir():
+        raise ValueError("Prepared data directory is missing")
+
+
+def start_workspace(build, *, clean=False):
+    config = json.loads(compose("config", "--format", "json"))
+    tag = config["services"]["workspace"]["image"]
+    receipt = ROOT / ".local" / "docker" / (config["name"] + ".id")
+    if not build and not receipt.is_file():
+        raise ValueError("Run --start once to prepare this workspace")
+    prepare_data(config, build)
+    if build:
+        options = ["--no-cache"] if clean else []
+        subprocess.run(["docker", "compose", "build", *options, "workspace"], cwd=ROOT, check=True)
+    else:
+        volume = config["volumes"]["workspace-data"]["name"]
+        subprocess.run(
+            ["docker", "volume", "inspect", "--format", "{{.Name}}", volume],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    digest = image_id(tag)
+    if not build and digest != receipt.read_text("ascii").strip():
+        raise ValueError("Local image changed. Use --start to rebuild and verify")
+    compose("up", "--no-build", "--pull", "never", "--detach", "--wait", "workspace")
+    container = compose("ps", "-q", "workspace")
+    actual = subprocess.run(
+        ["docker", "inspect", "--format", "{{.Image}}", container],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout.strip()
+    if actual != digest:
+        raise ValueError("Running workspace image differs from the selected image")
+    if build:
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt.write_text(digest + "\n", encoding="ascii")
+    print(f"Verified local workspace {digest}", flush=True)
+
+
 def main():
     flags = sys.argv[1:]
     if flags == ["--peer"]:
         peer()
         return
-    if flags not in ([], ["--start"]):
-        raise SystemExit("Use --start to build and start the Compose workspace")
+    if flags not in ([], ["--start"], ["--offline"]):
+        raise SystemExit("Use --start to build or --offline to reuse the verified workspace")
     with LocalBridge(("127.0.0.1", PORT), Relay) as bridge:
         if flags:
-            subprocess.run(
-                ["docker", "compose", "up", "--build", "--detach", "--wait"], cwd=ROOT, check=True
-            )
+            try:
+                start_workspace(build=flags == ["--start"])
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                raise SystemExit(f"Workspace start failed: {error}") from error
         print(f"Container workspace at http://127.0.0.1:{PORT}/ai/studio", flush=True)
         try:
             bridge.serve_forever()

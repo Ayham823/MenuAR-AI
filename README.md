@@ -28,6 +28,7 @@ Drive folder and run `uv run --locked python -m scripts.sync_data` first ([how i
 The launcher prepares a dedicated local database and prints the Research & AI and Control Center
 addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
 Docker mode, resumable review, and optional CPU matcher comparison.
+Use [Docker startup and offline mode](scripts/container_bridge.py.md) for the local image and persistent volume.
 The heavy processing engines (COLMAP/pycolmap, Blender 4.5.17, torch CPU) run in one pinned
 Docker image on the same data folder: `docker compose run --rm engines check` ([build and run](scripts/engines.py.md)).
 

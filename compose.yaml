@@ -1,5 +1,6 @@
 services:
   workspace:
+    image: ${COMPOSE_PROJECT_NAME:-menuar}-workspace:local
     build: .
     platform: linux/amd64
     network_mode: none
@@ -20,6 +21,7 @@ services:
         read_only: true
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8765/health/ready', timeout=3).read()"]
+      start_period: 15s
       interval: 3s
       timeout: 5s
       retries: 10
@@ -27,7 +29,7 @@ services:
   # run on demand: docker compose run --rm engines check   (see scripts/engines.py.md)
   engines:
     profiles: [engines]
-    image: menuar-engines:local
+    image: menuar-engines:${MENUAR_ENGINES_TARGET:-engines}
     build:
       context: .
       dockerfile: docker/engines.Dockerfile
@@ -44,9 +46,19 @@ services:
     tmpfs: [/tmp]
     environment:
       MENUAR_DATA_DIR: /data
-      MENUAR_ENGINES_IMAGE: menuar-engines:local
+      MENUAR_ENGINES_IMAGE: menuar-engines:${MENUAR_ENGINES_TARGET:-engines}
     volumes:
       # Same host folder as scripts.sync_data (MENUAR_DATA, default .local/menuar-data).
-      - ${MENUAR_DATA:-./.local/menuar-data}:/data
+      - type: bind
+        source: ${MENUAR_DATA:-./.local/menuar-data}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MENUAR_DATA:-./.local/menuar-data}/runs
+        target: /data/runs
+        bind:
+          create_host_path: false
 volumes:
   workspace-data:

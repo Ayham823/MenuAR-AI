@@ -3,7 +3,8 @@
 The launcher preserves independently generated Research and Control identities in a dedicated root.
 Reader secrets stay in memory and the corresponding grants are revoked on orderly shutdown. The
 server only binds to IPv4 loopback and uses the existing origin and workspace checks. Unknown
-existing stores are rejected before migrations or provisioning.
+existing stores are rejected before migrations or provisioning. The standard Python server
+socket permits a prompt POSIX restart after closed connections enter TIME_WAIT.
 
 3D packages for the viewer come from `--models`, else `<state>/ar-models`, else
 `--phone-ar-models`, else every delivery restored by `scripts.sync_data` (newest first; a

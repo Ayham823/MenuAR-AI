@@ -10,14 +10,16 @@ official Blender Linux archive SHA-256 `b7d09d1a…0b8d` from
 
 ## Data folder
 
-The container sees one host folder at `/data`: `MENUAR_DATA`, default `.local/menuar-data`
-(the same folder `scripts.sync_data` fills: `inbox/`, `restored/`, `registry.json`). Put new
-outputs in a new subfolder, e.g. `/data/runs/<name>`. `sfm` never writes into a non-empty folder.
+The container reads the host folder at `/data`: `MENUAR_DATA`, default `.local/menuar-data`
+(the same folder `scripts.sync_data` fills: `inbox/`, `restored/`, `registry.json`). Only the nested
+`/data/runs` bind is writable for persistent outputs. Use a new directory per run.
+Create both directories before invoking Compose. Use ordinary directories without links
+and set MENUAR_UID and MENUAR_GID to the host owner on Linux if different from 1000. `sfm` never writes into a non-empty folder.
 
 ## Build and run (Windows + Docker Desktop with WSL 2, from the repo in WSL)
 
 ```bash
-mkdir -p .local/menuar-data                           # or let scripts.sync_data create it first
+mkdir -p "${MENUAR_DATA:-.local/menuar-data}/runs"
 docker compose --profile engines build engines        # ~3 GB image, first build downloads Blender
 docker compose run --rm engines check --render        # torch, pycolmap, Blender + 32x32 Cycles frame
 docker compose run --rm engines sfm /data/inbox/<photos> /data/runs/<new-name>
@@ -33,8 +35,9 @@ docker compose run --rm engines versions
   capabilities dropped, non-root (`MENUAR_UID`/`MENUAR_GID`, default 1000), memory limit
   `MENUAR_ENGINES_MEM` (default 6g).
 - Without access to `download.blender.org`, build only the Python engines:
-  `MENUAR_ENGINES_TARGET=no-blender docker compose --profile engines build engines`, then
-  `docker compose run --rm engines check --skip-blender`.
+  `export MENUAR_ENGINES_TARGET=no-blender` in the current shell, then
+  `docker compose --profile engines build engines` and
+  `docker compose run --rm engines check --skip-blender`. Use `unset MENUAR_ENGINES_TARGET` to return to the full tag.
 - `docker compose up` still starts only the workspace service; `engines` is behind a profile.
 The `sfm --cpu-profile` option requests two CPU threads for reconstruction,
 sets SIFT's `max_num_features` to 2,048, sets the mapper seed and permits small

@@ -24,9 +24,13 @@
 !evaluation
 !evaluation/levels.json
 !evaluation/real_food
-!evaluation/real_food/*.json
+!evaluation/real_food/burger-pilot-2026-12-16.json
+!evaluation/real_food/nutrition5k-colmap-sparse.json
+!evaluation/real_food/nutrition5k-side-angles-matching.json
+!evaluation/real_food/nutrition5k-surface-v1.json
 !evaluation/replica
-!evaluation/replica/*.json
+!evaluation/replica/nufood-360x10-matching.json
+!evaluation/replica/nufood-360x10-p03-asift.json
 !NEXT_WORK.md
 !configs
 !configs/roadmap.json
