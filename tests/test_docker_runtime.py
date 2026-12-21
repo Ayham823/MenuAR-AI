@@ -27,6 +27,7 @@ class DockerRuntimeTest(unittest.TestCase):
         }
         self.config = {
             "name": "dev02",
+            "volumes": {"workspace-data": {"name": "dev02_workspace-data"}},
             "services": {"workspace": {"image": "demo:local", "volumes": [self.mount]}},
         }
         self.receipt = self.root / ".local/docker/dev02.id"
@@ -101,6 +102,23 @@ class DockerRuntimeTest(unittest.TestCase):
             self.skipTest("Directory symlinks unavailable")
         with self.assertRaisesRegex(ValueError, "links"):
             self.start(True)
+
+    def test_missing_volume_blocks_offline_start_before_compose_can_create_it(self):
+        self.start(True)
+        self.calls.clear()
+        run = self.run_docker
+
+        def missing(cmd, **kwargs):
+            if cmd[1:3] == ["volume", "inspect"]:
+                raise subprocess.CalledProcessError(1, cmd)
+            return run(cmd, **kwargs)
+
+        with (
+            patch.object(self, "run_docker", missing),
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            self.start(False)
+        self.assertFalse(any("up" in c for c in self.calls))
 
     def test_invalid_image_id_is_never_saved(self):
         with patch.object(subprocess, "run", return_value=Mock(stdout="invalid")):

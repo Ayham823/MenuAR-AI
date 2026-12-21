@@ -168,8 +168,7 @@ def main():
     if not 1024 <= args.port <= 65535:
         parser.error("port must be in 1024–65535")
     try:
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", args.port))
+        with socket.create_server(("127.0.0.1", args.port)) as listener:
             settings, tokens = open_settings(args.state, args.port)
             phone = None
             try:

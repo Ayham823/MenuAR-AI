@@ -25,7 +25,7 @@ to a real workspace. To reopen without downloading or building:
 python -m scripts.container_bridge --offline
 ```
 
-This requires the recorded local image, the delivery directory and the same Docker context.
+This requires the recorded local image, the delivery directory, existing named volume and the same Docker context.
 It checks the image ID before start and after readiness. A local image ID identifies the
 prepared build, not a published registry manifest. Changes in the checkout require a new
 `--start`. A missing or replaced image requires rebuilding. Running without flags connects

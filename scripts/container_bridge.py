@@ -132,6 +132,14 @@ def start_workspace(build, *, clean=False):
     if build:
         options = ["--no-cache"] if clean else []
         subprocess.run(["docker", "compose", "build", *options, "workspace"], cwd=ROOT, check=True)
+    else:
+        volume = config["volumes"]["workspace-data"]["name"]
+        subprocess.run(
+            ["docker", "volume", "inspect", "--format", "{{.Name}}", volume],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
     digest = image_id(tag)
     if not build and digest != receipt.read_text("ascii").strip():
         raise ValueError("Local image changed. Use --start to rebuild and verify")
