@@ -77,11 +77,25 @@ test("Research checks a JPEG pair and an additional view without publishing medi
     }));
     const files = page.locator("#food-photo");
     await files.setInputFiles(pictures.slice(0, 2));
-    await page.getByRole("button", {name: "Check overlap"}).click();
+    // Each comparison starts an isolated worker with its own 20 s deadline.
+    // Wait for the real responses before applying the shorter UI assertion timeout.
+    async function checkOverlap(expectedPairs) {
+      const statuses = [];
+      const responses = page.waitForResponse((response) => {
+        if (new URL(response.url()).pathname !== endpoint || response.request().method() !== "POST") {
+          return false;
+        }
+        statuses.push(response.status());
+        return !response.ok() || statuses.length === expectedPairs;
+      }, {timeout: 25000 * expectedPairs});
+      await Promise.all([responses, page.getByRole("button", {name: "Check overlap"}).click()]);
+      assert.deepEqual(statuses, Array(expectedPairs).fill(200));
+    }
+    await checkOverlap(1);
     await page.getByText("camera calibration unverified.", {exact: false}).waitFor();
     assert.equal(await page.locator("#pair-history li").count(), 1);
     await files.setInputFiles(pictures[2]);
-    await page.getByRole("button", {name: "Check overlap"}).click();
+    await checkOverlap(2);
     await page.getByRole("heading", {name: "Photo 3"}).waitFor();
     await page.getByText("Pair checked. Use the capture guidance or add another view.").waitFor();
     assert.equal(await page.locator("#pair-history li").count(), 2);
