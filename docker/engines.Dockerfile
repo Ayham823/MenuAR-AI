@@ -22,17 +22,24 @@ RUN apt-get update \
 
 # Python engines from the locked project environment plus the `engines` group (pycolmap).
 # `--target no-blender` stops here (for hosts that cannot reach the Blender download).
-FROM ${PYTHON_IMAGE} AS no-blender
-ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    PATH="/opt/menuar/.venv/bin:$PATH" HOME=/tmp
+FROM ${PYTHON_IMAGE} AS dependencies
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 WORKDIR /opt/menuar
 COPY pyproject.toml uv.lock ./
-RUN python -m pip install --no-cache-dir uv==0.13.0 \
+RUN --mount=type=cache,target=/root/.cache/uv python -m pip install --no-cache-dir uv==0.13.0 \
     && uv sync --locked --no-dev --group engines
+
+FROM ${PYTHON_IMAGE} AS no-blender
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp \
+    PATH="/opt/menuar/.venv/bin:$PATH"
+WORKDIR /opt/menuar
+COPY --from=dependencies /opt/menuar/.venv ./.venv
+COPY pyproject.toml uv.lock ./
 COPY ai ai
 COPY backend backend
 COPY training training
 COPY scripts scripts
+RUN python -c "import scripts.engines, cv2, fast_simplification, pycolmap, skimage, xatlas, torch"
 ENTRYPOINT ["python", "-m", "scripts.engines"]
 CMD ["check"]
 USER 1000:1000

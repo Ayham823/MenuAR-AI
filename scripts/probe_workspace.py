@@ -32,6 +32,17 @@ def check_catalog(control, evolution, backup):
             raise RuntimeError(f"Missing delivery {delivery['version']}")
 
 
+def check_sources(page):
+    root = Path(__file__).resolve().parents[1]
+    sources = sorted((root / "evaluation").glob("*/*.json"))
+    if not sources:
+        raise RuntimeError("Missing source reports in checkout")
+    for source in sources:
+        relative = source.relative_to(root).as_posix()
+        if f"<code>{relative}</code>" not in page:
+            raise RuntimeError(f"Missing source report {relative}")
+
+
 def smoke(port):
     origin = f"http://127.0.0.1:{port}"
     http = build_opener(ProxyHandler({}))
@@ -59,6 +70,8 @@ def smoke(port):
         evolution = response.read().decode()
     with http.open(origin + "/control/backup", timeout=5) as response:
         check_catalog(control, evolution, response.read().decode())
+    with http.open(origin + "/control/datasets", timeout=5) as response:
+        check_sources(response.read().decode())
     inputs = [
         {
             "width": 64,

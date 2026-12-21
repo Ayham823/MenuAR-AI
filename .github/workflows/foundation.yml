@@ -179,17 +179,85 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           docker compose config --quiet
-          docker compose up --build --detach --wait
-          test "$(docker inspect --format '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}}' "$(docker compose ps -q workspace)")" = 'none true'
+          python3 -c 'from scripts.container_bridge import start_workspace; start_workspace(True, clean=True)'
+          verify_container() {
+            cid=$(docker compose ps -q workspace)
+            test "$(docker inspect --format '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}}' "$cid")" = 'none true 10001:10001'
+            test "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/deliveries"}}{{.RW}}{{end}}{{end}}' "$cid")" = false
+            docker compose exec -T workspace python -c 'import os; assert os.access("/data", os.W_OK) and not os.access("/deliveries", os.W_OK)'
+            python3 -m scripts.probe_workspace
+          }
+          fingerprint() {
+            docker compose exec -T workspace python -c '
+          import hashlib, pathlib, sqlite3
+          db = sqlite3.connect("file:/data/menuar.sqlite3?mode=ro", uri=True)
+          assert db.execute("pragma quick_check").fetchone() == ("ok",)
+          grants = db.execute("select token_sha256 from grants order by rowid limit 2").fetchall()
+          assert len(grants) == 2
+          print(hashlib.sha256(pathlib.Path("/data/launcher-identity.json").read_bytes() + repr(grants).encode()).hexdigest())'
+          }
           python3 -m scripts.container_bridge > /tmp/menuar-ci-bridge.log 2>&1 &
           relay=$!
           trap 'kill "$relay" 2>/dev/null || true' EXIT
-          python3 -m scripts.probe_workspace
+          verify_container
+          saved=$(fingerprint)
+          test -n "$saved"
           docker compose restart workspace
-          python3 -m scripts.probe_workspace
+          verify_container
+          test "$(fingerprint)" = "$saved"
+          docker compose down
+          python3 -c 'from scripts.container_bridge import start_workspace; start_workspace(False)'
+          verify_container
+          test "$(fingerprint)" = "$saved"
       - name: Release disposable CI state
         if: always()
         run: docker compose down --volumes
+
+  runtime-windows:
+    if: github.event_name != 'push'
+    name: Windows host runtime checks
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -p test_docker_runtime.py -v
+
+  engine-container:
+    if: github.event_name != 'push'
+    name: Offline engine image and mount checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: menuar-engines-ci-${{ github.run_id }}
+      MENUAR_DATA: ./.local/ci-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build and check CPU engines and Blender with disposable data
+        shell: bash
+        run: |
+          export MENUAR_UID=$(id -u) MENUAR_GID=$(id -g)
+          mkdir -p "$MENUAR_DATA/runs"
+          echo fixture > "$MENUAR_DATA/input.txt"
+          docker compose --profile engines config --quiet
+          docker compose build engines
+          docker compose run --rm --no-deps --pull never engines check --render
+          docker compose run --rm --no-deps --pull never --entrypoint python engines -c '
+          import os, pathlib, socket
+          assert os.getuid() != 0 and {name for _, name in socket.if_nameindex()} == {"lo"}
+          assert pathlib.Path("/data/input.txt").read_text().strip() == "fixture"
+          assert os.statvfs("/data").f_flag & os.ST_RDONLY
+          pathlib.Path("/data/runs/probe").write_text("ok")'
+          test "$(cat "$MENUAR_DATA/runs/probe")" = ok
+          test "$(cat "$MENUAR_DATA/input.txt")" = fixture
 
   security:
     if: github.event_name != 'push'
