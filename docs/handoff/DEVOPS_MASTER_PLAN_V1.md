@@ -29,7 +29,7 @@ research roadmap and identifiers.
 | DEV-00 — audit and planning | Audit compared Windows, WSL, GitHub, Docker, and Drive. A file-by-file WSL inventory and archive comparison were recorded. | Keep source copies and inventory evidence. Note differences and custody explicitly. |
 | DEV-01 | Merged #243 at `02fa245` after four checks. | Owner waived independent review for #243 and #244 only. |
 | DEV-02 | Merged #244 at `b7ac26d` after [six checks](https://github.com/Ayham823/MenuAR-AI/actions/runs/50833264773). Windows Docker Desktop offline recreation preserved the runtime fingerprint. | Keep the device evidence private. |
-| DEV-03 — Data Architecture & SQLite Infrastructure | Owner supplied scope, in development. | See [data catalog](../../scripts/data_catalog.py.md). Require local inventory, recovery checks, tests, CI and review. |
+| DEV-03 — Data Architecture & SQLite Infrastructure | Catalog v2 and recovery checks in #246. Evidence gaps remain open. | See [data catalog](../../scripts/data_catalog.py.md). Owner approved merge and explicitly waived independent review for #246 only. CI remains required. |
 | DEV-04 | Future versioning, incremental exchange, DVC, private Drive and content-addressed storage. | No synchronization or automatic promotion in DEV-03. |
 
 ## Data consolidation
@@ -64,5 +64,24 @@ coverage and missing inputs. Keep the per-file audit private.
   is CC BY 4.0. Check exact files, attribution and permitted operations.
   The [TripoSR notice](https://github.com/VAST-AI-Research/TripoSR) does not
   establish provenance of each example or authorize weight use here.
-- Keep DEV-04 on hold. Independent review, a second-device restore receipt
-  and disposition of unverified custody and rights remain outstanding.
+- The owner approved integration and explicitly waived independent review
+  for #246 alone. Future changes retain normal review requirements.
+- Keep DEV-04 on hold. A second-device restore receipt and disposition of
+  unverified custody and rights remain outstanding.
+
+### Verification record
+
+The Windows rebuild retained the data IDs, paths, sizes and hashes of 1,067
+index entries. All 391 recovered files matched. Both rebuilds agreed. All
+eight closed recovery databases passed integrity and foreign key checks.
+Catalog v2 groups duplicate occurrences without removing any source.
+
+The original 228 unresolved references were traced to their producing
+records. Four matched Git blobs and four were reproduced as metadata.
+The other 220 lack exact evidence, including 50 aggregate listings.
+Expanded dictionary traversal also identified 94 mask digests needing
+follow-up. All 87 historical images now have layout-based roles. A role
+does not imply a known creator, license, or research experiment.
+The 846 previously unmatched Drive entries still lack exact local matches
+within the audited roots. A missing hash match does not imply data loss.
+Keep per-file evidence private. No direct database sync or blanket import.
