@@ -4,9 +4,32 @@ import argparse
 import json
 import re
 from base64 import b64encode
+from pathlib import Path
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
+
+from scripts.levels import load
+from scripts.resume import PINS, parse_queue
+
+
+def check_catalog(control, evolution, backup):
+    """Compare the running image with the host checkout, including after restart."""
+    queue = Path(__file__).resolve().parents[1] / "NEXT_WORK.md"
+    rows = parse_queue(queue.read_text("utf-8"))
+    levels = load()
+    deliveries = json.loads(PINS.read_text("utf-8"))["deliveries"]
+    if not rows or not levels or not deliveries:
+        raise RuntimeError("Checkout catalog is empty")
+    for row in rows:
+        if f'aria-label="{row["id"]} open pull requests on GitHub"' not in control:
+            raise RuntimeError(f"Missing Control task {row['id']}")
+    for ident in levels:
+        if evolution.count(f'id="level-{ident}"') != 1:
+            raise RuntimeError(f"Missing or duplicate AI Evolution level {ident}")
+    for delivery in deliveries:
+        if f"<th scope='row'>{delivery['version']}</th>" not in backup:
+            raise RuntimeError(f"Missing delivery {delivery['version']}")
 
 
 def smoke(port):
@@ -29,8 +52,13 @@ def smoke(port):
     if context is None or "Check a food photo pair" not in page:
         raise RuntimeError("Research workspace did not open")
     with http.open(origin + "/control", timeout=5) as response:
-        if b"Master Control Center" not in response.read():
+        control = response.read().decode()
+        if "Master Control Center" not in control:
             raise RuntimeError("Control Center did not open")
+    with http.open(origin + "/ai/evolution", timeout=5) as response:
+        evolution = response.read().decode()
+    with http.open(origin + "/control/backup", timeout=5) as response:
+        check_catalog(control, evolution, response.read().decode())
     inputs = [
         {
             "width": 64,

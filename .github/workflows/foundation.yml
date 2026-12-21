@@ -51,6 +51,9 @@ jobs:
         run: uv sync --locked
       - name: Verify the dependency lock
         run: uv lock --check
+      - name: Verify CPU-only 3D packaging without optional engines
+        run: uv run --locked --no-sync python -m unittest discover -s tests -p "test_surface.py" -k TexturedPackageTest -v
+        if: github.event_name == 'push'
       - name: Verify the isolated SIFT and ORB profile
         if: github.event_name != 'push'
         shell: bash
@@ -124,6 +127,38 @@ jobs:
             .local/stage07-ci-screenshots/receipt.json
           if-no-files-found: error
           retention-days: 14
+
+  surface-engines:
+    if: github.event_name != 'push'
+    name: Locked reconstruction tests (synthetic only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      UV_NO_PYTHON_DOWNLOADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Confirm the tested commit
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned dependency manager
+        run: >-
+          python -m pip install --only-binary=:all: --disable-pip-version-check uv==0.13.0
+      - name: Install and verify the reconstruction profile
+        run: |
+          uv sync --locked --group engines
+          uv run --locked --no-sync python -c "import cv2, fast_simplification, numpy, pycolmap, scipy, skimage, xatlas"
+      - name: Run the surface suite with engines enabled
+        run: uv run --locked --no-sync python -m unittest discover -s tests -p "test_surface.py" -v
 
   container-smoke:
     if: github.event_name != 'push'

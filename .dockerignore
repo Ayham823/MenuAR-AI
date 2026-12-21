@@ -18,6 +18,9 @@
 !scripts/launch_workspace.py
 !scripts/container_bridge.py
 !scripts/levels.py
+!scripts/phone_ar.py
+!scripts/resume.py
+!scripts/sync_data.py
 !evaluation
 !evaluation/levels.json
 !evaluation/real_food
