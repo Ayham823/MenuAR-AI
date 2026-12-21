@@ -83,9 +83,32 @@ class SyncDataTests(unittest.TestCase):
         # Running again re-checks the kept copy and never rewrites the restore.
         (restored / "notes.txt").write_text("owner edit", encoding="utf-8")
         again = self.sync()
-        self.assertTrue(again["ok"], again)
+        self.assertFalse(again["ok"], again)
+        self.assertEqual(again["readback"]["changed"], ["notes.txt"])
         self.assertEqual(again["status"], "already restored")
         self.assertEqual((restored / "notes.txt").read_text("utf-8"), "owner edit")
+
+    def test_audit_is_read_only_and_reports_missing_and_extra(self):
+        self.drive_zip(self.contents)
+        first = self.sync()
+        base = Path(first["restored"])
+        registry = self.data / sync_data.REGISTRY
+        before = registry.read_bytes()
+        (base / "notes.txt").rename(base / "extra.txt")
+        audit = sync_data.readback(self.delivery, self.data, self.pins)
+        self.assertFalse(audit["ok"])
+        self.assertEqual(audit["missing"], ["notes.txt"])
+        self.assertEqual(audit["unexpected"], ["extra.txt"])
+        self.assertFalse(self.sync()["ok"])
+        self.assertEqual(registry.read_bytes(), before)
+
+    def test_second_readback_matches_and_preserves_receipt(self):
+        self.drive_zip(self.contents)
+        first = self.sync()
+        again = self.sync()
+        self.assertEqual(first["readback"], again["readback"])
+        self.assertTrue(again["check"]["ok"])
+        self.assertEqual(again["status"], "already restored")
 
     def test_loose_files_in_a_downloaded_folder_work_too(self):
         folder = self.downloads / "sync-unit"
