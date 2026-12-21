@@ -11,6 +11,7 @@ deleted: a version already restored is only re-checked.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -132,6 +133,64 @@ def active_model_dirs(data: Path | None = None) -> list[Path]:
     return folders
 
 
+def inventory(root: Path) -> dict[str, str]:
+    """Hash regular files only, refusing redirections and unreadable subtrees."""
+    files = {}
+
+    def visit(folder: Path) -> None:
+        if folder.is_symlink() or folder.is_junction():
+            raise ValueError("linked directory in restore")
+        for path in folder.iterdir():
+            if path.is_symlink() or path.is_junction():
+                raise ValueError("linked entry in restore")
+            if path.is_dir():
+                visit(path)
+            elif path.is_file():
+                with path.open("rb") as stream:
+                    files[path.relative_to(root).as_posix()] = hashlib.file_digest(
+                        stream, "sha256"
+                    ).hexdigest()
+            else:
+                raise ValueError("unsupported entry in restore")
+
+    visit(root)
+    return files
+
+
+def readback(delivery: dict, data: Path = DATA, pins: Path = PINS) -> dict:
+    """Compare local files with a fresh, isolated restore from the pinned inbox."""
+    version = delivery["version"]
+    inbox = data / "inbox" / version
+    restored = data / "restored" / version
+    result = {"version": version, "ok": False}
+    try:
+        if not restored.is_dir():
+            return {**result, "error": "restore missing"}
+        if restored.parent.is_symlink() or restored.parent.is_junction():
+            return {**result, "error": "linked restore parent"}
+        with tempfile.TemporaryDirectory(prefix="menuar-readback-") as tmp:
+            reference = Path(tmp) / "reference"
+            (check,) = drive_state(inbox, reference, pins, version)
+            if not check["ok"]:
+                return {**result, "error": "inbox verification failed", "check": check}
+            expected = inventory(reference)
+        actual = inventory(restored)
+        result.update(
+            files=len(expected),
+            sha256=hashlib.sha256(
+                json.dumps(expected, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest(),
+            missing=sorted(expected.keys() - actual.keys()),
+            unexpected=sorted(actual.keys() - expected.keys()),
+            changed=sorted(k for k in expected.keys() & actual.keys() if expected[k] != actual[k]),
+        )
+        if expected != actual:
+            return {**result, "error": "restored files differ from pinned delivery"}
+        return {**result, "ok": True, "check": check}
+    except (OSError, ValueError) as exc:
+        return {**result, "error": str(exc)}
+
+
 def sync(
     delivery: dict,
     sources: list[Path],
@@ -166,17 +225,19 @@ def sync(
                 # Keep the earlier partial inbox next to the verified one; delete nothing.
                 inbox.rename(inbox.with_name(f"{version}.partial-{_stamp()}"))
             shutil.copytree(staging, inbox)
-    if restored.exists():
-        (check,) = drive_state(inbox, None, pins, version)
+    if os.path.lexists(restored):
         result["status"] = "already restored"
     else:
         restored.parent.mkdir(parents=True, exist_ok=True)
         (check,) = drive_state(inbox, restored, pins, version)
         result["status"] = "restored"
-    result["check"] = check
+        if not check["ok"]:
+            return {**result, "check": check, "error": check.get("error", "verification failed")}
+    check = readback(delivery, data, pins)
+    result["readback"] = check
     if not check["ok"]:
-        result["error"] = check.get("error", "verification failed")
-        return result
+        return {**result, "error": check["error"]}
+    result["check"] = check.pop("check")
     models = model_dirs(restored) if restored.is_dir() else []
     registry = read_registry(data)
     registry["deliveries"][version] = {
@@ -184,6 +245,7 @@ def sync(
         "inbox": inbox.relative_to(data).as_posix(),
         "models": models,
         "verified_at": _stamp(),
+        "inventory_sha256": check["sha256"],
         "drive_folder": delivery.get("drive_folder"),
     }
     write_registry(data, registry)
@@ -217,7 +279,13 @@ def main() -> None:
         help="downloaded Drive folder or zip (repeatable; default: Downloads folders)",
     )
     parser.add_argument("--delivery", help="pinned version (default: the newest pin)")
-    parser.add_argument("--status", action="store_true", help="show what is on this computer")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--verify-local",
+        action="store_true",
+        help="audit all pins or --delivery without registering or repairing",
+    )
+    modes.add_argument("--status", action="store_true", help="show what is on this computer")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = parser.parse_args()
     if args.status:
@@ -234,6 +302,21 @@ def main() -> None:
         pinned = [d for d in pinned if d["version"] == args.delivery]
         if not pinned:
             parser.error(f"unknown delivery version: {args.delivery}")
+    if args.verify_local:
+        if args.sources:
+            parser.error("--verify-local reads only the local inbox")
+        rows = [readback(d) for d in pinned]
+        if args.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            for row in rows:
+                print(
+                    row["version"], row.get("error") or f"OK {row['files']} files {row['sha256']}"
+                )
+                for key in ("missing", "changed", "unexpected"):
+                    for name in row.get(key, []):
+                        print(f"  {key}: {name}")
+        sys.exit(0 if rows and all(row["ok"] for row in rows) else 1)
     delivery = pinned[-1]
     sources = args.sources or default_sources()
     result = sync(delivery, sources)
@@ -251,6 +334,12 @@ def main() -> None:
         for name, state in result.get("files", {}).items():
             if state != "ok":
                 print(f"   {state:<8} {name}", file=sys.stderr)
+        if "readback" in result:
+            print(
+                "Preserve local edits. Audit with --verify-local before restoring separately.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         searched = ", ".join(map(str, sources)) or "(no Downloads folder found)"
         print(
             f"Download Drive folder '{delivery.get('drive_folder')}' (zip or files), "

@@ -108,7 +108,13 @@ def next_task(queue: list[dict], claimed: dict[str, list[str]]) -> dict | None:
 def _run(*command: str, cwd: Path = ROOT) -> str | None:
     try:
         result = subprocess.run(
-            command, cwd=cwd, capture_output=True, text=True, timeout=120, check=True
+            command,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+            check=True,
         )
     except (OSError, subprocess.SubprocessError):
         return None

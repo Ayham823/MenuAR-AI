@@ -21,3 +21,13 @@ overwritten or deleted: an existing restore is only re-verified, and an incomple
 is renamed `<version>.partial-<time>`. `--status` lists each pin and whether it is on this
 computer; `--json` gives machine output; exit code 1 when the delivery is not verified.
 Tests: `tests/test_sync_data.py`.
+
+## Local readback (DEV-03)
+
+Run `python -m scripts.sync_data --verify-local --json` to compare every pinned
+version with a fresh private restore from its inbox. Use `--delivery VERSION`
+for a single version. This needs temporary disk space. It never updates the
+registry. Regular sync also checks actual restored bytes before registration.
+A changed, missing, extra or linked entry blocks registration and preserves the
+previous record. Existing viewer paths may still refer to that old record.
+Treat local path lists as private. See the [catalog](data_catalog.py.md).
