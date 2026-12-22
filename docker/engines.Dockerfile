@@ -14,7 +14,8 @@ ARG BLENDER_SHA256=b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0
 ARG BLENDER_URL=https://download.blender.org/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
-    && curl -fsSL --retry 3 -o /tmp/blender.tar.xz "${BLENDER_URL}" \
+    && (curl -fsSL --retry 3 -o /tmp/blender.tar.xz "${BLENDER_URL}" || \
+        curl -fsSL --retry 3 -o /tmp/blender.tar.xz "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz") \
     && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
     && mkdir /opt/blender \
     && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \
