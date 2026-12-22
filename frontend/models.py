@@ -10,6 +10,7 @@ midpoint of its first two (opposite) vertices. Nothing is recomputed, smoothed o
 
 import json
 import struct
+from hashlib import sha256
 from pathlib import Path
 
 POINT_LIMIT = 12_000
@@ -98,3 +99,89 @@ def points(entry, limit: int = POINT_LIMIT) -> dict:
         "points": xyz,
         "colors": rgb,
     }
+
+
+def bread_comparison(saved):
+    """Read the opt-in local comparison only for matching verified output pairs."""
+    from scripts.sync_data import DATA
+
+    root = DATA / "bread-comparison"
+    path = root / "comparison.json"
+    if root.is_symlink() or root.is_junction() or path.is_symlink():
+        return None
+    try:
+        record = json.loads(path.read_bytes())
+        if len(record["photos"]) != 14 or len(record["models"]) != 3:
+            return None
+        entries = []
+        for ident, pair in record["models"].items():
+            entry = find(saved, ident)
+            if entry is None or set(pair) != {"glb", "usdz"}:
+                return None
+            if any(entry.manifest["files"][kind]["sha256"] != pair[kind] for kind in pair):
+                return None
+            entries.append(entry)
+        if [e.manifest["representation"] for e in entries] != [
+            "sparse_points",
+            "textured_mesh",
+            "textured_mesh",
+        ]:
+            return None
+        inputs = [
+            {"name": f"{i:02d}.jpg", "sha256": photo["input_sha256"]}
+            for i, photo in enumerate(record["photos"])
+        ]
+        digest = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        if any(e.manifest["input"]["sha256"] != digest for e in entries[1:]):
+            return None
+        if not entries[1].ident.endswith("-surface-v1") or not entries[2].ident.endswith(
+            "-surface-v2"
+        ):
+            return None
+        return entries, record["photos"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def bread_photo(saved, index):
+    from scripts.sync_data import DATA
+
+    comparison = bread_comparison(saved)
+    if not comparison or not 0 <= index < 14:
+        return None
+    path = DATA / "bread-comparison" / f"{index:02d}.jpg"
+    try:
+        if path.is_symlink() or path.stat().st_size > 12_000_000:
+            return None
+        raw = path.read_bytes()
+        if (
+            raw.startswith(b"\xff\xd8")
+            and sha256(raw).hexdigest() == comparison[1][index]["sha256"]
+        ):
+            return raw
+    except (OSError, KeyError, TypeError):
+        return None
+    return None
+
+
+def bread_phone_capture():
+    """An optional local iPhone capture with no confirmed model association."""
+    from scripts.sync_data import DATA
+
+    root = DATA / "bread-comparison"
+    image = root / "phone.jpg"
+    receipt = root / "phone.sha256"
+    try:
+        if root.is_symlink() or root.is_junction() or image.is_symlink() or receipt.is_symlink():
+            return None
+        if image.stat().st_size > 12_000_000:
+            return None
+        raw = image.read_bytes()
+        if (
+            raw.startswith(b"\xff\xd8")
+            and sha256(raw).hexdigest() == receipt.read_text("ascii").strip()
+        ):
+            return raw
+    except (OSError, ValueError):
+        return None
+    return None
