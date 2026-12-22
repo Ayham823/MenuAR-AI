@@ -667,7 +667,7 @@ def evolution(phone=None, saved=()) -> str:
     comparison = bread_comparison(saved)
     development = bread_gallery(comparison[0], phone) if comparison else ""
     remaining = [entry for entry in saved if not comparison or entry not in comparison[0]]
-    return f"""<nav class="actions" aria-label="Evolution sections">
+    return f"""<p><a class="button" href="/ai/playground/runs">AI Playground · Compare photos</a></p><nav class="actions" aria-label="Evolution sections">
         <a class="button button--secondary" href="#development">AI Development</a>
         <a class="button button--secondary" href="#experiments">Research Experiments</a></nav>
     <section id="development"><h2>AI Development</h2>{development}

@@ -85,3 +85,7 @@ does not imply a known creator, license, or research experiment.
 The 846 previously unmatched Drive entries still lack exact local matches
 within the audited roots. A missing hash match does not imply data loss.
 Keep per-file evidence private. No direct database sync or blanket import.
+
+### Local trial recovery checkpoint
+
+Each completed Playground batch records immutable inputs, revision IDs, environment versions, elapsed time, engine options and failure or artifact evidence. Verify a private snapshot in a fresh directory before team transfer. Q4 requires a second physical device. DEV-04 remains gated on the recorded prerequisites above.

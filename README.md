@@ -56,3 +56,7 @@ Verification uses synthetic fixtures for the CPU environment, AI contracts, back
 Read the [contribution workflow](CONTRIBUTING.md) and [Stage 02 verification](docs/00-project/stage-02/VERIFICATION.md) before review. Earlier implementation remains historical material in the legacy checkout and Git history.
 
 See the [CR-017 engineering runbook](docs/00-project/cr-017/DEVELOPMENT.md) for locked local verification and independent device setup.
+
+## Windows AI Playground
+
+Run .\start.ps1 from PowerShell in the checkout and open http://127.0.0.1:8767/ai/playground/runs. See [Windows setup](start.ps1.md) and [private recovery](scripts/playground_backup.py.md). This entry point uses the native Windows CPU environment. The offline Docker viewer is a separate deployment profile.

@@ -69,3 +69,7 @@ Stage 15 benchmarking and Stage 16 selection follow accepted Stage 14 handoff. N
 </details>
 
 Q14 follow-up in review. Verify local 3D variants in AI Evolution alongside the recorded results. Keep historical IDs and retain the second-device restore task.
+
+### Q14 implementation follow-up
+
+Windows entry point and local Playground are in review. Compare the same burger tray pictures using the three pinned revisions. All three attempts failed camera registration. Capture overlapping views before measuring burger AR. Retain the original failures. Complete independent review, dependency remediation, second-device restore and outstanding provenance review before DEV-04.

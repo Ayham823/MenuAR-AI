@@ -1,0 +1,68 @@
+"""Trial portability and repeatability under the local workspace boundary."""
+
+import json
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from uuid import uuid4
+
+from backend.playground import BASE, Playground
+from scripts.playground_backup import transfer, verify
+
+
+class RecoveryTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.source = self.root / uuid4().hex
+        self.destination = self.root / "received"
+        photo = {}
+        for folder, field in (("input", "input_sha256"), ("original", "sha256")):
+            target = self.source / folder
+            target.mkdir(parents=True)
+            (target / "00.jpg").write_bytes(folder.encode())
+            photo[field] = sha256(folder.encode()).hexdigest()
+        self.record = dict(
+            id=self.source.name,
+            photos=[photo],
+            trials={"colmap-sparse-v1": dict(status="failed", commit=BASE)},
+        )
+        self.write()
+
+    def write(self):
+        (self.source / "trial.json").write_text(json.dumps(self.record))
+
+    def test_roundtrip_excludes_database_and_deduplicates(self):
+        (self.source / "local.db").write_bytes(b"private")
+        fingerprint = transfer(self.source, self.destination)
+        self.assertEqual(fingerprint, transfer(self.source, self.destination, fingerprint))
+        restored = self.destination / self.source.name
+        self.assertFalse((restored / "local.db").exists())
+        self.assertEqual(verify(restored)[2], fingerprint)
+        with patch("backend.playground.RUNS", self.destination):
+            self.assertEqual(list(Playground(None).history()), [self.record])
+
+    def test_wrong_receipt_or_damaged_original_stops_restore(self):
+        with self.assertRaises(ValueError):
+            transfer(self.source, self.destination, "0" * 64)
+        (self.source / "original/00.jpg").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            transfer(self.source, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_incomplete_trial_is_held(self):
+        self.record["trials"]["colmap-sparse-v1"]["status"] = "processing"
+        self.write()
+        with self.assertRaises(ValueError):
+            transfer(self.source, self.destination)
+
+    def test_conflict_preserves_first_record(self):
+        first = transfer(self.source, self.destination)
+        self.record["dish"] = "Different"
+        self.write()
+        with self.assertRaises(FileExistsError):
+            transfer(self.source, self.destination)
+        self.assertEqual(first, verify(self.destination / self.source.name)[2])

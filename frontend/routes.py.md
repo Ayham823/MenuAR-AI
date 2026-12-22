@@ -10,3 +10,5 @@ before accepting a bounded photo set. Run images are digest-checked before
 return. Saved run models use the same Research read guard as existing packages.
 
 The bread photo route requires the same workspace access and matching saved package as the viewer. It serves bounded local JPEGs with private no-store caching.
+
+Playground routes use the research access boundary and verified trial packages.
