@@ -99,6 +99,24 @@ class ModelsViewerTest(unittest.TestCase):
         self.assertEqual(page.count("model-canvas--thumb"), 1)
         self.assertEqual(page.count('class="level-card"'), len(levels))
 
+    def test_gallery_retains_variants_and_unregistered_surfaces(self):
+        from dataclasses import replace
+
+        base = self.saved[0]
+        surface = replace(
+            base,
+            ident="bread",
+            title="Bread & crust",
+            level=None,
+            manifest={"representation": "textured_mesh"},
+        )
+        variant = replace(base, ident="other-run")
+        page = self.render("evolution", [base, surface, variant])
+        for item in (base, surface, variant):
+            self.assertIn(f'/ai/3d-ar?model={item.ident}"', page)
+        self.assertIn("Bread &amp; crust", page)
+        self.assertEqual(page.count("View results and evidence"), len(load()))
+
     def test_qr_page_marks_levels_with_a_3d_package(self):
         page = self.render("qr", self.saved)
         self.assertIn("Phone sharing is off", page)

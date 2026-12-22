@@ -107,6 +107,9 @@ def model_folders(args: argparse.Namespace) -> tuple[list[Path], str]:
     from scripts.sync_data import DATA, active_model_dirs
 
     folders = active_model_dirs()
+    local = DATA / "local-results"
+    if local.is_dir() and not local.is_symlink() and not local.is_junction():
+        folders.append(local)
     if folders:
         return folders, f"{DATA} (scripts.sync_data)"
     return [], "nowhere: run `python -m scripts.sync_data` after downloading the Drive folder"
@@ -182,7 +185,14 @@ def main():
                     if host is None:
                         raise ValueError("no private Wi-Fi address found; pass --phone-ar-host")
                     phone, app.state.phone_share, _ = phone_ar.start(
-                        phone_ar.catalog(args.phone_ar_models or next(iter(folders), None)),
+                        phone_ar.catalog(
+                            args.phone_ar_models
+                            or args.models
+                            or next(
+                                (folder for folder in folders if folder.name != "local-results"),
+                                None,
+                            )
+                        ),
                         host,
                         args.phone_ar_port,
                         12 * 60,

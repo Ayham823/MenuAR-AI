@@ -67,3 +67,5 @@ Stage 15 benchmarking and Stage 16 selection follow accepted Stage 14 handoff. N
 
 
 </details>
+
+Q14 follow-up in review. Verify local 3D variants in AI Evolution alongside the recorded results. Keep historical IDs and retain the second-device restore task.

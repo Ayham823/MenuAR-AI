@@ -121,6 +121,11 @@ def level_card(level: dict, *, compact: bool = False, model=None, gallery: bool 
         if model is not None
         else ""
     )
+    if gallery:
+        view += (
+            f'<a class="card-action" href="#level-{escape(level["id"], quote=True)}">'
+            "View results and evidence</a>"
+        )
     return f"""<article class="result-card"{extra}>{thumb(level, model)}
       <header><span class="result-id">{escape(short_id(level["id"]))}</span>
         {data_class(level["classification"])} {outcome(level["outcome"])}</header>
@@ -516,6 +521,45 @@ def compare(levels_widget: str) -> str:
     return levels_widget
 
 
+def additional_results(saved, levels, linked):
+    """Keep alternative runs and packages outside the ledger accessible by package ID."""
+    primary = {entry.ident for key, entry in linked.items() if key in levels}
+    surfaces, other = [], []
+    for entry in saved:
+        if entry.ident in primary:
+            continue
+        href = "/ai/3d-ar?model=" + escape(entry.ident, quote=True)
+        title = escape(entry.title)
+        manifest = entry.manifest or {}
+        if manifest.get("representation") == "textured_mesh":
+            surfaces.append(
+                f'<article class="result-card">{thumb({"title": entry.title}, entry)}'
+                f'<h3><a href="{href}">{title}</a></h3>'
+                f'<p class="result-meta">{escape(manifest.get("source", ""))}</p>'
+                f'<a class="card-action" href="{href}">{icon("cube")} Open in 3D</a></article>'
+            )
+        else:
+            other.append(f'<li><a href="{href}">{title}</a> · {escape(entry.ident)}</li>')
+    if not surfaces and not other:
+        return ""
+    tiles = (
+        '<h2>Textured models</h2><div class="result-grid result-grid--gallery">'
+        + "".join(surfaces)
+        + "</div>"
+        if surfaces
+        else ""
+    )
+    runs = (
+        f'<details class="more"><summary>Additional 3D results ({len(other)})</summary>'
+        f"<ul>{''.join(other)}</ul></details>"
+        if other
+        else ""
+    )
+    return (
+        f'<section aria-label="Saved 3D results">{tiles}{runs}</section><h2>Experiment levels</h2>'
+    )
+
+
 def evolution(phone=None, saved=()) -> str:
     from frontend.models import by_level
 
@@ -577,6 +621,7 @@ def evolution(phone=None, saved=()) -> str:
       <p>Generate from your own photos, then inspect the original images, engine inputs and saved result.</p>
       <p><a class="button button--secondary" href="/ai/generate/colmap-sparse-v1">COLMAP sparse reconstruction v1</a></p>
     </section>
+    {additional_results(saved, levels, linked)}
     <div class="view-bar">
       <div class="chips" role="group" aria-label="Filter results">{chips}</div>
       <div class="segmented" role="group" aria-label="Layout">

@@ -5,3 +5,5 @@ Builds the seven Research & AI pages: Home (latest saved results, sessions, quic
 See the [workspace runbook](README.md) for verification commands.
 AI Evolution links to the runnable COLMAP recipe. The historical evidence
 ledger remains readable independently of opt-in generation.
+
+AI Evolution displays extra verified textured runs above the ledger and links additional point clouds by package ID. Each recorded level links directly to the full metrics, limitations and evidence.

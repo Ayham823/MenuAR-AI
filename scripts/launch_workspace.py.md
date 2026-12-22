@@ -12,3 +12,5 @@ repeated package id keeps the first). Every package is re-checked against its ma
 when loaded. The startup lines say how many packages were loaded and from where.
 `--enable-generation` opts in to the local versioned reconstruction workspace
 using the locked engines group and a workspace-owned generation directory.
+
+The default desktop viewer also reads verified packages in MENUAR_DATA/local-results. Use a dedicated folder with unique package IDs and flat JSON, GLB and USDZ files. Explicit model folders take precedence. Local results require explicit selection for phone sharing.
