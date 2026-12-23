@@ -22,6 +22,11 @@
       "scope": "private-team",
       "rights": "NU FOOD 360x10 cheeseburger views (CC BY-SA 4.0) and the owner's private landmark profiles."
     },
+    "git-history": {
+      "path": "git-history",
+      "scope": "private-team",
+      "rights": "Complete history of the public code repository, unmerged branches included."
+    },
     "drive-inbox": {
       "path": "inbox",
       "scope": "local-only",
@@ -93,6 +98,16 @@
       "bytes": 29609150,
       "manifest_sha256": "1bf6356eadc781130bea63747de2192e226be46ce257b9a8080ef13d12ad4630",
       "dvc_md5": "d927e1251899dc481d46a1f205d2a45b.dir"
+    },
+    {
+      "collection": "git-history",
+      "version": "2026-12-23-4e1f2561a343",
+      "parents": [],
+      "created": "2026-12-23T21:24:46Z",
+      "files": 1,
+      "bytes": 5912181,
+      "manifest_sha256": "4e1f2561a343df607245edc36cb1155126a04370208f8d88929b5f75371033da",
+      "dvc_md5": "2f54634e86ac6893cb64171d035457b4.dir"
     }
   ]
 }

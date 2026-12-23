@@ -25,6 +25,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from scripts.data_catalog import classify
+from scripts.resume import uv_command
 from scripts.sync_data import DATA, ROOT, inventory
 
 RECORDS = ROOT / "configs" / "data-versions.json"
@@ -90,21 +91,10 @@ def refuse_unsafe(files: dict[str, str]) -> None:
             raise ValueError(f"reserved file name: {name}")
 
 
-def _uv() -> list[str]:
-    if found := shutil.which("uv"):
-        return [found]
-    for python in ("python", "py"):
-        if (found := shutil.which(python)) and not subprocess.run(
-            [found, "-m", "uv", "--version"], capture_output=True
-        ).returncode:
-            return [found, "-m", "uv"]
-    raise ValueError("uv is needed to run the pinned DVC tool")
-
-
 def dvc(project: Path, *args: str) -> None:
     """Run the pinned DVC in its own environment, outside the project's locked one."""
     version, date = DVC
-    command = [*_uv(), "tool", "run", "--python", "3.12", "--exclude-newer", date]
+    command = [*uv_command(), "tool", "run", "--python", "3.12", "--exclude-newer", date]
     environment = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH")}
     result = subprocess.run(
         [*command, "--from", version, "dvc", *args, "--quiet"],
