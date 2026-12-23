@@ -1,0 +1,223 @@
+"""Everyday actions for one computer: status, doctor and sync.
+
+``start.ps1 -Status``, ``-Doctor`` and ``-Sync`` call this module. It joins the existing tools and
+adds no store of its own. Status and doctor change nothing. Sync never overwrites local work,
+never deletes, never merges branches and never touches a live database.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import socket
+import sys
+from pathlib import Path
+
+from backend import diagnose
+from scripts import data_versions, registry, resume, sync_data
+
+STATE = resume.ROOT / ".local" / "menuar-workspace"
+PORTS = {"Windows workspace": 8767, "Docker workspace": 8765}
+
+
+def listening(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def line(state: str, name: str, detail: str, action: str = "") -> dict:
+    """One result. ``state`` is ok, note or problem; only a problem makes the command fail."""
+    return {"state": state, "name": name, "detail": detail, "action": action}
+
+
+def code_state(offline: bool) -> dict:
+    local = resume.local_state(fetch=not offline)
+    if not offline and local["fetched"] is not True:
+        return line("note", "Code", "GitHub could not be reached", "Check the connection")
+    changed, behind = len(local["uncommitted"] or []), local["behind_main"]
+    detail = f"{local['branch']} at {(local['head'] or '?')[:9]}, {behind} behind main, {changed} uncommitted"
+    return line("ok" if not changed and not behind else "note", "Code", detail)
+
+
+def data_state(store: data_versions.Store) -> list[dict]:
+    rows = []
+    status = store.status()
+    actions = {
+        "changed since newest version": "Run: python -m scripts.data_versions publish {0}",
+        "no version yet": "Run: python -m scripts.data_versions publish {0}",
+        "diverged: merge needed": "Run: python -m scripts.data_versions merge {0}",
+    }
+    for row in status["collections"]:
+        if row["scope"] == data_versions.SHARED:
+            action = actions.get(row["state"], "").format(row["collection"])
+            rows.append(
+                line("note" if action else "ok", f"Data {row['collection']}", row["state"], action)
+            )
+    rows += [
+        line("note", f"Folder {name}", "no rights decision", "Add it to configs/data-versions.json")
+        for name in status["undecided_folders"]
+    ]
+    rows += [line("note", "Data store", note) for note in status["warnings"]]
+    return rows
+
+
+def status(store: data_versions.Store, offline: bool = False) -> list[dict]:
+    """What is here: code, running workspaces, deliveries and data versions."""
+    rows = [code_state(offline)]
+    for name, port in PORTS.items():
+        up = listening(port)
+        rows.append(line("ok", name, f"running on http://127.0.0.1:{port}" if up else "stopped"))
+    local = sync_data.read_registry(store.data)["deliveries"]
+    for item in sync_data.deliveries():
+        here = item["version"] in local
+        rows.append(
+            line(
+                "ok" if here else "note",
+                f"Delivery {item['version']}",
+                "restored here" if here else "not on this computer",
+                "" if here else f"Download {item['drive_folder']}, then run sync",
+            )
+        )
+    return rows + data_state(store)
+
+
+def doctor(store: data_versions.Store, state: Path = STATE, deep: bool = False) -> list[dict]:
+    """Whether this computer can run the project, with a cause and next step for each problem."""
+    rows = []
+    for tool, need in (("git", True), ("node", False), ("docker", False)):
+        found = shutil.which(tool)
+        rows.append(
+            line(
+                "ok" if found else "problem" if need else "note",
+                tool,
+                "found" if found else "not found",
+                ""
+                if found
+                else "Install it"
+                if need
+                else "Only needed for Docker or browser tests",
+            )
+        )
+    try:
+        resume.uv_command()
+        rows.append(line("ok", "uv", "found"))
+    except ValueError:
+        rows.append(line("note", "uv", "not found", "Needed for setup and data versions"))
+    health = diagnose.report(state, deep)
+    for row in [*health["services"], *health["packages"]]:
+        bad = row["status"] == "failed"
+        good = row["status"] in ("ok", "off")
+        problem = row.get("problem", {})
+        rows.append(
+            line(
+                "problem" if bad else "ok" if good else "note",
+                row["name"],
+                row["detail"],
+                problem.get("action", ""),
+            )
+        )
+    lost = [row for row in registry.verify() if not row["ok"]]
+    rows.append(
+        line(
+            "note" if lost else "ok",
+            "Old versions",
+            f"{len(lost)} recorded commits are not on this computer"
+            if lost
+            else "every recorded commit is on this computer",
+            "Run: python -m scripts.registry verify --fetch" if lost else "",
+        )
+    )
+    return rows + data_state(store)
+
+
+def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
+    """Bring this computer up to date without replacing anything that is already here."""
+    rows = []
+    code = code_state(offline)
+    local = resume.local_state(fetch=False)
+    clean = local["uncommitted"] == []
+    if local["branch"] == "main" and local["behind_main"] and clean and not local["ahead_of_main"]:
+        if registry.git("merge", "--ff-only", "--quiet", "origin/main") is None:
+            code = line("problem", "Code", "main could not be moved forward", "Run git status")
+        else:
+            code = line("ok", "Code", f"main moved forward by {local['behind_main']} commits")
+    elif local["behind_main"]:
+        code["action"] = "Your branch or edits were left alone. Update it when you are ready"
+    rows.append(code)
+
+    remote = store.remote()
+    folders = [remote.parent, remote.parent / "READY-FOR-DRIVE"] if remote else []
+    places = [*sync_data.default_sources(), *(f for f in folders if f.is_dir())]
+    for item in sync_data.deliveries():
+        name = f"Delivery {item['version']}"
+        if (store.data / "restored" / item["version"]).is_dir():
+            check = sync_data.readback(item, store.data)
+            detail = "verified" if check["ok"] else check["error"]
+            action = "" if check["ok"] else "Files were kept. See sync_data --verify-local"
+            rows.append(line("ok" if check["ok"] else "problem", name, detail, action))
+            continue
+        result = sync_data.sync(item, places, store.data)
+        if result["ok"]:
+            rows.append(line("ok", name, "restored and verified"))
+        else:
+            rows.append(
+                line(
+                    "note", name, result["error"], f"Download {item['drive_folder']} and run again"
+                )
+            )
+
+    book = data_versions.load(store.records)
+    for name, item in book["collections"].items():
+        tips = data_versions.heads(book, name)
+        if item["scope"] != data_versions.SHARED or len(tips) != 1:
+            continue
+        source = store.source(book, name)
+        if source.is_dir() and (
+            data_versions.fingerprint(data_versions.inventory(source)) == tips[0]["manifest_sha256"]
+        ):
+            rows.append(line("ok", f"Data {name}", "newest version is here"))
+            continue
+        try:
+            result = store.restore(name)
+        except (OSError, ValueError) as error:
+            rows.append(
+                line("note", f"Data {name}", f"not restored: {str(error)[:200]}", "Check the store")
+            )
+            continue
+        rows.append(line("ok", f"Data {name}", f"{result['status']} in {result['into']}"))
+    done = {row["name"] for row in rows}
+    return rows + [
+        row for row in data_state(store) if row["state"] != "ok" and row["name"] not in done
+    ]
+
+
+def show(rows: list[dict]) -> None:
+    for row in rows:
+        mark = {"ok": "OK  ", "note": "NOTE", "problem": "FAIL"}[row["state"]]
+        print(f"{mark}  {row['name']}: {row['detail']}")
+        if row["action"]:
+            print(f"      {row['action']}")
+    problems = sum(row["state"] == "problem" for row in rows)
+    notes = sum(row["state"] == "note" for row in rows)
+    print(f"\n{problems} problems, {notes} notes")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=("status", "doctor", "sync"))
+    parser.add_argument("--offline", action="store_true", help="do not contact GitHub")
+    parser.add_argument("--deep", action="store_true", help="doctor: also import every engine")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    args = parser.parse_args()
+    store = data_versions.Store()
+    if args.action == "doctor":
+        rows = doctor(store, Path(os.environ.get("MENUAR_DATA_DIR") or STATE), args.deep)
+    else:
+        rows = {"status": status, "sync": sync}[args.action](store, args.offline)
+    print(json.dumps(rows, indent=2, ensure_ascii=False)) if args.json else show(rows)
+    return int(any(row["state"] == "problem" for row in rows))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
