@@ -338,6 +338,49 @@ test("operation failure clears the old view and refresh recovers actual evidence
   });
 });
 
+test("Project Control shows health, resources, errors and security on one page", async () => {
+  await withPage(async (page) => {
+    await page.request.get("/health/ready", { headers: { Host: "attacker.example" } });
+    await page.goto("/control/project-control");
+    await page.getByRole("heading", { name: "Needs attention" }).waitFor();
+    for (const [key, count] of [["services", 8], ["engines", 8], ["security", 6]]) {
+      assert.equal(await page.locator(`[data-rows="${key}"] tr`).count(), count, key);
+    }
+    assert.match(await page.locator('[data-rows="services"]').innerText(), /Database\s+Working/);
+    assert.match(await page.locator('[data-rows="errors"]').innerText(), /host_not_allowed[\s\S]+DNS rebinding/);
+    assert.equal(await page.locator(".obs-chart").count(), 4);
+    assert.equal(await page.getByText("Synthetic plate capture").count(), 0);
+    const pause = page.getByRole("button", { name: "Pause updates" });
+    await pause.click();
+    await page.getByRole("button", { name: "Resume updates" }).waitFor();
+    const chart = page.locator(".obs-chart svg").last();
+    await chart.focus();
+    assert.match(await page.locator(".obs-chart small").last().innerText(), /% at /);
+    await page.evaluate(axe.source);
+    for (const viewport of [desktop, mobile]) {
+      await page.setViewportSize(viewport);
+      const result = await page.evaluate(() => window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+      assert.deepEqual(result.violations.map(({ id }) => id), [], String(viewport.width));
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+});
+
+test("Project Control hides old measurements on failure and recovers on refresh", async () => {
+  await withPage(async (page) => {
+    await page.goto("/control/project-control");
+    const heading = page.getByRole("heading", { name: "Needs attention" });
+    await heading.waitFor();
+    await page.route("**" + api + "/control/observability", (route) => route.fulfill({ status: 503 }), { times: 1 });
+    const refresh = page.getByRole("button", { name: "Refresh now" });
+    await refresh.click();
+    await page.getByText(/Measurements are unavailable/).waitFor();
+    assert.equal(await heading.isVisible(), false);
+    await refresh.click();
+    await heading.waitFor();
+  });
+});
+
 test("both tabs keep separate fixed contexts across navigation", async () => {
   await withPage(async (page) => {
     await page.goto("/ai");

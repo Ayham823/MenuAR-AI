@@ -195,6 +195,8 @@ def main():
                         port=args.port,
                         access_log=False,
                         proxy_headers=False,
+                        server_header=False,
+                        limit_concurrency=64,
                         log_level="warning",
                     )
                 )
