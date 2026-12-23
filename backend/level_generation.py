@@ -16,6 +16,9 @@ from threading import Lock, Thread
 from time import monotonic
 from uuid import UUID, uuid4
 
+from backend import measured_run
+from backend.diagnostics import log_cause
+from backend.operations import log_event
 from scripts.phone_ar import load_models, package
 
 LEVEL = "colmap-sparse-v1"
@@ -148,6 +151,8 @@ class Generation:
                     [
                         sys.executable,
                         "-m",
+                        "backend.measured_run",
+                        str(directory / "resources.json"),
                         "scripts.engines",
                         "sfm",
                         str(directory / "input"),
@@ -156,6 +161,7 @@ class Generation:
                         "SINGLE",
                         "--cpu-profile",
                     ],
+                    stdin=subprocess.DEVNULL,
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     timeout=TIMEOUT,
@@ -193,8 +199,25 @@ class Generation:
             receipt.update(status="failed", reason="processing_failed")
         finally:
             receipt["elapsed_seconds"] = round(monotonic() - started, 2)
+            resources = measured_run.read(directory / "resources.json")
+            if resources is not None:
+                receipt["resources"] = resources
+            if receipt.get("reason") == "processing_failed":
+                cause = log_cause(directory / "engine.log")
+                if cause is not None:
+                    receipt["cause"] = cause
             try:
                 self.write(directory, receipt)
+                log_event(
+                    "generation_finished",
+                    run_id=run_id.hex,
+                    level=LEVEL,
+                    status=receipt["status"],
+                    reason=receipt.get("reason"),
+                    cause=receipt.get("cause"),
+                    elapsed_seconds=receipt["elapsed_seconds"],
+                    resources=resources,
+                )
             finally:
                 self.current = None
                 self.lock.release()

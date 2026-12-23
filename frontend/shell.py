@@ -85,6 +85,7 @@ PAGE_ICONS = {
         "evolution": "evolution",
         "compare": "compare",
         "assets": "image",
+        "project-control": "activity",
         "infrastructure": "server",
         "monitoring": "gauge",
         "costs": "coin",
