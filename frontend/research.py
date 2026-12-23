@@ -121,6 +121,11 @@ def level_card(level: dict, *, compact: bool = False, model=None, gallery: bool 
         if model is not None
         else ""
     )
+    if gallery:
+        view += (
+            f'<a class="card-action" href="#level-{escape(level["id"], quote=True)}">'
+            "View results and evidence</a>"
+        )
     return f"""<article class="result-card"{extra}>{thumb(level, model)}
       <header><span class="result-id">{escape(short_id(level["id"]))}</span>
         {data_class(level["classification"])} {outcome(level["outcome"])}</header>
@@ -516,6 +521,92 @@ def compare(levels_widget: str) -> str:
     return levels_widget
 
 
+def additional_results(saved, levels, linked):
+    """Keep alternative runs and packages outside the ledger accessible by package ID."""
+    primary = {entry.ident for key, entry in linked.items() if key in levels}
+    surfaces, other = [], []
+    for entry in saved:
+        if entry.ident in primary:
+            continue
+        href = "/ai/3d-ar?model=" + escape(entry.ident, quote=True)
+        title = escape(entry.title)
+        manifest = entry.manifest or {}
+        if manifest.get("representation") == "textured_mesh":
+            surfaces.append(
+                f'<article class="result-card">{thumb({"title": entry.title}, entry)}'
+                f'<h3><a href="{href}">{title}</a></h3>'
+                f'<p class="result-meta">{escape(manifest.get("source", ""))}</p>'
+                f'<a class="card-action" href="{href}">{icon("cube")} Open in 3D</a></article>'
+            )
+        else:
+            other.append(f'<li><a href="{href}">{title}</a> · {escape(entry.ident)}</li>')
+    if not surfaces and not other:
+        return ""
+    tiles = (
+        '<h2>Textured models</h2><div class="result-grid result-grid--gallery">'
+        + "".join(surfaces)
+        + "</div>"
+        if surfaces
+        else ""
+    )
+    runs = (
+        f'<details class="more"><summary>Additional 3D results ({len(other)})</summary>'
+        f"<ul>{''.join(other)}</ul></details>"
+        if other
+        else ""
+    )
+    return f'<section aria-label="Saved 3D results">{tiles}{runs}</section>'
+
+
+def bread_gallery(entries, phone):
+    labels = [
+        ("Sparse reconstruction", "COLMAP triangulated matching points across the input views."),
+        ("Surface v1", "A connected mesh carries a photo texture. Hidden sides are inferred."),
+        ("Surface v2", "Hole closure, outline walls, roughness and occlusion maps."),
+    ]
+    cards = []
+    for entry, (title, change) in zip(entries, labels, strict=True):
+        ident = escape(entry.ident, quote=True)
+        source = f"/ai/models/{ident}/bread-photo/0"
+        mesh = entry.manifest.get("mesh")
+        metric = (
+            f"{mesh['triangles']:,} triangles · {mesh['texture_px']} px texture"
+            if mesh
+            else f"{entry.manifest['input']['points_kept']:,} displayed points"
+        )
+        ar = phone.model_qr(entry.ident) if phone and hasattr(phone, "model_qr") else None
+        qr = f'<div class="qr-code">{ar[1]}</div>' if ar else ""
+        cards.append(f"""<article class="result-card">
+          <h3>{title}</h3>
+          <div class="dish-pair"><a href="{source}" target="_blank" rel="noopener">
+          <img src="{source}" alt="Original bread photo, first of 14"></a>
+          {thumb({"title": title}, entry)}</div>
+          <p class="result-meta">Original photo · Drag the 3D preview</p>
+          <p>{escape(change)}</p><strong>{metric}</strong>
+          <a class="card-action" href="/ai/3d-ar?model={ident}">Open in 3D</a>
+          <a class="card-action" rel="ar" href="/ai/models/{ident}/download/usdz"><img src="{source}" width="28" height="28" alt=""> iPhone AR · USDZ</a>
+          {qr}<p class="hint">Physical AR evidence pending · Display scale</p></article>""")
+    photos = "".join(
+        f'<a href="/ai/models/{escape(entries[0].ident)}/bread-photo/{i}" target="_blank" rel="noopener">'
+        f'<img loading="lazy" src="/ai/models/{escape(entries[0].ident)}/bread-photo/{i}" alt="Bread photo {i + 1}"></a>'
+        for i in range(14)
+    )
+    from frontend.models import bread_phone_capture
+
+    capture = ""
+    if bread_phone_capture():
+        capture = f"""<details class="more"><summary>iPhone AR photo · Version unconfirmed</summary>
+        <img loading="lazy" class="bread-capture" src="/ai/models/{escape(entries[0].ident)}/bread-phone"
+        alt="Bread displayed in AR above a laptop on an iPhone">
+        <p>Owner capture. The exact model version is unknown.</p></details>"""
+    return f"""<h2>One bread dish · 14 shared photos</h2>
+        <p>Nutrition5k · Google Research · Camera A ·
+        <a href="https://github.com/google-research-datasets/Nutrition5k">Source</a> ·
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+        <div class="result-grid bread-grid">{"".join(cards)}</div>
+        <details class="more"><summary>All 14 original photos</summary><div class="bread-strip">{photos}</div></details>{capture}"""
+
+
 def evolution(phone=None, saved=()) -> str:
     from frontend.models import by_level
 
@@ -571,12 +662,22 @@ def evolution(phone=None, saved=()) -> str:
         )
         for level in list(levels.values())[::-1]
     )
-    return f"""{summary}
+    from frontend.models import bread_comparison
+
+    comparison = bread_comparison(saved)
+    development = bread_gallery(comparison[0], phone) if comparison else ""
+    remaining = [entry for entry in saved if not comparison or entry not in comparison[0]]
+    return f"""<nav class="actions" aria-label="Evolution sections">
+        <a class="button button--secondary" href="#development">AI Development</a>
+        <a class="button button--secondary" href="#experiments">Research Experiments</a></nav>
+    <section id="development"><h2>AI Development</h2>{development}
     <section class="panel">
       <h2>Runnable AI versions</h2>
       <p>Generate from your own photos, then inspect the original images, engine inputs and saved result.</p>
       <p><a class="button button--secondary" href="/ai/generate/colmap-sparse-v1">COLMAP sparse reconstruction v1</a></p>
     </section>
+    {additional_results(remaining, levels, linked)}</section>
+    <section id="experiments"><h2>Research Experiments</h2>{summary}
     <div class="view-bar">
       <div class="chips" role="group" aria-label="Filter results">{chips}</div>
       <div class="segmented" role="group" aria-label="Layout">
@@ -593,7 +694,7 @@ def evolution(phone=None, saved=()) -> str:
     <code>evaluation/levels.json</code>; viewing never recomputes. Synthetic fixtures are engineering
     checks, real-food results were reported locally and are not independently rerun, and replica
     controls use public non-food replicas. <a href="/ai/compare">Compare two levels</a>.</p></details>
-    <script type="module" src="/workspace-static/gallery.js"></script>{_model_script(saved)}"""
+    </section><script type="module" src="/workspace-static/gallery.js"></script>{_model_script(saved)}"""
 
 
 def _phone_cell(phone, ident: str) -> str:

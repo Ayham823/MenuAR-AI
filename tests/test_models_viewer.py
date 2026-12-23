@@ -99,6 +99,68 @@ class ModelsViewerTest(unittest.TestCase):
         self.assertEqual(page.count("model-canvas--thumb"), 1)
         self.assertEqual(page.count('class="level-card"'), len(levels))
 
+    def test_gallery_retains_variants_and_unregistered_surfaces(self):
+        from dataclasses import replace
+
+        base = self.saved[0]
+        surface = replace(
+            base,
+            ident="bread",
+            title="Bread & crust",
+            level=None,
+            manifest={"representation": "textured_mesh"},
+        )
+        variant = replace(base, ident="other-run")
+        page = self.render("evolution", [base, surface, variant])
+        for item in (base, surface, variant):
+            self.assertIn(f'/ai/3d-ar?model={item.ident}"', page)
+        self.assertIn("Bread &amp; crust", page)
+        self.assertEqual(page.count("View results and evidence"), len(load()))
+
+    def test_bread_comparison_checks_order_inputs_and_photos(self):
+        import json
+        from dataclasses import replace
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        from frontend.research import bread_gallery
+        from scripts import sync_data
+
+        root = Path(self.folder.name)
+        folder = root / "bread-comparison"
+        folder.mkdir()
+        raw = b"\xff\xd8fixture"
+        (folder / "00.jpg").write_bytes(raw)
+        photos = [{"sha256": sha256(raw).hexdigest(), "input_sha256": "0" * 64} for _ in range(14)]
+        inputs = [{"name": f"{i:02d}.jpg", "sha256": "0" * 64} for i in range(14)]
+        digest = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        base = self.saved[0]
+        entries = [base]
+        for version in (1, 2):
+            manifest = dict(
+                base.manifest,
+                representation="textured_mesh",
+                input={"sha256": digest},
+                mesh={"triangles": 10, "texture_px": 128},
+            )
+            entries.append(replace(base, ident=f"sample-surface-v{version}", manifest=manifest))
+        pairs = {e.ident: {k: v["sha256"] for k, v in e.manifest["files"].items()} for e in entries}
+
+        def write():
+            (folder / "comparison.json").write_text(json.dumps(dict(photos=photos, models=pairs)))
+
+        with patch.object(sync_data, "DATA", root):
+            write()
+            comparison = models.bread_comparison(entries)
+            self.assertEqual(models.bread_photo(entries, 0), raw)
+            share = phone_ar.Share(entries, "http://192.168.1.20:8766", 5)
+            self.assertEqual(bread_gallery(comparison[0], share).count('class="qr-code"'), 3)
+            (folder / "00.jpg").write_bytes(raw + b"bad")
+            self.assertIsNone(models.bread_photo(entries, 0))
+            photos[0]["input_sha256"] = "1" * 64
+            write()
+            self.assertIsNone(models.bread_comparison(entries))
+
     def test_qr_page_marks_levels_with_a_3d_package(self):
         page = self.render("qr", self.saved)
         self.assertIn("Phone sharing is off", page)

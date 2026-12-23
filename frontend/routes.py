@@ -260,6 +260,37 @@ def generation_status(request: Request, run_id: UUID) -> Response:
     return JSONResponse({"status": receipt["status"]}, headers={"Cache-Control": "no-store"})
 
 
+@ui.get("/ai/models/{ident}/bread-phone")
+def bread_phone(request: Request, ident: str) -> Response:
+    entry = _model(request, ident)
+    comparison = models.bread_comparison(getattr(request.app.state, "ar_models", []))
+    if entry and comparison and entry in comparison[0]:
+        raw = models.bread_phone_capture()
+        if raw:
+            return Response(
+                raw,
+                media_type="image/jpeg",
+                headers={**UI_HEADERS, "Cache-Control": "private, no-store"},
+            )
+    return JSONResponse({"detail": "not found"}, 404, headers=UI_HEADERS)
+
+
+@ui.get("/ai/models/{ident}/bread-photo/{index}")
+def original_bread_photo(request: Request, ident: str, index: int) -> Response:
+    entry = _model(request, ident)
+    saved = getattr(request.app.state, "ar_models", [])
+    comparison = models.bread_comparison(saved)
+    if entry and comparison and entry in comparison[0]:
+        raw = models.bread_photo(saved, index)
+        if raw:
+            return Response(
+                raw,
+                media_type="image/jpeg",
+                headers={**UI_HEADERS, "Cache-Control": "private, no-store"},
+            )
+    return JSONResponse({"detail": "not found"}, 404, headers=UI_HEADERS)
+
+
 @ui.get("/ai/models/{ident}/points")
 def model_points(request: Request, ident: str) -> Response:
     entry = _model(request, ident)

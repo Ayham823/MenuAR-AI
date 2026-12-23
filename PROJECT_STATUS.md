@@ -63,3 +63,5 @@ Organization merge #196: `0c126dc20086738d030541a067d581ab95c96128`. Candidate #
 CR-017 physical bidirectional exchange, independent archive/backup custody and witness, native Linux restore/relinking, branch protection verification, Windows patch eligibility and held-weight rights. Stage 14 independent references, data eligibility, group-disjoint splits, acceptance and explicit Stage 15 handoff. Commercial scope deferred under CR-010.
 
 Team assignments and operational progress live in Issues/PRs. Do not interpret a snapshot as a task assignment. Refresh after accepted merges and decisions.
+
+Q14 Windows follow-up. The local audit traced 61 of 228 references including 54 metadata reconstructions. 167 references and 94 additional mask targets remain open. The gallery candidate exposes local 3D variants by package ID. Second-device verification is pending.

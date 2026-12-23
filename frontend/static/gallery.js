@@ -27,6 +27,17 @@ function filter(key) {
 
 function follow() {
   const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const development = document.getElementById("development");
+  const experiments = document.getElementById("experiments");
+  const research = target === experiments || timeline.contains(target) || (!target && !development.querySelector(".bread-grid"));
+  development.hidden = research;
+  experiments.hidden = !research;
+  for (const link of document.querySelectorAll('nav[aria-label="Evolution sections"] a')) {
+    const active = link.hash === (research ? "#experiments" : "#development");
+    link.classList.toggle("button--secondary", !active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   if (target && timeline.contains(target)) {
     layout("timeline");
     target.open = true;

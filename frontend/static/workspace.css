@@ -647,3 +647,16 @@ details.more[open] > summary { margin-block-end: .4rem; }
   .tabbar a[aria-current] { color: var(--accent); font-weight: 700; }
   body.with-sidebar .workspace { padding-block-end: 4.2rem; }
 }
+
+
+.bread-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); }
+.bread-grid .result-card { padding:1rem; gap:.65rem; }
+.bread-grid .result-card > * { margin:0; padding:0; }
+.dish-pair { display:grid; grid-template-columns: 2fr 3fr; gap:.4rem; }
+.dish-pair .result-thumb { aspect-ratio:1; min-width:0; }
+.dish-pair img, .bread-strip img { width:100%; height:100%; object-fit:contain; }
+.bread-strip { display:grid; grid-template-columns:repeat(auto-fill,minmax(8rem,1fr)); gap:.5rem; }
+#development, #experiments { scroll-margin-top:6rem; }
+
+
+.bread-capture { width:min(100%,20rem); height:auto; margin-top:.8rem; }

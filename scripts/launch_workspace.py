@@ -107,6 +107,9 @@ def model_folders(args: argparse.Namespace) -> tuple[list[Path], str]:
     from scripts.sync_data import DATA, active_model_dirs
 
     folders = active_model_dirs()
+    local = DATA / "local-results"
+    if local.is_dir() and not local.is_symlink() and not local.is_junction():
+        folders.append(local)
     if folders:
         return folders, f"{DATA} (scripts.sync_data)"
     return [], "nowhere: run `python -m scripts.sync_data` after downloading the Drive folder"
@@ -129,7 +132,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=Path(".local/menuar-workspace"))
     parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument(
+    sharing = parser.add_mutually_exclusive_group()
+    sharing.add_argument(
+        "--bread-ar",
+        action="store_true",
+        help="Share only the three matched bread packages on private Wi-Fi",
+    )
+    sharing.add_argument(
         "--phone-ar",
         action="store_true",
         help="also serve a read-only, token-guarded phone AR share on this computer's Wi-Fi address",
@@ -175,14 +184,30 @@ def main():
                 app = create_app(settings, enable_generation=args.enable_generation)
                 folders, origin = model_folders(args)
                 app.state.ar_models = load_models(folders)
-                if args.phone_ar:
+                if args.phone_ar or args.bread_ar:
                     from scripts import phone_ar
 
                     host = args.phone_ar_host or phone_ar.guess_lan_address()
                     if host is None:
                         raise ValueError("no private Wi-Fi address found; pass --phone-ar-host")
+                    if args.bread_ar:
+                        from frontend.models import bread_comparison
+
+                        matched = bread_comparison(app.state.ar_models)
+                        if not matched:
+                            raise ValueError("Install the matched bread comparison first")
+                        shared = matched[0]
+                    else:
+                        shared = phone_ar.catalog(
+                            args.phone_ar_models
+                            or args.models
+                            or next(
+                                (folder for folder in folders if folder.name != "local-results"),
+                                None,
+                            )
+                        )
                     phone, app.state.phone_share, _ = phone_ar.start(
-                        phone_ar.catalog(args.phone_ar_models or next(iter(folders), None)),
+                        shared,
                         host,
                         args.phone_ar_port,
                         12 * 60,
