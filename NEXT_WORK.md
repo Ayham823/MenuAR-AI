@@ -72,4 +72,4 @@ Q14 follow-up in review. Verify local 3D variants in AI Evolution alongside the 
 
 ### Q14 implementation follow-up
 
-Windows entry point and local Playground are in review. Compare the same burger tray pictures using the three pinned revisions. All three attempts failed camera registration. Capture overlapping views before measuring burger AR. Retain the original failures. Complete independent review, dependency remediation, second-device restore and outstanding provenance review before DEV-04.
+AI engine development and new burger trials are paused by owner instruction. Keep all historical results, including Burger Profile V1. Merge [#247](https://github.com/Ayham823/MenuAR-AI/pull/247) first after security CI and independent review. Verify that #248 contains the accepted base history before retargeting it to main, then rerun its checks and obtain independent review for the resulting diff. See the [DEV-03 closeout record](docs/handoff/DEVOPS_MASTER_PLAN_V1.md#dev-03-closeout-and-outstanding-decisions). DEV-04 remains gated by the second physical device restore and an explicit disposition for unresolved custody and rights.

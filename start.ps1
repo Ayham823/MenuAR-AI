@@ -1,8 +1,38 @@
-# One local entry point for the Windows CPU workspace.
+# One local entry point for Windows and the isolated Docker workspace.
+[CmdletBinding(DefaultParameterSetName = 'Native')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'Docker')]
+    [switch]$Docker,
+    [Parameter(ParameterSetName = 'Docker')]
+    [switch]$Prepare,
+    [switch]$Offline
+)
+if ($Prepare -and $Offline) { throw 'Choose either -Prepare or -Offline.' }
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $env:PYTHONUTF8 = '1'
+    if ($Docker) {
+        if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+            throw 'Install Docker Desktop and start the Linux engine.'
+        }
+        docker compose version --short
+        if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is required.' }
+
+        $bridge = Join-Path $PSScriptRoot 'scripts/container_bridge.py'
+        $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+        $mode = if ($Prepare) { '--start' } else { '--offline' }
+        if (Test-Path -LiteralPath $python) {
+            & $python $bridge $mode
+        } elseif (Get-Command py -ErrorAction SilentlyContinue) {
+            py -3.12 $bridge $mode
+        } else {
+            throw 'Install Python 3.12 for the local Docker bridge.'
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'Docker workspace startup failed. See the message above.' }
+        return
+    }
+
     $workspaceUrl = 'http://127.0.0.1:8767/ai/playground/runs'
     $existing = Get-NetTCPConnection -State Listen -LocalPort 8767 -ErrorAction SilentlyContinue
     if ($existing) {
@@ -19,6 +49,7 @@ try {
         & $python -c "import cv2,pycolmap,torch,fastapi,skimage,xatlas,scipy,fast_simplification,segno,uvicorn;from importlib.metadata import version;from backend.level_generation import ENGINE_VERSIONS;assert all(version(k)==v for k,v in ENGINE_VERSIONS.items())"
     }
     if (!(Test-Path -LiteralPath $python) -or $LASTEXITCODE -ne 0) {
+        if ($Offline) { throw 'Run start.ps1 once online to prepare the locked native dependencies.' }
         $uv = Get-Command uv -ErrorAction SilentlyContinue
         if (!$uv) {
             if (!(Get-Command py -ErrorAction SilentlyContinue)) { throw 'First setup requires Python 3.12 with py or uv 0.13.0.' }
@@ -33,6 +64,7 @@ try {
     foreach ($revision in @('704bace4e6cfa11a778099503dbf5cfa6ece1a7a','8f9c09e13a4e9e2c82e752a80ce763c948cc5626','55888bb7ab24d7a93d59847705842afe14043567','fcefebfe390f688f580b78aef34ea110bdb1d427')) {
         git cat-file -e "$revision^{commit}"
         if ($LASTEXITCODE) {
+            if ($Offline) { throw "Missing local engine revision $revision. Prepare online once." }
             git fetch origin $revision
             if ($LASTEXITCODE) { throw 'First setup needs the historical engine commits from GitHub.' }
         }

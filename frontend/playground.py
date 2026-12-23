@@ -60,7 +60,7 @@ def button(model_id, share):
     )
 
 
-def card(level, trial, share):
+def card(level, trial, share, *, read_only=False):
     metric = trial.get("metrics", {})
     rows = "".join(
         f"<li>{label} · {value:.3g}</li>"
@@ -78,8 +78,9 @@ def card(level, trial, share):
         ident = escape(model, quote=True)
         action = (
             f'<a id="{ident}" class="card-action" href="/ai/3d-ar?model={ident}">Open in 3D</a>'
-            + button(model, share)
         )
+        if not read_only:
+            action += button(model, share)
     reason = trial.get("reason", "")
     if level == PROFILE and model:
         reason = "Estimated from manual landmarks on photo 1. Mirrored rear, display size only. Not a camera reconstruction. AR placement unverified."
@@ -123,7 +124,10 @@ def page(request: Request):
         profile = record["trials"].get(PROFILE, {})
         if str(profile.get("options", {}).get("source", "")).startswith("NU FOOD"):
             dish = "NU FOOD 360x10 · cheeseburger replica · CC BY-SA 4.0"
-        trials = "".join(card(level, trial, share) for level, trial in record["trials"].items())
+        trials = "".join(
+            card(level, trial, share, read_only=lab.read_only)
+            for level, trial in record["trials"].items()
+        )
         backup = (
             "Verified backup created"
             if (BACKUPS / ident / "trial.json").is_file()
@@ -132,6 +136,21 @@ def page(request: Request):
         history.append(f"""<section class="panel"><h2>{escape(dish)} · {escape(record["created"][:19])} UTC</h2>
         <div class="bread-strip">{photos}</div><div class="result-grid">{trials}</div>
         <p class="hint">{backup}</p><details><summary>Run ID, inputs and environment</summary><pre>{escape(json.dumps({k: v for k, v in record.items() if k != "trials"}, indent=2))}</pre></details></section>""")
+    from frontend.routes import html
+
+    if lab.read_only:
+        body = (
+            "<h1>AI Playground</h1><p>Saved trials · read-only Docker workspace. "
+            "Use the native Windows launcher for generation or phone sharing.</p>"
+            "<h2>Experiment history</h2>"
+            + ("".join(history) or "<p>No local trials available.</p>")
+        )
+        return html(
+            views._layout(
+                "AI Playground", body, Platform.RESEARCH, active="evolution", context=context
+            )
+        )
+
     choices = "".join(
         f'<label><input type="checkbox" name="engine" {"" if level == PROFILE else "checked"} value="{level}"> {level}</label>'
         for level in VERSIONS
@@ -153,8 +172,6 @@ def page(request: Request):
     <details class="panel" {"open" if share else ""}><summary>Saved models · 3D and AR ({len(state.ar_models)})</summary><ul>{available}</ul></details>
     <h2>Experiment history</h2>{"".join(history)}
     <script type="module" src="/workspace-static/playground.js"></script>"""
-    from frontend.routes import html
-
     return html(
         views._layout("AI Playground", body, Platform.RESEARCH, active="evolution", context=context)
     )
@@ -176,7 +193,8 @@ def photo(request: Request, ident: UUID, index: int):
 async def command(request: Request):
     read(request, Platform.RESEARCH, lambda *_: None)
     state = request.app.state
-    if not getattr(state, "playground", None):
+    lab = getattr(state, "playground", None)
+    if lab is None or lab.read_only:
         raise Fault(409, "playground_disabled")
     data = await request.json()
     if not isinstance(data, dict):

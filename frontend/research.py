@@ -306,7 +306,7 @@ def _phone_block(entry, phone) -> str:
         phone.model_qr(entry.ident) if phone is not None and hasattr(phone, "model_qr") else None
     )
     if found is None and entry.ident.startswith("trial-"):
-        return f'<a class="button" href="/ai/playground/runs#{escape(entry.ident, quote=True)}">Share in AR · QR in Playground</a>'
+        return f'<a class="button" href="/ai/playground/runs#{escape(entry.ident, quote=True)}">Open trial in Playground</a>'
     if found is None:
         return (
             f'<p class="actions"><a class="button button--secondary" href="/ai/qr">{icon("qr")} '

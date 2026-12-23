@@ -217,10 +217,12 @@ def run_engine(folder, level, trial, photos):
 
 
 class Playground:
-    def __init__(self, store):
+    def __init__(self, store, *, read_only=False):
         self.store = store
+        self.read_only = read_only
         self.current = None
-        RUNS.mkdir(parents=True, exist_ok=True)
+        if not read_only:
+            RUNS.mkdir(parents=True, exist_ok=True)
 
     def submit(self, photos=None, levels=None):
         levels = [v for v in VERSIONS if v != PROFILE] if levels is None else levels
