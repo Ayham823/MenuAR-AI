@@ -13,7 +13,7 @@ async function send(payload) {
     });
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.message || error.code || 'Check the selected files and network.');
+      throw new Error(error.message || error.error?.code || 'Check the selected files and network.');
     }
     location.reload();
   } catch (error) {

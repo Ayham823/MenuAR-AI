@@ -149,6 +149,7 @@ def run_engine(folder, level, trial, photos):
                 masks = subprocess.run(
                     [sys.executable, "-c", MASK_SCRIPT, str(inputs)],
                     cwd=directory,
+                    stdin=subprocess.DEVNULL,
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     timeout=180,
@@ -160,6 +161,7 @@ def run_engine(folder, level, trial, photos):
             result = subprocess.run(
                 [sys.executable, "-m", *args],
                 cwd=directory,
+                stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 timeout=1200,
