@@ -43,38 +43,38 @@ stages is separate and unchanged: the project stays in Stage 14.
 
 A stage that waits for something does not hold back stages that do not depend on it.
 
-## The 24 areas
+## The 24 domains
 
-The owner's request refers to 24 areas. No earlier list was found in the repository, the project
-files or the saved agent sessions, so this list was derived from the work itself. Replace it here
-if an original list turns up.
+The owner confirmed this original list on 24 December 2026. It replaces the derived list of the
+day before. Each domain belongs to one or more stages, and the stage table above holds the
+acceptance criteria. "Works" means tested on the owner's computer or in CI.
 
-| # | Area | Stage | Main place |
+| Domain | Stages | State | Main place |
 | --- | --- | --- | --- |
-| 1 | Audit and inventory | DEV-00 | [Where things live](WHERE_THINGS_LIVE.md) |
-| 2 | Planning and one work queue | DEV-00 | [NEXT_WORK](../../NEXT_WORK.md) |
-| 3 | Source control and review | DEV-01 | [CONTRIBUTING](../../CONTRIBUTING.md) |
-| 4 | Continuous integration | DEV-01 | [foundation.yml](../../.github/workflows/foundation.yml) |
-| 5 | Locked dependencies | DEV-01 | `uv.lock`, `frontend/package-lock.json` |
-| 6 | Container images | DEV-02 | [engines](../../scripts/engines.py.md) |
-| 7 | Runtime and offline use | DEV-02 | [container bridge](../../scripts/container_bridge.py.md) |
-| 8 | Data architecture | DEV-03 | [data catalog](../../scripts/data_catalog.py.md) |
-| 9 | Independent SQLite databases | DEV-03 | [development runbook](../00-project/cr-017/DEVELOPMENT.md) |
-| 10 | Rights and custody of data | DEV-03 | [`configs/data-versions.json`](../../configs/data-versions.json) |
-| 11 | Data versions | DEV-04 | [data versions](../../scripts/data_versions.py.md) |
-| 12 | Drive storage and integrity | DEV-04 | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json) |
-| 13 | AI level history | DEV-05 | [levels](../../scripts/levels.py.md) |
-| 14 | Experiment records | DEV-06 | [registry](../../scripts/registry.py.md) |
-| 15 | Artifact records | DEV-06 | [data catalog](../../scripts/data_catalog.py.md) |
-| 16 | Sync between computers | DEV-07 | [status, doctor, sync](../../scripts/workspace.py.md) |
-| 17 | Conflict handling | DEV-07 | [data versions](../../scripts/data_versions.py.md#two-computers) |
-| 18 | Reproducing old versions | DEV-08 | [registry](../../scripts/registry.py.md#getting-an-old-version-back) |
-| 19 | One start command and CLI | DEV-09 | [start.ps1](../../start.ps1.md) |
-| 20 | Backup, recovery and retention | DEV-10 | [recovery](../00-project/cr-017/RECOVERY.md) |
-| 21 | Observability and performance | DEV-11 | [DEV-11](DEV-11-OBSERVABILITY.md) |
-| 22 | Local and supply-chain security | DEV-11, DEV-01 | [CI and security](../11-testing/stage-08/CI-AND-SECURITY.md) |
-| 23 | Distributed computing | DEV-12 | Deferred |
-| 24 | Independent acceptance | DEV-13 | [second computer](SECOND_COMPUTER_SETUP.md) |
+| D01 Repository Engineering | DEV-00, DEV-01 | Works | [CONTRIBUTING](../../CONTRIBUTING.md), [where things live](WHERE_THINGS_LIVE.md) |
+| D02 Docker Engineering | DEV-02 | Works | [engines](../../scripts/engines.py.md), `compose.yaml` |
+| D03 Developer Environment | DEV-01, DEV-09 | Works | `uv.lock`, [start.ps1](../../start.ps1.md) |
+| D04 Container Registry | DEV-02 | **Open.** Images are built on each computer; none is published | Queue item Q18 |
+| D05 DataOps | DEV-03, DEV-04 | Works | [data catalog](../../scripts/data_catalog.py.md), [data versions](../../scripts/data_versions.py.md) |
+| D06 Shared Storage | DEV-04 | **Open.** The upload to Drive is not confirmed | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
+| D07 Distributed Development | DEV-07, DEV-13 | **Open.** Sync works on one computer; the second is not tested | [sync](../../scripts/workspace.py.md), Q4 |
+| D08 Distributed Computing | DEV-12 | Deferred until one computer is not enough | — |
+| D09 MLOps | DEV-05, DEV-08 | Level history works. Model promotion and training stay paused | [levels](../../scripts/levels.py.md) |
+| D10 Research Platform | DEV-05, DEV-11 | Works for saved results | [Research & AI](../../frontend/README.md) |
+| D11 Experiment Management | DEV-06 | Works | [registry](../../scripts/registry.py.md) |
+| D12 Artifact Management | DEV-04, DEV-06 | Works | [data versions](../../scripts/data_versions.py.md) |
+| D13 Reproducibility | DEV-08 | Works. L01 to L04 can be rebuilt; other levels keep results and inputs | [registry](../../scripts/registry.py.md#getting-an-old-version-back) |
+| D14 CI/CD | DEV-01 | CI works. There is no deployment, and none is needed now | [foundation.yml](../../.github/workflows/foundation.yml) |
+| D15 DevSecOps | DEV-01, DEV-11 | Works, with one dated exception | [CI and security](../11-testing/stage-08/CI-AND-SECURITY.md) |
+| D16 Observability | DEV-11 | Works | [DEV-11](DEV-11-OBSERVABILITY.md) |
+| D17 Backup & Recovery | DEV-10 | Works on one computer | [below](#dev-10-backup-and-recovery) |
+| D18 Infrastructure as Code | DEV-01, DEV-02 | Works: images, services and CI are defined in files. No servers | `Dockerfile`, `docker/`, `compose.yaml` |
+| D19 Release Management | DEV-08, DEV-13 | **Open.** The process is written; no release or tag exists | [releases](VIEWER_AND_RELEASES.md), Q18 |
+| D20 AI Agent Coordination | DEV-00 | Works | [AGENTS](../../AGENTS.md), [queue](../../NEXT_WORK.md) |
+| D21 Developer CLI | DEV-09 | Works | [status, doctor, sync](../../scripts/workspace.py.md) |
+| D22 Performance & Cost | DEV-11 | Performance is measured. No paid service is used | [DEV-11](DEV-11-OBSERVABILITY.md) |
+| D23 Quality Engineering | DEV-01, DEV-11 | Works | `tests/`, [development runbook](../00-project/cr-017/DEVELOPMENT.md) |
+| D24 Portability | DEV-02, DEV-13 | **Open.** Windows and Linux pass in CI; the second computer is not tested | [second computer](SECOND_COMPUTER_SETUP.md), Q4 |
 
 ## Security exception
 
