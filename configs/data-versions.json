@@ -1,0 +1,98 @@
+{
+  "format": "menuar.data-versions.v1",
+  "note": "Append a version, never edit or remove one. scope private-team: may be copied to the private team store. scope local-only: stays on its computer until the recorded reason is resolved. Neither scope permits publication, training or use as scientific evidence.",
+  "collections": {
+    "playground-trials": {
+      "path": "backups/playground",
+      "scope": "private-team",
+      "rights": "Owner's own tray photos (private) and NU FOOD 360x10 replica views (CC BY-SA 4.0)."
+    },
+    "saved-3d-results": {
+      "path": "local-results",
+      "scope": "private-team",
+      "rights": "Models built from Nutrition5k (CC BY 4.0) and the project's own marker check."
+    },
+    "bread-comparison": {
+      "path": "bread-comparison",
+      "scope": "private-team",
+      "rights": "Nutrition5k frames (CC BY 4.0) and one phone photo of the bread model in AR."
+    },
+    "reference-inputs": {
+      "path": "reference",
+      "scope": "private-team",
+      "rights": "NU FOOD 360x10 cheeseburger views (CC BY-SA 4.0) and the owner's private landmark profiles."
+    },
+    "drive-inbox": {
+      "path": "inbox",
+      "scope": "local-only",
+      "rights": "Already on Drive as pinned deliveries; see configs/drive-deliveries.json."
+    },
+    "drive-restored": {
+      "path": "restored",
+      "scope": "local-only",
+      "rights": "Rebuilt from the pinned deliveries; see scripts.sync_data."
+    },
+    "wsl-recovery": {
+      "path": "recovered",
+      "scope": "local-only",
+      "rights": "Holds model weights, databases and files whose licence or author is unknown. Kept complete; not shared until each source is cleared."
+    },
+    "local-backups": {
+      "path": "backups",
+      "scope": "local-only",
+      "rights": "Holds the database backup of this computer. Playground trials inside it have their own collection."
+    },
+    "generation-runs": {
+      "path": "runs",
+      "scope": "local-only",
+      "rights": "Working folder of the local workspace; finished trials are saved separately."
+    },
+    "playground-working": {
+      "path": "playground",
+      "scope": "local-only",
+      "rights": "Live working copy with engine databases; playground-trials holds the verified copies."
+    }
+  },
+  "versions": [
+    {
+      "collection": "reference-inputs",
+      "version": "2026-12-23-4c94b25b1af6",
+      "parents": [],
+      "created": "2026-12-23T21:11:47Z",
+      "files": 39,
+      "bytes": 21719325,
+      "manifest_sha256": "4c94b25b1af6f363f134906dbfa439b0256900333754b4c7156a27e0f70004bc",
+      "dvc_md5": "6b04d27b90e557c40cd2d0e666e25906.dir"
+    },
+    {
+      "collection": "bread-comparison",
+      "version": "2026-12-23-bb31a2fa1410",
+      "parents": [],
+      "created": "2026-12-23T21:12:01Z",
+      "files": 17,
+      "bytes": 8103276,
+      "manifest_sha256": "bb31a2fa141078a53ab45d40630f7f4b705f073045c354e9796f0ca72c2e0f07",
+      "dvc_md5": "7c44c190def5636e88f8c0e04900e846.dir"
+    },
+    {
+      "collection": "saved-3d-results",
+      "version": "2026-12-23-372b39d70ea7",
+      "parents": [],
+      "created": "2026-12-23T21:12:19Z",
+      "files": 75,
+      "bytes": 45671530,
+      "manifest_sha256": "372b39d70ea7c6ba160ca727e8d7566e84631d8a6f6fac01a68eb1c1b24a7bb1",
+      "dvc_md5": "1d17f57508a585c101c40adf7f562809.dir"
+    },
+    {
+      "collection": "playground-trials",
+      "version": "2026-12-23-1bf6356eadc7",
+      "parents": [],
+      "created": "2026-12-23T21:12:41Z",
+      "files": 191,
+      "bytes": 29609150,
+      "manifest_sha256": "1bf6356eadc781130bea63747de2192e226be46ce257b9a8080ef13d12ad4630",
+      "dvc_md5": "d927e1251899dc481d46a1f205d2a45b.dir"
+    }
+  ]
+}
