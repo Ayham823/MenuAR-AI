@@ -13,6 +13,7 @@ Research project: reconstruct real food from multiple images, guide the next cam
 | Where are we now? / أين وصلنا؟ | [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) |
 | Technical status and evidence | [PROJECT_STATUS](PROJECT_STATUS.md) |
 | Pending work (not authorization) | [NEXT_WORK](NEXT_WORK.md) |
+| Engineering plan, DEV-00 to DEV-13 / الخطة الهندسية | [Main engineering plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
 | View results on a second computer | [Viewer and releases](docs/handoff/VIEWER_AND_RELEASES.md) · [Results catalog](docs/handoff/RESULTS_CATALOG.md) |
 | New student setup | [START_HERE](docs/handoff/START_HERE.md) |
 | Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
@@ -25,6 +26,8 @@ The current official stage is data collection and qualification (Stage 14). The 
 For an independent local workspace, run `uv run --locked python -m scripts.launch_workspace`.
 To bring the latest Drive data (3D packages, evidence, photos) onto this computer, download its
 Drive folder and run `uv run --locked python -m scripts.sync_data` first ([how it works](scripts/sync_data.py.md)).
+Private data with a history (trials, 3D results, inputs) is versioned with DVC and checked with SHA-256:
+`uv run --locked python -m scripts.data_versions status` ([how it works](scripts/data_versions.py.md)).
 The launcher prepares a dedicated local database and prints the Research & AI and Control Center
 addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
 Docker mode, resumable review, and optional CPU matcher comparison.
