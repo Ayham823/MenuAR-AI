@@ -209,13 +209,25 @@ def sync(
     if not complete:
         with tempfile.TemporaryDirectory(dir=data, prefix=".staging-") as scratch:
             staging = Path(scratch)
+            wrong = {}
+
+            def take(candidate: Path) -> int:
+                """Stage a source, but let a wrong file with a pinned name block no later source."""
+                count = stage(candidate, delivery, staging)
+                for name, state in _pinned_files(staging, delivery).items():
+                    if state != "ok" and (staging / name).exists():
+                        (staging / name).unlink()
+                        wrong[name] = state
+                return count
+
             if inbox.is_dir():
-                stage(inbox, delivery, staging)
+                take(inbox)
             for source in sources:
                 for candidate in _candidates(source, delivery):
-                    if stage(candidate, delivery, staging):
+                    if take(candidate):
                         result.setdefault("found_in", []).append(str(candidate))
             files = _pinned_files(staging, delivery)
+            files.update({name: wrong[name] for name in wrong if files[name] != "ok"})
             if not all(state == "ok" for state in files.values()):
                 result["files"] = files
                 result["error"] = "download incomplete or changed: some pinned files are missing"

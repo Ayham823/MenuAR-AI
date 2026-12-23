@@ -147,8 +147,7 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
     rows.append(code)
 
     remote = store.remote()
-    folders = [remote.parent, remote.parent / "READY-FOR-DRIVE"] if remote else []
-    places = [*sync_data.default_sources(), *(f for f in folders if f.is_dir())]
+    downloads = sync_data.default_sources()
     for item in sync_data.deliveries():
         name = f"Delivery {item['version']}"
         if (store.data / "restored" / item["version"]).is_dir():
@@ -157,6 +156,10 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
             action = "" if check["ok"] else "Files were kept. See sync_data --verify-local"
             rows.append(line("ok" if check["ok"] else "problem", name, detail, action))
             continue
+        # The store sits in the shared Drive folder, next to the folder of each delivery.
+        shared = item["drive_folder"].removeprefix("My Drive/MenuAR-AI/")
+        folder = remote.parent / shared if remote else None
+        places = [*downloads, folder] if folder and folder.is_dir() else downloads
         result = sync_data.sync(item, places, store.data)
         if result["ok"]:
             rows.append(line("ok", name, "restored and verified"))

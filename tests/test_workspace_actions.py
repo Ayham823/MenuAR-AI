@@ -95,6 +95,34 @@ class WorkspaceActionTests(unittest.TestCase):
         self.assertEqual(row["state"], "note")
         self.assertIn("store is offline", row["detail"])
 
+    def test_sync_looks_in_the_drive_folder_of_each_delivery(self):
+        shared = self.root / "MenuAR-AI"
+        (shared / "sync-unit").mkdir(parents=True)
+        item = {"version": "unit.1", "drive_folder": "My Drive/MenuAR-AI/sync-unit"}
+        with (
+            mock.patch.object(self.store, "remote", lambda: shared / "dvc-store"),
+            mock.patch.object(workspace.sync_data, "deliveries", lambda: [item]),
+            mock.patch.object(workspace.sync_data, "sync", return_value={"ok": True}) as sync,
+        ):
+            rows = self.rows(workspace.sync, offline=True)
+        self.assertEqual(sync.call_args.args[1], [shared / "sync-unit"])
+        self.assertEqual(rows["Delivery unit.1"]["state"], "ok")
+
+    def test_status_sees_a_restored_version(self):
+        self.book["versions"].append(
+            {
+                "collection": "unit",
+                "version": "v1",
+                "parents": [],
+                "manifest_sha256": "0" * 64,
+                "dvc_md5": "0" * 32 + ".dir",
+            }
+        )
+        self.records.write_text(json.dumps(self.book), "utf-8")
+        self.assertEqual(self.store.status()["collections"][0]["state"], "not on this computer")
+        (self.store.data / "versions" / "unit" / "v1").mkdir(parents=True)
+        self.assertEqual(self.store.status()["collections"][0]["state"], "newest version restored")
+
     def test_doctor_names_missing_tools_and_lost_commits(self):
         lost = [{"id": "x", "ok": False}]
         with (

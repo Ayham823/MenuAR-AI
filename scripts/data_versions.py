@@ -345,6 +345,10 @@ class Store:
                     state = "matches newest version"
                 else:
                     state = "changed since newest version"
+            elif tips and all(
+                (self.data / "versions" / name / tip["version"]).is_dir() for tip in tips
+            ):
+                state = "newest version restored"
             rows.append(
                 {
                     "collection": name,

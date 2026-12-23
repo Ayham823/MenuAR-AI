@@ -117,6 +117,16 @@ class SyncDataTests(unittest.TestCase):
             (folder / name).write_bytes(body)
         self.assertTrue(self.sync()["ok"])
 
+    def test_unrelated_file_with_a_pinned_name_does_not_block_the_right_one(self):
+        (self.downloads / "README.md").write_bytes(b"another project")
+        folder = self.root / "Drive" / "sync-unit"
+        folder.mkdir(parents=True)
+        for name, body in self.contents.items():
+            (folder / name).write_bytes(body)
+        result = sync_data.sync(self.delivery, [self.downloads, folder], self.data, self.pins)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual((self.downloads / "README.md").read_bytes(), b"another project")
+
     def test_missing_part_fails_without_registering(self):
         self.drive_zip({k: v for k, v in self.contents.items() if not k.endswith("part01")})
         result = self.sync()
