@@ -22,7 +22,7 @@ Order is priority. States: Ready, In progress, Awaiting owner, Blocked, Held, Do
 | Q15 | DEV-11 observability, performance, error diagnosis, local security and Project Control | In progress | Q2 | [Plan and results](docs/handoff/DEV-11-OBSERVABILITY.md). Covers the parts that do not depend on Docker, CI, synchronization, backup or licensing. Independent review and owner approval pending. |
 | Q12 | Pinned processing-engines Docker image (pycolmap 4.2.1, Blender 4.5.17, torch 2.15.0+cpu) on the shared `MENUAR_DATA` folder | Done | Q13 | DEV-02 merged in #244 after #243. Windows offline recreation passed. See [runtime](scripts/container_bridge.py.md). Owner-approved 2026-12-16. Cloud: `no-blender` target built, `check` and `sfm` ran. Owner PC (Docker Desktop + WSL), full image: `check --render` ok, Blender 4.5.17 (executable `ea081285…`), Cycles CPU frame rendered ([commands](scripts/engines.py.md)). |
 | Q13 | DEV-01: restore CI, CPU packaging, engine checks and workspace smoke coverage | Done | Q2 | Merged #243. Owner review exception limited to #243 and #244. |
-| Q14 | DEV-03 local data architecture and independent SQLite catalog | In progress | Q12 | [DevOps plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md). [PR #246](https://github.com/Ayham823/MenuAR-AI/pull/246) adds catalog v2, duplicate groups, source roles, digest review and ledger checks. Owner approved merge and waived independent review for #246 only. Resolve outstanding evidence and custody before DEV-04. Q4 and Q9 remain separate. |
+| Q14 | DEV-03 local data architecture and independent SQLite catalog | In progress | Q12 | [DevOps plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md). [PR #246](https://github.com/Ayham823/MenuAR-AI/pull/246) adds catalog v2, duplicate groups, source roles, digest review and ledger checks. Owner approved merge and waived independent review for #246 only. Resolve outstanding evidence and custody before DEV-04. [Burger checks](docs/handoff/BURGER_CHECKS.md) cover two private comparisons and local restores. Still need a qualified overlapping capture, device evidence and a second PC restore. Q4 and Q9 remain separate. |
 
 TripoSR (P02) remains held for host, runtime, weight and input releases. Historical PRs #127 and #130–#143 are selective-reuse references, not queue items.
 
@@ -70,3 +70,7 @@ Stage 15 benchmarking and Stage 16 selection follow accepted Stage 14 handoff. N
 </details>
 
 Q14 follow-up in review. Verify local 3D variants in AI Evolution alongside the recorded results. Keep historical IDs and retain the second-device restore task.
+
+### Q14 implementation follow-up
+
+AI engine development and new burger trials are paused by owner instruction. Keep all historical results, including Burger Profile V1. Merge [#247](https://github.com/Ayham823/MenuAR-AI/pull/247) first after security CI and independent review. Verify that #248 contains the accepted base history before retargeting it to main, then rerun its checks and obtain independent review for the resulting diff. See the [DEV-03 closeout record](docs/handoff/DEVOPS_MASTER_PLAN_V1.md#dev-03-closeout-and-outstanding-decisions). DEV-04 remains gated by the second physical device restore and an explicit disposition for unresolved custody and rights.

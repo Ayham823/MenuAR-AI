@@ -65,3 +65,11 @@ CR-017 physical bidirectional exchange, independent archive/backup custody and w
 Team assignments and operational progress live in Issues/PRs. Do not interpret a snapshot as a task assignment. Refresh after accepted merges and decisions.
 
 Q14 Windows follow-up. The local audit traced 61 of 228 references including 54 metadata reconstructions. 167 references and 94 additional mask targets remain open. The gallery candidate exposes local 3D variants by package ID. Second-device verification is pending.
+
+### Local Playground candidate
+
+Six matched burger views produced zero registered models on the Windows CPU in sparse v1, surface v1 and surface v2. The recorded times were 24.625, 61.891 and 62.422 seconds respectively, including checkout and startup. These are individual failure timings. Burger AR remains pending. Windows starts through start.ps1. See scripts/playground_backup.py.md for private trial recovery.
+
+## Local burger comparisons (draft #248)
+
+[Windows observations and reproduction](docs/handoff/BURGER_CHECKS.md). Four camera-based paths returned no model on either input set. Two manual photo-profile previews exported successfully. They do not establish measured geometry, real scale, mobile placement or a new research level. DEV-03 remains open.

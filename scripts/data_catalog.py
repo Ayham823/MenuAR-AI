@@ -140,18 +140,24 @@ def inspect_snapshot(path):
         return db.execute("PRAGMA user_version").fetchone()[0], tables, ids
 
 
-def links(value):
+def links(value, *, surface_input=False):
     if isinstance(value, dict):
         for k, v in value.items():
             if k.endswith("sha256") and isinstance(v, str) and HASH.fullmatch(v):
-                yield k, v
+                yield ("surface_inputs_sha256" if surface_input and k == "sha256" else k), v
             elif k.endswith("sha256") and isinstance(v, dict):
                 for member in v.values():
                     if isinstance(member, str) and HASH.fullmatch(member):
                         yield "member_sha256", member
                 yield from links(v)
             elif isinstance(v, (list, dict)):
-                yield from links(v)
+                summary = (
+                    k == "input"
+                    and value.get("schema") == "menuar.ar-model.v1"
+                    and isinstance(v, dict)
+                    and v.get("name") == "summary.json"
+                )
+                yield from links(v, surface_input=summary)
     elif isinstance(value, list):
         for v in value:
             yield from links(v)
@@ -314,20 +320,12 @@ def scan(db, label, root, version, pins=None, ledger=None):
                 for method, calculated in derived_digests(obj):
                     db.execute("INSERT INTO derived VALUES(?,?,?)", (ident, method, calculated))
                 package = isinstance(obj, dict) and obj.get("schema") == "menuar.ar-model.v1"
-                packet = obj.get("input") if package else None
                 if package and isinstance(obj.get("level"), str):
                     db.execute(
                         "INSERT OR IGNORE INTO relationships VALUES(?,?,?)",
                         (ident, "declared-level", obj["level"]),
                     )
                 for key, target in links(obj):
-                    if (
-                        isinstance(packet, dict)
-                        and packet.get("name") == "summary.json"
-                        and key == "sha256"
-                        and packet.get("sha256") == target
-                    ):
-                        key = "surface_inputs_sha256"
                     db.execute(
                         "INSERT OR IGNORE INTO relationships VALUES(?,?,?)", (ident, key, target)
                     )

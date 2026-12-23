@@ -19,6 +19,7 @@
 !scripts/container_bridge.py
 !scripts/levels.py
 !scripts/phone_ar.py
+!scripts/playground_backup.py
 !scripts/resume.py
 !scripts/sync_data.py
 !scripts/data_catalog.py

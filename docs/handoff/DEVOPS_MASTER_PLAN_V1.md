@@ -78,10 +78,45 @@ Catalog v2 groups duplicate occurrences without removing any source.
 
 The original 228 unresolved references were traced to their producing
 records. Four matched Git blobs and four were reproduced as metadata.
-The other 220 lack exact evidence, including 50 aggregate listings.
+The initial review left 220 references without exact evidence. The later
+private reconciliation still has 167 unlocated references, 54 metadata-only
+references, four Git blobs, two archive members and one publisher match
+across the original set of 228.
 Expanded dictionary traversal also identified 94 mask digests needing
 follow-up. All 87 historical images now have layout-based roles. A role
 does not imply a known creator, license, or research experiment.
 The 846 previously unmatched Drive entries still lack exact local matches
 within the audited roots. A missing hash match does not imply data loss.
 Keep per-file evidence private. No direct database sync or blanket import.
+
+### Local trial recovery checkpoint
+
+Each completed Playground batch records immutable inputs, revision IDs, environment versions, elapsed time, engine options and failure or artifact evidence. Verify a private snapshot in a fresh directory before team transfer. Q4 requires a second physical device. DEV-04 remains gated on the recorded prerequisites above.
+
+### Remaining DevOps work
+
+- [#247](https://github.com/Ayham823/MenuAR-AI/pull/247) precedes
+  [#248](https://github.com/Ayham823/MenuAR-AI/pull/248). Both require green
+  security CI and independent review. The audit reports
+  [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+  on Pillow 13.0.0. Wait for a supported fix or validate a replacement before
+  merging. Keep the dependency audit enabled and check all affected locks.
+- Windows and Docker launch from `start.ps1`. Docker keeps its local SQLite
+  volume and presents saved trials from the host data mount read-only.
+  Native Windows retains the existing generation and phone sharing paths.
+- Keep the private reconciliation receipts with their data. Seventeen
+  additional WSL hash matches fall outside the original 228 references and
+  94 additional mask references. The 846 Drive-only entries remain a
+  coverage gap. Review licenses and custody before redistribution or
+  research use. A same-host recovery is separate from the second-device
+  acceptance check.
+- Keep DEV-03 open until the review, CI and acceptance checks are recorded.
+  DEV-04 can then begin with versioned file exchange in private team
+  storage. Runtime SQLite remains local on each device.
+
+The local DevOps verification passed 40 targeted Python tests. A separate
+Docker workspace passed two launches with networking disabled and a read-only
+root and host delivery mount. Both launches served the two existing Burger
+Profile previews and their original inputs. The second launch read the SQLite
+checkpoint left by the first in the test volume. This verifies same-host
+container recreation only.

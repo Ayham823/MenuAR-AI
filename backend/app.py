@@ -136,7 +136,11 @@ class RequestBoundary:
             if (
                 self.enable_generation
                 and scope["method"] == "POST"
-                and scope["path"] == "/api/v1/workspace/research/generation"
+                and scope["path"]
+                in {
+                    "/api/v1/workspace/research/generation",
+                    "/api/v1/workspace/research/playground",
+                }
             ):
                 read(request, Platform.RESEARCH, lambda *_: None)
                 limit = MAX_BODY_BYTES
@@ -196,8 +200,17 @@ def create_app(settings: Settings | None = None, *, enable_generation: bool = Fa
         app.state.local_workspace = LocalWorkspace(app.state.service)
         app.state.request_events = events
         if enable_generation:
+            from backend.playground import Playground
+
             app.state.generation = Generation(settings.root)
-        yield
+            app.state.playground = Playground(app.state.generation)
+        try:
+            yield
+        finally:
+            if getattr(app.state, "trial_server", None):
+                from frontend.playground import stop
+
+                stop(app.state)
 
     app = FastAPI(
         title="MenuAR AI development API",

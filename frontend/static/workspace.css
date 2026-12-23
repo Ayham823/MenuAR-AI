@@ -660,3 +660,7 @@ details.more[open] > summary { margin-block-end: .4rem; }
 
 
 .bread-capture { width:min(100%,20rem); height:auto; margin-top:.8rem; }
+
+#playground label { display:block; margin:.7rem 0; }
+.panel pre { overflow:auto; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.result-grid .panel { min-width:0; }

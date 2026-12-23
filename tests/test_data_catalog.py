@@ -192,6 +192,10 @@ class CatalogTests(unittest.TestCase):
             json.dumps(
                 {
                     "capture": {"views": [{"view": "left.jpg", "sha256": h}]},
+                    "package": {
+                        "schema": "menuar.ar-model.v1",
+                        "input": {"name": "summary.json", "sha256": summary},
+                    },
                     "folder_listing_sha256": listing,
                     "inputs": inputs,
                 }
@@ -212,5 +216,10 @@ class CatalogTests(unittest.TestCase):
                 report,
                 "select evidence from digest_review join assets using(data_id) where source='wsl-receipt' order by evidence",
             ),
-            [("not-in-index",), ("verified-metadata",), ("verified-metadata",)],
+            [
+                ("not-in-index",),
+                ("verified-metadata",),
+                ("verified-metadata",),
+                ("verified-metadata",),
+            ],
         )

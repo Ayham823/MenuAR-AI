@@ -25,4 +25,4 @@ COPY NEXT_WORK.md NEXT_WORK.md
 RUN python -c "import scripts.launch_workspace, scripts.sync_data, scripts.phone_ar"
 RUN mkdir /data && chown 10001:10001 /data
 USER 10001:10001
-CMD ["python", "-m", "scripts.launch_workspace", "--state", "/data"]
+CMD ["python", "-m", "scripts.launch_workspace", "--state", "/data", "--view-saved-trials"]

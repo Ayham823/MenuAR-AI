@@ -12,11 +12,24 @@ uv run --locked python -m scripts.launch_workspace
 
 Open Research & AI at `http://127.0.0.1:8765/ai/studio` or Control Center at `http://127.0.0.1:8765/control`. The command initializes `.local/menuar-workspace` and preserves the two scopes on restart. Use `--state` for a separate empty directory. Use the existing owner-scoped workflow for approved study stores. The launcher creates local reader access and does not grant operator, restaurant, or Locked Test rights.
 
-On systems with Docker and Compose v2, use:
+On Windows, run `.\start.ps1` for native development. Use
+`.\start.ps1 -Offline` after the locked dependencies and pinned Git
+revisions are prepared.
 
-```text
-python -m scripts.container_bridge --start
+For the isolated workspace on Windows with Docker Desktop, prepare or rebuild
+the local image once, then run offline:
+
+```powershell
+.\start.ps1 -Docker -Prepare
+.\start.ps1 -Docker -Offline
 ```
+
+Use the URL printed by the launcher. Open
+[AI Playground](http://127.0.0.1:8765/ai/playground/runs) to browse saved
+trials, input images and downloadable 3D results in Docker. The native
+launcher provides the existing controls for generation and QR sharing.
+On Ubuntu, use `python -m scripts.container_bridge --start` for initial
+Docker setup and `--offline` for subsequent launches.
 
 The image runs as a non-root user in an isolated network namespace with a read-only base and a dedicated data volume. The local bridge forwards the browser connection without opening a container network port or replacing origin checks. To stop the container while preserving its volume, run `docker compose down`. The container supports the browser screening workspace. Use the native locked checkout for workflows that pin Git provenance. Review external authentication, HTTPS, separate custody, storage, and operating approvals before any public deployment. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [uv in containers](https://docs.astral.sh/uv/guides/integration/docker/)
 

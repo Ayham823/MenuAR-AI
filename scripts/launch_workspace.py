@@ -159,6 +159,11 @@ def main():
         action="store_true",
         help="allow local versioned reconstruction from approved photos",
     )
+    parser.add_argument(
+        "--view-saved-trials",
+        action="store_true",
+        help="include saved Playground packages without enabling generation",
+    )
     args = parser.parse_args()
     if args.enable_generation:
         from importlib.metadata import PackageNotFoundError, version
@@ -184,6 +189,10 @@ def main():
                 app = create_app(settings, enable_generation=args.enable_generation)
                 folders, origin = model_folders(args)
                 app.state.ar_models = load_models(folders)
+                if args.view_saved_trials and not args.enable_generation:
+                    from backend.playground import Playground
+
+                    app.state.playground = Playground(None, read_only=True)
                 if args.phone_ar or args.bread_ar:
                     from scripts import phone_ar
 

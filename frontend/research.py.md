@@ -9,3 +9,5 @@ ledger remains readable independently of opt-in generation.
 AI Evolution displays extra verified textured runs above the ledger and links additional point clouds by package ID. Each recorded level links directly to the full metrics, limitations and evidence.
 
 AI Development compares three reconstructions of the same 14 bread photos when a verified local comparison is installed. Research Experiments retains the full historical ledger and links to its metrics. Physical AR evidence requires an independently recorded phone run.
+
+Open AI Playground from the development and experiments navigation.

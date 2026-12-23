@@ -17,7 +17,7 @@ from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
-from frontend import comparator, generation, models, read_api, spatial_study, views
+from frontend import comparator, generation, models, playground, read_api, spatial_study, views
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
 
@@ -147,6 +147,9 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
         return html(views.denied(platform, error.status), error.status)
     phone = getattr(request.app.state, "phone_share", None)
     saved = getattr(request.app.state, "ar_models", [])
+    lab = getattr(request.app.state, "playground", None)
+    if lab and slug == "3d-ar":
+        saved = [*saved, *lab.entries()]
     response = html(
         views.render_page(
             platform, page, platform_root(platform), context, phone, saved, request.query_params
@@ -183,6 +186,8 @@ def _model(request: Request, ident: str):
         return None
     saved = models.find(getattr(request.app.state, "ar_models", []), ident)
     store = getattr(request.app.state, "generation", None)
+    if not saved and ident.startswith("trial-") and getattr(request.app.state, "playground", None):
+        saved = models.find(request.app.state.playground.entries(), ident)
     return saved or (store.model(ident) if store else None)
 
 
@@ -447,3 +452,8 @@ def control(request: Request, slug: str = "") -> HTMLResponse:
         slug, slug
     )
     return display(request, Platform.CONTROL, slug)
+
+
+ui.get("/ai/playground/runs")(playground.page)
+ui.get("/ai/playground/photo/{ident}/{index}")(playground.photo)
+api.post("/research/playground", openapi_extra=CONTEXT_PARAMETER)(playground.command)
