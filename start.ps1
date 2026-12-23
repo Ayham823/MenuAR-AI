@@ -30,7 +30,7 @@ try {
         }
         if ($LASTEXITCODE) { throw 'Engine setup failed.' }
     }
-    foreach ($revision in @('704bace4e6cfa11a778099503dbf5cfa6ece1a7a','8f9c09e13a4e9e2c82e752a80ce763c948cc5626')) {
+    foreach ($revision in @('704bace4e6cfa11a778099503dbf5cfa6ece1a7a','8f9c09e13a4e9e2c82e752a80ce763c948cc5626','55888bb7ab24d7a93d59847705842afe14043567','fcefebfe390f688f580b78aef34ea110bdb1d427')) {
         git cat-file -e "$revision^{commit}"
         if ($LASTEXITCODE) {
             git fetch origin $revision

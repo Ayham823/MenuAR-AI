@@ -22,6 +22,31 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "704bace4e6cfa11a778099503dbf5cfa6ece1a7a"
 V2 = "8f9c09e13a4e9e2c82e752a80ce763c948cc5626"
 VERSIONS = {"colmap-sparse-v1": BASE, "colmap-surface-v1": BASE, "colmap-surface-v2": V2}
+PROFILE = "burger-profile-v1"
+MASK = "colmap-food-pre-v1"
+VERSIONS[PROFILE] = "55888bb7ab24d7a93d59847705842afe14043567"
+VERSIONS[MASK] = "fcefebfe390f688f580b78aef34ea110bdb1d427"
+PROFILES = DATA / "reference" / "profiles"
+
+MASK_SCRIPT = """
+from pathlib import Path
+import sys
+from PIL import Image
+from ai.food_mask import segment, save_png
+
+masks = Path("masks")
+masks.mkdir()
+for file in sorted(Path(sys.argv[1]).glob("*.jpg")):
+    with Image.open(file) as image:
+        mask = segment(image, "plate-contrast-v1")
+        save_png(mask.food, masks / (file.name + ".png"))
+"""
+
+
+def model_dir(level):
+    return "model" if level in {MASK, "colmap-sparse-v1"} else "output"
+
+
 BURGER = DATA / "restored/2026-12-16.1/real-food-pilot/2026-12-16-burgers/tray"
 RUNS = DATA / "playground"
 
@@ -31,6 +56,10 @@ def digest(path):
 
 
 def sources(level):
+    if level == PROFILE:
+        return ["ai/burger_profile.py", "scripts/surface.py", "ai/ar_model.py", "ai/textured_ar.py"]
+    if level == MASK:
+        return ["scripts/engines.py", "ai/food_mask.py"]
     if level == "colmap-sparse-v1":
         return ["scripts/engines.py"]
     common = ["ai/ar_model.py", "ai/surface.py", "ai/textured_ar.py", "scripts/surface.py"]
@@ -76,7 +105,7 @@ def run_engine(folder, level, trial, photos):
         if any(digest(inputs / item["name"]) != item["input_sha256"] for item in photos):
             raise ValueError("input_changed")
         ident = "trial-" + folder.name + "-" + level
-        sparse = level == "colmap-sparse-v1"
+        sparse = model_dir(level) == "model"
         output = directory / "output"
         args = (
             [
@@ -102,8 +131,32 @@ def run_engine(folder, level, trial, photos):
                 level,
             ]
         )
+        if level == PROFILE:
+            key = digest(inputs / "00.jpg")
+            recipe = PROFILES / (key + ".json")
+            if not recipe.is_file():
+                trial["reason"] = "No reviewed landmarks for this first photo."
+                return
+            (directory / "profile.json").write_bytes(recipe.read_bytes())
+            args = ["ai.burger_profile", str(inputs / "00.jpg"), str(output), ident]
+        if level == MASK:
+            args.extend(["--mask-dir", "masks"])
+            trial["preprocessing"] = "plate-contrast-v1"
+            trial["sources"]["mask_runner"] = sha256(MASK_SCRIPT.encode()).hexdigest()
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
         with (directory / "log.txt").open("xb") as log:
+            if level == MASK:
+                masks = subprocess.run(
+                    [sys.executable, "-c", MASK_SCRIPT, str(inputs)],
+                    cwd=directory,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    timeout=180,
+                    env={**os.environ, "PYTHONPATH": ""},
+                )
+                if masks.returncode:
+                    trial["reason"] = "mask_error"
+                    return
             result = subprocess.run(
                 [sys.executable, "-m", *args],
                 cwd=directory,
@@ -170,7 +223,7 @@ class Playground:
         RUNS.mkdir(parents=True, exist_ok=True)
 
     def submit(self, photos=None, levels=None):
-        levels = list(VERSIONS) if levels is None else levels
+        levels = [v for v in VERSIONS if v != PROFILE] if levels is None else levels
         if (
             not isinstance(levels, list)
             or not levels
@@ -186,6 +239,13 @@ class Playground:
             with TemporaryDirectory(dir=RUNS) as temp:
                 staging = Path(temp)
                 recorded = prepare(burger() if photos is None else photos, staging)
+                if (
+                    PROFILE in levels
+                    and not (PROFILES / (recorded[0]["input_sha256"] + ".json")).is_file()
+                ):
+                    raise ValueError(
+                        "Profile preview requires reviewed landmarks. Uncheck it for new images."
+                    )
                 record = dict(
                     id=ident,
                     created=datetime.now(UTC).isoformat(),
@@ -252,9 +312,7 @@ class Playground:
                 if level in VERSIONS and trial["status"] == "succeeded":
                     directory = RUNS / record["id"] / level
                     try:
-                        loaded = load_models(
-                            directory / ("model" if level == "colmap-sparse-v1" else "output")
-                        )
+                        loaded = load_models(directory / model_dir(level))
                     except (ValueError, OSError, KeyError, TypeError, AttributeError):
                         continue
                     for entry in loaded:

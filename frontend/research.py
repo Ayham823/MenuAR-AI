@@ -288,6 +288,8 @@ def _geometry_fact(manifest: dict) -> str:
     mesh = manifest.get("mesh")
     if manifest.get("representation") == "textured_mesh" and mesh:
         photos = f"{source.get('registered', '—')} of {source.get('photos', '—')} photos"
+        if manifest.get("level") == "burger-profile-v1":
+            photos = "1 mapped photo · manual shape · rear repeated · no camera poses"
         return (
             f"<div><dt>Surface</dt><dd>{int(mesh.get('triangles', 0)):,} triangles · "
             f"{escape(str(mesh.get('texture_px', '—')))} px photo texture · {escape(photos)}</dd></div>"
@@ -303,6 +305,8 @@ def _phone_block(entry, phone) -> str:
     found = (
         phone.model_qr(entry.ident) if phone is not None and hasattr(phone, "model_qr") else None
     )
+    if found is None and entry.ident.startswith("trial-"):
+        return f'<a class="button" href="/ai/playground/runs#{escape(entry.ident, quote=True)}">Share in AR · QR in Playground</a>'
     if found is None:
         return (
             f'<p class="actions"><a class="button button--secondary" href="/ai/qr">{icon("qr")} '

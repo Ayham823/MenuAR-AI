@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
-from backend.playground import RUNS, VERSIONS
+from backend.playground import RUNS, VERSIONS, model_dir
 from scripts.sync_data import DATA, inventory
 
 BACKUPS = DATA / "backups" / "playground"
@@ -38,7 +38,7 @@ def verify(root):
             raise ValueError("Trial incomplete or version unavailable")
         if trial["status"] == "succeeded":
             model = f"trial-{ident}-{level}"
-            directory = "model" if level == "colmap-sparse-v1" else "output"
+            directory = model_dir(level)
             prefix = f"{level}/{directory}/{model}"
             manifest = json.loads((root / (prefix + ".json")).read_bytes())
             if (

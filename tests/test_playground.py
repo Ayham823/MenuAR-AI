@@ -66,3 +66,52 @@ class RecoveryTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             transfer(self.source, self.destination)
         self.assertEqual(first, verify(self.destination / self.source.name)[2])
+
+
+class ProfileTests(unittest.TestCase):
+    def test_storage_contract(self):
+        from backend.playground import MASK, PROFILE, model_dir
+
+        self.assertEqual(model_dir(MASK), "model")
+        self.assertEqual(model_dir(PROFILE), "output")
+
+    def test_description(self):
+        from frontend.research import _geometry_fact
+
+        fact = _geometry_fact(
+            dict(level="burger-profile-v1", representation="textured_mesh", mesh={"triangles": 100})
+        )
+        self.assertIn("manual shape", fact)
+        self.assertIn("no camera poses", fact)
+
+    def test_bound_profile_and_parity(self):
+        import importlib.util
+
+        if not importlib.util.find_spec("cv2"):
+            self.skipTest("OpenCV is optional")
+        from PIL import Image
+
+        from ai.burger_profile import build
+
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            photo = root / "a.jpg"
+            Image.new("RGB", (64, 64), "orange").save(photo)
+            recipe = dict(
+                sha256="invalid",
+                source="fixture",
+                rings=[
+                    [2, 0, 30, 0, 15, 15],
+                    [1, 1, 30, 18, 30, 32],
+                    [0.5, 0.8, 30, 15, 38, 40],
+                    [0, 0, 30, 0, 51, 51],
+                ],
+            )
+            with self.assertRaises(ValueError):
+                build(photo, recipe, root / "result", "fixture")
+            recipe["sha256"] = sha256(photo.read_bytes()).hexdigest()
+            build(photo, recipe, root / "result", "fixture")
+            manifest = json.loads((root / "result/fixture.json").read_bytes())
+            self.assertTrue(manifest["mesh"]["parity"]["ok"])
+            self.assertEqual(manifest["input"]["registered"], 0)
+            self.assertEqual(manifest["mesh"]["triangles"], 384)

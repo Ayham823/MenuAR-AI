@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from backend.errors import Fault
 from backend.level_generation import GenerationBusy
-from backend.playground import BURGER, RUNS, VERSIONS
+from backend.playground import BURGER, PROFILE, RUNS, VERSIONS
 from frontend import views
 from frontend.access import read
 from frontend.catalog import Platform
@@ -76,10 +76,13 @@ def card(level, trial, share):
     action = ""
     if model:
         ident = escape(model, quote=True)
-        action = f'<a class="card-action" href="/ai/3d-ar?model={ident}">Open in 3D</a>' + button(
-            model, share
+        action = (
+            f'<a id="{ident}" class="card-action" href="/ai/3d-ar?model={ident}">Open in 3D</a>'
+            + button(model, share)
         )
     reason = trial.get("reason", "")
+    if level == PROFILE and model:
+        reason = "Estimated from manual landmarks on photo 1. Mirrored rear, display size only. Not a camera reconstruction. AR placement unverified."
     if reason == "no_registered_model":
         reason = "Camera poses could not be recovered. Capture more overlapping views."
     return f"""<article class="panel"><h3>{escape(level)}</h3><p>{escape(trial["status"])} · {escape(str(trial.get("seconds", "—")))} s</p>
@@ -116,17 +119,21 @@ def page(request: Request):
             f'<a href="/ai/playground/photo/{ident}/{i}" target="_blank"><img loading="lazy" src="/ai/playground/photo/{ident}/{i}" alt="Original {i + 1}"></a>'
             for i in range(len(record["photos"]))
         )
+        dish = record["dish"]
+        profile = record["trials"].get(PROFILE, {})
+        if str(profile.get("options", {}).get("source", "")).startswith("NU FOOD"):
+            dish = "NU FOOD 360x10 · cheeseburger replica · CC BY-SA 4.0"
         trials = "".join(card(level, trial, share) for level, trial in record["trials"].items())
         backup = (
             "Verified backup created"
             if (BACKUPS / ident / "trial.json").is_file()
             else "Local record"
         )
-        history.append(f"""<section class="panel"><h2>{escape(record["dish"])} · {escape(record["created"][:19])} UTC</h2>
+        history.append(f"""<section class="panel"><h2>{escape(dish)} · {escape(record["created"][:19])} UTC</h2>
         <div class="bread-strip">{photos}</div><div class="result-grid">{trials}</div>
         <p class="hint">{backup}</p><details><summary>Run ID, inputs and environment</summary><pre>{escape(json.dumps({k: v for k, v in record.items() if k != "trials"}, indent=2))}</pre></details></section>""")
     choices = "".join(
-        f'<label><input type="checkbox" name="engine" checked value="{level}"> {level}</label>'
+        f'<label><input type="checkbox" name="engine" {"" if level == PROFILE else "checked"} value="{level}"> {level}</label>'
         for level in VERSIONS
     )
     available = "".join(
@@ -137,7 +144,7 @@ def page(request: Request):
     body = f"""<h1>AI Playground</h1><p><a href="/ai/evolution">AI Development</a> · <a href="/ai/evolution#experiments">Research Experiments</a> · <a href="/control">Project Control</a></p>
     <section class="panel" id="playground" data-busy="{int(bool(lab.current))}"><h2>Compare on identical photos</h2>
     <div class="actions">{choices}</div>
-    <p>One shared set of oriented inputs. Time includes engine startup and packaging. Lower reprojection error is better for matching. Visual realism requires a separate review.</p>
+    <p>Optional burger-profile-v1 uses one annotated photo for a geometric preview only. colmap-food-pre-v1 masks the background before matching.</p><p>One shared set of oriented inputs. Time includes engine startup and packaging. Lower reprojection error is better for matching. Visual realism requires a separate review.</p>
     <button class="button" id="burger" {"" if burger_ready else "disabled"}>Run burger · 6 photos</button>
     <label>Or choose 4–24 overlapping JPEGs<input type="file" id="photos" multiple accept="image/jpeg"></label>
     <button class="button button--secondary" id="compare">Compare my photos</button>
