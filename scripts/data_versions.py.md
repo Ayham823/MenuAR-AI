@@ -15,9 +15,9 @@ by content, so a new version sends only changed files. SHA-256 decides whether a
 | --- | --- |
 | `status` | Compares this computer with the records and names folders without a decision |
 | `remote FOLDER` | Chooses the store. The choice stays on this computer |
-| `publish NAME` | Adds a version if any file changed |
+| `publish NAME [--allow-removals]` | Adds a version if any file changed. Stops if files of the last version are gone here |
 | `push [NAME]` | Sends every version the store lacks, then restores with an empty cache and checks every file |
-| `update NAME` | Adds the newest version's missing files to this computer's folder. Stops if a file differs |
+| `update NAME` | Brings this computer's folder up to the newest version and keeps local work |
 | `restore NAME [--version V] [--into NEW]` | Recreates a version under `<data>/versions/`. Older versions work once they were pushed |
 | `merge NAME [--keep-both]` | Joins two versions made on different computers |
 
@@ -46,14 +46,24 @@ first use needs the internet.
 
 ## Two computers
 
-1. Pull Git. `update NAME` brings the newest files into your folder. `restore` makes a separate copy.
+1. Pull Git, then `update NAME`. Files you did not edit follow the newest version. Their old
+   copies are set aside in `versions/NAME/replaced-…`. Your new files stay.
 2. Add your work to the folder, then `publish`, `push`, and commit the record.
 3. The parent of a version is the version your folder really came from. If someone published in
-   the meantime, or your folder never had the shared files, your version does not replace theirs:
-   the collection has `diverged`, and further publishing waits for `merge`.
+   the meantime, your version does not replace theirs: the collection has `diverged`, and further
+   publishing waits for `merge`.
 4. If Git shows a conflict in the record file, keep both entries.
-5. `merge` stops and lists files that both sides changed. `--keep-both` saves both copies.
-6. After a merge, run `update` before you publish again.
+5. `merge` takes a change or removal that only one side made. For a file that both sides changed
+   it stops. `--keep-both` then saves both copies. With three newest versions, merge twice.
+6. Both computers run `update` after a merge.
+
+`restore NAME` makes a separate copy and never touches your folder.
+
+## Damaged store
+
+DVC does not repair an object that is already in the store. If `push` or `restore` reports
+damage, keep the store, choose a new empty folder with `remote`, and run `push` on each computer
+that made versions. `push` names every version it could not send.
 
 A copy on the Drive disk is uploaded only after the Drive app has synced it. `status` warns when
 syncing is paused. A restore on another computer is the proof.

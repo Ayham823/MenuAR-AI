@@ -8,7 +8,7 @@ the ledger, the trials and the version records stay the only sources.
 | `list` | Every level, report, Playground trial, Drive delivery and data version, failures included |
 | `show ID` | One record. A level that exists only on a branch is read from its own commit |
 | `verify [--fetch]` | Checks that every recorded commit is available and still holds the record |
-| `bundle` | Saves all branches and tags as one file in `<data>/git-history`. Refuses unpushed commits and shallow clones |
+| `bundle` | Saves all branches and tags as one file in `<data>/git-history`. Refuses unpushed commits, unpushed tags and shallow clones |
 
 ## Levels on unmerged branches
 

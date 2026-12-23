@@ -217,7 +217,9 @@ def bundle(data: Path = DATA, repository: Path | None = None) -> dict:
     """
     if git("rev-parse", "--is-shallow-repository", cwd=repository) != "false":
         raise ValueError("this clone has no complete history; run git fetch --unshallow")
-    unpushed = git("rev-list", "--count", "--branches", "--not", "--remotes", cwd=repository)
+    unpushed = git(
+        "rev-list", "--count", "--branches", "--tags", "--not", "--remotes", cwd=repository
+    )
     if unpushed != "0":
         raise ValueError(f"{unpushed} local commits were never pushed; push them first")
     folder = data / "git-history"

@@ -18,6 +18,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -77,16 +78,19 @@ def stage(candidate: Path, delivery: dict, into: Path) -> int:
                 shutil.copyfile(path, into / name)
                 count += 1
         return count
-    with zipfile.ZipFile(candidate) as archive:
-        for info in archive.infolist():
-            name = Path(info.filename).name
-            if info.is_dir() or name not in pins or (into / name).exists():
-                continue
-            if info.file_size != pins[name]["bytes"]:
-                continue
-            with archive.open(info) as stream, (into / name).open("xb") as out:
-                shutil.copyfileobj(stream, out)
-            count += 1
+    try:
+        with zipfile.ZipFile(candidate) as archive:
+            for info in archive.infolist():
+                name = Path(info.filename).name
+                if info.is_dir() or name not in pins or (into / name).exists():
+                    continue
+                if info.file_size != pins[name]["bytes"]:
+                    continue
+                with archive.open(info) as stream, (into / name).open("xb") as out:
+                    shutil.copyfileobj(stream, out)
+                count += 1
+    except (zipfile.BadZipFile, zlib.error, EOFError):
+        pass  # An unfinished download. The pins reject whatever came out of it.
     return count
 
 

@@ -39,9 +39,9 @@ SCOPES = {SHARED, "local-only"}
 VERSION = re.compile(r"\d{4}-\d{2}-\d{2}-([0-9a-f]{12})(-\d+)?")
 FOLDER = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")
 SECRET = re.compile(
-    r"env|key|(api|access|private|ssh)key|(access|auth|api)?token|secret|credential|identity|"
-    r"pass(word|wd|phrase)|cookie|(service)?account|auth"
+    r"secret|token|passw|passphrase|credential|cookie|oauth|(api|access|private)key"
 )
+SECRET_WORDS = {"env", "key", "auth", "account", "identity", "rsa", "ssh"}
 
 
 class Damaged(ValueError):
@@ -62,7 +62,8 @@ def load(path: Path = RECORDS) -> dict:
             raise ValueError(f"invalid collection: {name}")
         if not item["rights"].strip() or not FOLDER.fullmatch(item["path"]):
             raise ValueError(f"collection needs rights and a path in the data folder: {name}")
-        if item["scope"] == SHARED and not item.get("types"):
+        types = item.get("types")
+        if item["scope"] == SHARED and not (types and isinstance(types, list)):
             raise ValueError(f"a shared collection needs its allowed file types: {name}")
     known: dict[str, str] = {}
     unique: dict[str, dict] = {}
@@ -113,8 +114,28 @@ def difference(old: dict[str, str], new: dict[str, str]) -> dict[str, list[str]]
 
 def secret_name(part: str) -> bool:
     """Whether a file or folder name says it holds a secret: api.key, accessToken.json, .env."""
-    words = re.findall(r"[A-Z]?[a-z]+|[A-Z]+", part)
-    return any(SECRET.fullmatch(word.lower().removesuffix("s")) for word in words)
+    words = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", part)
+    plain = re.sub(r"[^a-z]", "", part.lower())
+    return bool(SECRET.search(plain)) or any(
+        word.lower().removesuffix("s") in SECRET_WORDS for word in words
+    )
+
+
+def common_ancestor(book: dict, one: dict, two: dict) -> dict | None:
+    """The newest version both came from. None when they never had one in common."""
+    entries = {e["version"]: e for e in book["versions"]}
+
+    def line(entry: dict) -> set[str]:
+        found, waiting = set(), [entry["version"]]
+        while waiting:
+            version = waiting.pop()
+            if version not in found:
+                found.add(version)
+                waiting += entries[version]["parents"]
+        return found
+
+    both = line(one) & line(two)
+    return next((e for e in reversed(book["versions"]) if e["version"] in both), None)
 
 
 def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
@@ -127,7 +148,8 @@ def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
         endings = {ending.lower() for ending in path.suffixes}
         if (
             path.suffix.lower() not in types
-            or endings & {*DATABASE, *WEIGHTS}
+            or endings & WEIGHTS
+            or any(ending.startswith(tuple(DATABASE)) for ending in endings)
             or any(part.startswith(".") or secret_name(part) for part in path.parts)
         ):
             raise ValueError(f"not allowed in a shared version: {name}")
@@ -174,6 +196,7 @@ class Store:
             raise ValueError(f"the folder that should hold the store is missing: {path.parent}")
         if path.resolve().is_relative_to(ROOT.resolve()):
             raise ValueError("keep the store outside the code checkout")
+        path.mkdir(exist_ok=True)
         self.root.mkdir(parents=True, exist_ok=True)
         self.setting.write_text(json.dumps({"path": str(path)}, ensure_ascii=False), "utf-8")
 
@@ -220,28 +243,45 @@ class Store:
         finally:
             path.unlink()
 
-    def base(self, name: str) -> str | None:
-        """The version this computer's folder was made from, if known."""
-        if not self.bases.is_file():
-            return None
-        return json.loads(self.bases.read_text("utf-8")).get(name)
+    def saved_bases(self) -> dict:
+        try:
+            saved = json.loads(self.bases.read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return saved if isinstance(saved, dict) else {}
 
-    def set_base(self, name: str, version: str) -> None:
-        known = json.loads(self.bases.read_text("utf-8")) if self.bases.is_file() else {}
+    def base(self, book: dict, name: str) -> tuple[str | None, dict[str, str]]:
+        """The version this computer's folder was made from, and that version's files.
+
+        A missing, damaged or foreign note counts as unknown. Unknown is safe: the next version
+        then has no parent and waits for a merge.
+        """
+        saved = self.saved_bases().get(name)
+        if isinstance(saved, dict) and isinstance(files := saved.get("files"), dict):
+            for entry in book["versions"]:
+                if (entry["collection"], entry["version"]) == (name, saved.get("version")):
+                    if fingerprint(files) == entry["manifest_sha256"]:
+                        return entry["version"], files
+        return None, {}
+
+    def set_base(self, name: str, version: str, files: dict[str, str]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         scratch = self.bases.with_suffix(".tmp")
-        scratch.write_text(json.dumps({**known, name: version}, indent=1), "utf-8")
+        note = {**self.saved_bases(), name: {"version": version, "files": files}}
+        scratch.write_text(json.dumps(note, indent=1), "utf-8")
         scratch.replace(self.bases)
 
     def position(self, book: dict, name: str) -> str:
         """How this computer's folder relates to the newest version."""
-        digest, tips = fingerprint(inventory(self.source(book, name))), heads(book, name)
+        files, tips = inventory(self.source(book, name)), heads(book, name)
+        digest = fingerprint(files)
         if not tips:
             return "new"
         if digest in {tip["manifest_sha256"] for tip in tips}:
             return "current"
-        if self.base(name) in {tip["version"] for tip in tips}:
-            return "changed"
+        version, before = self.base(book, name)
+        if version in {tip["version"] for tip in tips}:
+            return "missing" if before.keys() - files.keys() else "changed"
         saved = {e["manifest_sha256"] for e in book["versions"] if e["collection"] == name}
         return "older" if digest in saved else "separate"
 
@@ -253,7 +293,7 @@ class Store:
     def in_cache(self, entry: dict) -> bool:
         return address(self.cache, entry).is_file()
 
-    def record(self, name: str, folder: Path, parents: list[str]) -> dict:
+    def record(self, name: str, folder: Path, parents: list[str]) -> tuple[dict, dict]:
         """Copy a folder into the DVC project and append its version record."""
         files = inventory(folder)
         if not files:
@@ -268,7 +308,10 @@ class Store:
             shutil.copytree(folder, work)
             if inventory(work) != files:
                 raise ValueError("files changed while they were being copied; run again")
-            (work / MANIFEST).write_text(json.dumps(files, indent=1, sort_keys=True), "utf-8")
+            # The same line endings everywhere, so the same files get the same DVC address.
+            (work / MANIFEST).write_text(
+                json.dumps(files, indent=1, sort_keys=True), "utf-8", newline="\n"
+            )
             size = sum(p.stat().st_size for p in work.rglob("*") if p.is_file())
             self.run(project, "add", work.relative_to(project).as_posix())
             text = work.with_name(name + ".dvc").read_text("utf-8")
@@ -298,14 +341,14 @@ class Store:
         scratch_file.write_text(json.dumps(book, indent=2, ensure_ascii=False) + "\n", "utf-8")
         load(scratch_file)
         scratch_file.replace(self.records)
-        return entry
+        return entry, files
 
-    def publish(self, name: str) -> dict:
+    def publish(self, name: str, allow_removals: bool = False) -> dict:
         """Save the collection's current files as a new version, if anything changed.
 
         The parent is the version this folder was really made from. Work on an older version, or
         work of another computer, therefore diverges and waits for a merge. It never replaces
-        the newest version.
+        the newest version. Files that vanished from the folder stop the publish.
         """
         with self.lock():
             book = load(self.records)
@@ -316,49 +359,75 @@ class Store:
             source = self.source(book, name)
             if not source.is_dir():
                 raise ValueError(f"{name} is not on this computer")
-            position = self.position(book, name)
+            position, files = self.position(book, name), inventory(source)
             if position == "current":
-                self.set_base(name, tips[0]["version"])
+                self.set_base(name, tips[0]["version"], files)
                 return {**tips[0], "status": "unchanged"}
             if position == "older":
                 raise ValueError(f"{name} here is an older version with no new files; run update")
-            base = self.base(name)
-            known = {e["version"] for e in book["versions"] if e["collection"] == name}
-            entry = self.record(name, source, [base] if base in known else [])
-            self.set_base(name, entry["version"])
+            base, before = self.base(book, name)
+            change = difference(before, files)
+            if change["removed"] and not allow_removals:
+                raise ValueError(
+                    f"files of {base} are missing here. Run update to get them back, or publish "
+                    f"with --allow-removals to leave them out: {', '.join(change['removed'])}"
+                )
+            entry, saved = self.record(name, source, [base] if base else [])
+            self.set_base(name, entry["version"], saved)
             diverged = len(heads(load(self.records), name)) > 1
-        return {**entry, "status": "published; merge needed" if diverged else "published"}
+        return {
+            **entry,
+            "status": "published; merge needed" if diverged else "published",
+            **{kind: len(paths) for kind, paths in change.items()},
+        }
 
     def update(self, name: str) -> dict:
-        """Add the newest version's missing files to this computer's folder.
+        """Bring this computer's folder up to the newest version and keep local work.
 
-        Nothing is replaced or deleted. A file that differs stops the update.
+        A file nobody edited here follows the newest version; its old copy is set aside, never
+        deleted. A file edited on both sides stops the update before anything changes.
         """
-        book, entry = load(self.records), self.pick(name, None)
-        self.shared(book, name)
-        source = self.source(book, name)
-        self.root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=self.root) as scratch:
-            newest = Path(scratch) / "newest"
+        with self.lock(), tempfile.TemporaryDirectory(dir=self.root) as scratch:
+            book, entry = load(self.records), self.pick(name, None)
+            self.shared(book, name)
+            source, newest = self.source(book, name), Path(scratch) / "newest"
             theirs = self.fetch(entry, newest)
             mine = inventory(source) if source.is_dir() else {}
+            _, before = self.base(book, name)
             change = difference(mine, theirs)
-            if change["changed"]:
+            clean = {path for path in mine if mine[path] == before.get(path)}
+            clashes = [
+                path
+                for path in change["changed"]
+                if path not in clean and theirs[path] != before.get(path)
+            ]
+            if clashes:
                 raise ValueError(
-                    "these files differ from the newest version and were kept: "
-                    + ", ".join(change["changed"])
+                    "changed here and in the newest version, so nothing was touched. Publish "
+                    "your version, then merge: " + ", ".join(clashes)
                 )
-            for path in change["added"]:
+            replaced = [path for path in change["changed"] if path in clean]
+            withdrawn = [path for path in change["removed"] if path in clean]
+            aside = self.data / "versions" / name / f"replaced-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
+            for path in [*replaced, *withdrawn]:
+                (aside / path).parent.mkdir(parents=True, exist_ok=True)
+                (source / path).rename(aside / path)
+            for path in [*change["added"], *replaced]:
                 target = source / path
+                if os.path.lexists(target):
+                    raise ValueError(f"cannot add {path}: something else has that name")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with (newest / path).open("rb") as old, target.open("xb") as new:
-                    shutil.copyfileobj(old, new)
-        self.set_base(name, entry["version"])
+                # A rename on one disk is complete or absent, so no half-written file can stay.
+                (newest / path).rename(target)
+            self.set_base(name, entry["version"], theirs)
         return {
             "collection": name,
             "version": entry["version"],
             "added": len(change["added"]),
-            "only_here": change["removed"],
+            "replaced": len(replaced),
+            "withdrawn": len(withdrawn),
+            "set_aside_in": str(aside) if replaced or withdrawn else None,
+            "own_work_kept": [p for p in change["changed"] + change["removed"] if p not in clean],
         }
 
     def fetch(self, entry: dict, into: Path, cache: Path | None = None) -> dict[str, str]:
@@ -390,6 +459,8 @@ class Store:
             ]
         else:
             found = heads(book, name)
+            if len(found) > 1:
+                raise ValueError(f"{name} has diverged; run merge first, or name a version")
         if len(found) != 1:
             raise ValueError(f"{name}: {len(found)} matching versions; name one exactly")
         return found[0]
@@ -424,6 +495,8 @@ class Store:
         remote = self.remote()
         if remote is None:
             raise ValueError("choose the store first: data_versions remote FOLDER")
+        if not remote.is_dir():
+            raise ValueError(f"the store folder is missing or not connected: {remote}")
         book = load(self.records)
         rows = []
         for name in names:
@@ -468,17 +541,28 @@ class Store:
         return rows
 
     def merge(self, name: str, keep_both: bool = False) -> dict:
-        """Join two diverged versions. Files that differ are never silently overwritten."""
-        book = load(self.records)
-        self.shared(book, name)
-        tips = heads(book, name)
-        if len(tips) != 2:
-            raise ValueError(f"{name} has {len(tips)} newest version(s); merge needs two")
+        """Join two diverged versions. Files that differ are never silently overwritten.
+
+        Compared with the version both came from, a change or removal made on one side is taken.
+        A file that both sides changed needs a decision.
+        """
         with self.lock(), tempfile.TemporaryDirectory(dir=self.root) as scratch:
+            book = load(self.records)
+            self.shared(book, name)
+            tips = heads(book, name)
+            if len(tips) < 2:
+                raise ValueError(f"{name} has {len(tips)} newest version(s); merge needs two")
             area = Path(scratch)
             first = self.fetch(tips[0], area / "first")
             second = self.fetch(tips[1], area / "second")
-            clashes = difference(first, second)["changed"]
+            origin, before = common_ancestor(book, *tips[:2]), {}
+            if origin and (self.in_store(origin) or self.in_cache(origin)):
+                before = self.fetch(origin, area / "origin")
+            take, clashes = [], []
+            for path in sorted(first.keys() | second.keys()):
+                one, two, old = first.get(path), second.get(path), before.get(path)
+                if one != two and two != old:
+                    (take if one == old else clashes).append(path)
             if clashes and not keep_both:
                 raise ValueError(
                     "both computers changed these files; use --keep-both to save both copies: "
@@ -486,31 +570,41 @@ class Store:
                 )
             joined = area / "first"
             (joined / MANIFEST).unlink()
-            for path in second:
+            for path in [*take, *clashes]:
                 target = joined / path
-                if path in clashes:
+                if path not in second:
+                    if path in take:  # removed on purpose there, untouched here
+                        target.unlink()
+                    continue
+                if path in clashes and path in first:
                     target = target.with_name(
                         f"{target.stem}.from-{tips[1]['version']}{target.suffix}"
                     )
-                if path in clashes or path not in first:
                     if target.exists():
                         raise ValueError(f"cannot keep both copies: {target.name} exists")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(area / "second" / path, target)
-            entry = self.record(name, joined, [tip["version"] for tip in tips])
-        return {**entry, "kept_both": clashes}
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(area / "second" / path, target)
+            entry, files = self.record(name, joined, [tip["version"] for tip in tips[:2]])
+        return {
+            **entry,
+            "kept_both": clashes,
+            "removed": sorted(before.keys() - files.keys()),
+            "still_diverged": len(tips) > 2,
+        }
 
     def status(self) -> dict:
         """Compare this computer with the records. Reads only."""
         book = load(self.records)
         rows, known = [], {"dvc", "versions", "catalog", "scratch"}
         for name, item in book["collections"].items():
-            source, tips = self.source(book, name), heads(book, name)
+            source, tips = self.data / item["path"], heads(book, name)
             known.add(Path(item["path"]).parts[0])
-            state = "not on this computer"
+            state = "not on this computer" if tips else "nothing here and no version yet"
             if source.is_dir():
                 if item["scope"] != SHARED:
                     state = "local only"
+                elif not source.resolve().is_relative_to(self.data.resolve()):
+                    state = LINKED
                 elif not tips:
                     state = "no version yet"
                 else:
@@ -549,9 +643,11 @@ class Store:
         }
 
 
+LINKED = "linked to a place outside the data folder"
 STATES = {
     "current": "matches newest version",
     "changed": "changed since newest version",
+    "missing": "files of newest version are missing",
     "older": "older than newest version",
     "separate": "own work, not based on newest version",
 }
@@ -600,7 +696,11 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="compare this computer with the recorded versions")
     commands.add_parser("remote", help="choose the store folder").add_argument("path", type=Path)
-    commands.add_parser("publish", help="save a new version").add_argument("collection")
+    new = commands.add_parser("publish", help="save a new version")
+    new.add_argument("collection")
+    new.add_argument(
+        "--allow-removals", action="store_true", help="leave out files that are gone here"
+    )
     commands.add_parser("push", help="send versions and read them back").add_argument(
         "collection", nargs="*"
     )
@@ -609,7 +709,7 @@ def main() -> None:
     again.add_argument("--version")
     again.add_argument("--into", type=Path)
     commands.add_parser(
-        "update", help="add the newest version's missing files to this computer's folder"
+        "update", help="bring this computer's folder up to the newest version"
     ).add_argument("collection")
     join = commands.add_parser("merge", help="join two diverged versions")
     join.add_argument("collection")
@@ -623,7 +723,7 @@ def main() -> None:
             store.set_remote(args.path)
             result = {"store": str(args.path), "warnings": drive_warnings(args.path)}
         elif args.command == "publish":
-            result = store.publish(args.collection)
+            result = store.publish(args.collection, args.allow_removals)
         elif args.command == "push":
             result = {
                 "pushed": store.push(args.collection),

@@ -18,6 +18,8 @@ from scripts import data_versions, registry, resume, sync_data
 
 STATE = resume.ROOT / ".local" / "menuar-workspace"
 ABSENT = "not on this computer"
+MOVE_AWAY = "Your copy was kept. Move it away and run sync to get a fresh one"
+DAMAGED = "If the store is damaged, see 'Damaged store' in scripts/data_versions.py.md"
 PORTS = {"Windows workspace": 8767, "Docker workspace": 8765}
 
 
@@ -34,10 +36,10 @@ def line(state: str, name: str, detail: str, action: str = "") -> dict:
 
 def code_state(offline: bool) -> dict:
     local = resume.local_state(fetch=not offline)
-    if not offline and local["fetched"] is not True:
-        return line("note", "Code", "GitHub could not be reached", "Check the connection")
     if None in (local["head"], local["behind_main"], local["uncommitted"]):
         return line("problem", "Code", "Git could not read this checkout", "Run git status")
+    if not offline and local["fetched"] is not True:
+        return line("note", "Code", "GitHub could not be reached", "Check the connection")
     changed, behind = len(local["uncommitted"] or []), local["behind_main"]
     detail = f"{local['branch']} at {(local['head'] or '?')[:9]}, {behind} behind main, {changed} uncommitted"
     return line("ok" if not changed and not behind else "note", "Code", detail)
@@ -51,7 +53,8 @@ def data_state(store: data_versions.Store) -> list[dict]:
         "no version yet": "publish {0}",
         "diverged: merge needed": "merge {0}",
         "older than newest version": "update {0}",
-        "own work, not based on newest version": "publish {0}, then merge {0}",
+        "own work, not based on newest version": "update {0}",
+        "files of newest version are missing": "update {0}",
         "restored copy was changed": "status. Your edits were kept in versions/{0}",
     }
     for row in status["collections"]:
@@ -60,6 +63,8 @@ def data_state(store: data_versions.Store) -> list[dict]:
             action = action and "Run: python -m scripts.data_versions " + action.format(name)
             if row["state"] == ABSENT:
                 action = "Run sync"
+            elif row["state"] == data_versions.LINKED:
+                action = "Move the real folder into the data folder"
             rows.append(line("note" if action else "ok", f"Data {name}", row["state"], action))
             if row["not_in_store"] and status["store"]:
                 count = len(row["not_in_store"])
@@ -84,8 +89,11 @@ def status(store: data_versions.Store, offline: bool = False) -> list[dict]:
     local = sync_data.read_registry(store.data)["deliveries"]
     for item in sync_data.deliveries():
         name, folder = f"Delivery {item['version']}", store.data / "restored" / item["version"]
-        if folder.is_dir() and any(folder.iterdir()):
+        there = folder.is_dir() and any(folder.iterdir())
+        if there and item["version"] in local:
             rows.append(line("ok", name, "restored here"))
+        elif there:
+            rows.append(line("note", name, "files are here but were never verified", "Run sync"))
         elif item["version"] in local:
             rows.append(line("problem", name, "registered, but its files are gone", "Run sync"))
         else:
@@ -160,9 +168,11 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
 
     remote = store.remote()
     downloads = sync_data.default_sources()
+    registered = sync_data.read_registry(store.data)["deliveries"]
     for item in sync_data.deliveries():
         name = f"Delivery {item['version']}"
-        if (store.data / "restored" / item["version"]).is_dir():
+        folder = store.data / "restored" / item["version"]
+        if folder.is_dir() and item["version"] in registered:
             check = sync_data.readback(item, store.data)
             detail = "verified" if check["ok"] else check["error"]
             action = "" if check["ok"] else "Files were kept. See sync_data --verify-local"
@@ -180,11 +190,10 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
         if result["ok"]:
             rows.append(line("ok", name, "restored and verified"))
         else:
-            rows.append(
-                line(
-                    "note", name, result["error"], f"Download {item['drive_folder']} and run again"
-                )
-            )
+            # Every file is there but some bytes are wrong: damage, not an unfinished download.
+            damaged = "missing" not in result.get("files", {}).values()
+            action = f"Download {item['drive_folder']} and run again"
+            rows.append(line("problem" if damaged else "note", name, result["error"], action))
 
     book = data_versions.load(store.records)
     for name, item in book["collections"].items():
@@ -202,11 +211,11 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
                 continue
             result = store.restore(name)
         except data_versions.Edited as error:
-            rows.append(line("note", f"Data {name}", str(error), "Your edits were kept"))
+            rows.append(line("note", f"Data {name}", str(error), MOVE_AWAY))
         except (OSError, ValueError) as error:
             # The version should be there, so a failure means damage and never a mere note.
             detail = f"could not be restored: {str(error)[:200]}"
-            rows.append(line("problem", f"Data {name}", detail, "Push it again from a good copy"))
+            rows.append(line("problem", f"Data {name}", detail, DAMAGED))
         else:
             rows.append(line("ok", f"Data {name}", f"{result['status']} in {result['into']}"))
     # Say what still needs attention. Sync has already reported what is absent.

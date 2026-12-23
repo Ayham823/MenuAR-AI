@@ -131,7 +131,9 @@ class WorkspaceActionTests(unittest.TestCase):
         ):
             before = self.rows(workspace.status, offline=True)
             after = self.rows(workspace.sync, offline=True)
+            online = self.rows(workspace.status)
         self.assertEqual(before["Code"]["state"], "problem")
+        self.assertEqual(online["Code"]["state"], "problem")
         self.assertEqual(before["Delivery unit.1"]["state"], "problem")
         self.assertIn("unreadable", after["Delivery unit.1"]["detail"])
 
@@ -147,6 +149,21 @@ class WorkspaceActionTests(unittest.TestCase):
             rows = self.rows(workspace.sync, offline=True)
         self.assertEqual(sync.call_args.args[1], [shared / "sync-unit"])
         self.assertEqual(rows["Delivery unit.1"]["state"], "ok")
+
+    def test_a_wrong_delivery_is_damage_and_a_partial_one_is_not(self):
+        item = {"version": "unit.1", "drive_folder": "My Drive/MenuAR-AI/unit"}
+        for files, state in (
+            ({"a": "mismatch", "b": "ok"}, "problem"),
+            ({"a": "mismatch", "b": "missing"}, "note"),
+        ):
+            result = {"ok": False, "error": "changed", "files": files}
+            with (
+                self.subTest(files),
+                mock.patch.object(workspace.sync_data, "deliveries", lambda: [item]),
+                mock.patch.object(workspace.sync_data, "sync", return_value=result),
+            ):
+                rows = self.rows(workspace.sync, offline=True)
+                self.assertEqual(rows["Delivery unit.1"]["state"], state)
 
     def test_doctor_names_missing_tools_and_lost_commits(self):
         lost = [{"id": "x", "ok": False}]

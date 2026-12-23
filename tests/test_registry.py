@@ -124,6 +124,12 @@ class RegistryTests(unittest.TestCase):
         side = self.save(root, "note.txt", "only here", "side work")
         with self.assertRaisesRegex(ValueError, "never pushed"):
             registry.bundle(root.parent / "data", root)
+        self.git(root, "checkout", "-q", "main")
+        self.git(root, "tag", "kept", "work")
+        self.git(root, "branch", "-q", "-D", "work")
+        with self.assertRaisesRegex(ValueError, "never pushed"):
+            registry.bundle(root.parent / "data", root)
+        self.git(root, "branch", "-q", "work", "kept")
         self.git(root, "update-ref", "refs/remotes/origin/work", side)
         result = registry.bundle(root.parent / "data", root)
         self.assertGreaterEqual(result["refs"], 3)

@@ -127,6 +127,13 @@ class SyncDataTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual((self.downloads / "README.md").read_bytes(), b"another project")
 
+    def test_an_unfinished_zip_is_passed_over(self):
+        path = self.drive_zip(self.contents)
+        whole = path.read_bytes()
+        cut = whole[:60] + bytes(40) + whole[100:]
+        path.with_name("sync-unit-20990101T000000Z-002.zip").write_bytes(cut)
+        self.assertTrue(self.sync()["ok"])
+
     def test_missing_part_fails_without_registering(self):
         self.drive_zip({k: v for k, v in self.contents.items() if not k.endswith("part01")})
         result = self.sync()

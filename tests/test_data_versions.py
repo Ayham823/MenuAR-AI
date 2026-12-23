@@ -12,8 +12,18 @@ import unittest
 from hashlib import md5
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 from scripts import data_versions as dv
+
+
+def link_folder(target: Path, link: Path) -> None:
+    if os.name == "nt":
+        import _winapi  # a junction needs no administrator rights
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 def fake_dvc(project: Path, *args: str) -> None:
@@ -197,10 +207,25 @@ class DataVersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stays on this computer"):
             self.first.publish("held")
         for name in (
-            *("menuar.sqlite3", "menuar.sqlite3-wal", "menuar.sqlite3.bak", "a.db.txt"),
+            *(
+                "menuar.sqlite3",
+                "menuar.sqlite3-wal",
+                "menuar.sqlite3.bak",
+                "a.db.txt",
+                "b.sqlite3-wal.txt",
+            ),
             *("model.pth", "model.pkl", "model.gguf", "model.pth.json"),
             *(".env", ".env/x.txt", "access-token.txt", "accessToken.json", "apikey.txt"),
-            *("service-account.json", "cookies.txt", "secrets/note.txt", "server.pem", "id_rsa"),
+            *(
+                "service-account.json",
+                "APIKey.json",
+                "myAPIToken.json",
+                "cookies.txt",
+                "secrets/note.txt",
+                "dbpassword.txt",
+                "server.pem",
+                "id_rsa.txt",
+            ),
             *(".git/config.txt", ".dvcignore", "archive.zip"),
         ):
             with self.subTest(name):
@@ -253,7 +278,150 @@ class DataVersionTests(unittest.TestCase):
             second.update("unit")
         self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"mine")
         self.assertFalse((second.data / "unit/photos/b.jpg").exists())
-        self.assertIsNone(second.base("unit"))
+        self.assertEqual(second.base(dv.load(self.records), "unit"), (None, {}))
+
+    def shared_start(self) -> dv.Store:
+        """Both computers hold the same first version."""
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second = self.computer("two")
+        second.update("unit")
+        return second
+
+    def test_files_that_vanished_stop_the_publish(self):
+        second = self.shared_start()
+        shutil.rmtree(self.first.data / "unit")
+        self.write(self.first, "photos/new.jpg", b"new")
+        self.assertIn("missing", self.first.status()["collections"][0]["state"])
+        with self.assertRaisesRegex(ValueError, "photos/a.jpg"):
+            self.first.publish("unit")
+        self.first.update("unit")
+        saved = self.first.publish("unit")
+        self.assertEqual((saved["added"], saved["removed"]), (1, 0))
+        self.assertEqual(self.files(self.first), {"a.jpg", "b.jpg", "new.jpg"})
+        # The note of another computer, copied along with its DVC folder, changes nothing.
+        shutil.copyfile(self.first.bases, second.bases)
+        shutil.rmtree(second.data / "unit")
+        self.write(second, "photos/own.jpg", b"own")
+        with self.assertRaisesRegex(ValueError, "missing here"):
+            second.publish("unit")
+
+    def test_an_untouched_folder_follows_changes_and_removals(self):
+        second = self.shared_start()
+        self.write(second, "photos/own.jpg", b"own")
+        self.write(self.first, "photos/a.jpg", b"better")
+        (self.first.data / "unit/photos/b.jpg").unlink()
+        self.first.publish("unit", allow_removals=True)
+        self.first.push(["unit"])
+        done = second.update("unit")
+        self.assertEqual((done["replaced"], done["withdrawn"]), (1, 1))
+        self.assertEqual(done["own_work_kept"], ["photos/own.jpg"])
+        aside = Path(done["set_aside_in"])
+        self.assertEqual((aside / "photos/a.jpg").read_bytes(), b"a" * 2000)
+        self.assertEqual((aside / "photos/b.jpg").read_bytes(), b"b" * 3000)
+        self.assertEqual(second.publish("unit")["status"], "published")
+        # The removed photo does not come back, and the better one stays.
+        self.assertEqual(self.files(second), {"a.jpg", "own.jpg"})
+        self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"better")
+
+    def test_both_computers_settle_after_a_conflict(self):
+        second = self.shared_start()
+        for store, body in ((self.first, b"one"), (second, b"two")):
+            self.write(store, "photos/a.jpg", body)
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        with self.assertRaisesRegex(ValueError, "nothing was touched"):
+            second.update("unit")
+        second.publish("unit")
+        second.push(["unit"])
+        second.merge("unit", keep_both=True)
+        second.push(["unit"])
+        for store in (self.first, second):
+            store.update("unit")
+            self.assertEqual(store.status()["collections"][0]["state"], "matches newest version")
+        for number, store in enumerate((self.first, second, self.first)):
+            store.update("unit")
+            self.write(store, f"photos/n{number}.jpg", b"n%d" % number)
+            self.assertEqual(store.publish("unit")["status"], "published")
+            store.push(["unit"])
+        self.assertEqual(len(self.files(self.first)), 6)
+
+    def test_merge_takes_a_change_that_only_one_side_made(self):
+        second = self.shared_start()
+        self.write(self.first, "photos/a.jpg", b"better")
+        (self.first.data / "unit/photos/b.jpg").unlink()
+        self.first.publish("unit", allow_removals=True)
+        self.first.push(["unit"])
+        self.write(second, "photos/own.jpg", b"own")
+        self.assertEqual(second.publish("unit")["status"], "published; merge needed")
+        joined = second.merge("unit")
+        self.assertEqual((joined["kept_both"], joined["removed"]), ([], ["photos/b.jpg"]))
+        self.assertEqual(self.files(second), {"a.jpg", "own.jpg"})
+
+    def test_three_newest_versions_merge_in_two_steps(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        base = self.records.read_text("utf-8")
+        entries = []
+        for name in ("two", "three", "four"):
+            self.records.write_text(base, "utf-8")
+            store = self.computer(name)
+            store.update("unit")
+            self.write(store, f"photos/{name}.jpg", name.encode())
+            store.publish("unit")
+            store.push(["unit"])
+            entries.append(json.loads(self.records.read_text("utf-8"))["versions"][-1])
+        self.records.write_text(base, "utf-8")
+        self.change(lambda book: book["versions"].extend(entries))
+        self.assertTrue(self.first.merge("unit")["still_diverged"])
+        self.assertFalse(self.first.merge("unit")["still_diverged"])
+        self.assertEqual(len(self.files(self.first)), 5)
+
+    def test_a_damaged_note_or_a_linked_folder_does_not_stop_status(self):
+        self.first.publish("unit")
+        for text in ("{", "[]", "", '{"unit": "old form"}', '{"unit": {"version": 1, "files": 2}}'):
+            with self.subTest(text):
+                self.first.bases.write_text(text, "utf-8")
+                self.first.status()
+                self.assertEqual(self.first.base(dv.load(self.records), "unit"), (None, {}))
+        # Folders that live on another disk are reported. They do not stop the command.
+        shutil.move(self.first.data / "unit", self.root / "unit-elsewhere")
+        (self.root / "held-elsewhere").mkdir()
+        for name in ("unit", "held"):
+            link_folder(self.root / f"{name}-elsewhere", self.first.data / name)
+        states = {row["collection"]: row["state"] for row in self.first.status()["collections"]}
+        self.assertEqual(states, {"unit": dv.LINKED, "held": "local only"})
+        with self.assertRaisesRegex(ValueError, "leaves the data folder"):
+            self.first.publish("unit")
+
+    def test_the_file_list_is_the_same_on_every_system(self):
+        kept = {}
+
+        def keep(project, *args):
+            if args[0] == "add":
+                kept["list"] = (project / args[1] / dv.MANIFEST).read_bytes()
+            fake_dvc(project, *args)
+
+        self.first.run = keep
+        self.first.publish("unit")
+        self.assertNotIn(b"\r", kept["list"])
+
+    def test_an_interrupted_update_leaves_no_partial_file(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second, real, calls = self.computer("two"), Path.rename, []
+
+        def full_disk(path, target):
+            if "newest" in path.parts:
+                calls.append(path)
+                if len(calls) == 2:
+                    raise OSError("disk full")
+            return real(path, target)
+
+        with mock.patch.object(dv.Path, "rename", full_disk), self.assertRaises(OSError):
+            second.update("unit")
+        self.assertEqual(second.update("unit")["added"], 1)
+        self.assertEqual(second.status()["collections"][0]["state"], "matches newest version")
 
     def test_push_sends_every_version_and_names_what_it_cannot(self):
         old = self.first.publish("unit")
@@ -280,7 +448,7 @@ class DataVersionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "stays on this computer"):
                 action("unit")
         self.assertEqual(self.first.push([]), [])
-        self.assertFalse(self.drive.exists())
+        self.assertEqual(list(self.drive.iterdir()), [])
 
     def test_files_that_dvc_skips_are_never_recorded(self):
         def lossy(project, *args):
@@ -319,7 +487,7 @@ class DataVersionTests(unittest.TestCase):
         self.write(self.first, "photos/c.jpg", b"c")
         self.first.publish("unit")
         (self.first.data / "unit/photos/c.jpg").unlink()
-        third = self.first.publish("unit")
+        third = self.first.publish("unit", allow_removals=True)
         self.assertNotEqual(first["version"], third["version"])
         for entry in (first, third):
             self.assertEqual(
@@ -344,6 +512,9 @@ class DataVersionTests(unittest.TestCase):
         self.assertEqual(state(), "restored copy was changed")
         self.drive.rename(self.drive.with_name("unplugged"))
         self.assertIn("missing", second.status()["warnings"][0])
+        with self.assertRaisesRegex(ValueError, "missing or not connected"):
+            self.first.push(["unit"])
+        self.assertFalse(self.drive.exists())
 
     def test_status_names_changes_and_undecided_folders(self):
         (self.first.data / "surprise").mkdir()
