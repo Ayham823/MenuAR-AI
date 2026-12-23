@@ -1,0 +1,5 @@
+# Dated exceptions for the dependency scan of uv.lock. See docs/11-testing/stage-08/CI-AND-SECURITY.md.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-22
+reason = "Owner approved on 2026-12-23. Pillow 13.0.0 is the latest release and no fix exists. The fault needs ImageMath, which this project does not call."

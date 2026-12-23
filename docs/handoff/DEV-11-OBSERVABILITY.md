@@ -40,7 +40,7 @@ One complete run through the launcher used six **synthetic** photos and a dispos
 
 ### Fault found and fixed
 
-The first complete run stalled: the engine process never started working. On Windows it inherited the launcher's standard input, which the launcher was already reading under its hidden `--stdio-shutdown` option. The generation runner now gives the engine no standard input. A normal start without that option was not affected.
+The first complete run stalled: the engine process never started working. On Windows it inherited the launcher's standard input, which the launcher was already reading under its hidden `--stdio-shutdown` option. The generation runner now gives the engine no standard input. A normal start without that option should not be affected; this was not tested.
 
 ## Limits
 
