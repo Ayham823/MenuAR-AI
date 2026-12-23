@@ -28,6 +28,8 @@ To bring the latest Drive data (3D packages, evidence, photos) onto this compute
 Drive folder and run `uv run --locked python -m scripts.sync_data` first ([how it works](scripts/sync_data.py.md)).
 Private data with a history (trials, 3D results, inputs) is versioned with DVC and checked with SHA-256:
 `uv run --locked python -m scripts.data_versions status` ([how it works](scripts/data_versions.py.md)).
+On Windows, `.\start.ps1 -Status`, `-Doctor` and `-Sync` report, check and update this computer
+([details](scripts/workspace.py.md)). [One registry](scripts/registry.py.md) lists every level, trial and version.
 The launcher prepares a dedicated local database and prints the Research & AI and Control Center
 addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
 Docker mode, resumable review, and optional CPU matcher comparison.

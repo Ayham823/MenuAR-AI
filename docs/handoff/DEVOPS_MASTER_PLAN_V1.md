@@ -9,7 +9,7 @@ stages is separate and unchanged: the project stays in Stage 14.
 ## الخلاصة بالعربية
 
 - هذه هي الخطة الهندسية الوحيدة. قائمة التنفيذ الوحيدة هي `NEXT_WORK.md`.
-- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. أداة DEV-04 تعمل، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
+- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. بُنيت أدوات DEV-04 إلى DEV-09 واختُبرت، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
 - DEV-10 موثّقة دون تطوير إضافي، وDEV-12 مؤجلة، وDEV-13 تحتاج حاسوبًا ثانيًا فعليًا.
 - لا تحذف أي خطوة ملفًا قديمًا، ولا تغيّر معرّف تجربة، ولا تبدأ مرحلة علمية جديدة.
 
@@ -30,14 +30,14 @@ stages is separate and unchanged: the project stays in Stage 14.
 | DEV-01 CI/CD and dependencies | 00 | Locked installs; all required checks run on the exact commit | **Done** in #243. One dated security exception, see below |
 | DEV-02 Docker and runtime | 01 | Workspace and engines start from pinned images, also offline | **Done** in #244 |
 | DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done** with this change; [closing record](#dev-03-closing-record) |
-| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Built and tested.** Four collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
-| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | In progress. 14 levels in the ledger |
-| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | In progress. Catalog v2 covers files |
-| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | In progress. Conflict handling tested on one computer |
-| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | In progress. `scripts.levels reproduce` exists |
-| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | In progress. Startup done; three actions missing |
+| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Built and tested.** Five collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
+| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Built and tested.** 14 ledger levels, 5 branch levels and 2 reports are listed; all commits verified |
+| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Built and tested.** `scripts.registry list`; the catalog covers single files |
+| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Built and tested on one computer.** Sync and conflicts work there; the second computer is DEV-13 |
+| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Built and tested.** L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
+| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Built and tested on Windows.** Docker is covered by status; startup was accepted in DEV-02 |
 | DEV-10 Backup and recovery | 03 | Existing backup and restore paths are documented and tested | **Documented**, see [below](#dev-10-backup-and-recovery). No further development now |
-| DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Merged** in #249. Measuring Playground runs remains |
+| DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Merged** in #249. Playground trials now also record CPU time and peak memory |
 | DEV-12 Distributed computing | real need | — | **Deferred** until one computer is not enough |
 | DEV-13 Two-computer acceptance | 04, 07, 09 | A second physical computer clones, restores, runs, syncs and recovers from the documents alone | **Waiting** for a second computer (queue item Q4) |
 
@@ -64,11 +64,11 @@ if an original list turns up.
 | 11 | Data versions | DEV-04 | [data versions](../../scripts/data_versions.py.md) |
 | 12 | Drive storage and integrity | DEV-04 | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json) |
 | 13 | AI level history | DEV-05 | [levels](../../scripts/levels.py.md) |
-| 14 | Experiment records | DEV-06 | `evaluation/`, Playground trials |
+| 14 | Experiment records | DEV-06 | [registry](../../scripts/registry.py.md) |
 | 15 | Artifact records | DEV-06 | [data catalog](../../scripts/data_catalog.py.md) |
-| 16 | Sync between computers | DEV-07 | [sync](../../scripts/sync_data.py.md) |
+| 16 | Sync between computers | DEV-07 | [status, doctor, sync](../../scripts/workspace.py.md) |
 | 17 | Conflict handling | DEV-07 | [data versions](../../scripts/data_versions.py.md#two-computers) |
-| 18 | Reproducing old versions | DEV-08 | [levels](../../scripts/levels.py.md) |
+| 18 | Reproducing old versions | DEV-08 | [registry](../../scripts/registry.py.md#getting-an-old-version-back) |
 | 19 | One start command and CLI | DEV-09 | [start.ps1](../../start.ps1.md) |
 | 20 | Backup, recovery and retention | DEV-10 | [recovery](../00-project/cr-017/RECOVERY.md) |
 | 21 | Observability and performance | DEV-11 | [DEV-11](DEV-11-OBSERVABILITY.md) |
@@ -111,7 +111,7 @@ Known gaps. All related files stay in place:
 
 | What | How it is protected | How to restore |
 | --- | --- | --- |
-| Code and history | GitHub and each clone | `git clone` |
+| Code and history | GitHub, each clone, and the `git-history` collection | `git clone` |
 | Approved deliveries | Drive, pinned by SHA-256 | `python -m scripts.sync_data` |
 | Versioned collections | Private DVC store | `python -m scripts.data_versions restore NAME` |
 | Playground trials | Automatic copy after each trial | [playground backup](../../scripts/playground_backup.py.md) |

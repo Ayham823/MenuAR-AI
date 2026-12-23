@@ -48,6 +48,7 @@ New packages go into a new dated folder `MenuAR-AI/<YYYY-MM-DD>-<topic>/` with a
 | `restored/<version>/` | The extracted package (3D models, evidence) | `python -m scripts.sync_data` |
 | `registry.json` | What is restored here and where the 3D models are | `python -m scripts.sync_data`; read by `launch_workspace` |
 | `dvc/`, `versions/` | Versioned collections and their restored copies | `python -m scripts.data_versions` |
+| `git-history/` | The complete Git history as one file | `python -m scripts.registry bundle` |
 | `captures/<YYYY-MM-DD>-<topic>/` | New original photos (with EXIF) before they become a Drive package | You / capture tools |
 | `scratch/` | Temporary run outputs; safe to recreate | Any run |
 
