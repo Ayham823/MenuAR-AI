@@ -4,6 +4,8 @@ The foundation workflow runs the locked Python and browser environments on Windo
 
 The separate read-only Ubuntu security job scans the committed `uv.lock` and `frontend/package-lock.json` against the OSV advisory database. It scans a `git archive HEAD` snapshot with Gitleaks and suppresses matched secret values. It does not read ignored datasets, worktrees, the local archive or credentials. Advisory or secret findings fail the respective steps. The binary releases are pinned and SHA-256 verified before execution. [OSV Scanner releases](https://github.com/google/osv-scanner/releases/tag/v2.7.1) · [Gitleaks releases](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1)
 
+One dated exception is recorded in [`osv-scanner.toml`](../../../osv-scanner.toml): the owner accepted [GHSA-rr9w-vmjp-9cg9](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9) in Pillow 13.0.0 until 2027-01-22. No fixed release exists, and the fault needs `ImageMath`, which this project does not call. Upgrade Pillow and delete the exception when a fix is released. All other advisories still fail the scan.
+
 All action references use full pinned commits. Test and scan jobs explicitly check out and verify the submitted head SHA. The workflow grants only repository content read access, disables credential persistence and runs on `pull_request`, `push` to main, or explicit dispatch. It uses no deployment step, paid endpoint, PR write token or production secret. Lockfile auditing sends package names and versions to the advisory service. Scan results represent the database at execution and have no independent security acceptance. [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
 
 ## Failure coverage

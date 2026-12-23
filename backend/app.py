@@ -20,15 +20,18 @@ from starlette.requests import ClientDisconnect
 from backend.database import migrate
 from backend.errors import Fault
 from backend.level_generation import MAX_BODY_BYTES, Generation
+from backend.observability import install as install_observability
 from backend.operations import RequestEvents
 from backend.routes import router
 from backend.schemas import ErrorResponse
+from backend.security import HEADERS as SECURITY_HEADERS
 from backend.services import Service
 from backend.settings import Settings
 from backend.storage import ArtifactStore
 from backend.wire import MAX_INTEGER
 from frontend.access import LocalWorkspace, read
 from frontend.catalog import Platform
+from frontend.observability import api as observability_api
 from frontend.routes import api as workspace_api
 from frontend.routes import ui as workspace_ui
 
@@ -37,8 +40,8 @@ logger = logging.getLogger("menuar.backend")
 
 def error_response(status: int, code: str, request_id: str) -> JSONResponse:
     headers = {
+        **{name.decode(): value.decode() for name, value in SECURITY_HEADERS.items()},
         "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
         "X-Request-ID": request_id,
     }
     if status == 401:
@@ -276,10 +279,12 @@ def create_app(settings: Settings | None = None, *, enable_generation: bool = Fa
 
     app.include_router(router)
     app.include_router(workspace_api)
+    app.include_router(observability_api)
     app.include_router(workspace_ui)
     app.mount(
         "/workspace-static",
         StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend" / "static"),
         name="workspace-static",
     )
+    install_observability(app, settings)
     return app

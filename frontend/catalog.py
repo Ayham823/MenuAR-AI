@@ -209,6 +209,12 @@ CATALOG: dict[Platform, tuple[tuple[str, tuple[Page, ...]], ...]] = {
             "System",
             (
                 Page(
+                    "project-control",
+                    "Project Control",
+                    "Health, performance, errors, logs and security of this workspace on one page.",
+                    State.AVAILABLE,
+                ),
+                Page(
                     "infrastructure",
                     "Infrastructure",
                     "Check the local store and database readiness. Compute fleet and resource dashboards are future capabilities.",

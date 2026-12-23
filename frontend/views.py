@@ -3,6 +3,7 @@
 import json
 from html import escape
 
+from frontend import observability
 from frontend.catalog import (
     CATALOG,
     PLANNED_FIELDS,
@@ -656,6 +657,8 @@ def _control(page: Page, root: str, phone) -> str:
             "Local readiness",
             '<div data-readiness aria-busy="true"><p role="status">Checking readiness…</p><button class="button button--secondary" type="button" data-retry hidden>Retry</button></div>',
         )
+    if page.slug == "project-control":
+        content += observability.page()
     if page.slug == "monitoring":
         content += _panel(
             "Operational evidence",

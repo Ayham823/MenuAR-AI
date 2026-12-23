@@ -27,6 +27,8 @@ Process CPU time and native RSS are process-wide. A request is timed by wall clo
 
 Application events go to `menuar.operations` and `menuar.training` at INFO. Use a local logging configuration to enable those categories in a development server. The disposable drill configures JSON message output by default. Use `--no-access-log` when launching the local preview to keep HTTP request paths out of the console. Logs and scratch outputs remain off Git. Aggregation, alerts, persistent audit retention and independent monitoring review remain future work.
 
+Later addition: [DEV-11](../../handoff/DEV-11-OBSERVABILITY.md) adds a persistent local log, aggregates by route template and the Project Control page. The scoped endpoint above is unchanged.
+
 ## Enforced and cooperative budgets
 
 | Control | Current enforcement |
