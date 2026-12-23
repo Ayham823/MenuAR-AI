@@ -17,6 +17,7 @@ from backend import diagnose
 from scripts import data_versions, registry, resume, sync_data
 
 STATE = resume.ROOT / ".local" / "menuar-workspace"
+ABSENT = "not on this computer"
 PORTS = {"Windows workspace": 8767, "Docker workspace": 8765}
 
 
@@ -35,6 +36,8 @@ def code_state(offline: bool) -> dict:
     local = resume.local_state(fetch=not offline)
     if not offline and local["fetched"] is not True:
         return line("note", "Code", "GitHub could not be reached", "Check the connection")
+    if None in (local["head"], local["behind_main"], local["uncommitted"]):
+        return line("problem", "Code", "Git could not read this checkout", "Run git status")
     changed, behind = len(local["uncommitted"] or []), local["behind_main"]
     detail = f"{local['branch']} at {(local['head'] or '?')[:9]}, {behind} behind main, {changed} uncommitted"
     return line("ok" if not changed and not behind else "note", "Code", detail)
@@ -44,16 +47,26 @@ def data_state(store: data_versions.Store) -> list[dict]:
     rows = []
     status = store.status()
     actions = {
-        "changed since newest version": "Run: python -m scripts.data_versions publish {0}",
-        "no version yet": "Run: python -m scripts.data_versions publish {0}",
-        "diverged: merge needed": "Run: python -m scripts.data_versions merge {0}",
+        "changed since newest version": "publish {0}",
+        "no version yet": "publish {0}",
+        "diverged: merge needed": "merge {0}",
+        "older than newest version": "update {0}",
+        "own work, not based on newest version": "publish {0}, then merge {0}",
+        "restored copy was changed": "status. Your edits were kept in versions/{0}",
     }
     for row in status["collections"]:
         if row["scope"] == data_versions.SHARED:
-            action = actions.get(row["state"], "").format(row["collection"])
-            rows.append(
-                line("note" if action else "ok", f"Data {row['collection']}", row["state"], action)
-            )
+            name, action = row["collection"], actions.get(row["state"], "")
+            action = action and "Run: python -m scripts.data_versions " + action.format(name)
+            if row["state"] == ABSENT:
+                action = "Run sync"
+            rows.append(line("note" if action else "ok", f"Data {name}", row["state"], action))
+            if row["not_in_store"] and status["store"]:
+                count = len(row["not_in_store"])
+                action = f"Run: python -m scripts.data_versions push {name}"
+                rows.append(
+                    line("note", f"Store {name}", f"{count} versions are not in the store", action)
+                )
     rows += [
         line("note", f"Folder {name}", "no rights decision", "Add it to configs/data-versions.json")
         for name in status["undecided_folders"]
@@ -70,15 +83,14 @@ def status(store: data_versions.Store, offline: bool = False) -> list[dict]:
         rows.append(line("ok", name, f"running on http://127.0.0.1:{port}" if up else "stopped"))
     local = sync_data.read_registry(store.data)["deliveries"]
     for item in sync_data.deliveries():
-        here = item["version"] in local
-        rows.append(
-            line(
-                "ok" if here else "note",
-                f"Delivery {item['version']}",
-                "restored here" if here else "not on this computer",
-                "" if here else f"Download {item['drive_folder']}, then run sync",
-            )
-        )
+        name, folder = f"Delivery {item['version']}", store.data / "restored" / item["version"]
+        if folder.is_dir() and any(folder.iterdir()):
+            rows.append(line("ok", name, "restored here"))
+        elif item["version"] in local:
+            rows.append(line("problem", name, "registered, but its files are gone", "Run sync"))
+        else:
+            action = f"Download {item['drive_folder']}, then run sync"
+            rows.append(line("note", name, ABSENT, action))
     return rows + data_state(store)
 
 
@@ -160,7 +172,11 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
         shared = item["drive_folder"].removeprefix("My Drive/MenuAR-AI/")
         folder = remote.parent / shared if remote else None
         places = [*downloads, folder] if folder and folder.is_dir() else downloads
-        result = sync_data.sync(item, places, store.data)
+        try:
+            result = sync_data.sync(item, places, store.data)
+        except (OSError, ValueError) as error:
+            rows.append(line("problem", name, f"stopped: {str(error)[:200]}", "Run sync again"))
+            continue
         if result["ok"]:
             rows.append(line("ok", name, "restored and verified"))
         else:
@@ -175,23 +191,27 @@ def sync(store: data_versions.Store, offline: bool = False) -> list[dict]:
         tips = data_versions.heads(book, name)
         if item["scope"] != data_versions.SHARED or len(tips) != 1:
             continue
-        source = store.source(book, name)
-        if source.is_dir() and (
-            data_versions.fingerprint(data_versions.inventory(source)) == tips[0]["manifest_sha256"]
-        ):
-            rows.append(line("ok", f"Data {name}", "newest version is here"))
-            continue
         try:
+            if store.source(book, name).is_dir() and store.position(book, name) == "current":
+                rows.append(line("ok", f"Data {name}", "newest version is here"))
+                continue
+            if not store.in_store(tips[0]) and not store.in_cache(tips[0]):
+                detail = "newest version is not in the store of this computer"
+                action = "Connect the store, or push from the computer that made the version"
+                rows.append(line("note", f"Data {name}", detail, action))
+                continue
             result = store.restore(name)
+        except data_versions.Edited as error:
+            rows.append(line("note", f"Data {name}", str(error), "Your edits were kept"))
         except (OSError, ValueError) as error:
-            rows.append(
-                line("note", f"Data {name}", f"not restored: {str(error)[:200]}", "Check the store")
-            )
-            continue
-        rows.append(line("ok", f"Data {name}", f"{result['status']} in {result['into']}"))
-    done = {row["name"] for row in rows}
+            # The version should be there, so a failure means damage and never a mere note.
+            detail = f"could not be restored: {str(error)[:200]}"
+            rows.append(line("problem", f"Data {name}", detail, "Push it again from a good copy"))
+        else:
+            rows.append(line("ok", f"Data {name}", f"{result['status']} in {result['into']}"))
+    # Say what still needs attention. Sync has already reported what is absent.
     return rows + [
-        row for row in data_state(store) if row["state"] != "ok" and row["name"] not in done
+        row for row in data_state(store) if row["state"] != "ok" and row["detail"] != ABSENT
     ]
 
 

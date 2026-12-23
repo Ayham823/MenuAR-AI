@@ -21,7 +21,12 @@ class WorkspaceActionTests(unittest.TestCase):
         self.book = {
             "format": data_versions.FORMAT,
             "collections": {
-                "unit": {"path": "unit", "scope": "private-team", "rights": "authored"}
+                "unit": {
+                    "path": "unit",
+                    "scope": "private-team",
+                    "types": [".txt"],
+                    "rights": "authored",
+                }
             },
             "versions": [],
         }
@@ -75,25 +80,60 @@ class WorkspaceActionTests(unittest.TestCase):
                 self.assertEqual(git.called, moved)
                 self.assertEqual("left alone" in rows["Code"]["action"], not moved)
 
-    def test_sync_reports_an_unavailable_store_and_continues(self):
-        self.book["versions"].append(
-            {
-                "collection": "unit",
-                "version": "v1",
-                "parents": [],
-                "manifest_sha256": "0" * 64,
-                "dvc_md5": "0" * 32 + ".dir",
-            }
-        )
+    def version(self) -> dict:
+        return {
+            "collection": "unit",
+            "version": "2099-01-01-" + "0" * 12,
+            "parents": [],
+            "manifest_sha256": "0" * 64,
+            "dvc_md5": "0" * 32 + ".dir",
+        }
+
+    def test_sync_separates_an_absent_version_from_a_damaged_one(self):
+        self.book["versions"].append(self.version())
         self.records.write_text(json.dumps(self.book), "utf-8")
-
-        def unavailable(*_):
-            raise ValueError("store is offline")
-
-        self.store.run = unavailable
         row = self.rows(workspace.sync, offline=True)["Data unit"]
         self.assertEqual(row["state"], "note")
-        self.assertIn("store is offline", row["detail"])
+        self.assertIn("not in the store", row["detail"])
+
+        def damaged(*_):
+            raise data_versions.Damaged("restored files do not match the record")
+
+        with (
+            mock.patch.object(self.store, "in_store", return_value=True),
+            mock.patch.object(self.store, "restore", damaged),
+        ):
+            row = self.rows(workspace.sync, offline=True)["Data unit"]
+        self.assertEqual(row["state"], "problem")
+        self.assertIn("do not match", row["detail"])
+
+    def test_sync_still_names_local_work_after_a_restore(self):
+        self.book["versions"].append(self.version())
+        self.records.write_text(json.dumps(self.book), "utf-8")
+        (self.store.data / "unit").mkdir()
+        (self.store.data / "unit" / "a.txt").write_text("mine")
+        done = {"status": "restored", "into": "x"}
+        with (
+            mock.patch.object(self.store, "in_store", return_value=True),
+            mock.patch.object(self.store, "restore", return_value=done),
+        ):
+            rows = workspace.sync(self.store, offline=True)
+        self.assertTrue([r for r in rows if r["state"] == "note" and "own work" in r["detail"]])
+
+    def test_broken_git_lost_deliveries_and_read_errors_are_problems(self):
+        item = {"version": "unit.1", "drive_folder": "My Drive/MenuAR-AI/unit"}
+        self.local.update(head=None, uncommitted=None)
+        known = {"deliveries": {"unit.1": {}}}
+        with (
+            mock.patch.object(workspace.sync_data, "deliveries", lambda: [item]),
+            mock.patch.object(workspace.sync_data, "read_registry", return_value=known),
+            mock.patch.object(workspace.sync_data, "sync", side_effect=OSError("unreadable")),
+        ):
+            before = self.rows(workspace.status, offline=True)
+            after = self.rows(workspace.sync, offline=True)
+        self.assertEqual(before["Code"]["state"], "problem")
+        self.assertEqual(before["Delivery unit.1"]["state"], "problem")
+        self.assertIn("unreadable", after["Delivery unit.1"]["detail"])
 
     def test_sync_looks_in_the_drive_folder_of_each_delivery(self):
         shared = self.root / "MenuAR-AI"
@@ -107,21 +147,6 @@ class WorkspaceActionTests(unittest.TestCase):
             rows = self.rows(workspace.sync, offline=True)
         self.assertEqual(sync.call_args.args[1], [shared / "sync-unit"])
         self.assertEqual(rows["Delivery unit.1"]["state"], "ok")
-
-    def test_status_sees_a_restored_version(self):
-        self.book["versions"].append(
-            {
-                "collection": "unit",
-                "version": "v1",
-                "parents": [],
-                "manifest_sha256": "0" * 64,
-                "dvc_md5": "0" * 32 + ".dir",
-            }
-        )
-        self.records.write_text(json.dumps(self.book), "utf-8")
-        self.assertEqual(self.store.status()["collections"][0]["state"], "not on this computer")
-        (self.store.data / "versions" / "unit" / "v1").mkdir(parents=True)
-        self.assertEqual(self.store.status()["collections"][0]["state"], "newest version restored")
 
     def test_doctor_names_missing_tools_and_lost_commits(self):
         lost = [{"id": "x", "ok": False}]

@@ -122,12 +122,25 @@ class RegistryTests(unittest.TestCase):
         root = self.repository()
         self.git(root, "checkout", "-q", "-b", "work")
         side = self.save(root, "note.txt", "only here", "side work")
+        with self.assertRaisesRegex(ValueError, "never pushed"):
+            registry.bundle(root.parent / "data", root)
+        self.git(root, "update-ref", "refs/remotes/origin/work", side)
         result = registry.bundle(root.parent / "data", root)
         self.assertGreaterEqual(result["refs"], 3)
         copy = root.parent / "copy"
         self.git(root.parent, "clone", "-q", "-b", "work", result["file"], str(copy))
         self.assertEqual(self.git(copy, "rev-parse", "HEAD"), side)
         self.assertEqual((copy / "note.txt").read_text("utf-8"), "only here")
+        shallow = root.parent / "shallow"
+        self.git(root.parent, "clone", "-q", "--depth", "1", root.as_uri(), str(shallow))
+        with self.assertRaisesRegex(ValueError, "complete history"):
+            registry.bundle(root.parent / "data", shallow)
+
+    def test_only_full_commits_reach_git(self):
+        with mock.patch.object(registry, "git") as git:
+            for value in ("main:refs/heads/planted", "--upload-pack=x", "a" * 39, ""):
+                self.assertFalse(registry.available(value, fetch=True))
+            git.assert_not_called()
 
 
 if __name__ == "__main__":

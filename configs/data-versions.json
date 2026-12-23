@@ -1,31 +1,57 @@
 {
   "format": "menuar.data-versions.v1",
-  "note": "Append a version, never edit or remove one. scope private-team: may be copied to the private team store. scope local-only: stays on its computer until the recorded reason is resolved. Neither scope permits publication, training or use as scientific evidence.",
+  "note": "Append a version, never edit or remove one. scope private-team: may be copied to the private team store. types: the only file types a shared collection may hold. scope local-only: stays on its computer until the recorded reason is resolved. Neither scope permits publication, training or use as scientific evidence.",
   "collections": {
     "playground-trials": {
       "path": "backups/playground",
       "scope": "private-team",
-      "rights": "Owner's own tray photos (private) and NU FOOD 360x10 replica views (CC BY-SA 4.0)."
+      "rights": "Owner's own tray photos (private) and NU FOOD 360x10 replica views (CC BY-SA 4.0).",
+      "types": [
+        ".glb",
+        ".jpg",
+        ".json",
+        ".ply",
+        ".png",
+        ".usdz"
+      ]
     },
     "saved-3d-results": {
       "path": "local-results",
       "scope": "private-team",
-      "rights": "Models built from Nutrition5k (CC BY 4.0) and the project's own marker check."
+      "rights": "Models built from Nutrition5k (CC BY 4.0) and the project's own marker check.",
+      "types": [
+        ".glb",
+        ".json",
+        ".usdz"
+      ]
     },
     "bread-comparison": {
       "path": "bread-comparison",
       "scope": "private-team",
-      "rights": "Nutrition5k frames (CC BY 4.0) and one phone photo of the bread model in AR."
+      "rights": "Nutrition5k frames (CC BY 4.0) and one phone photo of the bread model in AR.",
+      "types": [
+        ".jpg",
+        ".json",
+        ".sha256"
+      ]
     },
     "reference-inputs": {
       "path": "reference",
       "scope": "private-team",
-      "rights": "NU FOOD 360x10 cheeseburger views (CC BY-SA 4.0) and the owner's private landmark profiles."
+      "rights": "NU FOOD 360x10 cheeseburger views (CC BY-SA 4.0) and the owner's private landmark profiles.",
+      "types": [
+        ".json",
+        ".png",
+        ".txt"
+      ]
     },
     "git-history": {
       "path": "git-history",
       "scope": "private-team",
-      "rights": "Complete history of the public code repository, unmerged branches included."
+      "rights": "Complete history of the public code repository, unmerged branches included.",
+      "types": [
+        ".bundle"
+      ]
     },
     "drive-inbox": {
       "path": "inbox",

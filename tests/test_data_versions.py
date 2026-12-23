@@ -23,9 +23,12 @@ def fake_dvc(project: Path, *args: str) -> None:
     url = re.search(r"url = (.+)", config)
     command, target = args[0], project / args[1]
 
+    def at(store: Path, key: str) -> Path:
+        return store / "files" / "md5" / key[:2] / key[2:]
+
     def put(store: Path, data: bytes, suffix: str = "") -> str:
         key = md5(data).hexdigest() + suffix
-        path = store / key
+        path = at(store, key)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return key
@@ -34,28 +37,30 @@ def fake_dvc(project: Path, *args: str) -> None:
         listing = {
             p.relative_to(target).as_posix(): put(cache, p.read_bytes())
             for p in sorted(target.rglob("*"))
-            if p.is_file()
+            if p.is_file() and ".git" not in p.parts  # real DVC skips these without a word
         }
         key = put(cache, json.dumps(listing, sort_keys=True).encode(), ".dir")
-        target.with_name(target.name + ".dvc").write_text(f"outs:\n- md5: {key}\n")
+        target.with_name(target.name + ".dvc").write_text(
+            f"outs:\n- md5: {key}\n  nfiles: {len(listing)}\n"
+        )
         return
     key = re.search(r"md5: (\S+)", target.read_text())[1]
     remote = Path(url[1]) if url else None
     if command == "pull":
-        source = cache if (cache / key).exists() else remote
+        source = cache if at(cache, key).exists() else remote
     else:
         source = cache
-    listing = json.loads((source / key).read_text())
+    listing = json.loads(at(source, key).read_text())
     if command == "push":
-        remote.mkdir(parents=True, exist_ok=True)
-        for item in [key, *listing.values()]:
-            if not (remote / item).exists():
-                shutil.copyfile(cache / item, remote / item)
+        for item in [*listing.values(), key]:
+            if not at(remote, item).exists():
+                at(remote, item).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(at(cache, item), at(remote, item))
         return
     for name, item in listing.items():
         path = target.with_suffix("") / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source / item, path)
+        shutil.copyfile(at(source, item), path)
 
 
 class DataVersionTests(unittest.TestCase):
@@ -71,7 +76,12 @@ class DataVersionTests(unittest.TestCase):
                 {
                     "format": dv.FORMAT,
                     "collections": {
-                        "unit": {"path": "unit", "scope": "private-team", "rights": "authored"},
+                        "unit": {
+                            "path": "unit",
+                            "scope": "private-team",
+                            "types": [".jpg", ".json", ".txt"],
+                            "rights": "authored",
+                        },
                         "held": {
                             "path": "held",
                             "scope": "local-only",
@@ -162,7 +172,8 @@ class DataVersionTests(unittest.TestCase):
 
         self.records.write_text(base, "utf-8")
         second = self.computer("two")
-        for name, body in {"a.jpg": b"from two", "b.jpg": b"b" * 3000, "d.jpg": b"d"}.items():
+        second.update("unit")
+        for name, body in {"a.jpg": b"from two", "d.jpg": b"d"}.items():
             self.write(second, f"photos/{name}", body)
         second.publish("unit")
         second.push(["unit"])
@@ -186,17 +197,153 @@ class DataVersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stays on this computer"):
             self.first.publish("held")
         for name in (
-            "menuar.sqlite3",
-            "menuar.sqlite3-wal",
-            "model.pth",
-            ".env",
-            "access-token.txt",
+            *("menuar.sqlite3", "menuar.sqlite3-wal", "menuar.sqlite3.bak", "a.db.txt"),
+            *("model.pth", "model.pkl", "model.gguf", "model.pth.json"),
+            *(".env", ".env/x.txt", "access-token.txt", "accessToken.json", "apikey.txt"),
+            *("service-account.json", "cookies.txt", "secrets/note.txt", "server.pem", "id_rsa"),
+            *(".git/config.txt", ".dvcignore", "archive.zip"),
         ):
             with self.subTest(name):
                 self.write(self.first, name, b"x")
                 with self.assertRaisesRegex(ValueError, "not allowed"):
                     self.first.publish("unit")
                 (self.first.data / "unit" / name).unlink()
+
+    def files(self, store: dv.Store) -> set[str]:
+        shutil.rmtree(store.data / "versions", ignore_errors=True)
+        return {p.name for p in Path(store.restore("unit")["into"]).glob("photos/*")}
+
+    def test_own_work_after_a_pull_diverges_and_never_replaces_the_newest(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        # The other computer has the pulled record, and only its own file.
+        second = self.computer("two")
+        self.write(second, "photos/own.jpg", b"own")
+        self.assertIn("own work", second.status()["collections"][0]["state"])
+        saved = second.publish("unit")
+        self.assertEqual((saved["parents"], saved["status"]), ([], "published; merge needed"))
+        second.push(["unit"])
+        second.merge("unit")
+        self.assertEqual(self.files(second), {"a.jpg", "b.jpg", "own.jpg"})
+
+    def test_publishing_after_a_merge_keeps_the_other_computers_files(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second = self.computer("two")
+        self.write(second, "photos/own.jpg", b"own")
+        second.publish("unit")
+        second.push(["unit"])
+        self.first.merge("unit")
+        self.first.push(["unit"])
+
+        self.assertIn("older", self.first.status()["collections"][0]["state"])
+        with self.assertRaisesRegex(ValueError, "run update"):
+            self.first.publish("unit")
+        self.assertEqual(self.first.update("unit")["added"], 1)
+        self.write(self.first, "photos/next.jpg", b"next")
+        self.assertEqual(self.first.publish("unit")["status"], "published")
+        self.assertEqual(self.files(self.first), {"a.jpg", "b.jpg", "own.jpg", "next.jpg"})
+
+    def test_update_stops_at_a_file_that_differs(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second = self.computer("two")
+        self.write(second, "photos/a.jpg", b"mine")
+        with self.assertRaisesRegex(ValueError, "photos/a.jpg"):
+            second.update("unit")
+        self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"mine")
+        self.assertFalse((second.data / "unit/photos/b.jpg").exists())
+        self.assertIsNone(second.base("unit"))
+
+    def test_push_sends_every_version_and_names_what_it_cannot(self):
+        old = self.first.publish("unit")
+        self.write(self.first, "photos/c.jpg", b"c")
+        self.first.publish("unit")
+        self.assertEqual(len(self.first.status()["collections"][0]["not_in_store"]), 2)
+        second = self.computer("two")
+        self.assertEqual(len([r for r in second.push(["unit"]) if "problem" in r]), 2)
+        self.assertEqual(len(self.first.push([])), 2)
+        self.assertEqual(self.first.status()["collections"][0]["not_in_store"], [])
+        self.assertEqual(second.restore("unit", old["version"])["files"], 2)
+        with self.assertRaisesRegex(ValueError, "unknown collection"):
+            self.first.push(["untt"])
+
+    def change(self, edit) -> None:
+        book = json.loads(self.records.read_text("utf-8"))
+        edit(book)
+        self.records.write_text(json.dumps(book), "utf-8")
+
+    def test_withdrawn_rights_stop_every_way_out(self):
+        self.first.publish("unit")
+        self.change(lambda book: book["collections"]["unit"].update(scope="local-only"))
+        for action in (self.first.publish, self.first.merge, lambda name: self.first.push([name])):
+            with self.assertRaisesRegex(ValueError, "stays on this computer"):
+                action("unit")
+        self.assertEqual(self.first.push([]), [])
+        self.assertFalse(self.drive.exists())
+
+    def test_files_that_dvc_skips_are_never_recorded(self):
+        def lossy(project, *args):
+            fake_dvc(project, *args)
+            if args[0] == "add":
+                path = (project / args[1]).with_name("unit.dvc")
+                path.write_text(path.read_text().replace("nfiles: 3", "nfiles: 2"))
+
+        self.first.run = lossy
+        with self.assertRaisesRegex(ValueError, "did not save every file"):
+            self.first.publish("unit")
+        self.assertEqual(dv.load(self.records)["versions"], [])
+
+    def test_the_same_files_saved_on_two_computers_are_one_version(self):
+        self.first.publish("unit")
+        self.change(lambda book: book["versions"].append(dict(book["versions"][0], created="x")))
+        self.assertEqual(self.first.status()["collections"][0]["state"], "matches newest version")
+        self.change(lambda book: book["versions"][1].update(dvc_md5="0" * 32 + ".dir"))
+        with self.assertRaisesRegex(ValueError, "share a name"):
+            dv.load(self.records)
+
+    def test_unsafe_records_are_refused(self):
+        self.first.publish("unit")
+        good = self.records.read_text("utf-8")
+        for path in ("/Windows/Temp", "C:evil", ".", "", "../x", "a/../../b", "a\\b"):
+            with self.subTest(path), self.assertRaises(ValueError):
+                self.change(lambda book, p=path: book["collections"]["unit"].update(path=p))
+                dv.load(self.records)
+            self.records.write_text(good, "utf-8")
+        self.change(lambda book: book["versions"][0].update(version="../../../escaped"))
+        with self.assertRaisesRegex(ValueError, "invalid version name"):
+            self.first.restore("unit")
+
+    def test_going_back_to_old_files_makes_a_version_that_can_be_named(self):
+        first = self.first.publish("unit")
+        self.write(self.first, "photos/c.jpg", b"c")
+        self.first.publish("unit")
+        (self.first.data / "unit/photos/c.jpg").unlink()
+        third = self.first.publish("unit")
+        self.assertNotEqual(first["version"], third["version"])
+        for entry in (first, third):
+            self.assertEqual(
+                self.first.restore("unit", entry["version"])["version"], entry["version"]
+            )
+
+    def test_a_running_publish_and_the_checkout_are_protected(self):
+        self.first.publish("unit")
+        with self.first.lock(), self.assertRaisesRegex(ValueError, "another publish"):
+            self.first.publish("unit")
+        with self.assertRaisesRegex(ValueError, "code checkout"):
+            self.first.restore("unit", into=dv.ROOT / "private-copy")
+
+    def test_status_checks_restored_files_and_the_store(self):
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second = self.computer("two")
+        copy = Path(second.restore("unit")["into"])
+        state = lambda: second.status()["collections"][0]["state"]  # noqa: E731
+        self.assertEqual(state(), "newest version restored")
+        (copy / "photos/a.jpg").unlink()
+        self.assertEqual(state(), "restored copy was changed")
+        self.drive.rename(self.drive.with_name("unplugged"))
+        self.assertIn("missing", second.status()["warnings"][0])
 
     def test_status_names_changes_and_undecided_folders(self):
         (self.first.data / "surprise").mkdir()

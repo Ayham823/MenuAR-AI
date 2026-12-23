@@ -84,11 +84,14 @@ def checkout(level, location):
 
 def meter(location):
     """Place today's measuring wrapper beside a historical engine without changing the engine."""
+    hashes = {}
     for name in ("backend/measured_run.py", "training/resources.py"):
         path = location / name
         path.parent.mkdir(exist_ok=True)
         (path.parent / "__init__.py").touch()
         path.write_bytes((ROOT / name).read_bytes())
+        hashes[name] = digest(path)
+    return hashes
 
 
 def burger():
@@ -153,7 +156,7 @@ def run_engine(folder, level, trial, photos):
             args.extend(["--mask-dir", "masks"])
             trial["preprocessing"] = "plate-contrast-v1"
             trial["sources"]["mask_runner"] = sha256(MASK_SCRIPT.encode()).hexdigest()
-        meter(directory)
+        trial["measured_by"] = meter(directory)
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
         with (directory / "log.txt").open("xb") as log:
             if level == MASK:

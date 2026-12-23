@@ -13,6 +13,7 @@ Examples:
 
 import argparse
 import json
+import re
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ from scripts.sync_data import DATA, ROOT, deliveries, read_registry
 
 BRANCH_RECORDS = ROOT / "evaluation" / "branch-records.json"
 MAIN = "origin/main"
+COMMIT = re.compile("[0-9a-f]{40}")
 BLOB = "https://github.com/Ayham823/MenuAR-AI/blob/main/"
 
 
@@ -37,6 +39,9 @@ def branch_records(path: Path = BRANCH_RECORDS) -> dict:
     book = json.loads(path.read_text("utf-8"))
     if book["format"] != "menuar.branch-records.v1":
         raise ValueError("unknown branch record format")
+    for record in [*book["levels"], *book["reports"]]:
+        if not COMMIT.fullmatch(record["recorded_at"]) or record.get("path", "").startswith("-"):
+            raise ValueError(f"invalid branch record: {record['id']}")
     return book
 
 
@@ -148,6 +153,9 @@ def collect(data: Path = DATA) -> list[dict]:
 
 
 def available(commit: str, fetch: bool) -> bool:
+    # These values come from files and reach Git as arguments: accept nothing but a full commit.
+    if commit != MAIN and not COMMIT.fullmatch(commit):
+        return False
     if git("cat-file", "-e", commit + "^{commit}") is not None:
         return True
     return fetch and git("fetch", "--quiet", "origin", commit) is not None
@@ -203,7 +211,15 @@ def verify(fetch: bool = False) -> list[dict]:
 
 
 def bundle(data: Path = DATA, repository: Path | None = None) -> dict:
-    """Save all fetched branches and tags in one verified file. Earlier files are kept."""
+    """Save all branches and tags in one verified file. Earlier files are kept.
+
+    The file is shared with the team, so work that was never pushed stops it.
+    """
+    if git("rev-parse", "--is-shallow-repository", cwd=repository) != "false":
+        raise ValueError("this clone has no complete history; run git fetch --unshallow")
+    unpushed = git("rev-list", "--count", "--branches", "--not", "--remotes", cwd=repository)
+    if unpushed != "0":
+        raise ValueError(f"{unpushed} local commits were never pushed; push them first")
     folder = data / "git-history"
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"menuar-ai-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.bundle"

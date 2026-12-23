@@ -14,6 +14,7 @@ GitHub, or `--json` on the Python command for machine output.
 | Sync | Fetches GitHub, verifies or restores pinned deliveries, restores missing data versions |
 
 The exit code is 1 only for a problem marked `FAIL`. A `NOTE` needs attention but blocks nothing.
+Stored data that does not match its record is always `FAIL`.
 
 ## What sync never does
 
