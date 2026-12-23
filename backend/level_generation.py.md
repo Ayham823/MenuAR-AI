@@ -9,6 +9,9 @@ reason, a private log and a verified downloadable sparse package on success. Kee
 a separate state directory. This is a prospective level with a single-camera recipe and display-only
 scale. The archived L14 multi-camera benchmark retains its original inputs and options.
 
+Each run also records engine CPU time and peak memory, and a recognised failure cause, in `run.json`.
+The engine gets no standard input: on Windows it stalled at startup when the launcher was reading its own.
+
 Only the existing same-origin Research workspace can access a run. The owner running the workspace
 selects images cleared for local use. Its photos and generated packages are local and excluded from
 the existing saved-result LAN share. Use the existing delivery process for authorized sharing.

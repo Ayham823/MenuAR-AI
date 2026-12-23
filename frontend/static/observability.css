@@ -1,0 +1,17 @@
+.obs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-block-end: 1rem; }
+.obs-bar p { margin: 0; }
+.obs-bar .actions { margin: 0; }
+[data-obs-body] > .section { margin-block: 1.25rem; }
+[data-obs-body] > .panel { margin-block-start: 1rem; }
+.obs-attention { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .75rem; }
+.obs-attention p { margin: .2rem 0 0; }
+.obs-attention li + li { border-block-start: 1px solid var(--border); padding-block-start: .75rem; }
+.obs-charts { margin-block-start: .6rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
+.obs-chart { position: relative; margin: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.obs-chart figcaption { color: var(--muted); font-size: .8rem; }
+.obs-chart strong { display: block; font-size: 1.5rem; }
+.obs-chart small { color: var(--muted); }
+.obs-chart svg { display: block; inline-size: 100%; block-size: 4.5rem; margin-block: .4rem; overflow: visible; touch-action: pan-y; }
+.obs-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.obs-grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.obs-hair { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
