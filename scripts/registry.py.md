@@ -28,7 +28,7 @@ also start from such commits.
    command can be rebuilt (L01 to L04). The others keep their results, inputs and commit.
 3. Data: `python -m scripts.data_versions restore NAME --version V`.
 4. If a branch disappears from GitHub: restore the `git-history` collection. In a new folder run
-   `git init`, then `git fetch <file>.bundle "refs/remotes/origin/*:refs/heads/*"`. That brings back
+   `git init -b restore`, then `git fetch <file>.bundle "refs/remotes/origin/*:refs/heads/*"`. That brings back
    every branch; `git clone <file>.bundle` shows only the few that were local on the saving computer.
 
 `tests/test_registry.py` covers lost commits, missing records and a restore from the history file.
