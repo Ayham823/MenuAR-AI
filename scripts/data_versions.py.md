@@ -40,7 +40,8 @@ first use needs the internet.
 - A shared collection lists its allowed file types. Other types, databases, model weights, links,
   names that start with a dot and names that suggest a secret are refused.
 - Names that differ only in letter case count as one name, because Windows cannot keep both.
-- The check reads names, not contents. Look at new files before you publish them.
+- The check reads names, not contents, and photos and 3D files skip the check for secret words.
+  Look at new files before you publish them.
 - Withdrawing the scope stops `publish`, `push` and `merge`. It does not remove copies already sent.
 - Nothing is overwritten or deleted. A restored folder with local edits is reported and kept.
 - Publishing to the team store is not a licence, a public release or scientific approval.
@@ -48,8 +49,10 @@ first use needs the internet.
 ## Two computers
 
 1. Pull Git, then `update NAME`. Files you did not edit follow the newest version. Their old
-   copies are set aside in `versions/NAME/replaced-…`. Your new files stay.
-2. Add your work to the folder, then `publish`, `push`, and commit the record.
+   copies are set aside in `versions/NAME/replaced-…`. Your new files stay. If you and the newest
+   version changed the same file, `update` stops. Rename your copy, or `publish` and `merge`.
+2. Add your work to the folder, then `publish` and `push`. Commit the record after the push, so
+   nobody receives a version that the store does not have.
 3. The parent of a version is the version your folder really came from. If someone published in
    the meantime, your version does not replace theirs: the collection has `diverged`, and further
    publishing waits for `merge`.
@@ -67,9 +70,11 @@ DVC does not repair an object that is already in the store. If `push` or `restor
 damage, keep the old store and do this on each computer, in any order:
 
 1. Choose a new empty folder with `remote`.
-2. Run `push`. Each version is checked before it is sent, so damaged files stay out of the new
-   store. `push` names every version this computer could not send.
-3. When some computer has sent the version, run `restore` or `sync` again.
+2. Run `push`. It checks every byte first, so damaged files stay out of the new store. It names
+   each version that this computer has no good copy of.
+3. When some computer has sent the version, run `restore` or `update` again.
+
+Damaged copies that the tool finds in the DVC cache are moved to `<data>/dvc/damaged`, not deleted.
 
 A copy on the Drive disk is uploaded only after the Drive app has synced it. `status` warns when
 syncing is paused. A restore on another computer is the proof.
@@ -77,5 +82,5 @@ syncing is paused. A restore on another computer is the proof.
 ## Tests
 
 `tests/test_data_versions.py` runs with a stand-in for DVC. `MENUAR_TEST_DVC=1` repeats the same
-tests with real DVC; CI does this on Linux. Another test does
-random work on three computers and checks that no file is lost and all of them end up equal.
+tests with real DVC; CI does this on Linux. One more test does random work on three computers. It
+checks that no file is lost and that all of them end up equal.

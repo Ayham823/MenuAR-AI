@@ -146,7 +146,7 @@ def inventory(root: Path) -> dict[str, str]:
             raise ValueError("linked directory in restore")
         for path in folder.iterdir():
             if path.is_symlink() or path.is_junction():
-                raise ValueError("linked entry in restore")
+                raise ValueError(f"linked entry: {path.relative_to(root).as_posix()}")
             if path.is_dir():
                 visit(path)
             elif path.is_file():

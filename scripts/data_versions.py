@@ -22,11 +22,10 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from collections import Counter
 from collections.abc import Iterable
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
 from platform import node
 
@@ -42,8 +41,12 @@ SHARED = "private-team"
 SCOPES = {SHARED, "local-only"}
 VERSION = re.compile(r"\d{4}-\d{2}-\d{2}-([0-9a-f]{12})(-\d+)?")
 FOLDER = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")
-SECRET = re.compile("secret|token|passw|passphrase|credential|oauth|kubeconfig")
-SECRET_WORDS = {"env", "key", "auth", "account", "identity", "rsa", "ssh", "pwd"}
+# One word of a name. Food words that end in "key" are fine.
+SECRET = re.compile(
+    "secret|token|passw|passphrase|credential|oauth|kubeconfig"
+    "|(?<!mon|tur|don|his)keys?(file|store|ring|id)?$"
+    "|^(env|pwd|auth|account|identity|rsa|ssh)s?$"
+)
 MEDIA = {".jpg", ".jpeg", ".png", ".webp", ".glb", ".ply", ".usdz"}  # cookie-01.jpg is food
 
 
@@ -118,13 +121,15 @@ def difference(old: dict[str, str], new: dict[str, str]) -> dict[str, list[str]]
     }
 
 
-def secret_name(part: str) -> bool:
-    """Whether a file or folder name says it holds a secret: api.key, accessToken.json, .env."""
-    words = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", part)]
-    return (
-        any(SECRET.search(word) or word.removesuffix("s") in SECRET_WORDS for word in words)
-        or any(f"{kind}key" in "".join(words) for kind in ("api", "access", "private"))
-        or Path(part).stem.lower() in {"cookie", "cookies"}
+def words(text: str) -> list[str]:
+    """accessToken.json has the words access, token and json."""
+    return [word.lower() for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", text)]
+
+
+def secret_name(path: Path) -> bool:
+    """Whether a name says it holds a secret. A folder of cookies is food, a cookie file is not."""
+    return any(map(SECRET.search, words(str(path)))) or bool(
+        {"cookie", "cookies"} & {*words(path.name)}
     )
 
 
@@ -136,7 +141,8 @@ def spelling(path: str) -> str:
 def respell(files: Iterable[str], like: Iterable[str] = ()) -> dict[str, str]:
     """Map each name, written the way ``like`` writes it, to the name in ``files``.
 
-    So ``IMG_1.JPG`` on one computer and ``img_1.jpg`` on another are the same file.
+    So ``IMG_1.JPG`` on one computer and ``img_1.jpg`` on another are the same file. If ``files``
+    itself holds both, each keeps an entry of its own.
     """
     known: dict[str, str] = {}
     for path in like:
@@ -148,28 +154,43 @@ def respell(files: Iterable[str], like: Iterable[str] = ()) -> dict[str, str]:
         for part in path.split("/"):
             name = f"{name}/{part}" if name else part
             name = known.setdefault(spelling(name), name)
-        result[path if name in result else name] = path
+        if name in result and path == name:
+            result[result[name]] = result[name]
+        result[path if name in result and path != name else name] = path
     return result
+
+
+def twins(files: Iterable[str]) -> list[str]:
+    """Pairs of file or folder names that Windows or macOS could not keep apart."""
+    known: dict[str, str] = {}
+    pairs = []
+    for path in files:
+        for entry in [*(p.as_posix() for p in PurePosixPath(path).parents), path]:
+            first = known.setdefault(spelling(entry), entry)
+            if first != entry and (pair := f"{first} and {entry}") not in pairs:
+                pairs.append(pair)
+    return pairs
 
 
 def renamed(files: dict[str, str], like: Iterable[str]) -> dict[str, str]:
     return {new: files[old] for new, old in respell(files, like).items()}
 
 
+def ancestry(book: dict, version: str) -> set[str]:
+    """A version and every version it was built on."""
+    parents = {e["version"]: e["parents"] for e in book["versions"]}
+    found, waiting = set(), [version]
+    while waiting:
+        version = waiting.pop()
+        if version not in found:
+            found.add(version)
+            waiting += parents[version]
+    return found
+
+
 def common_ancestor(book: dict, one: dict, two: dict) -> dict | None:
     """The newest version both came from. None when they never had one in common."""
-    entries = {e["version"]: e for e in book["versions"]}
-
-    def line(entry: dict) -> set[str]:
-        found, waiting = set(), [entry["version"]]
-        while waiting:
-            version = waiting.pop()
-            if version not in found:
-                found.add(version)
-                waiting += entries[version]["parents"]
-        return found
-
-    both = line(one) & line(two)
+    both = ancestry(book, one["version"]) & ancestry(book, two["version"])
     return next((e for e in reversed(book["versions"]) if e["version"] in both), None)
 
 
@@ -179,13 +200,8 @@ def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
     Names that start with a dot are refused too: DVC skips some of them without a word. So are
     names that Windows could not keep apart.
     """
-    twins = [original for name, original in respell(files).items() if name != original]
-    seen = Counter(map(spelling, files))
-    clash = [path for path in files if seen[spelling(path)] > 1]
-    if twins or clash:
-        raise ValueError(
-            f"names differ only in letter case or Unicode form: {', '.join(clash or twins)}"
-        )
+    if pairs := twins(files):
+        raise ValueError(f"names differ only in letter case or Unicode form: {', '.join(pairs)}")
     for name in files:
         path = Path(name)
         endings = {ending.lower() for ending in path.suffixes}
@@ -194,10 +210,10 @@ def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
             or endings & WEIGHTS
             or any(ending.startswith(tuple(DATABASE)) for ending in endings)
             or any(part.startswith(".") for part in path.parts)
-            or (path.suffix.lower() not in MEDIA and any(map(secret_name, path.parts)))
+            or (path.suffix.lower() not in MEDIA and secret_name(path))
         ):
             raise ValueError(f"not allowed in a shared version: {name}")
-        if name == MANIFEST:
+        if spelling(name) == spelling(MANIFEST):
             raise ValueError(f"reserved file name: {name}")
 
 
@@ -231,9 +247,11 @@ class Store:
         self.bases = self.root / "bases.json"
 
     def remote(self) -> Path | None:
-        if not self.setting.is_file():
+        """The store this computer uses. A missing or damaged setting means none is chosen."""
+        try:
+            return Path(json.loads(self.setting.read_text("utf-8"))["path"])
+        except (OSError, ValueError, KeyError, TypeError):
             return None
-        return Path(json.loads(self.setting.read_text("utf-8"))["path"])
 
     def set_remote(self, path: Path) -> None:
         if not path.parent.is_dir():
@@ -324,39 +342,68 @@ class Store:
         """How this computer's folder relates to the newest version."""
         version, before = self.base(book, name)
         files, tips = inventory(self.source(book, name)), heads(book, name)
-        digests = {fingerprint(files), fingerprint(renamed(files, before))}
+        same = renamed(files, before)
         if not tips:
             return "new"
-        if digests & {tip["manifest_sha256"] for tip in tips}:
+        if {fingerprint(files), fingerprint(same)} & {tip["manifest_sha256"] for tip in tips}:
             return "current"
         if version in {tip["version"] for tip in tips}:
-            return "missing" if before.keys() - renamed(files, before).keys() else "changed"
-        return "older" if digests & self.saved(book, name) else "separate"
+            return "missing" if before.keys() - same.keys() else "changed"
+        return "older" if self.untouched(book, name, files) else "separate"
 
-    def saved(self, book: dict, name: str) -> set[str]:
-        return {e["manifest_sha256"] for e in book["versions"] if e["collection"] == name}
+    def untouched(self, book: dict, name: str, files: dict[str, str]) -> bool:
+        """Whether the folder is exactly a recorded version, with no work of its own.
+
+        It is not when the note says the folder was newer: then someone brought old files back.
+        """
+        version, before = self.base(book, name)
+        digests = {fingerprint(files), fingerprint(renamed(files, before))}
+        return any(
+            version is None or version in ancestry(book, entry["version"])
+            for entry in book["versions"]
+            if entry["collection"] == name and entry["manifest_sha256"] in digests
+        )
 
     def in_store(self, entry: dict) -> bool:
         """DVC writes the folder address last, so its presence means a complete upload."""
         remote = self.remote()
-        return bool(remote) and address(remote, entry).is_file()
+        return bool(remote) and address(remote, entry["dvc_md5"]).is_file()
 
     def in_cache(self, entry: dict) -> bool:
-        return address(self.cache, entry).is_file()
+        """Whether this computer's cache holds every byte of a version, as recorded."""
+        try:
+            listing = json.loads(address(self.cache, entry["dvc_md5"]).read_text("utf-8"))
+            held = {item["relpath"]: address(self.cache, item["md5"]) for item in listing}
+            files = {path: checksum(found, "sha256") for path, found in held.items()}
+            listed = json.loads(held[MANIFEST].read_text("utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        files.pop(MANIFEST)
+        return files == listed and fingerprint(files) == entry["manifest_sha256"]
 
-    def record(self, name: str, folder: Path, parents: list[str]) -> tuple[dict, dict]:
-        """Copy a folder into the DVC project and append its version record."""
-        files = inventory(folder)
-        if not files:
-            raise ValueError(f"nothing to publish in {name}")
-        refuse_unsafe(files, self.shared(load(self.records), name)["types"])
-        digest = fingerprint(files)
+    def set_damaged_aside(self) -> int:
+        """Move damaged objects out of the cache. DVC would use them again and never repair them."""
+        aside = self.root / "damaged" / f"{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
+        damaged = [
+            path
+            for path in (self.cache / "files" / "md5").glob("??/*")
+            if checksum(path, "md5") != (path.parent.name + path.name).removesuffix(".dir")
+        ]
+        for path in damaged:
+            (aside / path.parent.name).mkdir(parents=True, exist_ok=True)
+            path.rename(aside / path.parent.name / path.name)
+        return len(damaged)
+
+    def add(self, name: str, folder: Path, files: dict[str, str]) -> dict:
+        """Copy these files, with a list of them, into the DVC cache."""
         project = self.project(self.root, self.cache)
         (project / "collections").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=project / "collections") as scratch:
             # A fresh copy each time: nothing in an earlier version can leak into this one.
             work = Path(scratch) / name
-            shutil.copytree(folder, work)
+            for path in files:
+                (work / path).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(folder / path, work / path)
             if inventory(work) != files:
                 raise ValueError("files changed while they were being copied; run again")
             # The same line endings everywhere, so the same files get the same DVC address.
@@ -369,19 +416,51 @@ class Store:
         found = re.search(r"md5: ([0-9a-f]{32}[.]dir)", text)
         if not found:
             raise ValueError("DVC did not record a folder address")
-        counted = re.search(r"nfiles: (\d+)", text)
-        if not counted or int(counted[1]) != len(files) + 1:
-            raise ValueError("DVC did not save every file; no version was recorded")
+        return {
+            "files": len(files),
+            "bytes": size,
+            "manifest_sha256": fingerprint(files),
+            "dvc_md5": found[1],
+        }
+
+    def save(self, name: str, folder: Path, files: dict[str, str]) -> dict:
+        """Add these files and prove that the cache holds all of them."""
+        saved = self.add(name, folder, files)
+        if not self.in_cache(saved):
+            self.set_damaged_aside()  # DVC keeps an old object, also a damaged one
+            saved = self.add(name, folder, files)
+            if not self.in_cache(saved):
+                raise ValueError("DVC did not save every file; no version was recorded")
+        return saved
+
+    def refill(self, book: dict, entry: dict) -> bool:
+        """Rebuild the cache of a version from a folder on this computer with exactly its files."""
+        name = entry["collection"]
+        copy = self.data / "versions" / name / entry["version"]
+        for folder in (self.data / book["collections"][name]["path"], copy):
+            try:
+                files = inventory(folder)
+            except (OSError, ValueError):
+                continue
+            files.pop(MANIFEST, None)
+            if fingerprint(files) == entry["manifest_sha256"]:
+                return self.save(name, folder, files)["dvc_md5"] == entry["dvc_md5"]
+        return False
+
+    def record(self, name: str, folder: Path, parents: list[str]) -> tuple[dict, dict]:
+        """Save a folder and append its version record."""
+        files = inventory(folder)
+        if not files:
+            raise ValueError(f"nothing to publish in {name}")
+        refuse_unsafe(files, self.shared(load(self.records), name)["types"])
+        saved = self.save(name, folder, files)
         now = datetime.now(UTC)
         entry = {
             "collection": name,
-            "version": f"{now:%Y-%m-%d}-{digest[:12]}",
+            "version": f"{now:%Y-%m-%d}-{saved['manifest_sha256'][:12]}",
             "parents": parents,
             "created": f"{now:%Y-%m-%dT%H:%M:%SZ}",
-            "files": len(files),
-            "bytes": size,
-            "manifest_sha256": digest,
-            "dvc_md5": found[1],
+            **saved,
         }
         book = load(self.records)
         if any(e["version"] == entry["version"] for e in book["versions"]):
@@ -448,8 +527,8 @@ class Store:
             names = respell(theirs, mine)  # name here: name in the newest version
             wanted = {here: theirs[there] for here, there in names.items()}
             before = renamed(self.base(book, name)[1], mine)
-            if fingerprint(mine) in self.saved(book, name):
-                before = mine  # exactly an older version, so nobody edited anything here
+            if self.untouched(book, name, mine):
+                before = mine
             change = difference(mine, wanted)
             clean = {path for path in mine if mine[path] == before.get(path)}
             clashes = [
@@ -459,8 +538,8 @@ class Store:
             ]
             if clashes:
                 raise ValueError(
-                    "changed here and in the newest version, so nothing was touched. Publish "
-                    "your version, then merge: " + ", ".join(clashes)
+                    "changed here and in the newest version, so nothing was touched. Rename your "
+                    "copy and run update again, or publish and merge: " + ", ".join(clashes)
                 )
             replaced = [path for path in change["changed"] if path in clean]
             withdrawn = [path for path in change["removed"] if path in clean]
@@ -495,26 +574,27 @@ class Store:
             "own_work_kept": [p for p in change["changed"] + change["removed"] if p not in clean],
         }
 
-    def fetch(self, entry: dict, into: Path, cache: Path | None = None) -> dict[str, str]:
+    def fetch(self, entry: dict, into: Path) -> dict[str, str]:
         """Recreate one version in a new folder and check every file against its record."""
         if os.path.lexists(into):
             raise ValueError(f"restore needs a new folder: {into}")
         try:
-            return self.recreate(entry, into, cache or self.cache)
+            return self.recreate(entry, into, self.cache)
         except ValueError:
-            if cache or not self.in_store(entry):
+            if not self.set_damaged_aside():
                 raise
-        # The local DVC cache can hold a damaged copy. The store may still have a good one.
-        with tempfile.TemporaryDirectory(dir=self.root) as empty:
-            return self.recreate(entry, into, Path(empty))
+        try:  # The cache of this computer was damaged. The store may have a good copy.
+            return self.recreate(entry, into, self.cache)
+        except ValueError:
+            self.set_damaged_aside()
+            raise
 
-    def recreate(self, entry: dict, into: Path, cache: Path, local: bool = False) -> dict[str, str]:
+    def recreate(self, entry: dict, into: Path, cache: Path) -> dict[str, str]:
         name = entry["collection"]
         into.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=into.parent, prefix=".restore-") as scratch:
             project = self.pointer(Path(scratch), cache, entry)
-            get = "checkout" if local or not self.remote() else "pull"
-            self.run(project, get, f"{name}.dvc")
+            self.run(project, "pull" if self.remote() else "checkout", f"{name}.dvc")
             files = inventory(project / name)
             if MANIFEST not in files:
                 raise Damaged(f"the file list is missing: {entry['version']}")
@@ -588,29 +668,26 @@ class Store:
         for name in names or shared:
             newest = heads(book, name)
             for entry in [e for e in book["versions"] if e["collection"] == name]:
-                sent, held = self.in_store(entry), self.in_cache(entry)
+                sent = self.in_store(entry)
                 if sent and entry not in newest:
                     continue
                 row = {"collection": name, "version": entry["version"]}
+                # Only a complete and undamaged copy may leave this computer.
+                held = self.in_cache(entry) or (not sent and self.refill(book, entry))
                 if not sent and not held:
-                    missing = "not in the store; push from the computer that made it"
+                    missing = "not in the store, and no good copy here; push from another computer"
                     rows.append({**row, "problem": missing})
                     continue
                 before = objects(remote)
                 with tempfile.TemporaryDirectory(dir=self.root) as scratch:
                     area = Path(scratch)
                     if held:
-                        try:  # Damaged bytes must not reach the store.
-                            self.recreate(entry, area / "check", self.cache, local=True)
-                            self.run(
-                                self.pointer(area / "send", self.cache, entry),
-                                *("push", f"{name}.dvc"),
-                            )
+                        send = self.pointer(area / "send", self.cache, entry)
+                        try:
+                            self.run(send, "push", f"{name}.dvc")
                         except ValueError as error:
-                            if not sent:
-                                problem = f"this computer's copy was not sent: {str(error)[:300]}"
-                                rows.append({**row, "problem": problem})
-                                continue
+                            rows.append({**row, "problem": str(error)[:300]})
+                            continue
                     after = objects(remote)
                     try:
                         files = self.recreate(entry, area / "readback", area / "empty-cache")
@@ -767,10 +844,14 @@ def contents(copy: Path) -> str:
     return fingerprint(files)
 
 
-def address(root: Path, entry: dict) -> Path:
-    """Where DVC keeps the list of files of one version."""
-    digest = entry["dvc_md5"]
+def address(root: Path, digest: str) -> Path:
+    """Where DVC keeps an object. The list of files of a version is an object too."""
     return root / "files" / "md5" / digest[:2] / digest[2:]
+
+
+def checksum(path: Path, kind: str) -> str:
+    with path.open("rb") as stream:
+        return file_digest(stream, kind).hexdigest()
 
 
 def objects(remote: Path) -> dict[str, int]:

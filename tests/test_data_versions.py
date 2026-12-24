@@ -29,52 +29,56 @@ def link_folder(target: Path, link: Path) -> None:
 
 
 def fake_dvc(project: Path, *args: str) -> None:
-    """Content-addressed stand-in for `dvc add`, `push`, `pull` and `checkout`."""
+    """Stand-in for `dvc add`, `push`, `pull` and `checkout` with DVC's own file layout.
+
+    Like DVC, it never rewrites an object that is already there, not even a damaged one.
+    """
     config = (project / ".dvc" / "config").read_text("utf-8")
     cache = Path(re.search(r"dir = (.+)", config)[1])
     url = re.search(r"url = (.+)", config)
+    remote = Path(url[1]) if url else None
     command, target = args[0], project / args[1]
 
-    def at(store: Path, key: str) -> Path:
-        return store / "files" / "md5" / key[:2] / key[2:]
-
-    def put(store: Path, data: bytes, suffix: str = "") -> str:
+    def put(data: bytes, suffix: str = "") -> str:
         key = md5(data).hexdigest() + suffix
-        path = at(store, key)
+        path = dv.address(cache, key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        if not path.exists():
+            path.write_bytes(data)
         return key
 
+    def send(key: str, source: Path, into: Path) -> None:
+        if not dv.address(source, key).exists():
+            raise ValueError(f"dvc {command} failed: missing {key}")
+        if not dv.address(into, key).exists():
+            dv.address(into, key).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(dv.address(source, key), dv.address(into, key))
+
     if command == "add":
-        listing = {
-            p.relative_to(target).as_posix(): put(cache, p.read_bytes())
+        listing = [
+            {"md5": put(p.read_bytes()), "relpath": p.relative_to(target).as_posix()}
             for p in sorted(target.rglob("*"))
             if p.is_file() and ".git" not in p.parts  # real DVC skips these without a word
-        }
-        key = put(cache, json.dumps(listing, sort_keys=True).encode(), ".dir")
-        target.with_name(target.name + ".dvc").write_text(
-            f"outs:\n- md5: {key}\n  nfiles: {len(listing)}\n"
-        )
+        ]
+        key = put(json.dumps(listing).encode(), ".dir")
+        target.with_name(target.name + ".dvc").write_text(f"outs:\n- md5: {key}\n")
         return
     key = re.search(r"md5: (\S+)", target.read_text())[1]
-    remote = Path(url[1]) if url else None
-    if command == "pull":
-        source = cache if at(cache, key).exists() else remote
-    else:
-        source = cache
-    if not at(source, key).exists():
+    source, into = (cache, remote) if command == "push" else (remote, cache)
+    if command == "pull" and not dv.address(cache, key).exists():
+        send(key, source, into)
+    if not dv.address(cache, key).exists():
         raise ValueError(f"dvc {command} failed: missing {key}")
-    listing = json.loads(at(source, key).read_text())
+    listing = json.loads(dv.address(cache, key).read_text())
+    for item in listing:
+        if command == "push" or (command == "pull" and not dv.address(cache, item["md5"]).exists()):
+            send(item["md5"], source, into)
+        if command != "push":
+            path = target.with_suffix("") / item["relpath"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(dv.address(cache, item["md5"]), path)
     if command == "push":
-        for item in [*listing.values(), key]:
-            if not at(remote, item).exists():
-                at(remote, item).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(at(cache, item), at(remote, item))
-        return
-    for name, item in listing.items():
-        path = target.with_suffix("") / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(at(source, item), path)
+        send(key, source, into)
 
 
 class DataVersionTests(unittest.TestCase):
@@ -327,7 +331,7 @@ class DataVersionTests(unittest.TestCase):
     def test_names_that_differ_only_in_case_never_replace_each_other(self):
         second = self.shared_start()
         self.write(self.first, "photos/img_1.jpg", b"from one")
-        self.write(second, "Photos/IMG_1.JPG", b"from two")
+        self.write(second, "photos/IMG_1.JPG", b"from two")
         self.first.publish("unit")
         second.publish("unit")
         self.first.push(["unit"])
@@ -405,7 +409,7 @@ class DataVersionTests(unittest.TestCase):
         for store in (self.first, second):
             store.push(["unit"])
         for root in (self.drive, second.cache):
-            if (path := dv.address(root, common)).exists():
+            if (path := dv.address(root, common["dvc_md5"])).exists():
                 path.chmod(0o644)
                 path.unlink()
         with self.assertRaisesRegex(ValueError, "which both came from"):
@@ -424,19 +428,91 @@ class DataVersionTests(unittest.TestCase):
         )
         self.assertEqual(dv.heads(dv.load(self.records), "unit"), [new])
 
-    def test_a_new_store_gets_only_good_files_whoever_pushes_first(self):
-        second = self.damage()
-        with self.assertRaises(ValueError):
-            second.restore("unit")
-        self.drive = self.drive.with_name("new-store")
-        for store in (self.first, second):
-            store.set_remote(self.drive)
-        (row,) = second.push(["unit"])
-        self.assertIn("problem", row)
-        self.assertFalse(dv.address(self.drive, dv.load(self.records)["versions"][0]).exists())
-        (row,) = self.first.push(["unit"])
-        self.assertEqual(row["files_verified"], 2)
-        self.assertEqual(second.restore("unit")["files"], 2)
+    def test_work_goes_on_in_a_new_store_after_damage(self):
+        for order in ("good computer first", "damaged computer first"):
+            with self.subTest(order):
+                self.setUp()
+                second = self.damage()
+                with self.assertRaises(ValueError):
+                    second.restore("unit")
+                self.drive = self.drive.with_name("new-store")
+                for store in (self.first, second):
+                    store.set_remote(self.drive)
+                if order == "damaged computer first":
+                    (row,) = second.push(["unit"])
+                    self.assertIn("no good copy here", row["problem"])
+                    self.assertEqual(list(self.drive.iterdir()), [])
+                self.assertEqual(self.first.push(["unit"])[0]["files_verified"], 2)
+                self.assertEqual(second.restore("unit")["files"], 2)
+                # Both go on working, also at the same time.
+                second.update("unit")
+                self.write(second, "photos/two.jpg", b"two")
+                self.write(self.first, "photos/one.jpg", b"one")
+                for store in (self.first, second):
+                    store.publish("unit")
+                    self.assertFalse([row for row in store.push(["unit"]) if "problem" in row])
+                self.assertEqual(second.merge("unit")["files"], 4)
+
+    def spoil(self, cache: Path, body: bytes) -> None:
+        path = dv.address(cache, md5(body).hexdigest())
+        path.chmod(0o644)
+        path.write_bytes(b"spoiled")
+
+    def test_a_damaged_cache_never_enters_a_version(self):
+        self.first.publish("unit")
+        self.spoil(self.first.cache, b"a" * 2000)
+        self.write(self.first, "photos/c.jpg", b"c")
+        self.first.publish("unit")
+        self.assertFalse([row for row in self.first.push(["unit"]) if "problem" in row])
+        self.assertEqual(self.computer("two").restore("unit")["files"], 3)
+        # The cache is clean again. DVC may replace a damaged object itself. The tool keeps the bytes.
+        self.assertEqual(self.first.set_damaged_aside(), 0)
+        kept = [p.read_bytes() for p in (self.first.root / "damaged").rglob("*") if p.is_file()]
+        self.assertEqual(kept, [] if self.run_dvc is dv.dvc else [b"spoiled"])
+
+    def test_a_version_can_be_sent_after_its_cache_was_lost(self):
+        self.first.publish("unit")
+        self.first.cache.rename(self.first.root / "cache-lost")
+        self.assertEqual(self.first.push(["unit"])[0]["files_verified"], 2)
+        self.first.cache.rename(self.first.root / "cache-lost-again")
+        self.write(self.first, "photos/c.jpg", b"c")
+        saved = self.first.publish("unit")
+        self.first.restore("unit")
+        self.spoil(self.first.cache, b"c")
+        (self.first.data / "unit/photos/c.jpg").unlink()
+        self.assertNotIn("problem", self.first.push(["unit"])[-1])
+        self.assertEqual(self.computer("two").restore("unit", saved["version"])["files"], 3)
+
+    def test_two_names_that_count_as_one_are_never_reported_as_saved(self):
+        for old, new in (("e\u0301.txt", "\u00e9.txt"), ("stra\u00dfe.txt", "strasse.txt")):
+            for published, added in ((old, new), (new, old)):
+                with self.subTest(published=published):
+                    self.setUp()
+                    self.write(self.first, published, b"published")
+                    self.first.publish("unit")
+                    self.write(self.first, added, b"new work")
+                    self.assertIn("changed", self.first.status()["collections"][0]["state"])
+                    with self.assertRaisesRegex(ValueError, "letter case or Unicode form"):
+                        self.first.publish("unit")
+        files = {"a": "1", "A": "2", "B/x": "3", "b/y": "4", "c": "5"}
+        for like in ((), ("A",), ("a", "b/z"), ("B/y", "C")):
+            self.assertEqual(sorted(dv.renamed(files, like).values()), ["1", "2", "3", "4", "5"])
+
+    def test_old_files_brought_back_on_purpose_stay(self):
+        self.first.publish("unit")
+        self.write(self.first, "photos/a.jpg", b"newer")
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        second = self.computer("two")
+        second.update("unit")
+        self.write(second, "photos/a.jpg", b"a" * 2000)
+        self.write(self.first, "photos/c.jpg", b"c")
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        self.assertIn("own work", second.status()["collections"][0]["state"])
+        self.assertEqual(second.update("unit")["own_work_kept"], ["photos/a.jpg"])
+        self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"a" * 2000)
+        self.assertEqual(second.publish("unit")["changed"], 1)
 
     def test_an_untouched_folder_follows_changes_and_removals(self):
         second = self.shared_start()
@@ -584,10 +660,9 @@ class DataVersionTests(unittest.TestCase):
 
     def test_files_that_dvc_skips_are_never_recorded(self):
         def lossy(project, *args):
-            fake_dvc(project, *args)
             if args[0] == "add":
-                path = (project / args[1]).with_name("unit.dvc")
-                path.write_text(path.read_text().replace("nfiles: 3", "nfiles: 2"))
+                (project / args[1] / "photos/b.jpg").unlink()
+            fake_dvc(project, *args)
 
         self.first.run = lossy
         with self.assertRaisesRegex(ValueError, "did not save every file"):
@@ -687,9 +762,11 @@ class RandomWorkTests(unittest.TestCase):
             store = pick.choice(self.stores)
             act = pick.choice(["write", "write", "write", "rename", "lose note", "pull", "follow"])
             if act == "write":
-                path = (
-                    store.data / "unit" / pick.choice(["a.jpg", "A.JPG", "sub/b.jpg", "Sub/c.jpg"])
-                )
+                folder = store.data / "unit"
+                name = pick.choice(["a.jpg", "A.JPG", "sub/b.jpg", "Sub/c.jpg"])
+                # Linux could hold both spellings in one folder. The tool refuses that.
+                (name,) = dv.respell([name], dv.inventory(folder) if folder.is_dir() else [])
+                path = folder / name
                 if path.exists():
                     replaced.add(path.read_text())
                 path.parent.mkdir(parents=True, exist_ok=True)

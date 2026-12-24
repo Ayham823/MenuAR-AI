@@ -60,7 +60,9 @@ def data_state(store: data_versions.Store) -> list[dict]:
         if row["scope"] == data_versions.SHARED:
             name, action = row["collection"], actions.get(row["state"], "")
             if row["problem"]:
-                rows.append(line("problem", f"Data {name}", f"{row['state']}: {row['problem']}"))
+                detail = f"{row['state']}: {row['problem']}"
+                action = "Nothing was changed. Correct this folder, then run status again"
+                rows.append(line("problem", f"Data {name}", detail, action))
                 continue
             action = action and "Run: python -m scripts.data_versions " + action.format(name)
             if row["state"] == ABSENT:
