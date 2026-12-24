@@ -185,6 +185,18 @@
       "bytes": 645074923,
       "manifest_sha256": "242613a4eb89551472e1dd89316b9815352711caa19979e2928e69316365676b",
       "dvc_md5": "17fbc9fc0896fbdfcea3835e6917a20c.dir"
+    },
+    {
+      "collection": "git-history",
+      "version": "2026-12-24-98c29db5af16",
+      "parents": [
+        "2026-12-23-4e1f2561a343"
+      ],
+      "created": "2026-12-24T15:34:32Z",
+      "files": 2,
+      "bytes": 13848009,
+      "manifest_sha256": "98c29db5af166716a16c072e625c4df4f594a1e114a3a5ee1dfb574bf030b2db",
+      "dvc_md5": "be154b0476305d8155f78b1fa449b1d0.dir"
     }
   ]
 }
