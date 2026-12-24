@@ -12,10 +12,10 @@ The owner closed development in one stable version, [`v0.1.0`](docs/handoff/VIEW
 | Levels | L01 to L21, 23 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
 | Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there |
 | Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. The owner's burger has no camera-based model yet |
-| Data | Six private collections versioned with SHA-256. The Drive upload was not confirmed at closing |
+| Data | Six private collections versioned with SHA-256 and uploaded to Drive on 24 December 2026, after the release. All 599 store files are there with matching checksums, and one file per collection was downloaded again and matched |
 | Engineering plan | [DEV-00 to DEV-13 and D01 to D24](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
 
-Not verified: a second physical computer, the Drive upload, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
+Not verified: a second physical computer, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
 
 Older snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).

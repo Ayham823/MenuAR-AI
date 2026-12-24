@@ -10,7 +10,7 @@ stages is separate and unchanged: the project stays in Stage 14.
 
 - هذه هي الخطة الهندسية الوحيدة. قائمة التنفيذ الوحيدة هي `NEXT_WORK.md`.
 - أُغلق التطوير في 24 ديسمبر 2026 بالإصدار `v0.1.0`. اكتملت DEV-00 إلى DEV-03 وDEV-05 وDEV-06 وDEV-08 وDEV-09 وDEV-11.
-- بقي في DEV-04 تأكيد الرفع إلى Drive، وفي DEV-07 التجربة على حاسوبين.
+- اكتمل رفع DEV-04 إلى Drive وتأكد في 24 ديسمبر 2026. بقيت التجربة على حاسوبين (DEV-07 وDEV-13).
 - DEV-10 موثّقة دون تطوير إضافي، وDEV-12 مؤجلة، وDEV-13 تحتاج حاسوبًا ثانيًا فعليًا.
 - لا تحذف أي خطوة ملفًا قديمًا، ولا تغيّر معرّف تجربة، ولا تبدأ مرحلة علمية جديدة.
 
@@ -31,7 +31,7 @@ stages is separate and unchanged: the project stays in Stage 14.
 | DEV-01 CI/CD and dependencies | 00 | Locked installs; all required checks run on the exact commit | **Done** in #243. One dated security exception, see below |
 | DEV-02 Docker and runtime | 01 | Workspace and engines start from pinned images, also offline | **Done** in #244 |
 | DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done**; [closing record](#dev-03-closing-record) |
-| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Open: upload.** Merged in #250 and tested. Six collections are saved and read back from the store folder. Drive syncing was still paused at closing |
+| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Done** in #250; uploaded on 2026-12-24. All 599 store files are on Drive with matching checksums, and one file per collection was downloaded and matched. A restore by another computer is part of DEV-13 |
 | DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Done** in #250, #252 and the closing pull request. L01 to L21 are in main with their full IDs, and new levels cannot share a number unnoticed |
 | DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Done** in #250 and #252. `scripts.registry list` shows levels, engine versions, trials, deliveries and data versions; the catalog covers single files |
 | DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Open: second computer.** Merged in #250. Sync into an empty data folder and conflicts are tested on one computer |
@@ -57,7 +57,7 @@ acceptance criteria. "Works" means tested on the owner's computer or in CI.
 | D03 Developer Environment | DEV-01, DEV-09 | Works | `uv.lock`, [start.ps1](../../start.ps1.md) |
 | D04 Container Registry | DEV-02 | **Open.** Images are built on each computer; none is published | Queue item Q18 |
 | D05 DataOps | DEV-03, DEV-04 | Works | [data catalog](../../scripts/data_catalog.py.md), [data versions](../../scripts/data_versions.py.md) |
-| D06 Shared Storage | DEV-04 | **Open.** The data is ready in the store folder; the upload to Drive is not confirmed | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
+| D06 Shared Storage | DEV-04 | Works. Six collections are on Drive, checked by checksum | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
 | D07 Distributed Development | DEV-07, DEV-13 | **Open.** Sync works on one computer; the second is not tested | [sync](../../scripts/workspace.py.md), Q4 |
 | D08 Distributed Computing | DEV-12 | Deferred until one computer is not enough | — |
 | D09 MLOps | DEV-05, DEV-08 | Level history and the engine catalogue work. Model promotion and training stay paused | [levels](../../scripts/levels.py.md), [engines](../../backend/engine_catalog.py.md) |
@@ -106,7 +106,7 @@ Known gaps. All related files stay in place:
 | 846 Drive files with no local match | Stay on Drive. Compare when a task needs them |
 | 1,130 indexed files without a declared licence | Not cleared for publication, training or evidence. The recovered WSL copy stays on its computer |
 | Missing manifest of the first Commons cohort | Stays missing. Do not substitute another |
-| Drive folder `2026-12-18-Claude-results` without pinned digests | Pin it after its bytes are read back and checked. Copies of its runs are in the `engine-runs` collection |
+| Drive folder `2026-12-18-Claude-results` | Pinned as delivery 2026-12-18.1. Copies of its runs are in the `engine-runs` collection |
 
 ## DEV-10 backup and recovery
 
