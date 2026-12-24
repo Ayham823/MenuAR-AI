@@ -26,7 +26,7 @@ def filled(**change):
             "right_width": 195,
             "right_height": 282,
         },
-        "plate_mm": {"diameter": 200},
+        "plate_mm": {"diameter": 200, "surface_height": 12},
         "food_mm": {
             "length": [110, 111, 110],
             "width": [104, 105, 104],
@@ -97,9 +97,8 @@ class MeasurementTest(unittest.TestCase):
         self.assertEqual(self.problems(food_mm=food | {"width": [104, None]}), ["width_readings"])
         self.assertEqual(self.problems(food_mm=food | {"width": [104, 109, 104]}), ["width_spread"])
         self.assertEqual(self.problems(food_mm=food | {"height_before": 80}), ["food_changed"])
+        self.assertEqual(self.problems(plate_mm={"diameter": 200}), ["plate"])
         self.assertEqual(session.check_measurements(None)["problems"], ["missing"])
-        every = {*session.MEASURE, *session.PROBLEMS, *session.NOTES, *session.REASONS}
-        self.assertLessEqual({"same_person", "width_spread", "food_changed"}, every)
 
     def test_print_size(self):
         from capture import session
@@ -152,6 +151,42 @@ class SheetPhotoTest(unittest.TestCase):
         self.assertNotIn(3, found)
         self.assertGreater(len(found), 20)
 
+    def test_printed_drawing_is_the_sheet_the_check_expects(self):
+        from scripts import capture_kit
+
+        px, drawing = 8, capture_kit.sheet_svg(0, self.sheet.WIDTH)
+        page = np.full((int(self.sheet.HEIGHT * px), int(self.sheet.WIDTH * px)), 255, np.uint8)
+
+        def fill(x, y, side, tone):
+            a, b, c, d = (round(float(v) * px) for v in (x, x + side, y, y + side))
+            page[c:d, a:b] = tone
+
+        number = r"([\d.]+)"
+        squares = re.findall(f'<rect x="{number}" y="{number}" width="{number}"', drawing)
+        for square in squares:
+            fill(*map(float, square), 0)
+        for cell in re.findall(f"M{number} {number}h{number}v{number}h-", drawing):
+            fill(*map(float, cell[:3]), 255)
+        found = self.sheet.detect(page)
+        self.assertEqual((len(squares), sorted(found)), (49, list(range(1, 50))))
+        for marker, quad in found.items():
+            sheet_mm = np.column_stack(
+                [quad[:, 0] / px - self.sheet.WIDTH / 2, self.sheet.HEIGHT / 2 - quad[:, 1] / px]
+            )
+            self.assertLess(np.abs(sheet_mm - self.sheet.corners(marker)).max(), 0.2)
+
+    def test_surface_engine_reads_real_size_from_the_same_sheet(self):
+        from ai.surface import View, scale_from_marker
+
+        camera, page = self.scene.camera(k1=0, k2=0), self.scene.texture()
+        views = []
+        for azimuth in (250, 280, 310):
+            R, t = self.scene.look(azimuth, 40, 480)
+            image = self.scene.photo(page, camera, R, t)
+            views.append(View(str(azimuth), np.dstack([image] * 3), camera.K, R, t / 100))
+        scale = scale_from_marker(views, self.sheet.MARKER_MM)
+        self.assertLess(abs(scale["metres_per_unit"] / 0.1 - 1), 0.01)  # one unit is 100 mm
+
     def test_blur_is_measured_in_every_direction(self):
         import cv2
 
@@ -161,6 +196,33 @@ class SheetPhotoTest(unittest.TestCase):
             image = cv2.filter2D(self.images[name], -1, kernel)
             found = self.sheet.detect(image)
             self.assertGreater(self.sheet.edge_quality(image, found)["blur_px"], sharp + 1.0)
+
+
+@unittest.skipUnless(HAS_ENGINES, "needs the engines dependency group")
+class BentSheetTest(unittest.TestCase):
+    """Exact marker positions of a sheet whose left and right edges are lifted from the table."""
+
+    def misfits(self, lift_mm):
+        from capture import session, sheet
+        from tests import capture_scene as scene
+
+        camera, noise, seen = scene.camera(), np.random.default_rng(0), {}
+        for ring, number, R, t in scene.orbit(jitter=5):
+            found = {}
+            for marker in range(1, 49):
+                xy = sheet.corners(marker)
+                points = np.column_stack([xy, lift_mm * np.abs(xy[:, 0] / 210) ** 4])
+                pixels = sheet.project(camera, sheet.Pose(R, t, 0, 0), points)
+                if (pixels > 0).all() and (pixels < camera.size).all():
+                    found[marker] = pixels + noise.normal(0, 0.25, (4, 2))
+            seen[f"{ring}-{number}"] = found
+        solved = session._solve(seen, camera.size, None, None)
+        limit = session.LIMITS["max_rms_mm"]
+        return [session._misfit_mm(p, solved.camera) > limit for p in solved.poses.values()]
+
+    def test_flat_sheet_passes_and_lifted_edges_are_reported(self):
+        self.assertFalse(any(self.misfits(0)))
+        self.assertTrue(all(self.misfits(6)))
 
 
 @unittest.skipUnless(HAS_ENGINES, "needs the engines dependency group")
@@ -188,13 +250,13 @@ class SessionTest(unittest.TestCase):
             cls.save(cls.box / f"{ring}-{number:02}.jpg", image)
 
     @staticmethod
-    def save(path, gray, exif=True):
+    def save(path, gray, exif=True, focal=5.7):
         from PIL import Image
 
         meta = Image.Exif()
         if exif:
             meta[0x0110] = "Test phone"
-            meta.get_ifd(0x8769)[0x920A] = 5.7
+            meta.get_ifd(0x8769)[0x920A] = focal
         Image.fromarray(gray).convert("RGB").save(path, quality=95, exif=meta)
 
     def run_kit(self, *argv):
@@ -211,10 +273,9 @@ class SessionTest(unittest.TestCase):
     def test_good_session_passes_and_bad_photos_are_named(self):
         import cv2
 
-        form = self.root / "measurements.json"
-        form.write_text(json.dumps(filled()), "utf-8")
+        (self.good / "measurements.json").write_text(json.dumps(filled()), "utf-8")
         out = self.root / "report-good"
-        code, text = self.run_kit("check", self.good, out, "--measurements", form)
+        code, text = self.run_kit("check", self.good, out)  # finds the form beside the photos
         report = json.loads((out / "report.json").read_text("utf-8"))
         reasons = {n: r["reasons"] for n, r in report["photos"].items() if r["reasons"]}
         self.assertEqual((code, reasons), (0, {}), text)
@@ -224,7 +285,7 @@ class SessionTest(unittest.TestCase):
 
         bad = self.root / "bad"
         bad.mkdir()
-        for path in self.good.iterdir():
+        for path in self.good.glob("*.jpg"):
             if path.name not in ("1-05.jpg", "1-06.jpg"):
                 (bad / path.name).write_bytes(path.read_bytes())
         (bad / "copy.jpg").write_bytes((bad / "0-01.jpg").read_bytes())
@@ -238,6 +299,13 @@ class SessionTest(unittest.TestCase):
         self.save(bad / "0-04.jpg", (gray * 0.3).astype(np.uint8))
         gray = cv2.imread(str(bad / "0-07.jpg"), 0)
         self.save(bad / "0-07.jpg", np.clip(gray * 2.0, 0, 255).astype(np.uint8))
+        self.save(bad / "lens.jpg", cv2.imread(str(bad / "0-05.jpg"), 0), focal=2.2)
+        self.save(bad / "nothing.jpg", np.full((1200, 1600), 128, np.uint8))
+        page = self.scene.texture(self.scene.JOIN)
+        close = self.scene.photo(page, self.camera, *self.scene.look(265, 60, 260))
+        self.save(bad / "close.jpg", close)
+        bare = self.scene.photo(page, self.camera, *self.scene.look(265, 60, 500), food=0)
+        self.save(bad / "bare.jpg", bare)
         out = self.root / "report-bad"
         code, text = self.run_kit("check", bad, out)
         report = json.loads((out / "report.json").read_text("utf-8"))
@@ -247,9 +315,13 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(why["phone.heic"], ["heic"])
         self.assertEqual(why["broken.jpg"], ["unreadable"])
         self.assertEqual(why["0-02.jpg"], ["blurred"])
-        self.assertIn("not_original", why["0-03.jpg"])
+        self.assertEqual(why["0-03.jpg"], ["not_original"])
         self.assertEqual(why["0-04.jpg"], ["dark"])
         self.assertEqual(why["0-07.jpg"], ["burnt"])
+        self.assertEqual(why["lens.jpg"], ["other_lens"])
+        self.assertEqual(why["nothing.jpg"], ["sheet_not_seen"])
+        self.assertEqual(why["close.jpg"], ["cut_off"])
+        self.assertIn("no_plate", why["bare.jpg"])
         self.assertEqual(report["rounds"]["high"]["missing_stations"], [5, 6])
         self.assertIn("round_high", report["photo_problems"])
         self.assertFalse(report["geometry"]["scale_verified"])

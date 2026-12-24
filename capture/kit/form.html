@@ -23,6 +23,7 @@ th, td { border: .3mm solid #b9c2bd; padding: 1mm 2mm; text-align: start; font-w
 thead th { font-weight: 700 }
 td input { border: 0 }
 .check { margin: 0 0 1.5mm }
+.after { display: grid; grid-template-columns: minmax(0, 2fr) minmax(20mm, 1fr); gap: 4mm; align-items: end; margin-top: 3mm }
 button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; border: 0;
   background: #17633f; color: #fff; cursor: pointer }
 #state { margin-top: 2mm }
@@ -30,7 +31,7 @@ button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; bor
   ::placeholder { color: transparent } }
 </style>
 <h1>نموذج قياس طبق واحد</h1>
-<p>كل الأطوال بالمليمتر. القائس شخص غير المصوّر.
+<p>كل الأطوال بالمليمتر. من يقيس شخص غير المصوّر.
 <span class="screen">املأ الخانات ثم احفظ الملف في مجلد الجلسة.</span></p>
 <form id="form">
 <h2>الجلسة</h2>
@@ -38,7 +39,7 @@ button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; bor
 <label>اسم الجلسة <input name="session" placeholder="burger-01" dir="ltr"></label>
 <label>التاريخ <input name="date" type="text" placeholder="2026-12-26" dir="ltr"></label>
 <label>المصوّر <input name="photographer"></label>
-<label>القائس <input name="measurer"></label>
+<label>من يقيس <input name="measurer"></label>
 <label>الهاتف <input name="phone"></label>
 <label>وقت أول صورة <input name="first_photo" dir="ltr"></label>
 <label>وقت القياس <input name="measured_at" dir="ltr"></label>
@@ -54,7 +55,7 @@ button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; bor
 <div class="row">
 <label>قطر الصحن <input data-n="plate_mm.diameter" inputmode="decimal"></label>
 <label>ارتفاع البرغر قبل الصور <input data-n="food_mm.height_before" inputmode="decimal"></label>
-<label>الوزن بالغرام، إن وُجد ميزان <input data-n="weight_g" inputmode="decimal"></label>
+<label>الوزن بالغرام (اختياري) <input data-n="weight_g" inputmode="decimal"></label>
 </div>
 <p style="margin-top:3mm">بعد الصور، ارفع الأداة وأعد وضعها قبل كل قراءة، ولا تضغط على الخبز.</p>
 <table>
@@ -63,6 +64,8 @@ button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; bor
 <tr><th>العرض: عموديًا على الطول</th><td><input data-n="food_mm.width.0" inputmode="decimal" aria-label="العرض 1"></td><td><input data-n="food_mm.width.1" inputmode="decimal" aria-label="العرض 2"></td><td><input data-n="food_mm.width.2" inputmode="decimal" aria-label="العرض 3"></td></tr>
 <tr><th>الارتفاع: من سطح الصحن إلى أعلى نقطة</th><td><input data-n="food_mm.height.0" inputmode="decimal" aria-label="الارتفاع 1"></td><td><input data-n="food_mm.height.1" inputmode="decimal" aria-label="الارتفاع 2"></td><td><input data-n="food_mm.height.2" inputmode="decimal" aria-label="الارتفاع 3"></td></tr>
 </table>
+<label class="after">بعد رفع البرغر: الارتفاع من الورقة إلى سطح الصحن الداخلي
+<input data-n="plate_mm.surface_height" inputmode="decimal"></label>
 <h2>الحقوق</h2>
 <label style="max-width:80mm;margin-bottom:2mm">صاحب الصور <input data-t="rights.owner"></label>
 <label class="check"><input type="checkbox" data-b="rights.private_research">أوافق على استعمال الصور داخل المشروع فقط</label>

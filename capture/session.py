@@ -25,12 +25,13 @@ SUFFIXES = {".jpg", ".jpeg", ".png"}
 PHONE_FORMATS = {".heic", ".heif", ".dng"}
 LOW, HIGH, SPLIT = 15.0, 82.0, 47.0  # camera height in degrees; SPLIT parts the two rounds
 ROUNDS = {"low": "الدورة المنخفضة", "high": "الدورة العالية"}
+SHORT = {"low": "منخفضة", "high": "عالية"}
 LIMITS = {
     "min_long_side_px": 3000,
     "max_blur_mm": 0.7,
     "max_clipped": 0.05,
     "paper_dark": 95,
-    "max_rms_share": 0.0008,  # of the long side: 3.2 px on 4000 px
+    "max_rms_mm": 0.5,  # marker corners on the sheet; edges lifted by about 4 mm exceed it
     "min_photos": 20,
     "min_per_round": 10,
     "max_gap_deg": 45.0,
@@ -89,7 +90,8 @@ def read_photo(path: Path) -> tuple[np.ndarray, dict]:
     return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), facts
 
 
-def _lens(facts: dict) -> tuple:
+def lens(facts: dict) -> tuple:
+    """What must stay equal for photos to share one calibration."""
     return (
         *facts["size"],
         facts["camera"],
@@ -141,8 +143,9 @@ def observe(folder: Path) -> tuple[dict, dict, dict]:
     return rows, seen, clipped
 
 
-def _too_far_off(pose: sheet.Pose, size: tuple[int, int]) -> bool:
-    return pose.rms_px > LIMITS["max_rms_share"] * max(size)
+def _misfit_mm(pose: sheet.Pose, camera: sheet.Camera) -> float:
+    """How far the marker corners lie from the flat sheet, whatever the camera distance."""
+    return pose.rms_px * pose.distance / float(camera.K[0, 0])
 
 
 def _solve(group, size, camera, scale) -> sheet.Solution | None:
@@ -150,7 +153,8 @@ def _solve(group, size, camera, scale) -> sheet.Solution | None:
     solution = sheet.solve(group, size, camera, scale)
     if solution is None:
         return None
-    off = [n for n, p in solution.poses.items() if _too_far_off(p, size)]
+    limit = LIMITS["max_rms_mm"]
+    off = [n for n, p in solution.poses.items() if _misfit_mm(p, solution.camera) > limit]
     rest = {n: found for n, found in group.items() if n not in off}
     better = sheet.solve(rest, size, camera, scale) if off else None
     if better is None:
@@ -172,7 +176,7 @@ def check_photos(
     rows, seen, clipped = observe(folder)
     if not rows:
         raise SystemExit(f"no photos in {folder}")
-    lenses = Counter(_lens(rows[n]) for n in seen)
+    lenses = Counter(lens(rows[n]) for n in seen)
     main = lenses.most_common(1)[0][0] if lenses else None
     digests, group = Counter(), {}
     for name in seen:
@@ -184,10 +188,10 @@ def check_photos(
             row["reasons"].append("not_original")
         if max(row["size"]) < LIMITS["min_long_side_px"]:
             row["reasons"].append("small")
-        if _lens(row) != main:
-            row["reasons"].append("other_lens")
-        else:
+        if lens(row) == main:
             group[name] = seen[name]
+        elif "not_original" not in row["reasons"]:
+            row["reasons"].append("other_lens")
     solution = None
     if group:
         if camera and camera.size != tuple(main[:2]):
@@ -208,7 +212,7 @@ def check_photos(
             azimuth_deg=round(pose.azimuth, 1),
             elevation_deg=round(pose.elevation, 1),
             distance_mm=round(pose.distance),
-            rms_px=round(pose.rms_px, 2),
+            misfit_mm=round(_misfit_mm(pose, solution.camera), 2),
             station=sheet.nearest_station(pose.azimuth),
             round="low" if pose.elevation < SPLIT else "high",
         )
@@ -230,7 +234,7 @@ def check_photos(
             if edges["paper"] < LIMITS["paper_dark"]:
                 row["reasons"].append("dark")
         # blur alone moves the corners, so the sheet is only blamed for a sharp photo
-        if _too_far_off(pose, (width, height)) and "blurred" not in row["reasons"]:
+        if row["misfit_mm"] > LIMITS["max_rms_mm"] and "blurred" not in row["reasons"]:
             row["reasons"].append("sheet_bent")
         dish = np.zeros(clipped[name].shape, np.uint8)
         food = _dish(FOOD_TOP_MM * 0.6) * [0.62, 0.62, 1.0]  # the food, not the white rim
@@ -296,12 +300,13 @@ def check_measurements(data: dict | None) -> dict:
     elif after and abs(after["mean"] - before) > LIMITS["max_height_change_mm"]:
         problems.append("food_changed")
     plate = data.get("plate_mm") or {}
-    if not isinstance(plate.get("diameter"), (int, float)):
+    if any(not isinstance(plate.get(k), (int, float)) for k in ("diameter", "surface_height")):
         problems.append("plate")
     return {
         "complete": not problems,
         "problems": problems,
         "food_mm": result or None,
+        "plate_mm": plate or None,
         "publication_allowed": rights.get("publication") is True,
     }
 
@@ -386,11 +391,6 @@ REASONS = {
     "dark": "الإضاءة ضعيفة",
     "burnt": "الإضاءة قوية على الطعام وضاعت تفاصيله",
 }
-PROBLEMS = {
-    "round_low": "الدورة المنخفضة ناقصة",
-    "round_high": "الدورة العالية ناقصة",
-    "few_photos": f"الصور الصالحة أقل من {LIMITS['min_photos']}",
-}
 NOTES = {
     "print_not_measured": "لم تُكتب قياسات الطباعة الأربعة، فالحجم الحقيقي غير مؤكد",
     "print_reading_wrong": "قياسات الطباعة بعيدة جدًا عن المطلوب. أعد القياس بالمسطرة",
@@ -400,12 +400,12 @@ NOTES = {
 }
 MEASURE = {
     "missing": "لا يوجد ملف قياسات",
-    "names": "اسم المصوّر أو القائس ناقص",
-    "same_person": "المصوّر والقائس شخص واحد. يجب أن يقيس شخص آخر",
+    "names": "اسم المصوّر أو اسم من يقيس ناقص",
+    "same_person": "المصوّر هو من قاس. يجب أن يقيس شخص آخر",
     "rights": "صاحب الصور أو موافقته على الاستعمال ناقصة",
     "height_before": "الارتفاع قبل التصوير ناقص",
     "food_changed": "تغيّر ارتفاع الطعام أكثر من 3 مم أثناء الجلسة",
-    "plate": "قطر الصحن ناقص",
+    "plate": "قطر الصحن أو ارتفاع سطحه عن الورقة ناقص",
 } | {
     f"{key}_{kind}": text.format(name)
     for key, name in (("length", "الطول"), ("width", "العرض"), ("height", "الارتفاع"))
@@ -416,24 +416,27 @@ MEASURE = {
 }
 
 
-def _stations(numbers: list[int]) -> str:
-    return "، ".join(map(str, numbers)) if numbers else "لا شيء"
+def _round_line(key: str, report: dict) -> str:
+    part = report["rounds"][key]
+    numbers = "، ".join(map(str, part["missing_stations"]))
+    if f"round_{key}" in report["photo_problems"]:
+        return f"{ROUNDS[key]}: أعد التصوير عند الأرقام {numbers}"
+    return f"{ROUNDS[key]}: مكتملة" + (f"، ومن دون صورة عند {numbers}" if numbers else "")
 
 
 def summary_lines(report: dict) -> list[str]:
     done = report["measurements"]
     lines = [
-        "الصور: مقبولة" if report["photos_ok"] else "الصور: تحتاج إعادة",
-        f"صالحة {report['photos_usable']} من {report['photos_total']}",
+        "الصور مقبولة" if report["photos_ok"] else "الصور تحتاج إعادة",
+        f"الصور الصالحة: {report['photos_usable']} من {report['photos_total']}، "
+        f"والمطلوب {LIMITS['min_photos']} على الأقل",
+        *(_round_line(key, report) for key in ROUNDS),
     ]
-    lines += [PROBLEMS[p] for p in report["photo_problems"]]
-    for key, name in ROUNDS.items():
-        part = report["rounds"][key]
+    if not report["photos_ok"]:
         lines.append(
-            f"{name}: {part['usable']} صورة صالحة. "
-            f"الأرقام الناقصة: {_stations(part['missing_stations'])}"
+            "إن بقي الصحن والورقة في مكانهما فأعد هذه الصور فقط. وإن تحرك أحدهما فأعد الدورتين"
         )
-    lines.append("القياسات: مكتملة" if done["complete"] else "القياسات: غير مكتملة")
+    lines.append("القياسات مكتملة" if done["complete"] else "القياسات غير مكتملة")
     lines += [MEASURE[p] for p in done["problems"]]
     return lines + [NOTES[n] for n in report["notes"]]
 
@@ -442,7 +445,7 @@ def page(report: dict) -> str:
     """The report as one Arabic page that opens without a server."""
     rows = []
     for name, row in report["photos"].items():
-        where = f"{row['station']} · {ROUNDS[row['round']]}" if "station" in row else "—"
+        where = f"{row['station']} · {SHORT[row['round']]}" if "station" in row else "—"
         why = "؛ ".join(REASONS[r] for r in row["reasons"]) or "صالحة"
         style = "good" if row["usable"] else "bad"
         rows.append(

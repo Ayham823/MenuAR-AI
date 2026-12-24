@@ -23,11 +23,11 @@ def calibrate(
     rows, seen, _ = session.observe(folder)
     if not seen:
         raise SystemExit(f"no readable photos in {folder}")
-    main = Counter(session._lens(rows[n]) for n in seen).most_common(1)[0][0]
+    main = Counter(session.lens(rows[n]) for n in seen).most_common(1)[0][0]
     names = [
         n
         for n in seen
-        if session._lens(rows[n]) == main
+        if session.lens(rows[n]) == main
         and sum(m in sheet.CENTRES for m in seen[n]) >= sheet.MIN_MARKERS
     ]
     size = tuple(main[:2])

@@ -16,7 +16,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
+from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "capture" / "kit"
@@ -53,7 +56,11 @@ def marker_svg(marker: int, x: float, y: float, side: float) -> str:
 
 
 def sheet_svg(left: float, width: float) -> str:
-    """The part of the A3 sheet from ``left`` (mm) that is ``width`` wide."""
+    """The part of the A3 sheet from ``left`` (mm) that is ``width`` wide.
+
+    On A4 pages the numbers 1 and 7 move 10 mm to the right of the join, because most printers
+    leave a blank margin there.
+    """
     from math import cos, radians, sin
 
     from capture import sheet
@@ -72,6 +79,8 @@ def sheet_svg(left: float, width: float) -> str:
     for number in range(1, sheet.STATIONS + 1):
         a = radians(sheet.station_azimuth(number))
         x, y = mid_x + (r + 6) * cos(a), mid_y - (r + 6) * sin(a)
+        if width < sheet.WIDTH and abs(x - mid_x) < 1:
+            x += 10
         parts.append(
             f'<path d="M{mid_x + (r - 1.5) * cos(a):.2f} {mid_y - (r - 1.5) * sin(a):.2f}'
             f'L{mid_x + (r + 2.2) * cos(a):.2f} {mid_y - (r + 2.2) * sin(a):.2f}" stroke="#000" '
@@ -155,6 +164,47 @@ def find_browser() -> str:
     raise SystemExit("Edge or Chrome is needed to write the PDF files (set MENUAR_BROWSER)")
 
 
+def _is_pdf(path: Path) -> bool:
+    try:
+        return path.read_bytes().rstrip().endswith(b"%%EOF")
+    except OSError:  # not there yet, or still being written
+        return False
+
+
+def write_pdf(browser: str, source: Path, target: Path, profile: Path, limit_s: float = 90) -> None:
+    """Print one page to PDF and close the browser that was started for it.
+
+    Edge can write the file and stay open, so the finished file is the signal, not the exit.
+    """
+    process = subprocess.Popen(
+        [
+            browser,
+            "--headless",
+            "--disable-gpu",
+            "--no-first-run",
+            f"--user-data-dir={profile}",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={target}",
+            source.as_uri(),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    end = monotonic() + limit_s
+    try:
+        while not _is_pdf(target):
+            if monotonic() > end:
+                raise SystemExit(f"{target.name} was not written by {browser}")
+            if process.poll() is not None:  # a launcher may leave the work to another process
+                end = min(end, monotonic() + 15)
+            sleep(0.2)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            with suppress(subprocess.TimeoutExpired):  # a busy computer closes it later
+                process.wait(15)
+
+
 def print_kit(args) -> int:
     out = args.out.resolve()
     if out.exists():
@@ -162,25 +212,15 @@ def print_kit(args) -> int:
     browser = find_browser()
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
-        for name, text in pages().items():
+
+        def one(item):
+            name, text = item
             source = Path(scratch) / f"{name}.html"
             source.write_text(text, "utf-8")
-            subprocess.run(
-                [
-                    browser,
-                    "--headless",
-                    "--disable-gpu",
-                    f"--user-data-dir={scratch}/profile",
-                    "--no-pdf-header-footer",
-                    f"--print-to-pdf={out / f'{name}.pdf'}",
-                    source.as_uri(),
-                ],
-                check=True,
-                capture_output=True,
-                timeout=120,
-            )
-            if not (out / f"{name}.pdf").is_file():
-                raise SystemExit(f"{name}.pdf was not written by {browser}")
+            write_pdf(browser, source, out / f"{name}.pdf", Path(scratch) / f"profile-{name}")
+
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(one, pages().items()))
     shutil.copyfile(KIT / "form.html", out / "3-form.html")
     print(f"{out}: print the PDF files at 100 % (actual size)")
     return 0
@@ -211,7 +251,9 @@ def check(args) -> int:
 
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; choose a new folder")
-    report = session.check(args.photos, _load(args.measurements), _load(args.calibration))
+    beside = args.photos / "measurements.json"
+    measurements = args.measurements or (beside if beside.is_file() else None)
+    report = session.check(args.photos, _load(measurements), _load(args.calibration))
     session.write(report, args.out)
     print("\n".join(session.summary_lines(report)))
     print(args.out / "report.html")
@@ -234,7 +276,9 @@ def main(argv: list[str] | None = None) -> int:
     k = sub.add_parser("check", help="check the photos and measurements of one session")
     k.add_argument("photos", type=Path)
     k.add_argument("out", type=Path)
-    k.add_argument("--measurements", type=Path)
+    k.add_argument(
+        "--measurements", type=Path, help="default: measurements.json in the photos folder"
+    )
     k.add_argument("--calibration", type=Path)
     k.set_defaults(func=check)
     args = parser.parse_args(argv)
