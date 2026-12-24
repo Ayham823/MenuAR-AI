@@ -41,6 +41,10 @@ CATALOG: dict[str, tuple[str, str]] = {
         "The address was longer than 8 KiB.",
         "Shorten the query string.",
     ),
+    "database_busy": (
+        "Another program or request held the database for more than ten seconds.",
+        "Retry. If it repeats, close other programs that use this workspace folder.",
+    ),
     "constraint_conflict": (
         "The record conflicts with one that is already saved.",
         "Reload the current record before retrying.",
@@ -113,6 +117,26 @@ CATALOG: dict[str, tuple[str, str]] = {
     "engine_timeout": (
         "The engine reached its time limit and was stopped.",
         "Close heavy programs or use fewer photos.",
+    ),
+    "timeout": (
+        "The Playground engine reached its time limit and was stopped.",
+        "Close heavy programs or use fewer photos.",
+    ),
+    "engine_error": (
+        "The Playground engine stopped before it wrote a summary.",
+        "Read log.txt in the engine folder of the trial.",
+    ),
+    "mask_error": (
+        "The food mask step failed before the engine started.",
+        "Read log.txt in the engine folder of the trial.",
+    ),
+    "no_surface": (
+        "The engine finished without a surface that could be packaged.",
+        "Add overlapping photos from more sides.",
+    ),
+    "revision_unavailable": (
+        "The commit of this engine version is not in the local repository.",
+        "Run `git fetch origin`, then `python -m backend.engine_catalog check`.",
     ),
     "processing_failed": (
         "The engine or the result packaging stopped with an error.",

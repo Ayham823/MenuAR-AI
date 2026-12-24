@@ -1,0 +1,30 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "colmap-sparse-v1",
+  "order": 10,
+  "title": "COLMAP sparse reconstruction v1",
+  "summary": "Estimates the camera of each photo and a sparse point cloud of the dish.",
+  "limits": "Points only, with no surface. Display scale and orientation are unverified.",
+  "engines": [
+    "E02",
+    "E03"
+  ],
+  "commit": "704bace4e6cfa11a778099503dbf5cfa6ece1a7a",
+  "sources": [
+    "scripts/engines.py"
+  ],
+  "command": [
+    "scripts.engines",
+    "sfm",
+    "{inputs}",
+    "{output}",
+    "--camera-mode",
+    "SINGLE",
+    "--cpu-profile"
+  ],
+  "result": "sparse-points",
+  "prepare": null,
+  "selected": true,
+  "timeout_seconds": 1200,
+  "packages": []
+}

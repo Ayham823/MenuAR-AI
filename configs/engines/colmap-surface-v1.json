@@ -1,0 +1,38 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "colmap-surface-v1",
+  "order": 20,
+  "title": "Textured surface v1",
+  "summary": "Builds a connected surface from the photos and textures it with them.",
+  "limits": "Sides that no photo saw are closed down to the table. Size is display-only unless a printed marker is visible.",
+  "engines": [
+    "E02",
+    "E03",
+    "E07",
+    "E08"
+  ],
+  "commit": "704bace4e6cfa11a778099503dbf5cfa6ece1a7a",
+  "sources": [
+    "ai/ar_model.py",
+    "ai/surface.py",
+    "ai/textured_ar.py",
+    "scripts/surface.py"
+  ],
+  "command": [
+    "scripts.surface",
+    "build",
+    "{inputs}",
+    "{output}",
+    "--id",
+    "{id}",
+    "--level",
+    "{version}",
+    "--title",
+    "{version}"
+  ],
+  "result": "textured-surface",
+  "prepare": null,
+  "selected": true,
+  "timeout_seconds": 1200,
+  "packages": []
+}

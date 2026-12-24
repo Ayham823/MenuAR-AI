@@ -2,6 +2,7 @@
 
 import base64
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -14,19 +15,24 @@ from threading import Thread
 from time import monotonic
 from uuid import uuid4
 
-from backend import measured_run
+from backend import engine_catalog, measured_run
+from backend.atomic import read_json, write_json
 from backend.level_generation import GenerationBusy, prepare
+from backend.operations import log_event
 from scripts.phone_ar import load_models, package
 from scripts.sync_data import DATA
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "704bace4e6cfa11a778099503dbf5cfa6ece1a7a"
-V2 = "8f9c09e13a4e9e2c82e752a80ce763c948cc5626"
-VERSIONS = {"colmap-sparse-v1": BASE, "colmap-surface-v1": BASE, "colmap-surface-v2": V2}
+# One JSON file per version in configs/engines; see backend/engine_catalog.py.
+ENGINES = engine_catalog.load()
+VERSIONS = {ident: engine.commit for ident, engine in ENGINES.items()}
+BASE = VERSIONS["colmap-sparse-v1"]
+V2 = VERSIONS["colmap-surface-v2"]
 PROFILE = "burger-profile-v1"
 MASK = "colmap-food-pre-v1"
-VERSIONS[PROFILE] = "55888bb7ab24d7a93d59847705842afe14043567"
-VERSIONS[MASK] = "fcefebfe390f688f580b78aef34ea110bdb1d427"
+PACKAGES = ("pillow", "pycolmap", "numpy", "scipy", "opencv-python-headless", "scikit-image")
+VERIFIED_SECONDS = 300
+logger = logging.getLogger(__name__)
 PROFILES = DATA / "reference" / "profiles"
 
 MASK_SCRIPT = """
@@ -45,7 +51,7 @@ for file in sorted(Path(sys.argv[1]).glob("*.jpg")):
 
 
 def model_dir(level):
-    return "model" if level in {MASK, "colmap-sparse-v1"} else "output"
+    return ENGINES[level].model_dir
 
 
 BURGER = DATA / "restored/2026-12-16.1/real-food-pilot/2026-12-16-burgers/tray"
@@ -57,14 +63,7 @@ def digest(path):
 
 
 def sources(level):
-    if level == PROFILE:
-        return ["ai/burger_profile.py", "scripts/surface.py", "ai/ar_model.py", "ai/textured_ar.py"]
-    if level == MASK:
-        return ["scripts/engines.py", "ai/food_mask.py"]
-    if level == "colmap-sparse-v1":
-        return ["scripts/engines.py"]
-    common = ["ai/ar_model.py", "ai/surface.py", "ai/textured_ar.py", "scripts/surface.py"]
-    return common + ["ai/surface_realism.py"] if level == "colmap-surface-v2" else common
+    return list(ENGINES[level].sources)
 
 
 def checkout(level, location):
@@ -102,13 +101,12 @@ def burger():
 
 
 def save(folder, record):
-    temporary = folder / ".trial.tmp"
-    temporary.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf8")
-    temporary.replace(folder / "trial.json")
+    write_json(folder / "trial.json", record)
 
 
 def run_engine(folder, level, trial, photos):
     start = monotonic()
+    engine = ENGINES[level]
     directory = folder / level
     directory.mkdir()
     trial["status"] = "failed"
@@ -118,48 +116,23 @@ def run_engine(folder, level, trial, photos):
         if any(digest(inputs / item["name"]) != item["input_sha256"] for item in photos):
             raise ValueError("input_changed")
         ident = "trial-" + folder.name + "-" + level
-        sparse = model_dir(level) == "model"
+        sparse = engine.result == engine_catalog.SPARSE
         output = directory / "output"
-        args = (
-            [
-                "scripts.engines",
-                "sfm",
-                str(inputs),
-                str(output),
-                "--camera-mode",
-                "SINGLE",
-                "--cpu-profile",
-            ]
-            if sparse
-            else [
-                "scripts.surface",
-                "build",
-                str(inputs),
-                str(output),
-                "--id",
-                ident,
-                "--level",
-                level,
-                "--title",
-                level,
-            ]
-        )
-        if level == PROFILE:
+        args = engine.arguments(inputs=inputs, output=output, ident=ident)
+        if engine.prepare == engine_catalog.REVIEWED_PROFILE:
             key = digest(inputs / "00.jpg")
             recipe = PROFILES / (key + ".json")
             if not recipe.is_file():
                 trial["reason"] = "No reviewed landmarks for this first photo."
                 return
             (directory / "profile.json").write_bytes(recipe.read_bytes())
-            args = ["ai.burger_profile", str(inputs / "00.jpg"), str(output), ident]
-        if level == MASK:
-            args.extend(["--mask-dir", "masks"])
+        if engine.prepare == engine_catalog.FOOD_MASK:
             trial["preprocessing"] = "plate-contrast-v1"
             trial["sources"]["mask_runner"] = sha256(MASK_SCRIPT.encode()).hexdigest()
         trial["measured_by"] = meter(directory)
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
         with (directory / "log.txt").open("xb") as log:
-            if level == MASK:
+            if engine.prepare == engine_catalog.FOOD_MASK:
                 masks = subprocess.run(
                     [sys.executable, "-c", MASK_SCRIPT, str(inputs)],
                     cwd=directory,
@@ -178,7 +151,7 @@ def run_engine(folder, level, trial, photos):
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                timeout=1200,
+                timeout=engine.timeout_seconds,
                 env={
                     **os.environ,
                     "PYTHONPATH": "",
@@ -240,11 +213,13 @@ class Playground:
         self.store = store
         self.read_only = read_only
         self.current = None
+        self._records = {}
+        self._models = {}
         if not read_only:
             RUNS.mkdir(parents=True, exist_ok=True)
 
     def submit(self, photos=None, levels=None):
-        levels = [v for v in VERSIONS if v != PROFILE] if levels is None else levels
+        levels = [v for v, e in ENGINES.items() if e.selected] if levels is None else levels
         if (
             not isinstance(levels, list)
             or not levels
@@ -261,7 +236,7 @@ class Playground:
                 staging = Path(temp)
                 recorded = prepare(burger() if photos is None else photos, staging)
                 if (
-                    PROFILE in levels
+                    any(ENGINES[x].prepare == engine_catalog.REVIEWED_PROFILE for x in levels)
                     and not (PROFILES / (recorded[0]["input_sha256"] + ".json")).is_file()
                 ):
                     raise ValueError(
@@ -274,13 +249,8 @@ class Playground:
                     photos=recorded,
                     environment={
                         name: version(name)
-                        for name in (
-                            "pillow",
-                            "pycolmap",
-                            "numpy",
-                            "scipy",
-                            "opencv-python-headless",
-                            "scikit-image",
+                        for name in dict.fromkeys(
+                            (*PACKAGES, *(name for x in levels for name in ENGINES[x].packages))
                         )
                     },
                     trials={
@@ -304,22 +274,58 @@ class Playground:
                 save(folder, record)
                 run_engine(folder, level, trial, record["photos"])
                 save(folder, record)
-            from scripts.playground_backup import BACKUPS, transfer
-
-            transfer(folder, BACKUPS)
+                log_event(
+                    "trial_finished",
+                    trial=record["id"],
+                    engine=level,
+                    status=trial["status"],
+                    reason=trial.get("reason"),
+                    seconds=trial.get("seconds"),
+                )
+            self.back_up(folder, record["id"])
+        except Exception:
+            # The saved record then shows the trial as interrupted. Keep the cause in the log.
+            logger.exception("Playground trial %s stopped", record["id"])
         finally:
             self.current = None
             self.store.lock.release()
 
+    @staticmethod
+    def back_up(folder, ident):
+        """Copy a finished trial. A failed copy is reported and leaves the result as it is."""
+        from scripts.playground_backup import BACKUPS, transfer
+
+        try:
+            transfer(folder, BACKUPS)
+        except Exception as error:
+            logger.exception("Playground trial %s has no backup", ident)
+            log_event("trial_backup_failed", trial=ident, exception_type=type(error).__name__)
+
+    def saved(self, path, info):
+        """A saved record. The file is read again only after it changed."""
+        signature = (info.st_mtime_ns, info.st_size)
+        known = self._records.get(path)
+        if known is None or known[0] != signature:
+            known = self._records[path] = (signature, read_json(path))
+        record = known[1]
+        return {**record, "trials": {level: dict(t) for level, t in record["trials"].items()}}
+
     def history(self):
-        for path in sorted(
-            RUNS.glob("*/trial.json"), key=lambda p: p.stat().st_mtime, reverse=True
-        ):
+        found = []
+        for path in RUNS.glob("*/trial.json"):
             try:
-                record = json.loads(path.read_bytes())
-                if record["id"] != path.parent.name or not isinstance(record["trials"], dict):
+                found.append((path.stat(), path))
+            except OSError:
+                continue
+        for gone in self._records.keys() - {path for _, path in found}:
+            self._records.pop(gone, None)
+        found.sort(key=lambda item: item[0].st_mtime, reverse=True)
+        for info, path in found:
+            try:
+                record = self.saved(path, info)
+                if record["id"] != path.parent.name:
                     continue
-            except (OSError, ValueError, KeyError, TypeError):
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue
             if record["id"] != self.current:
                 for trial in record["trials"].values():
@@ -327,13 +333,28 @@ class Playground:
                         trial["status"] = "interrupted"
             yield record
 
+    def verified(self, directory):
+        """Packages of one trial. Hashes are checked again after any change or five minutes."""
+        signature = tuple(
+            sorted(
+                (item.name, info.st_mtime_ns, info.st_size)
+                for item in os.scandir(directory)
+                for info in (item.stat(),)
+            )
+        )
+        known = self._models.get(directory)
+        if known is None or known[0] != signature or monotonic() >= known[1]:
+            loaded = load_models(directory)
+            known = self._models[directory] = (signature, monotonic() + VERIFIED_SECONDS, loaded)
+        return known[2]
+
     def entries(self):
         for record in self.history():
             for level, trial in record["trials"].items():
                 if level in VERSIONS and trial["status"] == "succeeded":
                     directory = RUNS / record["id"] / level
                     try:
-                        loaded = load_models(directory / model_dir(level))
+                        loaded = self.verified(directory / model_dir(level))
                     except (ValueError, OSError, KeyError, TypeError, AttributeError):
                         continue
                     for entry in loaded:

@@ -25,6 +25,16 @@ Public metadata routes are `GET /health/live`, `GET /health/ready`, `GET /openap
 
 A successful POST returns 201 and the committed metadata. PATCH and GET return 200. POST/PATCH require `Idempotency-Key` with up to 80 ASCII letters, numbers, periods, underscores or hyphens. Operation, scope, actor and key identify a request. Identical retries retain the committed ID and refresh session or result/evidence status where applicable. Release retries recheck the evidence gate. Reusing a key with changed data yields a conflict. A rejected transaction leaves the key available for a corrected request. The client supplies a UUID-hex image ID. The service generates the other resource IDs.
 
+## Catalog
+
+These routes list committed records only, so they need no credential.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET `/api/v1/catalog/engines` and `/engines/{id}` | Engine versions with commit, sources and command. |
+| GET `/api/v1/catalog/levels` | Saved levels. Filter by `stage`, `engine`, `outcome` or `engine_version`. `limit` is at most 200. Pass `next` as `after` for the following page. |
+| GET `/api/v1/catalog/levels/{id}` | One level with metrics, limitations and experiment record. |
+
 ## Capture and evidence status
 
 Capture has `open` and `closed` states. A closed capture rejects new submissions and assessments. Authorized research or control processing can still add jobs, attempts, revisions and evidence. `processing_status` is `incomplete` while any accepted image lacks a revision or usable complete evidence, `awaiting_capture` when an open session has no such backlog, or `complete` after capture has closed and the backlog is resolved. Restaurant sessions use `capture_only`.
@@ -39,4 +49,4 @@ Older revisions may lack their E02 anchor. Resubmit the exact stored before/afte
 
 The version envelope carries a schema name, an exact `{"major":1,"minor":0}` version and an object payload. These transport schemas encode the existing Stage 04 Python data classes and record provenance. Tuples are arrays and enums are strings. Date/time fields are ISO date/time strings and capture timestamps require UTC. Integers use a signed SQLite-compatible range. Float fields accept finite JSON numbers. Strict intake rejects duplicate object keys, malformed UTF-8, nonfinite values, unknown fields, incorrect scalar or container types, oversized bodies and incompatible versions. Decoded records then pass the unchanged Stage 04 invariants. Persisted contracts are canonical JSON packets with version, and read routes expose the stored values. No other engine schemas are registered on this API.
 
-Errors have the form `{"error":{"code":"invalid_contract","request_id":"..."}}`. Missing credentials yield 401, disallowed role or purpose yields 403, and unknown or foreign scoped resources yield 404. Conflicts, mismatched result geometry, missing spatial anchors and release requests with incomplete evidence yield 409. Unsupported content type yields 415, oversized intake yields 413, and malformed inputs or spatial mismatches yield 422. Unexpected server errors yield a generic 500. The readiness check reports 503 when dependencies are unavailable. Client error bodies have no database details, internal stack trace, filesystem path or credential fields.
+Errors have the form `{"error":{"code":"invalid_contract","request_id":"..."}}`. Missing credentials yield 401, disallowed role or purpose yields 403, and unknown or foreign scoped resources yield 404. Conflicts, mismatched result geometry, missing spatial anchors and release requests with incomplete evidence yield 409. Unsupported content type yields 415, oversized intake yields 413, and malformed inputs or spatial mismatches yield 422. Unexpected server errors yield a generic 500. The readiness check reports 503 when dependencies are unavailable. `database_busy` is a 503 that can be retried. Client error bodies have no database details, internal stack trace, filesystem path or credential fields.

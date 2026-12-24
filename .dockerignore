@@ -25,6 +25,9 @@
 !scripts/data_catalog.py
 !evaluation
 !evaluation/levels.json
+!evaluation/levels
+!evaluation/levels/README.md
+!evaluation/levels/*.json
 !evaluation/real_food
 !evaluation/real_food/burger-pilot-2026-12-16.json
 !evaluation/real_food/nutrition5k-colmap-sparse.json
@@ -41,6 +44,8 @@
 !NEXT_WORK.md
 !configs
 !configs/roadmap.json
+!configs/engines
+!configs/engines/*.json
 !configs/drive-deliveries.json
 !training
 !training/**/

@@ -5,7 +5,7 @@ the ledger, the trials and the version records stay the only sources.
 
 | Command | Effect |
 | --- | --- |
-| `list` | Every level, report, Playground trial, Drive delivery and data version, failures included |
+| `list` | Every level, report, engine version, Playground trial, Drive delivery and data version, failures included |
 | `show ID` | One record. A level that exists only on a branch is read from its own commit |
 | `verify [--fetch]` | Checks that every recorded commit is available and still holds the record |
 | `bundle` | Saves all branches and tags as one file in `<data>/git-history`. Refuses unpushed commits, unpushed tags and shallow clones |
@@ -14,7 +14,8 @@ the ledger, the trials and the version records stay the only sources.
 
 `evaluation/branch-records.json` lists them by full ID and exact commit. L15 and L16 are each used
 by two different levels, so always use the full ID. Listing a level is not acceptance. When its
-branch merges, the level is in `evaluation/levels.json`: remove the entry here.
+branch merges, the level is in `evaluation/levels.json` or `evaluation/levels`: remove the entry
+here. The registry reads both places at the recorded commit.
 
 `verify` marks commits that are not in main. Do not delete their branches. Two Playground engines
 also start from such commits.

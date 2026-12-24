@@ -1,0 +1,30 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "burger-profile-v1",
+  "order": 40,
+  "title": "Burger profile v1",
+  "summary": "Turns the outline of one annotated photo into a rounded preview.",
+  "limits": "Estimated from manual landmarks on the first photo. No camera poses and no measured size.",
+  "engines": [
+    "E07",
+    "E08"
+  ],
+  "commit": "55888bb7ab24d7a93d59847705842afe14043567",
+  "sources": [
+    "ai/burger_profile.py",
+    "scripts/surface.py",
+    "ai/ar_model.py",
+    "ai/textured_ar.py"
+  ],
+  "command": [
+    "ai.burger_profile",
+    "{first_photo}",
+    "{output}",
+    "{id}"
+  ],
+  "result": "textured-surface",
+  "prepare": "reviewed-profile",
+  "selected": false,
+  "timeout_seconds": 1200,
+  "packages": []
+}
