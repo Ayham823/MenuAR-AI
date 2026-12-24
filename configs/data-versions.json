@@ -59,6 +59,7 @@
         ".jsonl",
         ".log",
         ".md",
+        ".npz",
         ".png",
         ".py",
         ".sh",
@@ -172,6 +173,18 @@
       "bytes": 416494310,
       "manifest_sha256": "6a7034c1ca96dd96e0f9c29b930c2b427b281d6ef1c4bf9883607a3a857b4a77",
       "dvc_md5": "7394ef835b85321a3cb7ba0c8aba0679.dir"
+    },
+    {
+      "collection": "engine-runs",
+      "version": "2026-12-24-242613a4eb89",
+      "parents": [
+        "2026-12-24-6a7034c1ca96"
+      ],
+      "created": "2026-12-24T12:02:33Z",
+      "files": 534,
+      "bytes": 645074923,
+      "manifest_sha256": "242613a4eb89551472e1dd89316b9815352711caa19979e2928e69316365676b",
+      "dvc_md5": "17fbc9fc0896fbdfcea3835e6917a20c.dir"
     }
   ]
 }
