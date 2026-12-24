@@ -5,6 +5,12 @@ param(
     [switch]$Docker,
     [Parameter(ParameterSetName = 'Docker')]
     [switch]$Prepare,
+    [Parameter(Mandatory, ParameterSetName = 'Status')]
+    [switch]$Status,
+    [Parameter(Mandatory, ParameterSetName = 'Doctor')]
+    [switch]$Doctor,
+    [Parameter(Mandatory, ParameterSetName = 'Sync')]
+    [switch]$Sync,
     [switch]$Offline
 )
 if ($Prepare -and $Offline) { throw 'Choose either -Prepare or -Offline.' }
@@ -12,6 +18,14 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $env:PYTHONUTF8 = '1'
+    if ($Status -or $Doctor -or $Sync) {
+        $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+        if (-not (Test-Path -LiteralPath $python)) { throw 'Run start.ps1 once online to prepare this computer.' }
+        $options = @($PSCmdlet.ParameterSetName.ToLowerInvariant())
+        if ($Offline) { $options += '--offline' }
+        & $python -m scripts.workspace @options
+        exit $LASTEXITCODE
+    }
     if ($Docker) {
         if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
             throw 'Install Docker Desktop and start the Linux engine.'

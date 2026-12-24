@@ -72,6 +72,12 @@ def card(level, trial, share, *, read_only=False):
         )
         if isinstance(value := metric.get(key), (float, int))
     )
+    usage = trial.get("resources")
+    usage = usage if isinstance(usage, dict) else {}
+    if isinstance(cpu := usage.get("cpu_seconds"), (float, int)):
+        rows += f"<li>CPU time · {cpu:.1f} s</li>"
+    if isinstance(peak := usage.get("peak_rss_bytes"), int):
+        rows += f"<li>Peak memory · {peak / 2**20:.0f} MiB</li>"
     model = trial.get("model")
     action = ""
     if model:

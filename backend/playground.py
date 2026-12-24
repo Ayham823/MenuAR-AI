@@ -15,6 +15,7 @@ from threading import Thread
 from time import monotonic
 from uuid import uuid4
 
+from backend import measured_run
 from backend.level_generation import GenerationBusy, prepare
 from scripts.phone_ar import load_models, package
 from scripts.sync_data import DATA
@@ -83,6 +84,18 @@ def checkout(level, location):
     return hashes
 
 
+def meter(location):
+    """Place today's measuring wrapper beside a historical engine without changing the engine."""
+    hashes = {}
+    for name in ("backend/measured_run.py", "training/resources.py"):
+        path = location / name
+        path.parent.mkdir(exist_ok=True)
+        (path.parent / "__init__.py").touch()
+        path.write_bytes((ROOT / name).read_bytes())
+        hashes[name] = digest(path)
+    return hashes
+
+
 def burger():
     paths = sorted(BURGER.glob("tray_*.jpeg"))
     if len(paths) != 6:
@@ -119,6 +132,7 @@ def run_engine(folder, level, trial, photos):
         if engine.prepare == engine_catalog.FOOD_MASK:
             trial["preprocessing"] = "plate-contrast-v1"
             trial["sources"]["mask_runner"] = sha256(MASK_SCRIPT.encode()).hexdigest()
+        trial["measured_by"] = meter(directory)
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
         with (directory / "log.txt").open("xb") as log:
             if engine.prepare == engine_catalog.FOOD_MASK:
@@ -135,7 +149,7 @@ def run_engine(folder, level, trial, photos):
                     trial["reason"] = "mask_error"
                     return
             result = subprocess.run(
-                [sys.executable, "-m", *args],
+                [sys.executable, "-m", "backend.measured_run", "resources.json", *args],
                 cwd=directory,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
@@ -192,6 +206,9 @@ def run_engine(folder, level, trial, photos):
         trial["reason"] = type(error).__name__
     finally:
         trial["seconds"] = round(monotonic() - start, 3)
+        usage = measured_run.read(directory / "resources.json")
+        if usage is not None:
+            trial["resources"] = usage
 
 
 class Playground:

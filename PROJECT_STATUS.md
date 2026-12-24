@@ -2,9 +2,9 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-DEV-01 and DEV-02 merged in #243 and #244. [DEV-03](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) has an owner-approved implementation in #246 for Stage 14. The independent review exception is limited to #246. Data reconciliation is still open. Catalog v2 preserves historical IDs and distinguishes metadata digests from available bytes. The 14 accepted ledger entries remain separate from branch-only candidates. Independent workstation stores remain authoritative.
+**Engineering, 23 December 2026.** #247, #248 and #249 are merged after six of six CI checks each. DEV-00 to DEV-03 are done and DEV-11 is merged. DEV-04 to DEV-09 are built and tested on the owner's computer: five approved collections (323 files) are versioned with DVC and SHA-256, one [registry](scripts/registry.py.md) lists every level, trial and version, and `start.ps1` has status, doctor and sync. Their upload to Drive is not confirmed yet. The [main engineering plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) gives the state, dependencies and acceptance of every stage. Not verified: a second physical computer, and phone placement of the burger previews. The 14 ledger entries stay separate from the five branch-only levels, which are listed by full ID.
 
-Snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
+Older snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).
 Hosted CI did not run on that baseline: the [main run](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912712534)
 was blocked by GitHub billing before its first step. Ruff and 381 Python tests
@@ -64,12 +64,12 @@ CR-017 physical bidirectional exchange, independent archive/backup custody and w
 
 Team assignments and operational progress live in Issues/PRs. Do not interpret a snapshot as a task assignment. Refresh after accepted merges and decisions.
 
-Q14 Windows follow-up. The local audit traced 61 of 228 references including 54 metadata reconstructions. 167 references and 94 additional mask targets remain open. The gallery candidate exposes local 3D variants by package ID. Second-device verification is pending.
+The local audit traced 61 of 228 references including 54 metadata reconstructions. 167 references and 94 additional mask targets remain open. The gallery shows local 3D variants by package ID. Second-device verification is pending.
 
-### Local Playground candidate
+### Local Playground
 
 Six matched burger views produced zero registered models on the Windows CPU in sparse v1, surface v1 and surface v2. The recorded times were 24.625, 61.891 and 62.422 seconds respectively, including checkout and startup. These are individual failure timings. Burger AR remains pending. Windows starts through start.ps1. See scripts/playground_backup.py.md for private trial recovery.
 
-## Local burger comparisons (draft #248)
+## Local burger comparisons (#248)
 
-[Windows observations and reproduction](docs/handoff/BURGER_CHECKS.md). Four camera-based paths returned no model on either input set. Two manual photo-profile previews exported successfully. They do not establish measured geometry, real scale, mobile placement or a new research level. DEV-03 remains open.
+[Windows observations and reproduction](docs/handoff/BURGER_CHECKS.md). Four camera-based paths returned no model on either input set. Two manual photo-profile previews exported successfully. They do not establish measured geometry, real scale, mobile placement or a new research level.
