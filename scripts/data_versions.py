@@ -45,8 +45,9 @@ FOLDER = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")
 SECRET = re.compile(
     "secret|token|passw|passphrase|credential|oauth|kubeconfig"
     "|(?<!mon|tur|don|his)keys?(file|store|ring|id)?$"
-    "|^(env|pwd|auth|account|identity|rsa|ssh)s?$"
+    "|^(env|pwd|auth|account|identity|rsa|ssh|otp|totp|mnemonic)s?$"
 )
+SECRET_PAIR = re.compile("\\b((recovery|backup) (code|phrase)|seed phrase)s?\\b")
 MEDIA = {".jpg", ".jpeg", ".png", ".webp", ".glb", ".ply", ".usdz"}  # cookie-01.jpg is food
 
 
@@ -128,8 +129,11 @@ def words(text: str) -> list[str]:
 
 def secret_name(path: Path) -> bool:
     """Whether a name says it holds a secret. A folder of cookies is food, a cookie file is not."""
-    return any(map(SECRET.search, words(str(path)))) or bool(
-        {"cookie", "cookies"} & {*words(path.name)}
+    found = words(str(path))
+    return (
+        any(map(SECRET.search, found))
+        or bool(SECRET_PAIR.search(" ".join(found)))
+        or bool({"cookie", "cookies"} & {*words(path.name)})
     )
 
 
@@ -293,13 +297,13 @@ class Store:
 
     @contextmanager
     def lock(self):
-        """One publish or merge at a time on this computer."""
+        """One action that changes the DVC cache at a time on this computer."""
         self.root.mkdir(parents=True, exist_ok=True)
         path = self.root / "publish.lock"
         try:
             path.touch(exist_ok=False)
         except FileExistsError:
-            raise ValueError(f"another publish is running. If none is, remove {path}") from None
+            raise ValueError(f"another data action is running. If none is, remove {path}") from None
         try:
             yield
         finally:
@@ -434,8 +438,12 @@ class Store:
         return saved
 
     def refill(self, book: dict, entry: dict) -> bool:
-        """Rebuild the cache of a version from a folder on this computer with exactly its files."""
+        """Rebuild the cache of a version from a folder on this computer with exactly its files.
+
+        The names may differ in letter case if the note still has the recorded ones.
+        """
         name = entry["collection"]
+        version, noted = self.base(book, name)
         copy = self.data / "versions" / name / entry["version"]
         for folder in (self.data / book["collections"][name]["path"], copy):
             try:
@@ -445,6 +453,13 @@ class Store:
             files.pop(MANIFEST, None)
             if fingerprint(files) == entry["manifest_sha256"]:
                 return self.save(name, folder, files)["dvc_md5"] == entry["dvc_md5"]
+            if version == entry["version"] and renamed(files, noted) == noted:
+                with tempfile.TemporaryDirectory(dir=self.root) as scratch:
+                    for recorded, here in respell(files, noted).items():
+                        path = Path(scratch) / recorded
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(folder / here, path)
+                    return self.save(name, Path(scratch), noted)["dvc_md5"] == entry["dvc_md5"]
         return False
 
     def record(self, name: str, folder: Path, parents: list[str]) -> tuple[dict, dict]:
@@ -641,7 +656,14 @@ class Store:
                 raise Edited(f"local edits found, nothing was changed: {target}")
             status = "already restored"
         else:
-            files, status = self.fetch(entry, target), "restored"
+            if os.path.lexists(target):
+                raise ValueError(f"restore needs a new folder: {target}")
+            try:
+                files = self.recreate(entry, target, self.cache)
+            except ValueError:
+                with self.lock():  # A repair moves cache files that a running publish may use.
+                    files = self.fetch(entry, target)
+            status = "restored"
         return {
             "collection": name,
             "version": entry["version"],
@@ -673,7 +695,15 @@ class Store:
                     continue
                 row = {"collection": name, "version": entry["version"]}
                 # Only a complete and undamaged copy may leave this computer.
-                held = self.in_cache(entry) or (not sent and self.refill(book, entry))
+                held = self.in_cache(entry)
+                if not sent and not held:
+                    try:
+                        with self.lock():
+                            held = self.refill(book, entry)
+                    except (OSError, ValueError) as error:
+                        problem = f"could not rebuild the copy here: {str(error)[:300]}"
+                        rows.append({**row, "problem": problem})
+                        continue
                 if not sent and not held:
                     missing = "not in the store, and no good copy here; push from another computer"
                     rows.append({**row, "problem": missing})

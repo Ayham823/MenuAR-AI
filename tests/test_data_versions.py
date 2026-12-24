@@ -239,6 +239,9 @@ class DataVersionTests(unittest.TestCase):
                 "dbpassword.txt",
                 "server.pem",
                 "id_rsa.txt",
+                "otp.txt",
+                "recovery-codes.txt",
+                "seedPhrase.txt",
             ),
             *(".git/config.txt", ".dvcignore", "archive.zip"),
         ):
@@ -385,7 +388,11 @@ class DataVersionTests(unittest.TestCase):
             with self.subTest(names), self.assertRaisesRegex(ValueError, "letter case"):
                 dv.refuse_unsafe(dict.fromkeys(names, "0"), [".jpg"])
         dv.refuse_unsafe(
-            {"chocolate-cookies/cookie-01.jpg": "0", "photo_to_kenya.txt": "0"}, [".jpg", ".txt"]
+            dict.fromkeys(
+                ("chocolate-cookies/cookie-01.jpg", "photo_to_kenya.txt", "seed-7/recovery.txt"),
+                "0",
+            ),
+            [".jpg", ".txt"],
         )
 
     def test_an_update_checks_every_name_before_it_moves_a_file(self):
@@ -482,6 +489,50 @@ class DataVersionTests(unittest.TestCase):
         (self.first.data / "unit/photos/c.jpg").unlink()
         self.assertNotIn("problem", self.first.push(["unit"])[-1])
         self.assertEqual(self.computer("two").restore("unit", saved["version"])["files"], 3)
+
+    def test_a_lost_cache_is_rebuilt_after_a_rename_in_letter_case(self):
+        saved = self.first.publish("unit")
+        self.first.cache.rename(self.root / "lost-cache")
+        photo = self.first.data / "unit" / "photos" / "a.jpg"
+        photo.rename(photo.with_name("moving"))
+        photo.with_name("moving").rename(photo.with_name("A.JPG"))
+        self.assertEqual(self.first.push(["unit"])[0]["files_verified"], 2)
+        copy = Path(self.computer("two").restore("unit", saved["version"])["into"])
+        self.assertIn("a.jpg", [p.name for p in copy.glob("photos/*")])
+
+    def test_one_failed_rebuild_does_not_stop_a_push(self):
+        first = self.first.publish("unit")
+        self.write(self.first, "photos/c.jpg", b"c")
+        second = self.first.publish("unit")
+        lost = dv.address(self.first.cache, second["dvc_md5"])
+        lost.rename(self.root / "lost.dir")
+        real = self.first.run
+
+        def offline(project, *args):
+            if args[0] == "add":
+                raise ValueError("dvc add failed: offline")
+            real(project, *args)
+
+        self.first.run = offline
+        good, bad = self.first.push(["unit"])
+        self.assertEqual((good["version"], good["files_verified"]), (first["version"], 2))
+        self.assertIn("could not rebuild", bad["problem"])
+        self.first.run = real
+        self.assertNotIn("problem", self.first.push(["unit"])[-1])
+
+    def test_a_restore_repairs_the_cache_only_when_nothing_else_runs(self):
+        saved = self.first.publish("unit")
+        self.first.push(["unit"])
+        listing = json.loads(dv.address(self.first.cache, saved["dvc_md5"]).read_text())
+        damaged = dv.address(self.first.cache, listing[-1]["md5"])
+        damaged.chmod(0o644)
+        damaged.write_bytes(b"spoiled")
+        if self.run_dvc is not dv.dvc:  # real DVC repairs this case itself
+            with self.first.lock():
+                with self.assertRaisesRegex(ValueError, "another data action"):
+                    self.first.restore("unit")
+                self.assertEqual(damaged.read_bytes(), b"spoiled")
+        self.assertEqual(self.first.restore("unit")["files"], 2)
 
     def test_two_names_that_count_as_one_are_never_reported_as_saved(self):
         for old, new in (("e\u0301.txt", "\u00e9.txt"), ("stra\u00dfe.txt", "strasse.txt")):
@@ -703,7 +754,7 @@ class DataVersionTests(unittest.TestCase):
 
     def test_a_running_publish_and_the_checkout_are_protected(self):
         self.first.publish("unit")
-        with self.first.lock(), self.assertRaisesRegex(ValueError, "another publish"):
+        with self.first.lock(), self.assertRaisesRegex(ValueError, "another data action"):
             self.first.publish("unit")
         with self.assertRaisesRegex(ValueError, "code checkout"):
             self.first.restore("unit", into=dv.ROOT / "private-copy")
