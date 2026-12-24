@@ -75,7 +75,11 @@ try {
         }
         if ($LASTEXITCODE) { throw 'Engine setup failed.' }
     }
-    foreach ($revision in @('704bace4e6cfa11a778099503dbf5cfa6ece1a7a','8f9c09e13a4e9e2c82e752a80ce763c948cc5626','55888bb7ab24d7a93d59847705842afe14043567','fcefebfe390f688f580b78aef34ea110bdb1d427')) {
+    # Every engine version names its own commit, so a new version needs no change here.
+    $revisions = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'configs\engines') -Filter *.json |
+        ForEach-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).commit } |
+        Sort-Object -Unique
+    foreach ($revision in $revisions) {
         git cat-file -e "$revision^{commit}"
         if ($LASTEXITCODE) {
             if ($Offline) { throw "Missing local engine revision $revision. Prepare online once." }
