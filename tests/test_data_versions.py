@@ -9,8 +9,10 @@ import os
 import re
 import shutil
 import unittest
+from functools import partial
 from hashlib import md5
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 from unittest import mock
 
@@ -60,6 +62,8 @@ def fake_dvc(project: Path, *args: str) -> None:
         source = cache if at(cache, key).exists() else remote
     else:
         source = cache
+    if not at(source, key).exists():
+        raise ValueError(f"dvc {command} failed: missing {key}")
     listing = json.loads(at(source, key).read_text())
     if command == "push":
         for item in [*listing.values(), key]:
@@ -144,7 +148,8 @@ class DataVersionTests(unittest.TestCase):
         self.assertEqual(old["files"], 2)
         self.assertFalse((self.root / "old" / "photos/c.jpg").exists())
 
-    def test_damage_in_the_store_is_found(self):
+    def damage(self) -> dv.Store:
+        """Change one photo in the store after a good push."""
         self.first.publish("unit")
         self.first.push(["unit"])
         damaged = md5(b"a" * 2000).hexdigest()
@@ -153,7 +158,12 @@ class DataVersionTests(unittest.TestCase):
         ]
         item.chmod(0o644)
         item.write_bytes(b"x" * 2000)
-        second = self.computer("two")
+        return self.computer("two")
+
+    def test_damage_in_the_store_is_found(self):
+        second = self.damage()
+        (row,) = self.first.push(["unit"])
+        self.assertIn("the store is damaged", row["problem"])
         with self.assertRaises(ValueError):
             second.restore("unit")
         self.assertFalse(
@@ -289,7 +299,8 @@ class DataVersionTests(unittest.TestCase):
         return second
 
     def test_files_that_vanished_stop_the_publish(self):
-        second = self.shared_start()
+        self.first.publish("unit")
+        self.first.push(["unit"])
         shutil.rmtree(self.first.data / "unit")
         self.write(self.first, "photos/new.jpg", b"new")
         self.assertIn("missing", self.first.status()["collections"][0]["state"])
@@ -299,12 +310,133 @@ class DataVersionTests(unittest.TestCase):
         saved = self.first.publish("unit")
         self.assertEqual((saved["added"], saved["removed"]), (1, 0))
         self.assertEqual(self.files(self.first), {"a.jpg", "b.jpg", "new.jpg"})
-        # The note of another computer, copied along with its DVC folder, changes nothing.
+
+    def test_a_note_copied_from_another_computer_does_not_count(self):
+        second = self.shared_start()
+        self.write(self.first, "photos/a.jpg", b"better")
+        self.first.publish("unit")
+        self.first.push(["unit"])
         shutil.copyfile(self.first.bases, second.bases)
-        shutil.rmtree(second.data / "unit")
-        self.write(second, "photos/own.jpg", b"own")
-        with self.assertRaisesRegex(ValueError, "missing here"):
+        self.assertIn("older", second.status()["collections"][0]["state"])
+        with self.assertRaisesRegex(ValueError, "run update"):
             second.publish("unit")
+        # Unedited files follow the newest version, also when the note is lost.
+        self.assertEqual(second.update("unit")["replaced"], 1)
+        self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"better")
+
+    def test_names_that_differ_only_in_case_never_replace_each_other(self):
+        second = self.shared_start()
+        self.write(self.first, "photos/img_1.jpg", b"from one")
+        self.write(second, "Photos/IMG_1.JPG", b"from two")
+        self.first.publish("unit")
+        second.publish("unit")
+        self.first.push(["unit"])
+        second.push(["unit"])
+        with self.assertRaisesRegex(ValueError, "img_1"):
+            self.first.merge("unit")
+        saved = self.first.merge("unit", keep_both=True)
+        self.assertEqual(saved["files"], 4)
+        copy = Path(self.first.restore("unit")["into"])
+        bodies = {p.read_bytes() for p in copy.rglob("*.*") if "img_1" in p.name.lower()}
+        self.assertEqual(bodies, {b"from one", b"from two"})
+
+    def test_a_renamed_letter_never_removes_the_photo(self):
+        second = self.shared_start()
+        photo = second.data / "unit/photos/a.jpg"
+        photo.rename(photo.with_name("x.jpg"))
+        photo.with_name("x.jpg").rename(photo.with_name("A.jpg"))
+        self.assertEqual(second.status()["collections"][0]["state"], "matches newest version")
+        self.write(second, "photos/two.jpg", b"two")
+        self.write(self.first, "photos/one.jpg", b"one")
+        self.first.publish("unit")
+        second.publish("unit")
+        self.first.push(["unit"])
+        second.push(["unit"])
+        self.assertEqual((joined := second.merge("unit"))["files"], 4, joined)
+        self.assertEqual(joined["removed"], [])
+        second.push(["unit"])
+        for store in (self.first, second):
+            store.update("unit")
+            self.assertEqual(store.status()["collections"][0]["state"], "matches newest version")
+
+    def test_a_removed_photo_stays_removed_when_the_other_side_renamed_a_letter(self):
+        second = self.shared_start()
+        (self.first.data / "unit/photos/b.jpg").unlink()
+        self.first.publish("unit", allow_removals=True)
+        photo = second.data / "unit/photos/b.jpg"
+        photo.rename(photo.with_name("x.jpg")).rename(photo.with_name("B.jpg"))
+        self.write(second, "photos/two.jpg", b"two")
+        second.publish("unit")
+        for store in (self.first, second):
+            store.push(["unit"])
+        self.assertEqual([p.lower() for p in second.merge("unit")["removed"]], ["photos/b.jpg"])
+        self.assertEqual(self.files(second), {"a.jpg", "two.jpg"})
+
+    def test_a_version_that_windows_cannot_hold_is_refused(self):
+        for names in (
+            ("a.jpg", "A.JPG"),
+            ("Photos/a.jpg", "photos/b.jpg"),
+            ("e\u0301.jpg", "\u00e9.jpg"),
+        ):
+            with self.subTest(names), self.assertRaisesRegex(ValueError, "letter case"):
+                dv.refuse_unsafe(dict.fromkeys(names, "0"), [".jpg"])
+        dv.refuse_unsafe(
+            {"chocolate-cookies/cookie-01.jpg": "0", "photo_to_kenya.txt": "0"}, [".jpg", ".txt"]
+        )
+
+    def test_an_update_checks_every_name_before_it_moves_a_file(self):
+        second = self.shared_start()
+        self.write(self.first, "photos/a.jpg", b"better")
+        self.write(self.first, "photos/set.jpg", b"set")
+        self.first.publish("unit")
+        self.first.push(["unit"])
+        (second.data / "unit/photos/set.jpg").mkdir()
+        with self.assertRaisesRegex(ValueError, "nothing was touched"):
+            second.update("unit")
+        self.assertEqual((second.data / "unit/photos/a.jpg").read_bytes(), b"a" * 2000)
+
+    def test_a_merge_says_when_the_common_version_is_gone(self):
+        second = self.shared_start()
+        (self.first.data / "unit/photos/b.jpg").unlink()
+        self.first.publish("unit", allow_removals=True)
+        self.write(second, "photos/own.jpg", b"own")
+        second.publish("unit")
+        common = dv.load(self.records)["versions"][0]
+        for store in (self.first, second):
+            store.push(["unit"])
+        for root in (self.drive, second.cache):
+            if (path := dv.address(root, common)).exists():
+                path.chmod(0o644)
+                path.unlink()
+        with self.assertRaisesRegex(ValueError, "which both came from"):
+            second.merge("unit")
+        self.assertEqual(second.merge("unit", keep_both=True)["files"], 3)
+
+    def test_opposite_edits_on_one_day_leave_one_newest_version(self):
+        self.first.publish("unit")
+        self.write(self.first, "photos/a.jpg", b"better")
+        self.first.publish("unit")
+        old, new = dv.load(self.records)["versions"]
+        self.change(
+            lambda book: book["versions"].extend(
+                [new | {"parents": []}, old | {"parents": [new["version"]]}]
+            )
+        )
+        self.assertEqual(dv.heads(dv.load(self.records), "unit"), [new])
+
+    def test_a_new_store_gets_only_good_files_whoever_pushes_first(self):
+        second = self.damage()
+        with self.assertRaises(ValueError):
+            second.restore("unit")
+        self.drive = self.drive.with_name("new-store")
+        for store in (self.first, second):
+            store.set_remote(self.drive)
+        (row,) = second.push(["unit"])
+        self.assertIn("problem", row)
+        self.assertFalse(dv.address(self.drive, dv.load(self.records)["versions"][0]).exists())
+        (row,) = self.first.push(["unit"])
+        self.assertEqual(row["files_verified"], 2)
+        self.assertEqual(second.restore("unit")["files"], 2)
 
     def test_an_untouched_folder_follows_changes_and_removals(self):
         second = self.shared_start()
@@ -390,7 +522,7 @@ class DataVersionTests(unittest.TestCase):
         for name in ("unit", "held"):
             link_folder(self.root / f"{name}-elsewhere", self.first.data / name)
         states = {row["collection"]: row["state"] for row in self.first.status()["collections"]}
-        self.assertEqual(states, {"unit": dv.LINKED, "held": "local only"})
+        self.assertEqual(states, {"unit": "could not be read", "held": "local only"})
         with self.assertRaisesRegex(ValueError, "leaves the data folder"):
             self.first.publish("unit")
 
@@ -531,6 +663,86 @@ class DataVersionTests(unittest.TestCase):
         self.assertEqual(book["collections"]["wsl-recovery"]["scope"], "local-only")
         for entry in book["versions"]:
             self.assertEqual(book["collections"][entry["collection"]]["scope"], "private-team")
+
+
+class RandomWorkTests(unittest.TestCase):
+    """Random work on three computers that share Git and the store."""
+
+    def test_no_file_is_lost_and_every_computer_settles(self):
+        for seed in range(6):
+            with self.subTest(seed=seed), TemporaryDirectory() as folder:
+                self.work(Path(folder), Random(seed))
+
+    def work(self, root: Path, pick: Random) -> None:
+        book = {"path": "unit", "scope": dv.SHARED, "types": [".jpg"], "rights": "authored"}
+        book = {"format": dv.FORMAT, "collections": {"unit": book}, "versions": []}
+        self.stores = []
+        for name in ("one", "two", "three"):
+            (root / name).mkdir()
+            (root / f"{name}.json").write_text(json.dumps(book), "utf-8")
+            self.stores.append(dv.Store(root / name, root / f"{name}.json", fake_dvc))
+            self.stores[-1].set_remote(root / "store")
+        written, replaced = set(), set()
+        for number in range(22):
+            store = pick.choice(self.stores)
+            act = pick.choice(["write", "write", "write", "rename", "lose note", "pull", "follow"])
+            if act == "write":
+                path = (
+                    store.data / "unit" / pick.choice(["a.jpg", "A.JPG", "sub/b.jpg", "Sub/c.jpg"])
+                )
+                if path.exists():
+                    replaced.add(path.read_text())
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"photo {number}")
+                written.add(f"photo {number}")
+            elif act == "rename" and (photos := sorted((store.data / "unit").rglob("*.jpg"))):
+                if not (target := photos[0].with_name(photos[0].name.swapcase())).exists():
+                    photos[0].rename(target)
+            elif act == "lose note":
+                store.bases.unlink(missing_ok=True)
+            elif act == "pull":
+                self.pull(store)
+            elif act == "follow":
+                self.follow(store)
+        for _ in range(12):
+            for store in self.stores:
+                self.pull(store)
+                self.follow(store)
+        for store in self.stores:
+            photos = {p.read_text() for p in (store.data / "unit").rglob("*") if p.is_file()}
+            self.assertLessEqual(written - replaced, photos)
+            self.assertFalse(self.follow(store))
+
+    def pull(self, store: dv.Store) -> None:
+        """Git brings the records of the others. A conflict keeps both entries."""
+        book = json.loads(store.records.read_text("utf-8"))
+        for other in self.stores:
+            for entry in json.loads(other.records.read_text("utf-8"))["versions"]:
+                if entry not in book["versions"]:
+                    book["versions"].append(entry)
+        store.records.write_text(json.dumps(book), "utf-8")
+
+    def follow(self, store: dv.Store) -> bool:
+        """Do what status advises. False when there is nothing left to do."""
+        state = store.status()["collections"][0]["state"]
+        steps = {
+            "no version yet": [store.publish],
+            "changed since newest version": [store.publish],
+            "diverged: merge needed": [partial(store.merge, keep_both=True)],
+            "not on this computer": [store.update],
+            "older than newest version": [store.update],
+            "files of newest version are missing": [store.update],
+            "own work, not based on newest version": [store.update, store.publish],
+        }.get(state, [])
+        for step in steps:
+            try:
+                step("unit")
+            except ValueError:
+                continue
+            store.push(["unit"])
+            return True
+        self.assertEqual(steps, [], f"no way out of: {state}")
+        return False
 
 
 @unittest.skipUnless(os.environ.get("MENUAR_TEST_DVC"), "set MENUAR_TEST_DVC=1 to run real DVC")

@@ -21,10 +21,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
+from collections import Counter
+from collections.abc import Iterable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from platform import node
 
 from scripts.data_catalog import DATABASE, WEIGHTS
 from scripts.resume import uv_command
@@ -38,10 +42,9 @@ SHARED = "private-team"
 SCOPES = {SHARED, "local-only"}
 VERSION = re.compile(r"\d{4}-\d{2}-\d{2}-([0-9a-f]{12})(-\d+)?")
 FOLDER = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")
-SECRET = re.compile(
-    r"secret|token|passw|passphrase|credential|cookie|oauth|(api|access|private)key"
-)
-SECRET_WORDS = {"env", "key", "auth", "account", "identity", "rsa", "ssh"}
+SECRET = re.compile("secret|token|passw|passphrase|credential|oauth|kubeconfig")
+SECRET_WORDS = {"env", "key", "auth", "account", "identity", "rsa", "ssh", "pwd"}
+MEDIA = {".jpg", ".jpeg", ".png", ".webp", ".glb", ".ply", ".usdz"}  # cookie-01.jpg is food
 
 
 class Damaged(ValueError):
@@ -86,8 +89,11 @@ def load(path: Path = RECORDS) -> dict:
         elif any(same[key] != entry[key] for key in ("collection", "manifest_sha256", "dvc_md5")):
             raise ValueError(f"two different versions share a name: {entry['version']}")
         else:
-            # Two computers saved identical files on one day. It is one version.
-            same["parents"] = sorted({*same["parents"], *entry["parents"]})
+            # Two computers saved identical files on one day. It is one version. Its parents stay
+            # versions listed before it, so opposite edits cannot make a circle.
+            earlier = list(unique)[: list(unique).index(entry["version"])]
+            parents = {*same["parents"], *entry["parents"]}
+            same["parents"] = [version for version in earlier if version in parents]
         known[entry["version"]] = name
     book["versions"] = list(unique.values())
     return book
@@ -114,11 +120,40 @@ def difference(old: dict[str, str], new: dict[str, str]) -> dict[str, list[str]]
 
 def secret_name(part: str) -> bool:
     """Whether a file or folder name says it holds a secret: api.key, accessToken.json, .env."""
-    words = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", part)
-    plain = re.sub(r"[^a-z]", "", part.lower())
-    return bool(SECRET.search(plain)) or any(
-        word.lower().removesuffix("s") in SECRET_WORDS for word in words
+    words = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", part)]
+    return (
+        any(SECRET.search(word) or word.removesuffix("s") in SECRET_WORDS for word in words)
+        or any(f"{kind}key" in "".join(words) for kind in ("api", "access", "private"))
+        or Path(part).stem.lower() in {"cookie", "cookies"}
     )
+
+
+def spelling(path: str) -> str:
+    """Windows and macOS treat names that differ only in letter case or Unicode form as one."""
+    return unicodedata.normalize("NFC", path).casefold()
+
+
+def respell(files: Iterable[str], like: Iterable[str] = ()) -> dict[str, str]:
+    """Map each name, written the way ``like`` writes it, to the name in ``files``.
+
+    So ``IMG_1.JPG`` on one computer and ``img_1.jpg`` on another are the same file.
+    """
+    known: dict[str, str] = {}
+    for path in like:
+        for folder in [path, *(p.as_posix() for p in PurePosixPath(path).parents)]:
+            known.setdefault(spelling(folder), folder)
+    result: dict[str, str] = {}
+    for path in files:
+        name = ""
+        for part in path.split("/"):
+            name = f"{name}/{part}" if name else part
+            name = known.setdefault(spelling(name), name)
+        result[path if name in result else name] = path
+    return result
+
+
+def renamed(files: dict[str, str], like: Iterable[str]) -> dict[str, str]:
+    return {new: files[old] for new, old in respell(files, like).items()}
 
 
 def common_ancestor(book: dict, one: dict, two: dict) -> dict | None:
@@ -141,8 +176,16 @@ def common_ancestor(book: dict, one: dict, two: dict) -> dict | None:
 def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
     """Only listed file types enter a shared version. Databases, weights and secrets never do.
 
-    Names that start with a dot are refused too: DVC skips some of them without a word.
+    Names that start with a dot are refused too: DVC skips some of them without a word. So are
+    names that Windows could not keep apart.
     """
+    twins = [original for name, original in respell(files).items() if name != original]
+    seen = Counter(map(spelling, files))
+    clash = [path for path in files if seen[spelling(path)] > 1]
+    if twins or clash:
+        raise ValueError(
+            f"names differ only in letter case or Unicode form: {', '.join(clash or twins)}"
+        )
     for name in files:
         path = Path(name)
         endings = {ending.lower() for ending in path.suffixes}
@@ -150,7 +193,8 @@ def refuse_unsafe(files: dict[str, str], types: list[str]) -> None:
             path.suffix.lower() not in types
             or endings & WEIGHTS
             or any(ending.startswith(tuple(DATABASE)) for ending in endings)
-            or any(part.startswith(".") or secret_name(part) for part in path.parts)
+            or any(part.startswith(".") for part in path.parts)
+            or (path.suffix.lower() not in MEDIA and any(map(secret_name, path.parts)))
         ):
             raise ValueError(f"not allowed in a shared version: {name}")
         if name == MANIFEST:
@@ -243,6 +287,9 @@ class Store:
         finally:
             path.unlink()
 
+    def place(self) -> str:
+        return f"{node()}:{self.data.resolve().as_posix()}"
+
     def saved_bases(self) -> dict:
         try:
             saved = json.loads(self.bases.read_text("utf-8"))
@@ -253,11 +300,13 @@ class Store:
     def base(self, book: dict, name: str) -> tuple[str | None, dict[str, str]]:
         """The version this computer's folder was made from, and that version's files.
 
-        A missing, damaged or foreign note counts as unknown. Unknown is safe: the next version
-        then has no parent and waits for a merge.
+        A missing or damaged note, or one copied from another computer, counts as unknown.
+        Unknown is safe: the next version then has no parent and waits for a merge.
         """
         saved = self.saved_bases().get(name)
-        if isinstance(saved, dict) and isinstance(files := saved.get("files"), dict):
+        if not isinstance(saved, dict) or saved.get("place") != self.place():
+            return None, {}
+        if isinstance(files := saved.get("files"), dict):
             for entry in book["versions"]:
                 if (entry["collection"], entry["version"]) == (name, saved.get("version")):
                     if fingerprint(files) == entry["manifest_sha256"]:
@@ -267,23 +316,25 @@ class Store:
     def set_base(self, name: str, version: str, files: dict[str, str]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         scratch = self.bases.with_suffix(".tmp")
-        note = {**self.saved_bases(), name: {"version": version, "files": files}}
-        scratch.write_text(json.dumps(note, indent=1), "utf-8")
+        note = {"place": self.place(), "version": version, "files": files}
+        scratch.write_text(json.dumps({**self.saved_bases(), name: note}, indent=1), "utf-8")
         scratch.replace(self.bases)
 
     def position(self, book: dict, name: str) -> str:
         """How this computer's folder relates to the newest version."""
+        version, before = self.base(book, name)
         files, tips = inventory(self.source(book, name)), heads(book, name)
-        digest = fingerprint(files)
+        digests = {fingerprint(files), fingerprint(renamed(files, before))}
         if not tips:
             return "new"
-        if digest in {tip["manifest_sha256"] for tip in tips}:
+        if digests & {tip["manifest_sha256"] for tip in tips}:
             return "current"
-        version, before = self.base(book, name)
         if version in {tip["version"] for tip in tips}:
-            return "missing" if before.keys() - files.keys() else "changed"
-        saved = {e["manifest_sha256"] for e in book["versions"] if e["collection"] == name}
-        return "older" if digest in saved else "separate"
+            return "missing" if before.keys() - renamed(files, before).keys() else "changed"
+        return "older" if digests & self.saved(book, name) else "separate"
+
+    def saved(self, book: dict, name: str) -> set[str]:
+        return {e["manifest_sha256"] for e in book["versions"] if e["collection"] == name}
 
     def in_store(self, entry: dict) -> bool:
         """DVC writes the folder address last, so its presence means a complete upload."""
@@ -361,12 +412,13 @@ class Store:
                 raise ValueError(f"{name} is not on this computer")
             position, files = self.position(book, name), inventory(source)
             if position == "current":
-                self.set_base(name, tips[0]["version"], files)
+                if fingerprint(files) == tips[0]["manifest_sha256"]:
+                    self.set_base(name, tips[0]["version"], files)
                 return {**tips[0], "status": "unchanged"}
             if position == "older":
                 raise ValueError(f"{name} here is an older version with no new files; run update")
             base, before = self.base(book, name)
-            change = difference(before, files)
+            change = difference(before, renamed(files, before))
             if change["removed"] and not allow_removals:
                 raise ValueError(
                     f"files of {base} are missing here. Run update to get them back, or publish "
@@ -393,13 +445,17 @@ class Store:
             source, newest = self.source(book, name), Path(scratch) / "newest"
             theirs = self.fetch(entry, newest)
             mine = inventory(source) if source.is_dir() else {}
-            _, before = self.base(book, name)
-            change = difference(mine, theirs)
+            names = respell(theirs, mine)  # name here: name in the newest version
+            wanted = {here: theirs[there] for here, there in names.items()}
+            before = renamed(self.base(book, name)[1], mine)
+            if fingerprint(mine) in self.saved(book, name):
+                before = mine  # exactly an older version, so nobody edited anything here
+            change = difference(mine, wanted)
             clean = {path for path in mine if mine[path] == before.get(path)}
             clashes = [
                 path
                 for path in change["changed"]
-                if path not in clean and theirs[path] != before.get(path)
+                if path not in clean and wanted[path] != before.get(path)
             ]
             if clashes:
                 raise ValueError(
@@ -408,17 +464,26 @@ class Store:
                 )
             replaced = [path for path in change["changed"] if path in clean]
             withdrawn = [path for path in change["removed"] if path in clean]
+            kept = mine.keys() - {*withdrawn}
+            blocked = [
+                path
+                for path in change["added"]
+                if os.path.lexists(source / path)
+                or kept & {parent.as_posix() for parent in PurePosixPath(path).parents}
+            ]
+            if blocked:
+                raise ValueError(
+                    "something else has these names, so nothing was touched. Move it away: "
+                    + ", ".join(blocked)
+                )
             aside = self.data / "versions" / name / f"replaced-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
             for path in [*replaced, *withdrawn]:
                 (aside / path).parent.mkdir(parents=True, exist_ok=True)
                 (source / path).rename(aside / path)
             for path in [*change["added"], *replaced]:
-                target = source / path
-                if os.path.lexists(target):
-                    raise ValueError(f"cannot add {path}: something else has that name")
-                target.parent.mkdir(parents=True, exist_ok=True)
+                (source / path).parent.mkdir(parents=True, exist_ok=True)
                 # A rename on one disk is complete or absent, so no half-written file can stay.
-                (newest / path).rename(target)
+                (newest / names[path]).rename(source / path)
             self.set_base(name, entry["version"], theirs)
         return {
             "collection": name,
@@ -432,23 +497,41 @@ class Store:
 
     def fetch(self, entry: dict, into: Path, cache: Path | None = None) -> dict[str, str]:
         """Recreate one version in a new folder and check every file against its record."""
-        name = entry["collection"]
         if os.path.lexists(into):
             raise ValueError(f"restore needs a new folder: {into}")
+        try:
+            return self.recreate(entry, into, cache or self.cache)
+        except ValueError:
+            if cache or not self.in_store(entry):
+                raise
+        # The local DVC cache can hold a damaged copy. The store may still have a good one.
+        with tempfile.TemporaryDirectory(dir=self.root) as empty:
+            return self.recreate(entry, into, Path(empty))
+
+    def recreate(self, entry: dict, into: Path, cache: Path, local: bool = False) -> dict[str, str]:
+        name = entry["collection"]
         into.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=into.parent, prefix=".restore-") as scratch:
-            project = self.project(Path(scratch), cache or self.cache)
-            (project / f"{name}.dvc").write_text(
-                f"outs:\n- md5: {entry['dvc_md5']}\n  hash: md5\n  path: {name}\n", "utf-8"
-            )
-            self.run(project, "pull" if self.remote() else "checkout", f"{name}.dvc")
+            project = self.pointer(Path(scratch), cache, entry)
+            get = "checkout" if local or not self.remote() else "pull"
+            self.run(project, get, f"{name}.dvc")
             files = inventory(project / name)
+            if MANIFEST not in files:
+                raise Damaged(f"the file list is missing: {entry['version']}")
             listed = json.loads((project / name / MANIFEST).read_text("utf-8"))
             files.pop(MANIFEST)
             if files != listed or fingerprint(files) != entry["manifest_sha256"]:
                 raise Damaged(f"restored files do not match the record: {entry['version']}")
             (project / name).rename(into)
         return files
+
+    def pointer(self, folder: Path, cache: Path, entry: dict) -> Path:
+        """A DVC project that names one recorded version."""
+        project, name = self.project(folder, cache), entry["collection"]
+        (project / f"{name}.dvc").write_text(
+            f"outs:\n- md5: {entry['dvc_md5']}\n  hash: md5\n  path: {name}\n", "utf-8"
+        )
+        return project
 
     def pick(self, name: str, version: str | None) -> dict:
         book = load(self.records)
@@ -508,31 +591,36 @@ class Store:
                 sent, held = self.in_store(entry), self.in_cache(entry)
                 if sent and entry not in newest:
                     continue
+                row = {"collection": name, "version": entry["version"]}
                 if not sent and not held:
-                    rows.append(
-                        {
-                            "collection": name,
-                            "version": entry["version"],
-                            "problem": "not in the store; push from the computer that made it",
-                        }
-                    )
+                    missing = "not in the store; push from the computer that made it"
+                    rows.append({**row, "problem": missing})
                     continue
                 before = objects(remote)
                 with tempfile.TemporaryDirectory(dir=self.root) as scratch:
                     area = Path(scratch)
-                    project = self.project(area / "send", self.cache)
-                    (project / f"{name}.dvc").write_text(
-                        f"outs:\n- md5: {entry['dvc_md5']}\n  hash: md5\n  path: {name}\n", "utf-8"
-                    )
                     if held:
-                        self.run(project, "push", f"{name}.dvc")
+                        try:  # Damaged bytes must not reach the store.
+                            self.recreate(entry, area / "check", self.cache, local=True)
+                            self.run(
+                                self.pointer(area / "send", self.cache, entry),
+                                *("push", f"{name}.dvc"),
+                            )
+                        except ValueError as error:
+                            if not sent:
+                                problem = f"this computer's copy was not sent: {str(error)[:300]}"
+                                rows.append({**row, "problem": problem})
+                                continue
                     after = objects(remote)
-                    files = self.fetch(entry, area / "readback", area / "empty-cache")
+                    try:
+                        files = self.recreate(entry, area / "readback", area / "empty-cache")
+                    except ValueError as error:
+                        rows.append({**row, "problem": f"the store is damaged: {str(error)[:300]}"})
+                        continue
                 new = after.keys() - before.keys()
                 rows.append(
                     {
-                        "collection": name,
-                        "version": entry["version"],
+                        **row,
                         "files_verified": len(files),
                         "new_objects": len(new),
                         "new_bytes": sum(after[key] for key in new),
@@ -556,34 +644,51 @@ class Store:
             first = self.fetch(tips[0], area / "first")
             second = self.fetch(tips[1], area / "second")
             origin, before = common_ancestor(book, *tips[:2]), {}
-            if origin and (self.in_store(origin) or self.in_cache(origin)):
-                before = self.fetch(origin, area / "origin")
-            take, clashes = [], []
-            for path in sorted(first.keys() | second.keys()):
-                one, two, old = first.get(path), second.get(path), before.get(path)
-                if one != two and two != old:
-                    (take if one == old else clashes).append(path)
+            if origin:
+                try:
+                    before = self.fetch(origin, area / "origin")
+                except ValueError:
+                    if not keep_both:
+                        raise ValueError(
+                            f"{origin['version']}, which both came from, is not available, so "
+                            "removed files cannot be recognised. Push it from the computer that "
+                            "made it, or use --keep-both to keep every file"
+                        ) from None
+            # Both sides are compared under the names the first one uses.
+            names = respell(second, first)
+            other = {here: second[there] for here, there in names.items()}
+            before = renamed(before, [*first, *other])
+            plan = {path: (area / "first" / path, digest) for path, digest in first.items()}
+            clashes = []
+            for path in sorted(first.keys() | other.keys()):
+                one, two, old = first.get(path), other.get(path), before.get(path)
+                if one == two or two == old:
+                    continue
+                theirs = path in other and (area / "second" / names[path], two)
+                if one != old:
+                    clashes.append(path)
+                    if path in first and theirs:
+                        copy = PurePosixPath(path)
+                        label = f"{copy.stem}.from-{tips[1]['version']}{copy.suffix}"
+                        path = copy.with_name(label).as_posix()
+                        if spelling(path) in map(spelling, {*first, *other}):
+                            raise ValueError(f"cannot keep both copies: {path} exists")
+                if theirs:
+                    plan[path] = theirs
+                elif one == old:
+                    del plan[path]  # removed on purpose there, untouched here
             if clashes and not keep_both:
                 raise ValueError(
-                    "both computers changed these files; use --keep-both to save both copies: "
-                    + ", ".join(clashes)
+                    "both computers changed these files, or one removed what the other changed; "
+                    "use --keep-both to save every copy: " + ", ".join(clashes)
                 )
-            joined = area / "first"
-            (joined / MANIFEST).unlink()
-            for path in [*take, *clashes]:
-                target = joined / path
-                if path not in second:
-                    if path in take:  # removed on purpose there, untouched here
-                        target.unlink()
-                    continue
-                if path in clashes and path in first:
-                    target = target.with_name(
-                        f"{target.stem}.from-{tips[1]['version']}{target.suffix}"
-                    )
-                    if target.exists():
-                        raise ValueError(f"cannot keep both copies: {target.name} exists")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(area / "second" / path, target)
+            joined = area / "joined"
+            for path, (found, _) in plan.items():
+                (joined / path).parent.mkdir(parents=True, exist_ok=True)
+                found.rename(joined / path)
+            expected = {path: digest for path, (_, digest) in plan.items()}
+            if inventory(joined) != expected:
+                raise ValueError("the merged files do not match the plan; nothing was recorded")
             entry, files = self.record(name, joined, [tip["version"] for tip in tips[:2]])
         return {
             **entry,
@@ -599,30 +704,32 @@ class Store:
         for name, item in book["collections"].items():
             source, tips = self.data / item["path"], heads(book, name)
             known.add(Path(item["path"]).parts[0])
-            state = "not on this computer" if tips else "nothing here and no version yet"
-            if source.is_dir():
-                if item["scope"] != SHARED:
-                    state = "local only"
-                elif not source.resolve().is_relative_to(self.data.resolve()):
-                    state = LINKED
-                elif not tips:
-                    state = "no version yet"
-                else:
-                    state = STATES[self.position(book, name)]
-            elif tips:
-                copies = [self.data / "versions" / name / tip["version"] for tip in tips]
-                if all(copy.is_dir() for copy in copies):
+            state, problem = (
+                "not on this computer" if tips else "nothing here and no version yet",
+                "",
+            )
+            copies = [self.data / "versions" / name / tip["version"] for tip in tips]
+            try:
+                if source.is_dir():
+                    if item["scope"] != SHARED:
+                        state = "local only"
+                    else:
+                        state = STATES[self.position(book, name)]
+                elif tips and all(copy.is_dir() for copy in copies):
                     whole = all(
                         contents(copy) == tip["manifest_sha256"]
                         for copy, tip in zip(copies, tips, strict=True)
                     )
                     state = "newest version restored" if whole else "restored copy was changed"
+            except (OSError, ValueError) as error:
+                state, problem = "could not be read", str(error)[:300]
             entries = [e for e in book["versions"] if e["collection"] == name]
             rows.append(
                 {
                     "collection": name,
                     "scope": item["scope"],
-                    "state": "diverged: merge needed" if len(tips) > 1 else state,
+                    "state": "diverged: merge needed" if len(tips) > 1 and not problem else state,
+                    "problem": problem,
                     "newest": [t["version"] for t in tips],
                     "not_in_store": [
                         e["version"]
@@ -643,8 +750,8 @@ class Store:
         }
 
 
-LINKED = "linked to a place outside the data folder"
 STATES = {
+    "new": "no version yet",
     "current": "matches newest version",
     "changed": "changed since newest version",
     "missing": "files of newest version are missing",
@@ -739,9 +846,12 @@ def main() -> None:
         parser.exit(1, f"NOT OK: {error}\n")
     if args.json or args.command != "status":
         print(json.dumps(result, indent=2, ensure_ascii=False))
-        raise SystemExit(int(any("problem" in row for row in result.get("pushed", []))))
+        rows = [*result.get("pushed", []), *result.get("collections", [])]
+        raise SystemExit(int(any(row.get("problem") for row in rows)))
     for row in result["collections"]:
         print(f"{row['collection']:<20} {row['state']:<38} {', '.join(row['newest'])}")
+        if row["problem"]:
+            print(f"{'':<20} {row['problem']}")
         if row["not_in_store"]:
             print(f"{'':<20} not in the store: {', '.join(row['not_in_store'])}")
     print(f"Store: {result['store'] or 'not chosen'}")
@@ -749,6 +859,7 @@ def main() -> None:
         print(f"Needs a decision: {folder}")
     for note in result["warnings"]:
         print(f"Note: {note}")
+    raise SystemExit(int(any(row["problem"] for row in result["collections"])))
 
 
 if __name__ == "__main__":

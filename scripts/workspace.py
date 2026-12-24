@@ -55,16 +55,18 @@ def data_state(store: data_versions.Store) -> list[dict]:
         "older than newest version": "update {0}",
         "own work, not based on newest version": "update {0}",
         "files of newest version are missing": "update {0}",
-        "restored copy was changed": "status. Your edits were kept in versions/{0}",
     }
     for row in status["collections"]:
         if row["scope"] == data_versions.SHARED:
             name, action = row["collection"], actions.get(row["state"], "")
+            if row["problem"]:
+                rows.append(line("problem", f"Data {name}", f"{row['state']}: {row['problem']}"))
+                continue
             action = action and "Run: python -m scripts.data_versions " + action.format(name)
             if row["state"] == ABSENT:
                 action = "Run sync"
-            elif row["state"] == data_versions.LINKED:
-                action = "Move the real folder into the data folder"
+            elif row["state"] == "restored copy was changed":
+                action = MOVE_AWAY
             rows.append(line("note" if action else "ok", f"Data {name}", row["state"], action))
             if row["not_in_store"] and status["store"]:
                 count = len(row["not_in_store"])

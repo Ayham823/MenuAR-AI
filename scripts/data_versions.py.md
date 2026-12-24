@@ -39,6 +39,7 @@ first use needs the internet.
 - `local-only` folders cannot be published. Unclear rights mean `local-only`.
 - A shared collection lists its allowed file types. Other types, databases, model weights, links,
   names that start with a dot and names that suggest a secret are refused.
+- Names that differ only in letter case count as one name, because Windows cannot keep both.
 - The check reads names, not contents. Look at new files before you publish them.
 - Withdrawing the scope stops `publish`, `push` and `merge`. It does not remove copies already sent.
 - Nothing is overwritten or deleted. A restored folder with local edits is reported and kept.
@@ -54,7 +55,8 @@ first use needs the internet.
    publishing waits for `merge`.
 4. If Git shows a conflict in the record file, keep both entries.
 5. `merge` takes a change or removal that only one side made. For a file that both sides changed
-   it stops. `--keep-both` then saves both copies. With three newest versions, merge twice.
+   it stops. `--keep-both` then saves both copies. With three newest versions, merge twice. If the
+   version both came from is not available, `merge` stops too, and `--keep-both` keeps every file.
 6. Both computers run `update` after a merge.
 
 `restore NAME` makes a separate copy and never touches your folder.
@@ -62,8 +64,12 @@ first use needs the internet.
 ## Damaged store
 
 DVC does not repair an object that is already in the store. If `push` or `restore` reports
-damage, keep the store, choose a new empty folder with `remote`, and run `push` on each computer
-that made versions. `push` names every version it could not send.
+damage, keep the old store and do this on each computer, in any order:
+
+1. Choose a new empty folder with `remote`.
+2. Run `push`. Each version is checked before it is sent, so damaged files stay out of the new
+   store. `push` names every version this computer could not send.
+3. When some computer has sent the version, run `restore` or `sync` again.
 
 A copy on the Drive disk is uploaded only after the Drive app has synced it. `status` warns when
 syncing is paused. A restore on another computer is the proof.
@@ -71,4 +77,5 @@ syncing is paused. A restore on another computer is the proof.
 ## Tests
 
 `tests/test_data_versions.py` runs with a stand-in for DVC. `MENUAR_TEST_DVC=1` repeats the same
-tests with real DVC; CI does this on Linux.
+tests with real DVC; CI does this on Linux. Another test does
+random work on three computers and checks that no file is lost and all of them end up equal.
