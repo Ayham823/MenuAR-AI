@@ -16,7 +16,7 @@ from threading import Lock, Thread
 from time import monotonic
 from uuid import UUID, uuid4
 
-from backend import measured_run
+from backend import capture_plan, measured_run
 from backend.atomic import read_json, write_json
 from backend.diagnostics import log_cause
 from backend.operations import log_event
@@ -26,22 +26,31 @@ LEVEL = "colmap-sparse-v1"
 ENGINE_VERSIONS = {"pycolmap": "4.2.1", "pillow": "13.0.0"}
 MIN_IMAGES = 4
 MAX_IMAGES = 24
+# A session grown by adding photos may hold more: only the new ones are uploaded.
+MAX_SESSION_IMAGES = capture_plan.MAX_SESSION
 MAX_IMAGE_BYTES = 8 * 1024**2
 MAX_PHOTO_BYTES = 40 * 1024**2
+MAX_SESSION_BYTES = 160 * 1024**2
 MAX_BODY_BYTES = 56 * 1024**2
 TIMEOUT = 300
+SESSION_TIMEOUT = 900  # up to 48 photos, every pair compared
 
 
 class GenerationBusy(Exception):
     """The local CPU worker already has a run."""
 
 
-def prepare(value, directory):
-    """Save original JPEG bytes and derived oriented inputs with shared ordering."""
+def prepare(value, directory, session: bool = False):
+    """Save original JPEG bytes and derived oriented inputs with shared ordering.
+
+    ``session`` is a run that adds photos to an earlier one, with its own larger limits.
+    """
     from PIL import Image, ImageOps
 
-    if not isinstance(value, list) or not MIN_IMAGES <= len(value) <= MAX_IMAGES:
-        raise ValueError(f"Select {MIN_IMAGES}–{MAX_IMAGES} JPEG photos.")
+    most = MAX_SESSION_IMAGES if session else MAX_IMAGES
+    budget = MAX_SESSION_BYTES if session else MAX_PHOTO_BYTES
+    if not isinstance(value, list) or not MIN_IMAGES <= len(value) <= most:
+        raise ValueError(f"Select {MIN_IMAGES}–{most} JPEG photos.")
     originals, inputs = directory / "original", directory / "input"
     originals.mkdir()
     inputs.mkdir()
@@ -56,8 +65,10 @@ def prepare(value, directory):
             raise ValueError("Invalid JPEG upload encoding.") from exc
         digest = sha256(raw).hexdigest()
         total += len(raw)
-        if total > MAX_PHOTO_BYTES:
-            raise ValueError("The total size of all photos must be at most 40 MiB.")
+        if total > budget:
+            raise ValueError(
+                f"The total size of all photos must be at most {budget // 1024**2} MiB."
+            )
         if len(raw) > MAX_IMAGE_BYTES or any(photo["sha256"] == digest for photo in recorded):
             raise ValueError("Use distinct JPEG photos under 8 MiB per photo.")
         filename = f"{number:02d}.jpg"
@@ -109,7 +120,28 @@ class Generation:
             record for path in receipts if (record := self.read(UUID(path.parent.name))) is not None
         ]
 
-    def submit(self, photos) -> UUID:
+    def originals(self, run_id: UUID) -> list[str]:
+        """The original photos of a finished run, checked against its record."""
+        receipt = self.read(run_id)
+        if receipt is None or receipt["status"] == "processing":
+            raise ValueError("The earlier result is not available.")
+        kept = []
+        for index, photo in enumerate(receipt["photos"]):
+            raw = (self.directory(run_id) / "original" / f"{index:02d}.jpg").read_bytes()
+            if sha256(raw).hexdigest() != photo["sha256"]:
+                raise ValueError("An earlier photo no longer matches its record.")
+            kept.append(base64.b64encode(raw).decode("ascii"))
+        return kept
+
+    def submit(self, photos, parent: UUID | None = None) -> UUID:
+        """Start a run. With ``parent``, the photos join those of that run, which stays as it is."""
+        lineage = None
+        if parent is not None:
+            if not isinstance(photos, list) or not photos:
+                raise ValueError("Add at least one new JPEG photo.")
+            earlier = self.originals(parent)
+            lineage = {"kind": "added", "run": parent.hex, "earlier_photos": len(earlier)}
+            photos = earlier + photos
         if not self.lock.acquire(blocking=False):
             raise GenerationBusy
         run_id = uuid4()
@@ -123,10 +155,12 @@ class Generation:
             "created_at": datetime.now(UTC).isoformat(),
             "engine_source_sha256": sha256(engine.read_bytes()).hexdigest(),
         }
+        if lineage:
+            receipt["lineage"] = lineage
         try:
             with TemporaryDirectory(dir=self.root) as temporary:
                 staging = Path(temporary)
-                receipt["photos"] = prepare(photos, staging)
+                receipt["photos"] = prepare(photos, staging, session=lineage is not None)
                 self.write(staging, receipt)
                 staging.rename(directory)
             Thread(target=self.run, args=(run_id, receipt), daemon=True).start()
@@ -163,7 +197,7 @@ class Generation:
                     stdin=subprocess.DEVNULL,
                     stdout=log,
                     stderr=subprocess.STDOUT,
-                    timeout=TIMEOUT,
+                    timeout=SESSION_TIMEOUT if "lineage" in receipt else TIMEOUT,
                     check=False,
                     env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2"},
                 )
@@ -175,6 +209,7 @@ class Generation:
                 receipt.update(status="failed", reason="no_registered_model")
                 return
             best = max(summary["models"], key=lambda model: (model["registered"], model["points"]))
+            best |= capture_plan.viewpoints(output / "sparse" / str(best["id"]))
             if best["registered"] < 3 or best["points"] < 4:
                 receipt.update(status="failed", reason="insufficient_geometry", metrics=best)
                 return

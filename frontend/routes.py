@@ -293,7 +293,13 @@ async def start_generation(request: Request) -> Response:
         if not isinstance(data, dict) or data.get("level") != LEVEL:
             raise ValueError("Unknown generation version.")
         read(request, Platform.RESEARCH, lambda *_: None)
-        run_id = await run_in_threadpool(store.submit, data.get("photos"))
+        parent = data.get("parent")
+        if parent is not None:
+            try:
+                parent = UUID(hex=parent)
+            except (ValueError, AttributeError, TypeError) as exc:
+                raise ValueError("Unknown earlier run.") from exc
+        run_id = await run_in_threadpool(store.submit, data.get("photos"), parent)
     except GenerationBusy:
         return JSONResponse({"message": "A generation is already running."}, status_code=409)
     except (ValueError, RecursionError) as exc:
