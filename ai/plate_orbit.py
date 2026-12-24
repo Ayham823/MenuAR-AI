@@ -111,6 +111,8 @@ def rim_ellipse(plate: np.ndarray, food: np.ndarray, seed: int = 0) -> tuple[np.
         raise ValueError("No ellipse fits the plate rim.")
     for _ in range(3):
         conic = _fit(points[best])
+        if conic is None:
+            raise ValueError("No ellipse fits the plate rim.")
         best = _distance(conic, points) < 1.5
     residual = float(np.sqrt((_distance(conic, points[best]) ** 2).mean()))
     return conic, {

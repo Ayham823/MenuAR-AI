@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -52,6 +53,19 @@ class PlateOrbitTest(unittest.TestCase):
         conic, report = orbit.rim_ellipse(plate > 0, food > 0)
         self.assertLess(orbit._distance(conic, points).max(), 1.5)
         self.assertGreater(report["far_inliers"], 0.9)
+
+    def test_unfittable_rim_gives_a_plain_reason(self):
+        from ai import plate_orbit as orbit
+
+        plate = np.zeros(SHAPE, bool)
+        plate[20:150, 20:200] = True
+        first = np.diag([1.0, 1.0, -1.0])
+        with (
+            mock.patch.object(orbit, "_distance", lambda conic, points: np.zeros(len(points))),
+            mock.patch.object(orbit, "_fit", side_effect=[first] * 600 + [None]),
+            self.assertRaisesRegex(ValueError, "No ellipse fits the plate rim"),
+        ):
+            orbit.rim_ellipse(plate, np.zeros(SHAPE, bool))
 
     def test_calibration_recovers_direction_focal_and_ring_offset(self):
         from ai import plate_orbit as orbit
