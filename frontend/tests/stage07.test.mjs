@@ -561,11 +561,14 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
     const real = await page.locator("#gallery .result-card:visible").count();
     assert.ok(real > 0 && real < total);
     assert.equal(await page.locator("[data-filter-status]").innerText(), `${real} of ${total} saved levels`);
+    // Filters of different groups combine, and pressing a chip again releases it.
     await page.getByRole("button", { name: "With 3D" }).click();
+    assert.equal(await page.locator("#gallery .result-card:visible").count(), 0);
+    await page.getByRole("button", { name: "Real food" }).click();
     assert.equal(await page.locator("#gallery .result-card:visible").count(), 1);
     await page.getByRole("button", { name: "Timeline" }).click();
     assert.equal(await page.locator("#gallery").isHidden(), true);
-    await page.locator("#timeline .level-card").first().waitFor();
+    await page.locator("#timeline .level-card:visible").first().waitFor();
     await page.setViewportSize(mobile);
     await page.goto("/ai");
     const quick = page.getByRole("navigation", { name: "Quick pages" });
