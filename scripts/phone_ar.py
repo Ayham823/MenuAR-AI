@@ -14,6 +14,7 @@ import re
 import secrets
 import socket
 import struct
+from collections import Counter
 from dataclasses import dataclass, field
 from hashlib import sha256
 from hmac import compare_digest
@@ -197,8 +198,13 @@ def load_levels(models: list[Entry]) -> list[Entry]:
     from scripts.levels import load
 
     linked = {entry.level: entry for entry in models if entry.level}
+    saved = load()
+    numbers = Counter(ident.split("-")[0] for ident in saved)
     entries = []
-    for ident, level in load().items():
+    for ident, level in saved.items():
+        # L15 and L16 are each used by two levels; those need the full ID in their address.
+        number = ident.split("-")[0]
+        address = number if numbers[number] == 1 else ident
         arabic, english = LEVEL_CLASSES.get(level["classification"], LEVEL_CLASSES["unknown"])
         model = linked.get(ident)
         detail = level["limitations"]
@@ -206,7 +212,7 @@ def load_levels(models: list[Entry]) -> list[Entry]:
             detail = "لا يوجد نموذج ثلاثي الأبعاد محفوظ لهذا المستوى. " + detail
         entries.append(
             Entry(
-                ident.split("-")[0].lower() + "-level",
+                address.lower() + "-level",
                 level["title"],
                 "level",
                 f"{arabic} · {english} · {level['outcome']}",

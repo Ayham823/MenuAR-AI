@@ -189,6 +189,9 @@ class PhoneShareTest(unittest.TestCase):
         shared = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32, share)
         self.assertEqual(shared.count('class="phone-qr"'), len(load()))
         self.assertIn(f"http://192.168.1.20:8766/s/{share.token}/r/l12-level", shared)
+        # Two levels share the number 15, so each needs an address of its own.
+        links = [share.level_qr(ident)[0] for ident in load() if ident.startswith("L15-")]
+        self.assertEqual(len(set(links)), 2)
 
 
 if __name__ == "__main__":

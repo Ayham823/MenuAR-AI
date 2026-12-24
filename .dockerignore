@@ -38,6 +38,7 @@
 !evaluation/real_food/learned-matching-2026-12-18.json
 !evaluation/real_food/pose-trust-selection-2026-12-24.json
 !evaluation/real_food/depth-reference-2026-12-24.json
+!evaluation/real_food/adaptive-capture-2026-12-18.json
 !evaluation/replica
 !evaluation/replica/nufood-360x10-matching.json
 !evaluation/replica/nufood-360x10-p03-asift.json
