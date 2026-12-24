@@ -44,7 +44,7 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse(set(idents) & set(levels.load()), "a merged level is still listed here")
         # Two different levels share each of these numbers. Both stay, under their full IDs.
         for number in ("L15-", "L16-"):
-            self.assertEqual(sum(ident.startswith(number) for ident in idents), 2)
+            self.assertEqual(sum(i.startswith(number) for i in [*idents, *levels.load()]), 2)
         for row in [*book["levels"], *book["reports"]]:
             self.assertRegex(row["recorded_at"], "^[0-9a-f]{40}$")
 

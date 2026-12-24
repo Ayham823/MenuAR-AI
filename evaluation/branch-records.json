@@ -3,13 +3,9 @@
   "note": "Levels and reports that exist only on unmerged branches. Each entry points to the exact commit that holds the record; values are read from there and never copied here. Listing is not acceptance. Full IDs are kept: L15 and L16 are each used by two different levels.",
   "levels": [
     {"id": "L15-real-food-matching-sweep", "recorded_at": "8ff976dbba8e5560a7db179361af3e587e141b17", "branch": "claude/project-thread-gfi4fx"},
-    {"id": "L15-surface-v1-nutrition5k-bread", "recorded_at": "8f9c09e13a4e9e2c82e752a80ce763c948cc5626", "branch": "claude/q6-surface-realism"},
-    {"id": "L16-learned-matching-aliked-lightglue", "recorded_at": "1eb9457ffb805fce50852e8cf002f82c2820c8f3", "branch": "claude/project-thread-hrpjqx"},
-    {"id": "L16-surface-v2-nutrition5k-bread", "recorded_at": "8f9c09e13a4e9e2c82e752a80ce763c948cc5626", "branch": "claude/q6-surface-realism"},
-    {"id": "L17-adaptive-capture-replay-nutrition5k", "recorded_at": "4addf4184d128826111143bebc7974735df0faf5", "branch": "claude/project-thread-jjwz8u"}
+    {"id": "L16-learned-matching-aliked-lightglue", "recorded_at": "1eb9457ffb805fce50852e8cf002f82c2820c8f3", "branch": "claude/project-thread-hrpjqx"}
   ],
   "reports": [
-    {"id": "food-mask-v2", "title": "Food masks before and after COLMAP on three real dishes", "recorded_at": "fcefebfe390f688f580b78aef34ea110bdb1d427", "branch": "claude/q6-food-mask-v2", "path": "evaluation/real_food/FOOD-MASK-V2.md"},
     {"id": "colmap-v1-repeatability", "title": "Repeatability of COLMAP v1 with one and two threads", "recorded_at": "1ab39fbb142722ae8ebb9ab3d6c999dab82a1b0a", "branch": "claude/project-thread-b6rqeh", "path": "evaluation/real_food/COLMAP-VERSIONED-V1-WINDOWS.md"}
   ]
 }

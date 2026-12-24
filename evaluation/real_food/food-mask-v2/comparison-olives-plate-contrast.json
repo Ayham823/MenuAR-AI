@@ -1,0 +1,620 @@
+{
+ "format": "menuar.food-mask-compare.v1",
+ "host": {
+  "python": "3.12.3",
+  "machine": "x86_64"
+ },
+ "sources": [
+  {
+   "file": "00.jpg",
+   "sha256": "a89de3d0dab75660ce30e86051836802cf7deba94f34d8b073634c67022204d3"
+  },
+  {
+   "file": "01.jpg",
+   "sha256": "bbcb480b455daedbf8b95c26657ade6022056286210a6974f8fd05e269fb5388"
+  },
+  {
+   "file": "02.jpg",
+   "sha256": "dc14fa6c7f2275142bd6a73825db60f461f9fe60ea446ddc0d7fbb7aa9698ff0"
+  },
+  {
+   "file": "03.jpg",
+   "sha256": "9483515dccd0ea58856fabcc24d8d8620e41b0da0b0bea54ef97ff7e8d67b4b2"
+  },
+  {
+   "file": "04.jpg",
+   "sha256": "063682445390ec9aae1cc4f3539ca75cb068fc307c3cd7627dfa20423f0f3923"
+  },
+  {
+   "file": "05.jpg",
+   "sha256": "6c0d5f1f6b7e307c3ba9f2a5f868292e268ae0fa3c6e078a2966256f70818195"
+  },
+  {
+   "file": "06.jpg",
+   "sha256": "433231eda15c2cec223edf19e57835b1f0171d8c4b157217e476780cf2ee4e6c"
+  },
+  {
+   "file": "07.jpg",
+   "sha256": "9c52a08c1d4cad5a9dad528734e8a3e7803a9c9e55f46c687b826bbad162ceaa"
+  },
+  {
+   "file": "08.jpg",
+   "sha256": "5434d023da069ac2bc3d26957c1633cddc18a8a1712b0d9a1d83bb69b22998d5"
+  },
+  {
+   "file": "09.jpg",
+   "sha256": "3ca09f8f49992dfab2181f2b78c6be0d97907b94548771155c10d4181b1bc22d"
+  },
+  {
+   "file": "10.jpg",
+   "sha256": "0b0acbde654989690aba27f87d6a5569e70d4297f4924af8e75fcd2c33b2a420"
+  },
+  {
+   "file": "11.jpg",
+   "sha256": "9c9fe0d271f6bcc18b202accd46e4482f0c7438bc1796185ce5cf7d93c316a79"
+  },
+  {
+   "file": "12.jpg",
+   "sha256": "17f305bc69d545f9b04a8f98a17c4f6a68befe226ca18b52ea152b6ca9a52faa"
+  },
+  {
+   "file": "13.jpg",
+   "sha256": "b1d3d7ceec77d94f1c95363c108a8b0000d0aa174620ce3c33a6c8e772d92087"
+  }
+ ],
+ "photos": [
+  {
+   "name": "00.jpg",
+   "sha256": "a89de3d0dab75660ce30e86051836802cf7deba94f34d8b073634c67022204d3",
+   "input_sha256": "036d08595566ade42006f3289e2e720203751901a588544639cf28a980fc846b"
+  },
+  {
+   "name": "01.jpg",
+   "sha256": "bbcb480b455daedbf8b95c26657ade6022056286210a6974f8fd05e269fb5388",
+   "input_sha256": "c21a44c27624d1db62a14df3e2fe18abb89ece8e2b4461ff13e3c0a2840a4510"
+  },
+  {
+   "name": "02.jpg",
+   "sha256": "dc14fa6c7f2275142bd6a73825db60f461f9fe60ea446ddc0d7fbb7aa9698ff0",
+   "input_sha256": "be175db85fb328b037950ce08bc443f0e980785023a61a900b047d1dffd1a09c"
+  },
+  {
+   "name": "03.jpg",
+   "sha256": "9483515dccd0ea58856fabcc24d8d8620e41b0da0b0bea54ef97ff7e8d67b4b2",
+   "input_sha256": "b8afada566ebef2e389e25dd5a51be5e1d255e9b7e5d5cde37ea191c32829b31"
+  },
+  {
+   "name": "04.jpg",
+   "sha256": "063682445390ec9aae1cc4f3539ca75cb068fc307c3cd7627dfa20423f0f3923",
+   "input_sha256": "cef2ee2b4b1755129af27de2c56daf55a14db17dda4c28ad14f4384c411a3955"
+  },
+  {
+   "name": "05.jpg",
+   "sha256": "6c0d5f1f6b7e307c3ba9f2a5f868292e268ae0fa3c6e078a2966256f70818195",
+   "input_sha256": "c22019ea1685e8bfb4317ffda4d242ff10650248ea6a0dcda778f490a017a82e"
+  },
+  {
+   "name": "06.jpg",
+   "sha256": "433231eda15c2cec223edf19e57835b1f0171d8c4b157217e476780cf2ee4e6c",
+   "input_sha256": "f5ee422a90ec30af8744579a3f84e722e2b2d64ada65fcfedaf113d266e855c6"
+  },
+  {
+   "name": "07.jpg",
+   "sha256": "9c52a08c1d4cad5a9dad528734e8a3e7803a9c9e55f46c687b826bbad162ceaa",
+   "input_sha256": "426d8a50b380e294d0e8f5f37203151f1c2ffd26b24a6c8eae9a0fff900c5306"
+  },
+  {
+   "name": "08.jpg",
+   "sha256": "5434d023da069ac2bc3d26957c1633cddc18a8a1712b0d9a1d83bb69b22998d5",
+   "input_sha256": "6ec93990d9d1cd582aa648ca65b04ce334b77d190982b24dda471896d066444b"
+  },
+  {
+   "name": "09.jpg",
+   "sha256": "3ca09f8f49992dfab2181f2b78c6be0d97907b94548771155c10d4181b1bc22d",
+   "input_sha256": "54962b843cc8a49473e1cc679c13882d04ea76136d15d9c0715958cfe9687637"
+  },
+  {
+   "name": "10.jpg",
+   "sha256": "0b0acbde654989690aba27f87d6a5569e70d4297f4924af8e75fcd2c33b2a420",
+   "input_sha256": "820914ee629827a63cb3499e11450880d9915ff157b7c75884ccd2f4b3efeb10"
+  },
+  {
+   "name": "11.jpg",
+   "sha256": "9c9fe0d271f6bcc18b202accd46e4482f0c7438bc1796185ce5cf7d93c316a79",
+   "input_sha256": "ca422f276c120b6ee4fc1e40221b98f2ef0955c42168341f25b8541fb5f44287"
+  },
+  {
+   "name": "12.jpg",
+   "sha256": "17f305bc69d545f9b04a8f98a17c4f6a68befe226ca18b52ea152b6ca9a52faa",
+   "input_sha256": "ba80a1571a1740c54e43aa871042dd9d8fd64ccd5d29490bcadaa5e88579cf8f"
+  },
+  {
+   "name": "13.jpg",
+   "sha256": "b1d3d7ceec77d94f1c95363c108a8b0000d0aa174620ce3c33a6c8e772d92087",
+   "input_sha256": "3933ab85833ed95cc9fd9946ce7cb879eef18161fc620ac393fda4ff3d9ccf3a"
+  }
+ ],
+ "subject": {
+  "title": "Olives",
+  "source": "Nutrition5k dish_1551489812 camera A (CC BY 4.0)"
+ },
+ "mask": {
+  "method": "plate-contrast-v1",
+  "parameters": {
+   "work_long_edge": 480,
+   "plate_saturation_max": 120,
+   "plate_value_min": 110,
+   "plate_min_area_fraction": 0.02,
+   "edge_blur": 1.5,
+   "edge_threshold": 3.0,
+   "inner_margin_px": 9,
+   "chroma_threshold": 12,
+   "darker_threshold": 60,
+   "local_plate_window_px": 51,
+   "food_min_component_fraction": 0.002,
+   "fill_holes_max_fraction": 0.001
+  },
+  "seconds_all_images": 3.33,
+  "sha256": {
+   "food/00.jpg.png": "61c2f486df4591c4bcac4e4d4eb2b092ca1a5f304f7d53ceb708d483c6eefa14",
+   "food/01.jpg.png": "d6c9082646669675cac7cb96019e7ae4fc2ab5c7d241483c5717b1f0d1f704b5",
+   "food/02.jpg.png": "4c9d476b1f12ff75a5d1532e8183d37e5b23f9d3a52c17989013eb37ba69f81b",
+   "food/03.jpg.png": "d55bdb29080436e3dbdfff9fb64ab1c8e7d9304d77c1afb52f3388192908bd9b",
+   "food/04.jpg.png": "5710fc0477613a500d3b203d6f25e1551a0e3481d2c14312461ceb0c7aef250a",
+   "food/05.jpg.png": "3e8e88e9d8b684911d2e04413c05a0455958f3fade75e5289b066560a80e5f7d",
+   "food/06.jpg.png": "f82317c4cf5db4b640de022cceb4d5f8394b161e65b75a6aaba56d46d833efac",
+   "food/07.jpg.png": "555180a57d35f0737a23b1ea06d5492619d6ec45fff8994b8a7f6b96d6a46f55",
+   "food/08.jpg.png": "dfbeba8b5607a7c01c99da6aee1162345564f08b45fe13d9742b60b469c647b5",
+   "food/09.jpg.png": "89ea82104c4516807ab6cd142bd9e074627a7cedf85dff2e45faf6119135b84c",
+   "food/10.jpg.png": "8b68cb076597a0258b16df104d16e88d4fecab9e1ab9e1a9288089d3a3fb4574",
+   "food/11.jpg.png": "cb97bd22636e8f264d2817ee4a066716067ac76ff70eb0375670485d457e9395",
+   "food/12.jpg.png": "bfa445dbf9309b624b8de7f0d95d4c072b609ccdd59ac92a879eb38ff5a62f44",
+   "food/13.jpg.png": "eb7bd7bdd60bd7a6607f9e9b059fa1ff839039f55f8209d3d98f5382d666fc8e",
+   "plate/00.jpg.png": "804c2fab4f5717b29e51900cf68afb2d2e81e721ca6a2030e89df6b7c5260a12",
+   "plate/01.jpg.png": "184562cf72d3de95b67215080d20f982d30c12a6c7145ee82d5224e246918db6",
+   "plate/02.jpg.png": "47d5f44bfd2d806131ebdd078e810cbef85e92d9f98b8d3feb0a3715f9287d38",
+   "plate/03.jpg.png": "a2d07be3b269417aad3413331879cb666815e7cc5d65af3eef8e63fcf850448a",
+   "plate/04.jpg.png": "ad93c78ab1759241f43463d4af8ae347921275d66f6bb15f6ee89610e22b6fed",
+   "plate/05.jpg.png": "5e828b4466ee47abd2a53db6a8b4f98b3864839e08dd0eb6c574beb37ba83ecd",
+   "plate/06.jpg.png": "c650b0611326696bf1d25cef151009707dd4e029d5e5ba3d647e48d0b5b5f358",
+   "plate/07.jpg.png": "3300762c7220481653afd30d2d6e25e815643993e9361c9a6c2e9c1f4f86c72d",
+   "plate/08.jpg.png": "12a92d04e6ebd23758979a893e35f97b12fa96745b36f154a68495fb4b3f4b0a",
+   "plate/09.jpg.png": "285463a124c76f8c32ea59a0d9efc1e01cf078654acf7e65ae738d65d248641d",
+   "plate/10.jpg.png": "1235f2889bcaab10dbafaec19e6964bbe08f95c2431c193b2b63750f51d76b0f",
+   "plate/11.jpg.png": "b35f00e30a11092aa3ab5ef5dd18663b5084948349c6a976aa838b172caed914",
+   "plate/12.jpg.png": "cc25f835df10256931e034197ad46aa8c9811f088fcc64c682188c5a1af1db99",
+   "plate/13.jpg.png": "60c08f92f5617ab737c93a014ae58d6cb0de819d0f07772bdd144db9a2fd80bd"
+  }
+ },
+ "configs": {
+  "v1": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 33.0,
+     "models": [
+      {
+       "registered": 2,
+       "points": 328,
+       "mean_reprojection_px": 0.3152901005791543
+      },
+      {
+       "registered": 3,
+       "points": 432,
+       "mean_reprojection_px": 0.4238143715876468
+      },
+      {
+       "registered": 5,
+       "points": 1214,
+       "mean_reprojection_px": 0.44766345020101445
+      },
+      {
+       "registered": 3,
+       "points": 413,
+       "mean_reprojection_px": 0.2575197809399522
+      }
+     ],
+     "total_seconds": 33.0,
+     "mean_reprojection_px": 0.44766,
+     "registered": 5,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg"
+     ],
+     "points": 1214,
+     "auto_labels": {
+      "food": 614,
+      "plate": 26,
+      "background": 574
+     },
+     "auto_food_share": 0.5058,
+     "auto_background_share": 0.4728,
+     "auto_non_food_share": 0.4942,
+     "food_coverage_auto_all_views": 0.2432,
+     "ply": "runs/v1/r0/model2.ply",
+     "ply_sha256": "e1760b1fea7fc89f6152be9d8dd8c3327f9df3a512c1eafb3204be9eaf1d20f7",
+     "status": "succeeded"
+    }
+   ],
+   "summary": {
+    "succeeded": "1/1",
+    "registered": [
+     5
+    ],
+    "points": [
+     1214
+    ],
+    "total_seconds": [
+     33.0
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "food_pre": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": true,
+      "threads": 1
+     },
+     "engine_seconds": 25.3,
+     "models": [
+      {
+       "registered": 2,
+       "points": 123,
+       "mean_reprojection_px": 0.6626755873413889
+      },
+      {
+       "registered": 3,
+       "points": 109,
+       "mean_reprojection_px": 0.8768283840676723
+      }
+     ],
+     "total_seconds": 28.63,
+     "mean_reprojection_px": 0.87683,
+     "registered": 3,
+     "registered_names": [
+      "02.jpg",
+      "06.jpg",
+      "13.jpg"
+     ],
+     "points": 109,
+     "auto_labels": {
+      "food": 109,
+      "plate": 0,
+      "background": 0
+     },
+     "auto_food_share": 1.0,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 0.0,
+     "food_coverage_auto_all_views": 0.0632,
+     "ply": "runs/food_pre/r0/model1.ply",
+     "ply_sha256": "97e3e760c76579c8195fca9742a4ff5ef0eaa8da14c7294eec03e4ba5afcbe56",
+     "status": "succeeded"
+    }
+   ],
+   "summary": {
+    "succeeded": "1/1",
+    "registered": [
+     3
+    ],
+    "points": [
+     109
+    ],
+    "total_seconds": [
+     28.63
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "plate_pre": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": true,
+      "threads": 1
+     },
+     "engine_seconds": 25.6,
+     "models": [
+      {
+       "registered": 2,
+       "points": 385,
+       "mean_reprojection_px": 0.36411742272998326
+      },
+      {
+       "registered": 8,
+       "points": 0,
+       "mean_reprojection_px": 0.0
+      },
+      {
+       "registered": 4,
+       "points": 128,
+       "mean_reprojection_px": 0.7851031210167456
+      }
+     ],
+     "total_seconds": 28.93,
+     "mean_reprojection_px": 0.0,
+     "registered": 8,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "09.jpg",
+      "12.jpg"
+     ],
+     "points": 0,
+     "auto_labels": {
+      "food": 0,
+      "plate": 0,
+      "background": 0
+     },
+     "auto_food_share": 0.0,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 0.0,
+     "food_coverage_auto_all_views": 0.0,
+     "ply": "runs/plate_pre/r0/model1.ply",
+     "ply_sha256": "04d1d99f714005071481a74451f2224cdcc93a201c21f9fc3371d370f41d2565",
+     "status": "failed",
+     "reason": "insufficient_points"
+    }
+   ],
+   "summary": {
+    "succeeded": "0/1",
+    "registered": [
+     8
+    ],
+    "points": [
+     0
+    ],
+    "total_seconds": [
+     28.93
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "food_post": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 33.0,
+     "models": [
+      {
+       "registered": 2,
+       "points": 328,
+       "mean_reprojection_px": 0.3152901005791543
+      },
+      {
+       "registered": 3,
+       "points": 432,
+       "mean_reprojection_px": 0.4238143715876468
+      },
+      {
+       "registered": 5,
+       "points": 1214,
+       "mean_reprojection_px": 0.44766345020101445
+      },
+      {
+       "registered": 3,
+       "points": 413,
+       "mean_reprojection_px": 0.2575197809399522
+      }
+     ],
+     "filter_seconds": 0.04,
+     "total_seconds": 36.37,
+     "mean_reprojection_px": 0.44766,
+     "registered": 5,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg"
+     ],
+     "points": 614,
+     "auto_labels": {
+      "food": 614,
+      "plate": 0,
+      "background": 0
+     },
+     "auto_food_share": 1.0,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 0.0,
+     "food_coverage_auto_all_views": 0.2412,
+     "ply": "runs/food_post/r0/model.ply",
+     "ply_sha256": "7e17545d434f76402a584cc344fb69ff524c5779e6008dbf970ba74646e05163",
+     "status": "succeeded"
+    }
+   ],
+   "summary": {
+    "succeeded": "1/1",
+    "registered": [
+     5
+    ],
+    "points": [
+     614
+    ],
+    "total_seconds": [
+     36.37
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  },
+  "plate_post": {
+   "repeats": [
+    {
+     "repeat": 0,
+     "engine": {
+      "pycolmap": "4.2.1",
+      "image": null
+     },
+     "options": {
+      "camera_model": "SIMPLE_RADIAL",
+      "camera_mode": "SINGLE",
+      "max_image_size": 1200,
+      "matcher": "exhaustive",
+      "cpu_profile": true,
+      "sift_max_features": 2048,
+      "feature_masks": false,
+      "threads": 1
+     },
+     "engine_seconds": 33.0,
+     "models": [
+      {
+       "registered": 2,
+       "points": 328,
+       "mean_reprojection_px": 0.3152901005791543
+      },
+      {
+       "registered": 3,
+       "points": 432,
+       "mean_reprojection_px": 0.4238143715876468
+      },
+      {
+       "registered": 5,
+       "points": 1214,
+       "mean_reprojection_px": 0.44766345020101445
+      },
+      {
+       "registered": 3,
+       "points": 413,
+       "mean_reprojection_px": 0.2575197809399522
+      }
+     ],
+     "filter_seconds": 0.05,
+     "total_seconds": 36.38,
+     "mean_reprojection_px": 0.44766,
+     "registered": 5,
+     "registered_names": [
+      "00.jpg",
+      "01.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg"
+     ],
+     "points": 640,
+     "auto_labels": {
+      "food": 614,
+      "plate": 26,
+      "background": 0
+     },
+     "auto_food_share": 0.9594,
+     "auto_background_share": 0.0,
+     "auto_non_food_share": 0.0406,
+     "food_coverage_auto_all_views": 0.2432,
+     "ply": "runs/plate_post/r0/model.ply",
+     "ply_sha256": "4a5f4174d36aad229cd07aa918b05347aa74b760c1ea9136aeeb7477db424775",
+     "status": "succeeded"
+    }
+   ],
+   "summary": {
+    "succeeded": "1/1",
+    "registered": [
+     5
+    ],
+    "points": [
+     640
+    ],
+    "total_seconds": [
+     36.38
+    ],
+    "ref_non_food_share": [
+     null
+    ],
+    "ref_off_plate_share": [
+     null
+    ],
+    "ref_food_coverage": [
+     null
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "L15-surface-v1-nutrition5k-bread",
+  "title": "Textured surface v1: photo-textured GLB/USDZ of real bread from 14 photos",
+  "stage": "S14",
+  "engines": [
+    "E02",
+    "E03",
+    "E06"
+  ],
+  "classification": "real_reported",
+  "outcome": "mixed",
+  "commit": "d5e6089a5c449f4fe3151a6061e08c9d93ab7156",
+  "sources": [
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/SURFACE-V1.md",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/nutrition5k-surface-v1.json",
+    "https://github.com/Ayham823/MenuAR-AI/pull/235"
+  ],
+  "reproduce": null,
+  "reproduce_note": "Public data class public_real_food (CC BY 4.0). Refetch dish_1550710715 camera_A.h264 from gs://nutrition5k_dataset (sha256 ce0a27c9...), decode frames 24..76 step 4 with OpenCV (JPEG q95), prepare as the app does (1600 px, JPEG q92); the 14 input sha256 are in the evaluation file. Needs the engines group (uv sync --locked --group engines). Frames and packages are not committed; packages and summaries are in the private project files (surface-v1/2026-12-17). Run: python -m scripts.surface build <photos> <new-folder> --version v1 (on later commits) or without --version at d5e6089. Expected GLB sha256 3eb618e52caaca53f1f3452fd96b3ab140218229c1c6ed9b5d1073a405fd7587, reproduced 2026-12-18 at a5070535.",
+  "metrics": {
+    "registered": {
+      "value": 14,
+      "unit": "photos"
+    },
+    "triangles": {
+      "value": 35935,
+      "unit": "triangles"
+    },
+    "unobserved_side_wall_triangles": {
+      "value": 7518,
+      "unit": "triangles"
+    },
+    "texture_coverage": {
+      "value": 0.9997,
+      "unit": "fraction of texels"
+    },
+    "held_out_psnr_mean": {
+      "value": 27.01,
+      "unit": "dB (photos 00, 09, 13)"
+    }
+  },
+  "limitations": "Display size only (no reference). Defects found later (L16): side walls dropped from UV seams and from 99 small holes (pits), saw-tooth outline, keeps only the largest piece when pieces separate. Sides unphotographed. Not independently rerun; no phone test."
+}

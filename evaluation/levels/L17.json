@@ -1,0 +1,51 @@
+{
+  "id": "L17-adaptive-capture-replay-nutrition5k",
+  "title": "Adaptive capture: planned extra photos and same-session re-generation, replayed on Nutrition5k bread and olives",
+  "stage": "S14",
+  "engines": [
+    "E02",
+    "E03",
+    "E06"
+  ],
+  "classification": "real_reported",
+  "outcome": "mixed",
+  "commit": "0c0ad7aef76b15208b13f1c10a8946dbbf526791",
+  "sources": [
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/ADAPTIVE-CAPTURE.md",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/adaptive-capture-2026-12-18.json",
+    "https://github.com/google-research-datasets/Nutrition5k"
+  ],
+  "reproduce": null,
+  "reproduce_note": "Public data class public_real_food (CC BY 4.0). Refetch dish_1550710715 and dish_1551489812 camera_A-D.h264 (sha256 in the saved file), decode every 4th frame 52-136, run `scripts.engines sfm` on all 88 frames as the reference, then `scripts.adaptive_capture replay` with the start frames in ADAPTIVE-CAPTURE.md (plan, and --baseline random --seed 1-3). Frames and runs are not committed; private copies in the project files (adaptive-capture/2026-12-18).",
+  "metrics": {
+    "bread_true_span_start": {
+      "value": 23.4,
+      "unit": "degrees"
+    },
+    "bread_true_span_after_plan": {
+      "value": 74.0,
+      "unit": "degrees, 6 added photos, 14/14 linked"
+    },
+    "olives_true_span_start": {
+      "value": 20.9,
+      "unit": "degrees"
+    },
+    "olives_true_span_after_plan": {
+      "value": 73.2,
+      "unit": "degrees, 5 added photos, 13/13 linked"
+    },
+    "plan_pose_error_max": {
+      "value": 1.4,
+      "unit": "degrees vs reference"
+    },
+    "random_runs_without_span_gain": {
+      "value": 3,
+      "unit": "of 6 random runs"
+    },
+    "gap_scenario_pose_error_mean": {
+      "value": 20.0,
+      "unit": "degrees (negative)"
+    }
+  },
+  "limitations": "Turntable recordings (static cameras and background), one height per camera arc, recorded frames stand in for new photos. Azimuths are in each model's frame with up from the table plane; a capture heuristic, not surface coverage or accuracy. A hole inside the arc reconstructs compressed (about 20 degrees), so fill shots are covered only by unit tests. Height shots and the far side were not available in the recordings. No physical AR verification."
+}
