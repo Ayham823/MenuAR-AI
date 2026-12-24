@@ -71,6 +71,11 @@ jobs:
       - name: Run the CPU smoke tests
         if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m unittest discover -s tests -v
+      - name: Verify versioned private data with the pinned DVC
+        if: github.event_name != 'push'
+        env:
+          MENUAR_TEST_DVC: "1"
+        run: uv run --locked --no-sync python -m unittest tests.test_data_versions -v
       - name: Measure the Stage 06 synthetic fixture
         if: github.event_name != 'push'
         run: |

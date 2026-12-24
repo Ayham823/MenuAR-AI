@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 
+from scripts.resume import uv_command
+
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "evaluation" / "levels.json"
 CLASSES = {"authored", "real_reported", "real_verified", "external_replica", "inferred", "unknown"}
@@ -174,7 +176,11 @@ def reproduce(level: dict, destination: Path, current: bool = False) -> dict:
     if shared_lock:
         command = [sys.executable, "-m", level["reproduce"]["module"], *args]
     else:
-        command = ["uv", "run", "--locked", "python", "-m", level["reproduce"]["module"], *args]
+        command = [
+            *uv_command(),
+            *("run", "--locked", "python", "-m", level["reproduce"]["module"]),
+            *args,
+        ]
     started = datetime.now(UTC)
     try:
         run = subprocess.run(
@@ -182,7 +188,10 @@ def reproduce(level: dict, destination: Path, current: bool = False) -> dict:
             cwd=source,
             capture_output=True,
             text=True,
-            env={**os.environ, "PYTHONPATH": str(source)},
+            env={
+                **{k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"},
+                "PYTHONPATH": str(source),
+            },
         )
     finally:
         if not current:
