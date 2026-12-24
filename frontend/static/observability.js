@@ -55,19 +55,29 @@ function duration(value) {
 
 function fill(key, rows, empty) {
   const body = root.querySelector(`[data-rows="${key}"]`);
+  const columns = [...body.closest("table").querySelectorAll("thead th")].map((head) => head.textContent);
+  const line = () => {
+    const row = element("tr");
+    row.setAttribute("role", "row");
+    return row;
+  };
   if (!rows.length) {
     const cell = element("td", empty);
-    cell.colSpan = body.closest("table").querySelectorAll("thead th").length;
-    const row = element("tr");
+    cell.colSpan = columns.length;
+    cell.setAttribute("role", "cell");
+    const row = line();
     row.append(cell);
     body.replaceChildren(row);
     return;
   }
   body.replaceChildren(...rows.map((values) => {
-    const row = element("tr");
+    const row = line();
     values.forEach((value, index) => {
       const cell = element(index ? "td" : "th");
-      if (!index) cell.scope = "row";
+      if (index) {
+        cell.setAttribute("role", "cell");
+        cell.dataset.label = columns[index];
+      } else cell.scope = "row";
       cell.append(value instanceof Node ? value : String(value));
       row.append(cell);
     });

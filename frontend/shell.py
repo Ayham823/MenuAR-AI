@@ -1,9 +1,14 @@
-"""Shared shell pieces: icon sprite, global search index and the command palette."""
+"""Shared shell: icons, navigation, breadcrumb, section tabs, phone bar and global search.
 
-import json
+The navigation is the same on every page. It lists links only; each address still checks the read
+grant of its own workspace.
+"""
+
 from html import escape
 
-from frontend.catalog import CATALOG, PLATFORM_LABELS, Platform, platform_root
+from frontend.catalog import NAVIGATION, SECTIONS, Page, Platform, Section, platform_root
+
+Location = tuple[str, Section, Page]
 
 
 def _circle(cx: float, cy: float, r: float) -> str:
@@ -52,47 +57,11 @@ ICONS = {
     "play": "M7 4v16l13-8z",
     "grid": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
     "list": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
-}
-
-PAGE_ICONS = {
-    Platform.RESEARCH: {
-        "": "home",
-        "studio": "camera",
-        "evolution": "evolution",
-        "compare": "compare",
-        "research": "flask",
-        "experiments": "chart",
-        "inspect": "cube",
-        "ar": "scan",
-        "3d-ar": "cube",
-        "qr": "qr",
-    },
-    Platform.CONTROL: {
-        "": "home",
-        "roadmap": "flag",
-        "engines": "chip",
-        "faar": "learning",
-        "sessions": "layers",
-        "models": "chip",
-        "pipelines": "workflow",
-        "configurations": "sliders",
-        "capture-scale": "ruler",
-        "quality": "shield",
-        "datasets": "database",
-        "rdls": "learning",
-        "training": "activity",
-        "experiments": "chart",
-        "evolution": "evolution",
-        "compare": "compare",
-        "assets": "image",
-        "project-control": "activity",
-        "infrastructure": "server",
-        "monitoring": "gauge",
-        "costs": "coin",
-        "docs": "doc",
-        "security": "lock",
-        "backup": "cloud",
-    },
+    "check": "M4 12.5l5 5L20 6.5",
+    "alert": "M12 4 2.5 20h19zM12 10v4M12 17h.01",
+    "inbox": "M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5L16 13h5",
+    "power": "M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0",
+    "phone": "M7 2h10v20H7zM11 18.5h2",
 }
 
 
@@ -100,10 +69,6 @@ def icon(name: str, label: str = "") -> str:
     """Inline reference to the page sprite; decorative unless a label is given."""
     a11y = f'role="img" aria-label="{escape(label, quote=True)}"' if label else 'aria-hidden="true"'
     return f'<svg class="icon" {a11y} focusable="false"><use href="#i-{escape(name)}"></use></svg>'
-
-
-def page_icon(platform: Platform, slug: str) -> str:
-    return icon(PAGE_ICONS[platform].get(slug, "doc"))
 
 
 def sprite() -> str:
@@ -114,77 +79,145 @@ def sprite() -> str:
     return f'<svg class="icon-sprite" aria-hidden="true" focusable="false">{symbols}</svg>'
 
 
-def _quick_actions(platform: Platform) -> list[dict]:
-    other = Platform.CONTROL if platform is Platform.RESEARCH else Platform.RESEARCH
-    return [
-        {
-            "title": "Start a capture session",
-            "detail": "Add food photos one at a time and check overlap",
-            "url": "/ai/studio/pair-check",
-            "icon": "camera",
-        },
-        {
-            "title": "Compare two saved levels",
-            "detail": "Side-by-side saved results from the ledger",
-            "url": "/ai/compare",
-            "icon": "compare",
-        },
-        {
-            "title": "Open the roadmap",
-            "detail": "35 stages, 7 gates and 8 engines",
-            "url": "/control/roadmap",
-            "icon": "flag",
-        },
-        {
-            "title": "Check a backup package",
-            "detail": "Verify a Drive catalog and archive in the browser",
-            "url": "/control/backup",
-            "icon": "cloud",
-        },
-        {
-            "title": f"Switch to {PLATFORM_LABELS[other]}",
-            "detail": "Open the other workspace",
-            "url": platform_root(other),
-            "icon": "switch",
-        },
+def navigation(active: Location | None) -> str:
+    """The one sidebar: every section under its group, with the current one marked."""
+    groups = []
+    for group, sections in NAVIGATION:
+        links = []
+        for section in sections:
+            current = ""
+            if active and section is active[1]:
+                # The page itself is marked in the section tabs when the section has several pages.
+                current = f' aria-current="{"page" if len(section.pages) == 1 else "true"}"'
+            links.append(
+                f'<li><a href="{escape(section.path)}"{current}>{icon(section.icon)}'
+                f"<span>{escape(section.title)}</span></a></li>"
+            )
+        groups.append(f"<li><p>{escape(group)}</p><ul>{''.join(links)}</ul></li>")
+    return f'<nav id="workspace-nav" aria-label="Workspace"><ul>{"".join(groups)}</ul></nav>'
+
+
+def breadcrumb(active: Location | None, title: str, product: str) -> str:
+    """Group, section and page. A page below a section page keeps its own title at the end."""
+    if active is None:
+        trail, current = [f"<span>{escape(product)}</span>"], title
+    else:
+        group, section, page = active
+        trail = [f"<span>{escape(group)}</span>"]
+        if len(section.pages) > 1:
+            trail.append(f'<a href="{escape(section.path)}">{escape(section.title)}</a>')
+        current = page.label if title == page.title else title
+    divider = '<span class="location-divider" aria-hidden="true">/</span>'
+    return f'<div class="location">{divider.join([*trail, f"<b>{escape(current)}</b>"])}</div>'
+
+
+def tabs(active: Location | None, title: str) -> str:
+    """The pages of the current section."""
+    if active is None or len(active[1].pages) == 1:
+        return ""
+    _, section, page = active
+    links = "".join(
+        f'<a href="{escape(item.path)}"'
+        + (f' aria-current="{"page" if title == page.title else "true"}"' if item is page else "")
+        + f">{escape(item.label)}</a>"
+        for item in section.pages
+    )
+    return f'<nav class="tabs" aria-label="{escape(section.title)} pages">{links}</nav>'
+
+
+# Phone-only bottom bar: the four most used sections and search.
+QUICK = {"Overview": "Overview", "AI Studio": "Studio", "3D & AR": "3D", "AI Evolution": "Results"}
+
+
+def tabbar(active: Location | None) -> str:
+    links = "".join(
+        f'<a href="{escape(section.path)}"'
+        f"{' aria-current="true"' if active and section is active[1] else ''}>"
+        f"{icon(section.icon)}<span>{escape(QUICK[section.title])}</span></a>"
+        for section in SECTIONS
+        if section.title in QUICK
+    )
+    return (
+        f'<nav class="tabbar" aria-label="Quick pages">{links}'
+        f'<button type="button" data-palette-open aria-haspopup="dialog" aria-controls="palette">'
+        f"{icon('search')}<span>Search</span></button></nav>"
+    )
+
+
+ACTIONS = (
+    (
+        "Start a capture session",
+        "Add food photos one at a time and check overlap",
+        "/ai/studio/pair-check",
+        "camera",
+    ),
+    (
+        "Compare engine versions",
+        "Run several versions on the same photos",
+        "/ai/playground/runs",
+        "flask",
+    ),
+    (
+        "Compare two saved levels",
+        "Side-by-side saved results from the ledger",
+        "/ai/compare",
+        "compare",
+    ),
+    ("Open the roadmap", "35 stages, 7 gates and 8 engines", "/control/roadmap", "flag"),
+    (
+        "Check a backup package",
+        "Verify a Drive catalog and archive in the browser",
+        "/control/backup",
+        "cloud",
+    ),
+)
+
+
+def search_index() -> dict:
+    """Everything the palette can find. Built from committed catalogs and ledgers only."""
+
+    def item(title: str, detail: str, group: str, url: str, mark: str, words: str = "") -> dict:
+        found = {"title": title, "detail": detail, "group": group, "url": url, "icon": mark}
+        return found | {"words": words} if words else found
+
+    actions = [
+        item(title, detail, "Quick actions", url, mark) for title, detail, url, mark in ACTIONS
+    ]
+    actions.append(
         {
             "title": "Change theme",
             "detail": "System, light or dark",
+            "group": "Quick actions",
             "action": "theme",
             "icon": "moon",
-        },
+        }
+    )
+    pages = [
+        item(
+            page.title,
+            page.summary,
+            f"{group} · {section.title}",
+            page.path,
+            section.icon,
+            page.keywords,
+        )
+        for group, sections in NAVIGATION
+        for section in sections
+        for page in section.pages
     ]
-
-
-def search_index(platform: Platform) -> dict:
-    """Everything the palette can find. Built from committed catalogs and ledgers only."""
-    pages = []
-    for owner in (platform, *(p for p in Platform if p is not platform)):
-        root = platform_root(owner)
-        for group, entries in CATALOG[owner]:
-            for page in entries:
-                pages.append(
-                    {
-                        "title": page.title,
-                        "detail": page.summary,
-                        "group": f"{PLATFORM_LABELS[owner]} · {group}",
-                        "url": f"{root}/{page.slug}".rstrip("/"),
-                        "icon": PAGE_ICONS[owner].get(page.slug, "doc"),
-                    }
-                )
     records = []
     try:
         from scripts.levels import load as levels
 
         for ident, level in levels().items():
             records.append(
-                {
-                    "title": f"{ident.split('-')[0]} · {level['title']}",
-                    "detail": f"{level['classification']} · {level['outcome']} · {level['stage']}",
-                    "group": "Saved levels",
-                    "url": f"/ai/evolution#level-{ident}",
-                    "icon": "evolution",
-                }
+                item(
+                    f"{ident.split('-')[0]} · {level['title']}",
+                    f"{level['classification']} · {level['outcome']} · {level['stage']}",
+                    "Saved levels",
+                    f"/ai/evolution#level-{ident}",
+                    "evolution",
+                )
             )
     except (OSError, ValueError, KeyError):
         pass
@@ -193,51 +226,54 @@ def search_index(platform: Platform) -> dict:
 
         data = roadmap()
         for engine in data["engines"]:
+            ident, name = engine["id"], engine["name"]
             records.append(
-                {
-                    "title": f"{engine['id']} · {engine['name']}",
-                    "detail": f"Engine · {engine['status']}",
-                    "group": "Engines",
-                    "url": "/control/roadmap",
-                    "icon": "chip",
-                }
+                item(
+                    f"{ident} · {name}",
+                    f"Engine · {engine['status']}",
+                    "Engines",
+                    f"/control/engines#engine-{ident}",
+                    "chip",
+                )
             )
-        for stage in data["stages"]:
-            records.append(
-                {
-                    "title": f"{stage['id']} · {stage['name']}",
-                    "detail": f"Stage · {stage['status'].replace('_', ' ')}",
-                    "group": "Stages",
-                    "url": "/control/roadmap",
-                    "icon": "flag",
-                }
-            )
-        for gate in data["gates"]:
-            records.append(
-                {
-                    "title": f"{gate['id']} · Gate",
-                    "detail": f"{gate['scope']} · {gate['status'].replace('_', ' ')}",
-                    "group": "Gates",
-                    "url": "/control/roadmap",
-                    "icon": "flag",
-                }
-            )
+        for kind, label in (("stages", "Stage"), ("gates", "Gate")):
+            for step in data[kind]:
+                records.append(
+                    item(
+                        f"{step['id']} · {step.get('name') or step['scope']}",
+                        f"{label} · {step['status'].replace('_', ' ')}",
+                        f"{label}s",
+                        f"/control/roadmap#{step['id']}",
+                        "flag",
+                    )
+                )
     except (OSError, ValueError, KeyError):
         pass
-    return {"actions": _quick_actions(platform), "pages": pages, "records": records}
+    from frontend.queue import load as queue
+
+    records += [
+        item(
+            f"{row['id']} · {row['work']}",
+            f"Task · {row['state']}",
+            "Tasks",
+            f"/control#{row['id']}",
+            "list",
+        )
+        for row in queue()
+    ]
+    return {"actions": actions, "pages": pages, "records": records}
 
 
 def palette(platform: Platform) -> str:
-    data = json.dumps(search_index(platform), ensure_ascii=False).replace("<", "\\u003c")
-    return f"""<dialog class="palette" id="palette" aria-labelledby="palette-title">
+    """The search dialog. Its index is fetched the first time it opens."""
+    return f"""<dialog class="palette" id="palette" aria-labelledby="palette-title" data-index="{platform_root(platform)}/search-index">
       <h2 id="palette-title" class="visually-hidden">Search and quick actions</h2>
       <div class="palette-field">{icon("search")}
         <input id="palette-input" type="text" role="combobox" aria-expanded="true"
           aria-controls="palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false"
-          aria-label="Search pages, saved levels, stages and actions"
+          aria-label="Search pages, saved levels, stages, engines, tasks and actions"
           placeholder="Search pages, levels, stages, engines…">
         <kbd>Esc</kbd></div>
       <ul id="palette-results" role="listbox" aria-label="Results"></ul>
       <p class="palette-hint" id="palette-status" role="status"></p>
-    </dialog>
-    <script type="application/json" id="search-index">{data}</script>"""
+    </dialog>"""

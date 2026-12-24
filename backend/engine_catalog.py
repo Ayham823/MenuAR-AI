@@ -59,6 +59,7 @@ class EngineVersion:
     selected: bool = True
     timeout_seconds: int = 1200
     packages: tuple[str, ...] = ()
+    steps: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         problems = [
@@ -95,6 +96,15 @@ class EngineVersion:
                 "timeout_seconds must be 1-7200",
             ),
             (all(PACKAGE.fullmatch(item) for item in self.packages), "invalid package name"),
+            (
+                all(
+                    isinstance(step, tuple)
+                    and len(step) == 2
+                    and all(isinstance(text, str) and text for text in step)
+                    for step in self.steps
+                ),
+                "each step needs a name and a description",
+            ),
         ]
         for valid, message in problems:
             if not valid:
@@ -128,6 +138,10 @@ def parse(record: object, name: str) -> EngineVersion:
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             raise ValueError(f"engine version {name}: {key} must be a list of texts")
         fields[key] = tuple(value)
+    steps = fields.get("steps", [])
+    if not isinstance(steps, list):
+        raise ValueError(f"engine version {name}: steps must be a list")
+    fields["steps"] = tuple(tuple(step) if isinstance(step, list) else step for step in steps)
     for key in ("title", "summary", "limits", "commit", "result"):
         if not isinstance(fields.get(key), str):
             raise ValueError(f"engine version {name}: {key} must be a text")
@@ -224,6 +238,7 @@ def create(ident: str, like: str, commit: str, folder: Path = FOLDER, **changes)
         "id": ident,
         "order": max(version.order for version in versions.values()) + 10,
         "commit": resolved.decode("ascii").strip(),
+        "steps": [],
         **changes,
     }
     parse(fields, ident)

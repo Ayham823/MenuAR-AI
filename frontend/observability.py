@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from frontend.access import CONTEXT_HEADER, read
 from frontend.catalog import Platform
+from frontend.components import table
 
 api = APIRouter(prefix="/api/v1/workspace", tags=["Project Control"])
 CONTEXT_PARAMETER = {
@@ -26,12 +27,12 @@ def observability(request: Request) -> dict:
     return request.app.state.observability.snapshot()
 
 
-def _table(title: str, key: str, columns: tuple[str, ...], note: str = "") -> str:
-    heads = "".join(f'<th scope="col">{name}</th>' for name in columns)
-    return f"""<section class="panel"><h2>{title}</h2>{f"<p>{note}</p>" if note else ""}
-      <div class="table-scroll" tabindex="0" role="region" aria-label="{title}">
-      <table class="levels"><thead><tr>{heads}</tr></thead><tbody data-rows="{key}"></tbody></table>
-      </div></section>"""
+def _table(
+    title: str, key: str, columns: tuple[str, ...], note: str = "", *, phone: str = ""
+) -> str:
+    """A table that observability.js fills; it reads the column names for the phone layout."""
+    rows = table(title, columns, (), phone=phone, body=f' data-rows="{key}"')
+    return f"""<section class="panel"><h2>{title}</h2>{f"<p>{note}</p>" if note else ""}{rows}</section>"""
 
 
 def page() -> str:
@@ -47,13 +48,13 @@ def page() -> str:
           <div class="obs-charts" data-obs-charts></div></section>
         {_table("Services", "services", ("Service", "State", "Detail"))}
         {_table("Engines", "engines", ("Engine", "Runtime", "Detail", "Development"), "Runtime shows whether the packages an engine needs are installed at the pinned versions. It does not measure reconstruction quality.")}
-        {_table("Response times", "routes", ("Route", "Requests", "Typical", "95% within", "Slowest", "Refused", "Failed"), "The slowest routes since start, from up to 256 recent responses each.")}
+        {_table("Response times", "routes", ("Route", "Requests", "Typical", "95% within", "Slowest", "Refused", "Failed"), "The slowest routes since start, from up to 256 recent responses each.", phone="compact")}
         <section class="panel"><h2>Reconstruction runs</h2><dl class="details-list" data-obs-runs></dl>
           <ul class="obs-attention" data-obs-failures></ul></section>
         {_table("Errors and causes", "errors", ("Code", "Count", "Last route", "Cause", "Next step"), "Refused and failed requests since start.")}
         {_table("Recent warnings", "log", ("Time", "Level", "Event", "Detail"), "The full log is <code>logs/menuar.jsonl</code> in the workspace folder. Search it with <code>python -m backend.diagnose</code>.")}
         {_table("Security", "security", ("Control", "State", "Detail"))}
-        {_table("Storage", "storage", ("Area", "Size", "Files"))}
+        {_table("Storage", "storage", ("Area", "Size", "Files"), phone="compact")}
         {_table("Engine packages", "packages", ("Package", "State", "Version", "Detail"))}
       </div>
     </div>

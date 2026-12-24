@@ -176,6 +176,7 @@ function bindSessions(section) {
       retry.hidden = false;
     } finally {
       pending = false;
+      delete section.dataset.pending;
       retry.disabled = false;
       pause.hidden = failed;
       section.setAttribute("aria-busy", "false");
@@ -367,6 +368,7 @@ async function loadIntegration(section) {
     }
     delete section.dataset.empty;
     const capture = value.capture;
+    const only = section.dataset.only?.split("|");
     let rows;
     if (section.dataset.integration === "capture") {
       rows = [
@@ -388,7 +390,7 @@ async function loadIntegration(section) {
         );
         return item;
       }));
-      images.hidden = false;
+      images.hidden = Boolean(only);
       const session = fixtureSession(capture);
       if (session) captureReview?.activate(session, Array.from(images.children));
     } else {
@@ -411,6 +413,8 @@ async function loadIntegration(section) {
         ["Candidate artifact", value.research.candidate_id],
       );
     }
+    // A page about one part of the run lists only its own rows; the whole run is on four pages.
+    if (only) rows = rows.filter(([label]) => only.includes(label));
     details.replaceChildren(...rows.flatMap(([label, value]) => [element("dt", label), element("dd", value)]));
     details.hidden = false;
     status.textContent = section.dataset.integration === "evaluation" && value.evaluation_source === "authorized_synthetic_projection"
@@ -419,6 +423,7 @@ async function loadIntegration(section) {
     status.textContent = errorMessage(error);
     retry.hidden = false;
   } finally {
+    delete section.dataset.pending;
     section.setAttribute("aria-busy", "false");
   }
 }

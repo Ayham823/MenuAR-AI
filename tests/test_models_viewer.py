@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import test_stage07
+
 from frontend import models
 from frontend.catalog import Platform, pages
 from frontend.views import render_page
@@ -96,7 +98,8 @@ class ModelsViewerTest(unittest.TestCase):
         page = self.render("evolution", self.saved)
         self.assertEqual(page.count('data-group="'), len(levels))
         self.assertEqual(page.count('data-3d="yes"'), 1)
-        self.assertEqual(page.count("model-canvas--thumb"), 1)
+        # The same saved model once on its card and once in the full record of its level.
+        self.assertEqual(page.count("model-canvas--thumb"), 2)
         self.assertEqual(page.count('class="level-card"'), len(levels))
 
     def test_gallery_retains_variants_and_unregistered_surfaces(self):
@@ -112,10 +115,31 @@ class ModelsViewerTest(unittest.TestCase):
         )
         variant = replace(base, ident="other-run")
         page = self.render("evolution", [base, surface, variant])
-        for item in (base, surface, variant):
+        for item in (base, variant):
             self.assertIn(f'/ai/3d-ar?model={item.ident}"', page)
-        self.assertIn("Bread &amp; crust", page)
         self.assertEqual(page.count("View results and evidence"), len(load()))
+        # A model that names no level is listed in the 3D library with every other model.
+        page = self.render("3d-ar", [base, surface, variant])
+        for item in (base, surface, variant):
+            self.assertIn(f'/ai/3d-ar?model={item.ident}#viewer"', page)
+        self.assertIn("Bread &amp; crust", page)
+
+    def test_two_models_open_side_by_side_with_their_recorded_facts(self):
+        from dataclasses import replace
+
+        base = self.saved[0]
+        other = replace(base, ident="other-run", title="Other <run>")
+        page = self.render("3d-ar", [base, other], {"model": base.ident, "compare": other.ident})
+        self.assertIn('id="model-view"', page)
+        self.assertIn('id="model-view-second"', page)
+        self.assertEqual(page.count("data-interactive"), 2)
+        self.assertIn("size and position are not comparable", page)
+        self.assertIn("Other &lt;run&gt;", page)
+        self.assertNotIn("Other <run>", page)
+        # A model is never compared with itself, and an unknown one opens the single viewer.
+        for value in (base.ident, "missing"):
+            page = self.render("3d-ar", [base, other], {"model": base.ident, "compare": value})
+            self.assertNotIn('id="model-view-second"', page)
 
     def test_bread_comparison_checks_order_inputs_and_photos(self):
         import json
@@ -123,7 +147,7 @@ class ModelsViewerTest(unittest.TestCase):
         from hashlib import sha256
         from unittest.mock import patch
 
-        from frontend.research import bread_gallery
+        from frontend.evolution import bread_gallery
         from scripts import sync_data
 
         root = Path(self.folder.name)
@@ -189,6 +213,20 @@ class ModelsViewerTest(unittest.TestCase):
             Platform.RESEARCH, pages(Platform.RESEARCH)["3d-ar"], "/ai", "c" * 32, share, self.saved
         )
         self.assertIn(link, shared)
+
+
+class ModelRouteTests(unittest.TestCase):
+    def test_a_preview_asks_for_fewer_points_within_the_viewer_limit(self):
+        fixture = test_stage07.WorkspaceTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        fixture.app.state.ar_models = make(Path(self.enterContext(TemporaryDirectory())))
+        address = "/ai/models/unit-points/points"
+        full = fixture.client.get(address).json()
+        few = fixture.client.get(f"{address}?limit=2").json()
+        self.assertEqual((full["shown"], few["shown"], few["total"]), (5, 2, 5))
+        for value in ("0", "-1", "x", models.POINT_LIMIT + 1):
+            self.assertEqual(fixture.client.get(f"{address}?limit={value}").status_code, 422, value)
 
 
 if __name__ == "__main__":

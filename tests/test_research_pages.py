@@ -14,10 +14,20 @@ class ResearchPagesTest(unittest.TestCase):
             Platform.RESEARCH, pages(Platform.RESEARCH)[slug], "/ai", "c" * 32, phone
         )
 
-    def test_seven_pages_and_earlier_addresses_are_kept(self):
+    def test_every_page_and_earlier_address_is_kept(self):
         self.assertEqual(
             list(pages(Platform.RESEARCH)),
-            ["", "studio", "3d-ar", "qr", "compare", "evolution", "research"],
+            [
+                "",
+                "studio",
+                "generate",
+                "playground",
+                "3d-ar",
+                "qr",
+                "evolution",
+                "compare",
+                "research",
+            ],
         )
         for old, new in RESEARCH_ALIASES.items():
             self.assertIn(new, pages(Platform.RESEARCH), old)
@@ -31,7 +41,7 @@ class ResearchPagesTest(unittest.TestCase):
 
     def test_qr_page_is_off_until_the_share_runs(self):
         self.assertIn("Phone sharing is off", self.render("qr"))
-        self.assertNotIn("<svg", self.render("qr").split("<main", 1)[1].split("</main>")[0])
+        self.assertNotIn('class="qr-code"', self.render("qr"))
         share = phone_ar.Share(phone_ar.catalog(None), "http://192.168.1.20:8766", 5)
         shared = self.render("qr", share)
         self.assertEqual(shared.count("data-qr-card"), len(load()))
