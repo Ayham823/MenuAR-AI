@@ -26,8 +26,24 @@ def load_reference(folder: Path, masks: Path, focal: float, unit: float):
     return Reference(image, depth, K, sheet, food)
 
 
-def main(argv: list[str] | None = None) -> int:
+def align_run(ref, photos: Path, run: Path):
+    """``(summary, verts, faces, move, report)``; reuses the run's poses and depths.
+
+    This writes the run's ``summary.json`` again, with the times of the repeat."""
     from ai import depth_reference, surface
+
+    saved = json.loads((run / "summary.json").read_text("utf-8"))
+    known = {f.name for f in fields(surface.Options)}
+    options = surface.Options(**{k: v for k, v in saved["options"].items() if k in known})
+    summary, mesh = surface.run(photos, run, options, resume=True)
+    if mesh is None:
+        raise SystemExit(f"the run has no model: {summary.get('reason')}")
+    move, report = depth_reference.align(ref, *depth_reference.shared_points(ref, mesh["views"]))
+    return summary, surface.to_world(mesh), mesh["faces"], move, report
+
+
+def main(argv: list[str] | None = None) -> int:
+    from ai import depth_reference
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("photos", type=Path, help="photos of the run")
@@ -41,24 +57,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; choose a new file")
     ref = load_reference(args.reference, args.masks, args.focal, args.unit)
-    saved = json.loads((args.run / "summary.json").read_text("utf-8"))
-    known = {f.name for f in fields(surface.Options)}
-    options = surface.Options(**{k: v for k, v in saved["options"].items() if k in known})
-    summary, mesh = surface.run(args.photos, args.run, options, resume=True)
-    if mesh is None:
-        raise SystemExit(f"the run has no model: {summary.get('reason')}")
-    uv, xyz = depth_reference.shared_points(ref, mesh["views"])
-    move, report = depth_reference.align(ref, uv, xyz)
+    summary, verts, faces, move, report = align_run(ref, args.photos, args.run)
     result = {"version": depth_reference.VERSION, "run": summary["version"], "alignment": report}
     if move is not None:
-        verts = surface.to_world(mesh)
-        depth = depth_reference.model_depth(ref, verts, mesh["faces"], move)
+        depth = depth_reference.model_depth(ref, verts, faces, move)
         result["score"] = depth_reference.score(ref, depth)
         np.savez_compressed(
             args.out.with_suffix(".npz"),
             depth=depth,
             verts=verts,
-            faces=mesh["faces"],
+            faces=faces,
             s=move[0],
             R=move[1],
             t=move[2],
