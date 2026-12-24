@@ -9,7 +9,7 @@ stages is separate and unchanged: the project stays in Stage 14.
 ## الخلاصة بالعربية
 
 - هذه هي الخطة الهندسية الوحيدة. قائمة التنفيذ الوحيدة هي `NEXT_WORK.md`.
-- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. بُنيت أدوات DEV-04 إلى DEV-09 واختُبرت، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
+- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. دُمجت أدوات DEV-04 إلى DEV-09 في #250 بعد اختبارها، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
 - DEV-10 موثّقة دون تطوير إضافي، وDEV-12 مؤجلة، وDEV-13 تحتاج حاسوبًا ثانيًا فعليًا.
 - لا تحذف أي خطوة ملفًا قديمًا، ولا تغيّر معرّف تجربة، ولا تبدأ مرحلة علمية جديدة.
 
@@ -24,18 +24,18 @@ stages is separate and unchanged: the project stays in Stage 14.
 
 ## Stages
 
-| Stage | Depends on | Accepted when | State on 2026-12-23 |
+| Stage | Depends on | Accepted when | State on 2026-12-24 |
 | --- | --- | --- | --- |
 | DEV-00 Audit and planning | — | Inventory of Windows, WSL, GitHub, Docker and Drive is recorded | **Done.** Evidence kept |
 | DEV-01 CI/CD and dependencies | 00 | Locked installs; all required checks run on the exact commit | **Done** in #243. One dated security exception, see below |
 | DEV-02 Docker and runtime | 01 | Workspace and engines start from pinned images, also offline | **Done** in #244 |
-| DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done** with this change; [closing record](#dev-03-closing-record) |
-| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Built and tested.** Five collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
-| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Built and tested.** 14 ledger levels, 5 branch levels and 2 reports are listed; all commits verified |
-| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Built and tested.** `scripts.registry list`; the catalog covers single files |
-| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Built and tested on one computer.** Sync into an empty data folder and conflicts work there; the second computer is DEV-13 |
-| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Built and tested.** L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
-| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Built and tested on Windows.** Docker is covered by status; startup was accepted in DEV-02 |
+| DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done**; [closing record](#dev-03-closing-record) |
+| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Merged** in #250 and tested. Five collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
+| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Merged** in #250 and tested. 14 ledger levels, 5 branch levels and 2 reports are listed; all commits verified |
+| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Merged** in #250 and tested. `scripts.registry list`; the catalog covers single files |
+| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Merged** in #250, tested on one computer. Sync into an empty data folder and conflicts work there; the second computer is DEV-13 |
+| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Merged** in #250 and tested. L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
+| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Merged** in #250, tested on Windows. Docker is covered by status; startup was accepted in DEV-02 |
 | DEV-10 Backup and recovery | 03 | Existing backup and restore paths are documented and tested | **Documented**, see [below](#dev-10-backup-and-recovery). No further development now |
 | DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Merged** in #249. Playground trials now also record CPU time and peak memory |
 | DEV-12 Distributed computing | real need | — | **Deferred** until one computer is not enough |
@@ -64,7 +64,7 @@ acceptance criteria. "Works" means tested on the owner's computer or in CI.
 | D11 Experiment Management | DEV-06 | Works | [registry](../../scripts/registry.py.md) |
 | D12 Artifact Management | DEV-04, DEV-06 | Works | [data versions](../../scripts/data_versions.py.md) |
 | D13 Reproducibility | DEV-08 | Works. L01 to L04 can be rebuilt; other levels keep results and inputs | [registry](../../scripts/registry.py.md#getting-an-old-version-back) |
-| D14 CI/CD | DEV-01 | CI works. There is no deployment, and none is needed now | [foundation.yml](../../.github/workflows/foundation.yml) |
+| D14 CI/CD | DEV-01 | CI works. The six checks run on pull requests; a push to main runs only the lock, lint and format checks. There is no deployment, and none is needed now | [foundation.yml](../../.github/workflows/foundation.yml) |
 | D15 DevSecOps | DEV-01, DEV-11 | Works, with one dated exception | [CI and security](../11-testing/stage-08/CI-AND-SECURITY.md) |
 | D16 Observability | DEV-11 | Works | [DEV-11](DEV-11-OBSERVABILITY.md) |
 | D17 Backup & Recovery | DEV-10 | Works on one computer | [below](#dev-10-backup-and-recovery) |
