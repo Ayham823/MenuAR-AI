@@ -1,7 +1,7 @@
 """List, show, compare, register and reproduce preserved MenuAR AI development levels.
 
-Levels L01 to L14 are in ``evaluation/levels.json``. Each later level is one file in
-``evaluation/levels``, so branches that add levels do not edit the same file. ``show`` and
+Early levels are in ``evaluation/levels.json``. Each new level is one file in ``evaluation/levels``
+named by its number, so Git refuses to merge two branches that use the same number. ``show`` and
 ``compare`` read saved results only and never recompute. ``reproduce`` runs a level's recorded command at its pinned commit in a new
 isolated worktree (or the current checkout with ``--current``), stores the output and a
 receipt under a new directory, and checks every recorded metric.
@@ -15,6 +15,7 @@ import platform
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -23,6 +24,7 @@ from scripts.resume import uv_command
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "evaluation" / "levels.json"
+BRANCH_RECORDS = ROOT / "evaluation" / "branch-records.json"
 CLASSES = {"authored", "real_reported", "real_verified", "external_replica", "inferred", "unknown"}
 OUTCOMES = {"positive", "negative", "mixed"}
 
@@ -44,7 +46,13 @@ STAGE = re.compile(r"S(0[1-9]|[12][0-9]|3[0-5])")
 ENGINE = re.compile(r"E0[1-8]")
 
 
-NUMBER = re.compile(r"L(\d{2,4})-[a-z0-9]+(-[a-z0-9]+)*")
+NUMBER = re.compile(r"L(\d{2}|[1-9]\d{2,3})-[a-z0-9]+(-[a-z0-9]+)*")
+FILE = re.compile(r"L(\d{2}|[1-9]\d{2,3})\.json")
+# Two pairs of early branches used the same numbers. Their IDs stay; no other number is shared.
+SHARED = {
+    15: {"L15-real-food-matching-sweep", "L15-surface-v1-nutrition5k-bread"},
+    16: {"L16-learned-matching-aliked-lightglue", "L16-surface-v2-nutrition5k-bread"},
+}
 DIGEST = re.compile(r"[0-9a-f]{64}")
 # Optional record of how a result was made, so that two levels can be compared fairly.
 EXPERIMENT = {
@@ -66,6 +74,19 @@ def number(ident: str) -> int:
     """The number of a level ID, or 0 for an ID without one."""
     match = NUMBER.fullmatch(ident)
     return int(match[1]) if match else 0
+
+
+def clashes(idents: Iterable[str]) -> dict[int, list[str]]:
+    """Numbers used by more than one level, apart from the two historical pairs."""
+    found: dict[int, set[str]] = {}
+    for ident in idents:
+        found.setdefault(number(ident), set()).add(ident)
+    found.pop(0, None)
+    return {
+        value: sorted(names)
+        for value, names in found.items()
+        if len(names) > 1 and not names <= SHARED.get(value, set())
+    }
 
 
 def check_experiment(ident: str, experiment: object) -> None:
@@ -107,6 +128,11 @@ def validate(entries: list[dict]) -> dict[str, dict]:
     return levels
 
 
+def _order(name: str) -> tuple[int, str]:
+    match = FILE.fullmatch(name)
+    return (int(match[1]) if match else 0, name)
+
+
 def _files(path: Path) -> list[os.DirEntry]:
     """The files of the levels that are saved beside a ledger, in level order."""
     try:
@@ -114,15 +140,16 @@ def _files(path: Path) -> list[os.DirEntry]:
             found = [item for item in folder if item.name.endswith(".json")]
     except FileNotFoundError:
         return []
-    return sorted(found, key=lambda item: (number(item.name[:-5]), item.name))
+    return sorted(found, key=lambda item: _order(item.name))
 
 
 def _merge(ledger: str, files: list[tuple[str, str]]) -> dict[str, dict]:
     entries = json.loads(ledger)["levels"]
     for name, text in files:
         entry = json.loads(text)
-        if not isinstance(entry, dict) or f"{entry.get('id')}.json" != name:
-            raise ValueError(f"level file name and ID differ: {name}")
+        ident = str(entry.get("id")) if isinstance(entry, dict) else ""
+        if not number(ident) or f"{ident.partition('-')[0]}.json" != name:
+            raise ValueError(f"level file name and number differ: {name}")
         entries.append(entry)
     return validate(entries)
 
@@ -145,23 +172,30 @@ def load(path: Path = LEDGER) -> dict[str, dict]:
     return dict(known[1])
 
 
-def load_at(revision: str) -> dict[str, dict]:
+def load_at(revision: str, repository: Path = ROOT) -> dict[str, dict]:
     """The levels as saved at a commit or branch, from both places."""
     if revision.startswith("-"):
         raise ValueError(f"invalid revision: {revision}")
     folder = LEDGER.with_suffix("").relative_to(ROOT).as_posix()
-    listed = _git("ls-tree", "--name-only", revision, f"{folder}/").splitlines()
-    names = [name for name in listed if name.endswith(".json")]
+    listed = _git("ls-tree", "--name-only", revision, f"{folder}/", cwd=repository).splitlines()
+    names = [name.rpartition("/")[2] for name in listed if name.endswith(".json")]
     return _merge(
-        _git("show", f"{revision}:{folder}.json"),
-        [(name.rpartition("/")[2], _git("show", f"{revision}:{name}")) for name in names],
+        _git("show", f"{revision}:{folder}.json", cwd=repository),
+        [
+            (name, _git("show", f"{revision}:{folder}/{name}", cwd=repository))
+            for name in sorted(names, key=_order)
+        ],
     )
 
 
 def used_numbers() -> dict[int, set[str]]:
-    """Level numbers on every branch known to this clone, with the IDs that use them."""
+    """Level numbers on every branch known to this clone, with the IDs that use them.
+
+    A level file on another branch appears by its number only, such as ``L20``.
+    """
     used: dict[int, set[str]] = {}
-    for ident in load():
+    records = json.loads(BRANCH_RECORDS.read_text("utf-8"))["levels"]
+    for ident in [*load(), *(record["id"] for record in records)]:
         used.setdefault(number(ident), set()).add(ident)
     refs = _git(
         "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/heads", "refs/remotes"
@@ -177,11 +211,12 @@ def used_numbers() -> dict[int, set[str]]:
     for item, kind in objects:
         if kind == "blob":
             idents = [level["id"] for level in json.loads(_git("cat-file", "-p", item))["levels"]]
+            found = [(number(ident), ident) for ident in idents]
         else:
             names = _git("ls-tree", "--name-only", item).splitlines()
-            idents = [name[:-5] for name in names if name.endswith(".json")]
-        for ident in idents:
-            used.setdefault(number(ident), set()).add(ident)
+            found = [(_order(name)[0], name[:-5]) for name in names]
+        for value, ident in found:
+            used.setdefault(value, set()).add(ident)
     used.pop(0, None)
     return used
 
@@ -211,7 +246,7 @@ def register(
     validate([*levels.values(), entry])
     ident = entry["id"]
     if not number(ident):
-        raise ValueError("a new level ID looks like L18-short-name")
+        raise ValueError("a new level ID looks like L20-short-name")
     taken = {other for other in levels if number(other) == number(ident)}
     taken |= (used or {}).get(number(ident), set()) - {ident}
     if taken:
@@ -227,7 +262,9 @@ def register(
     text = json.dumps(entry, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     folder = path.with_suffix("")
     folder.mkdir(exist_ok=True)
-    with (folder / f"{ident}.json").open("x", encoding="utf-8", newline="\n") as handle:
+    with (folder / f"{ident.partition('-')[0]}.json").open(
+        "x", encoding="utf-8", newline="\n"
+    ) as handle:
         handle.write(text)
     return ident
 

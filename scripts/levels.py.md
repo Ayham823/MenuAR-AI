@@ -3,8 +3,8 @@
 `python -m scripts.levels` keeps every preserved development level viewable, reproducible and
 comparable without a parallel database.
 
-- **Ledger:** `evaluation/levels.json` for L01 to L14 and one file per later level in
-  `evaluation/levels`. Saved levels never change. Each level records ID, stage, engines,
+- **Ledger:** `evaluation/levels.json` for the early levels and one file per new level in
+  [`evaluation/levels`](../evaluation/levels/README.md), named by its number. Saved levels never change. Each level records ID, stage, engines,
   evidence classification (`authored`, `real_reported`, `real_verified`,
   `external_replica` for public non-food replica data used only as a control, `inferred`,
   `unknown`), outcome (negative results are kept), full commit, sources, saved metrics with
@@ -42,6 +42,9 @@ comparable without a parallel database.
    For other experiments, write the same JSON by hand.
 3. Check the entry, then `python -m scripts.levels register entry.json`. It refuses missing fields,
    unknown commits and a number that another branch already uses.
+4. If the merge reports a conflict on the level file, another branch took the number first. Run
+   `git fetch`, then register the entry again under the next free number. Do not rename a level that
+   is already on main.
 
 The optional `experiment` object may hold `engine_version`, `trial`, `inputs`, `source_sha256`,
 `options`, `environment`, `artifacts`, `resources`, `compared_with` and `conclusion`.

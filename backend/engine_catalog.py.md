@@ -20,8 +20,9 @@ The version then appears in the Playground. Set `selected` to `false` to leave i
 
 ## Rules
 
-- A published version never changes. `check` compares it with `origin/main`. New code or a new
-  command is a new version.
+- The commit, sources, command, result type and preparation of a published version never change.
+  `check` compares them with `origin/main`. New code or a new command is a new version. Texts such
+  as `summary` and `limits` may be corrected.
 - An ID has at most 25 characters, because model names contain it.
 - `sparse-points` engines write `summary.json` with `models` and a PLY file. `textured-surface`
   engines write `summary.json` and the finished package.

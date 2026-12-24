@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
+from backend import playground
 from scripts import levels, registry
 
 
@@ -51,7 +52,11 @@ class RegistryTests(unittest.TestCase):
         with TemporaryDirectory() as folder, mock.patch.object(registry, "git", return_value=None):
             rows = registry.collect(Path(folder))
         kinds = {row["kind"] for row in rows}
-        self.assertEqual(kinds, {"level", "branch level", "report", "delivery", "data version"})
+        self.assertEqual(
+            kinds, {"level", "branch level", "report", "engine", "delivery", "data version"}
+        )
+        engines = {row["id"]: row["commit"] for row in rows if row["kind"] == "engine"}
+        self.assertEqual(engines, playground.VERSIONS)
         self.assertTrue(
             all(row["outcome"] == "not fetched" for row in rows if row["kind"] == "branch level")
         )
