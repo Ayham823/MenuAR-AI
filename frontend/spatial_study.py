@@ -2,6 +2,9 @@
 
 from html import escape
 
+from frontend import views
+from frontend.catalog import Platform, pages
+
 
 def render(context, receipt):
     study = escape(receipt["study_id"], quote=True)
@@ -24,16 +27,8 @@ def render(context, receipt):
           aria-label="{side} point cloud and camera positions"></canvas>
         <p id="p03-{side.lower()}-metrics"></p>
         </section>''')
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>MenuAR AI · Sparse reconstruction</title>
-      <link rel="stylesheet" href="/workspace-static/workspace.css"></head>
-      <body><main class="content" id="p03-study" data-study="{study}" data-context="{context}"
+    content = f"""<div id="p03-study" data-study="{study}" data-context="{context}"
         data-before="{before}" data-after="{after}">
-      <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
-      <h1>Incremental sparse reconstruction</h1>
-      <p>{label}. Image measurements are observed, sparse positions are inferred, and
-        unobserved surfaces and physical scale are unknown.</p>
       <p role="status" id="p03-status">Checking the research workspace.</p>
       <div id="p03-views" hidden>
         <p>{len(receipt["captures"])} captured images, {len(receipt["rejected_views"])} rejected views.</p>
@@ -72,4 +67,11 @@ def render(context, receipt):
         <ol id="p03-candidates"></ol>
       </div>
       <script type="module" src="/workspace-static/spatial-study.js"></script>
-      </main></body></html>"""
+      </div>"""
+    return views.framed(
+        pages(Platform.RESEARCH)["studio"],
+        content,
+        title="Incremental sparse reconstruction",
+        summary=f"{label}. Image measurements are observed, sparse positions are inferred, and "
+        "unobserved surfaces and physical scale are unknown.",
+    )

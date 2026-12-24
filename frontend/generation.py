@@ -1,106 +1,174 @@
-"""Render the opt-in version page, original inputs and private run history."""
+"""Generate 3D: start one run of the packaged sparse version, follow it, and open earlier runs."""
 
 from html import escape
 
 from backend.level_generation import LEVEL
-from frontend import research, views
-from frontend.catalog import Platform
+from frontend import versions, views
+from frontend.catalog import Platform, pages
+from frontend.components import (
+    ASSETS,
+    button,
+    collection,
+    entry,
+    facts,
+    link,
+    more,
+    panel,
+    row,
+    state,
+    status,
+    table,
+)
+from frontend.library import viewer
 
-STATUS = {
-    "processing": "Processing",
-    "succeeded": "3D result ready",
-    "failed": "Failed",
-    "interrupted": "Interrupted",
-}
 FAILURES = {
     "no_registered_model": "The engine could not register a model. Try more overlapping views.",
     "insufficient_geometry": "Too few registered views or points to package a result.",
     "engine_timeout": "The CPU run reached its five-minute limit.",
     "processing_failed": "Generation or model packaging failed. See the local engine log.",
 }
+ROOT = f"/ai/generate/{LEVEL}"
+NO_VALUE = "—"
+
+
+def _seconds(receipt: dict) -> str:
+    elapsed = receipt.get("elapsed_seconds")
+    return NO_VALUE if elapsed is None else f"{elapsed:.1f} s"
+
+
+def _measured(receipt: dict) -> str:
+    metrics = receipt.get("metrics")
+    if not metrics:
+        return NO_VALUE
+    return (
+        f"{metrics['registered']} registered views · {metrics['points']} points · "
+        f"{metrics['mean_reprojection_px']:.3f} px mean reprojection error"
+    )
+
+
+def _about() -> str:
+    version = versions.KNOWN[LEVEL]
+    return (
+        f"<p>{escape(version.summary)}</p><p class='hint'>{escape(version.limits)}</p>"
+        f"<p>{link(f'/ai/evolution#version-{LEVEL}', 'This version in AI Evolution')} "
+        f"{link('/ai/playground/runs', 'Compare it with other versions')}</p>"
+    )
+
+
+def _start(store) -> str:
+    if store is None:
+        off = state(
+            "off",
+            "Generation is off",
+            "Start the local workspace with <code>--enable-generation</code> and the optional "
+            "locked engines group to start new runs.",
+            f'<p class="actions">{button("/ai/studio", "Check photo overlap first", "camera")}'
+            f"{button('/ai/3d-ar', 'Saved 3D results', 'cube')}</p>",
+        )
+        return f'<section class="panel">{off}</section>'
+    return f"""<section class="panel" id="generation" data-level="{LEVEL}">
+      <h2>Generate from photos</h2>
+      <div class="field"><label for="generation-photos">Choose JPEG photos you can use on this computer</label>
+        <input id="generation-photos" type="file" accept="image/jpeg" multiple aria-describedby="generation-limit">
+        <small id="generation-limit">4 to 24 photos of one still dish from the same camera. Up to 8 MiB per photo and 40 MiB total.</small></div>
+      <p class="actions"><button class="button" type="button" id="start-generation">Generate</button></p>
+      <p role="status" id="generation-status"></p>
+    </section>"""
+
+
+def _history(store) -> str:
+    if store is None:
+        return ""
+    runs = store.recent()
+    if not runs:
+        nothing = state("empty", "No runs recorded yet", "Failed runs are kept here too.")
+        return panel("Generation history", nothing)
+    columns = ("Run", "Started (UTC)", "Status", "Photos", "Time", "Measured")
+    rows = [
+        row(
+            columns,
+            (
+                f'<a href="{ROOT}/{run["id"]}">{run["id"][:8]}</a>',
+                escape(str(run.get("created_at", ""))[:16].replace("T", " ")) or NO_VALUE,
+                status(run["status"]),
+                str(len(run.get("photos", ()))) if run.get("photos") else NO_VALUE,
+                _seconds(run),
+                escape(_measured(run)),
+            ),
+            entry(run["id"], status=run["status"], position=position),
+        )
+        for position, run in enumerate(runs)
+    ]
+    listed = collection(
+        "runs",
+        table("Generation runs", columns, rows),
+        noun="runs",
+        total=len(rows),
+        page_size=12,
+    )
+    return panel("Generation history", listed)
+
+
+def _run(store, receipt: dict) -> str:
+    """One run: outcome, 3D result, then the original and processed photo of every view."""
+    ident = receipt["id"]
+    photos = "".join(
+        '<div class="photo-pair">'
+        + "".join(
+            f'<figure><img loading="lazy" width="280" '
+            f'src="{ROOT}/{ident}/photo/{kind}/{index}" alt="{label} {index + 1}">'
+            f"<figcaption>{label} {index + 1}</figcaption></figure>"
+            for kind, label in (("original", "Original"), ("input", "Processed input"))
+        )
+        + "</div>"
+        for index, _ in enumerate(receipt["photos"])
+    )
+    running = f' data-run="{ident}"' if receipt["status"] == "processing" else ""
+    verified = store.model(receipt["model"]) if "model" in receipt else None
+    engine = receipt.get("engine", {}).get("pycolmap")
+    settings = (
+        more(
+            "Engine and settings",
+            f"<p>PyCOLMAP {escape(engine)} · exhaustive SIFT · single camera · CPU</p>"
+            f"<p>Engine source SHA-256 <code>{escape(receipt['engine_source_sha256'])}</code></p>",
+        )
+        if engine
+        else ""
+    )
+    reason = FAILURES.get(receipt.get("reason"), "")
+    details = facts(
+        (
+            ("Measured", escape(_measured(receipt))),
+            ("Processing and packaging", _seconds(receipt)),
+            (
+                "Photos",
+                f'<a href="#run-images">{len(receipt["photos"])} original and processed</a>',
+            ),
+        )
+    )
+    return f"""<section class="panel" id="generation" data-level="{LEVEL}"{running}>
+      <h2>Outcome</h2><p role="status" id="generation-status">{status(receipt["status"])}</p>
+      {f"<p>{escape(reason)}</p>" if reason else ""}{details}{settings}</section>
+      {viewer([verified], local_run=True) if verified else ""}
+      <section class="section" id="run-images"><h2>Original and processed images</h2>
+      <div class="photo-pairs">{photos}</div></section>"""
 
 
 def page(context: str, store, receipt=None) -> str:
-    root = f"/ai/generate/{LEVEL}"
-    description = (
-        "<h1>COLMAP sparse reconstruction v1</h1>"
-        "<p>Use 4–24 overlapping JPEGs of one stationary dish, all taken with the same camera. "
-        "This version estimates a sparse point cloud on CPU. Display scale and orientation are unverified.</p>"
-    )
-    if store is None:
-        body = (
-            '<section class="panel"><h2>Generation is off</h2>'
-            "<p>Start the local workspace with <code>--enable-generation</code> "
-            "and the optional locked engines group to start new runs.</p></section>"
+    entry_page = pages(Platform.RESEARCH)["generate"]
+    script = f'<script type="module" src="{ASSETS}/generation.js"></script>'
+    if receipt is None:
+        start = _start(store) + panel("What this version does", _about())
+        return views.framed(
+            entry_page,
+            f'<div class="panel-pair">{start}</div>{_history(store)}{script}',
+            context=context,
         )
-    elif receipt is None:
-        history = "".join(
-            f'<li><a href="{root}/{run["id"]}">{run["id"][:8]}</a> · {STATUS[run["status"]]}</li>'
-            for run in store.recent()
-        )
-        body = f"""
-        <section class="panel" id="generation" data-level="{LEVEL}">
-          <h2>Generate from photos</h2>
-          <label for="generation-photos">Choose JPEG photos you can use on this computer</label>
-          <input id="generation-photos" type="file" accept="image/jpeg" multiple>
-          <p>Up to 8 MiB per photo and 40 MiB total.</p>
-          <button class="button" type="button" id="start-generation">Generate</button>
-          <p role="status" id="generation-status"></p>
-        </section>
-        <section class="panel"><h2>Generation history</h2>
-          {"<ul>" + history + "</ul>" if history else "<p>No runs recorded yet.</p>"}</section>"""
-    else:
-        status = STATUS[receipt["status"]]
-        reason = FAILURES.get(receipt.get("reason"), "")
-        photos = "".join(
-            '<div class="panel">'
-            + "".join(
-                f'<figure><img loading="lazy" width="280" '
-                f'src="{root}/{receipt["id"]}/photo/{kind}/{index}" alt="{label} {index + 1}">'
-                f"<figcaption>{label} {index + 1}</figcaption></figure>"
-                for kind, label in (("original", "Original"), ("input", "Processed input"))
-            )
-            + "</div>"
-            for index, _ in enumerate(receipt["photos"])
-        )
-        data = f' data-run="{receipt["id"]}"' if receipt["status"] == "processing" else ""
-        metrics = receipt.get("metrics", {})
-        numbers = ""
-        if metrics:
-            numbers = (
-                f"<p>{metrics['registered']} registered views · {metrics['points']} points · "
-                f"{metrics['mean_reprojection_px']:.3f} px mean reprojection error.</p>"
-            )
-        elapsed = receipt.get("elapsed_seconds")
-        if elapsed is not None:
-            numbers += f"<p>Processing and packaging · {elapsed:.1f} s</p>"
-        verified = store.model(receipt["model"]) if "model" in receipt else None
-        result = research.viewer([verified], local_run=True) if verified else ""
-        engine = receipt.get("engine", {}).get("pycolmap")
-        details = ""
-        if engine:
-            details = (
-                f"<details><summary>Engine and settings</summary>"
-                f"<p>PyCOLMAP {escape(engine)} · exhaustive SIFT · single camera · CPU</p>"
-                f"<p>Engine source SHA-256 <code>{escape(receipt['engine_source_sha256'])}</code></p>"
-                f"</details>"
-            )
-        body = (
-            f'<a href="{root}">New run or history</a><section class="panel" id="generation" '
-            f'data-level="{LEVEL}"{data}><h2>Run {receipt["id"][:8]}</h2>'
-            f'<p role="status" id="generation-status">{status}</p>'
-            f"<p>{escape(reason)}</p>{numbers}{details}"
-            '<p><a href="#run-images">See original and processed images</a></p></section>'
-            + result
-            + '<section id="run-images"><h2>Original and processed images</h2><div class="result-grid">'
-            f"{photos}</div></section>"
-        )
-    return views._layout(
-        "Versioned generation",
-        description
-        + body
-        + '<script type="module" src="/workspace-static/generation.js"></script>',
-        Platform.RESEARCH,
-        active="evolution",
+    return views.framed(
+        entry_page,
+        _run(store, receipt) + script,
         context=context,
+        title=f"Run {receipt['id'][:8]}",
+        summary=f"{versions.title(LEVEL)} on {len(receipt['photos'])} photos.",
+        action=button(ROOT, "New run or history", "plus"),
     )

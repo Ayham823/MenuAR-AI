@@ -76,9 +76,9 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(model_dir(PROFILE), "output")
 
     def test_description(self):
-        from frontend.research import _geometry_fact
+        from frontend.library import geometry
 
-        fact = _geometry_fact(
+        _, fact = geometry(
             dict(level="burger-profile-v1", representation="textured_mesh", mesh={"triangles": 100})
         )
         self.assertIn("manual shape", fact)

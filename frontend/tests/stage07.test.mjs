@@ -41,14 +41,20 @@ function contextId(page) {
   return page.locator('meta[name="workspace-context"]').getAttribute("content");
 }
 
-test("direct platform links reach the two fixed contexts and scoped capture lookup works", async () => {
+test("the shared navigation reaches the two fixed contexts and scoped capture lookup works", async () => {
   await withPage(async (page) => {
+    const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
     await page.goto("/");
-    await page.getByRole("heading", { name: "Research & AI Platform", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Overview", level: 1 }).waitFor();
     const research = await contextId(page);
-    await page.getByRole("link", { name: "Master Control Center", exact: true }).click();
-    await page.getByRole("heading", { name: "Project Overview", level: 1 }).waitFor();
-    assert.notEqual(await contextId(page), research);
+    await navigation.getByRole("link", { name: "Project Management", exact: true }).click();
+    await page.getByRole("heading", { name: "Project Management", level: 1 }).waitFor();
+    const control = await contextId(page);
+    assert.notEqual(control, research);
+    await navigation.getByRole("link", { name: "Data Center", exact: true }).click();
+    await page.getByRole("navigation", { name: "Data Center pages" }).getByRole("link", { name: "Sessions" }).click();
+    await page.getByRole("heading", { name: "Sessions", level: 1 }).waitFor();
+    assert.equal(await contextId(page), control);
     await page.getByRole("link", { name: /Synthetic plate capture/ }).click();
     await page.getByText("Scoped development record loaded.").waitFor();
     assert.match(await page.locator("[data-record-output]").innerText(), /Awaiting capture/);
@@ -56,7 +62,7 @@ test("direct platform links reach the two fixed contexts and scoped capture look
     await page.getByRole("button", { name: "Look up" }).click();
     await page.getByText("No record was found in your authorized view.").waitFor();
     assert.equal(await page.locator("[data-record-output]").isVisible(), false);
-    await page.getByRole("link", { name: "Research & AI Platform", exact: true }).click();
+    await navigation.getByRole("link", { name: "Overview", exact: true }).click();
     await page.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
     assert.equal(await contextId(page), research);
     assert.deepEqual(await page.context().cookies(), []);
@@ -160,7 +166,7 @@ test("loading, malformed projection, retry and empty list", async () => {
       await pending;
       await route.fulfill({ json: { source: "unrecognized", sessions: [] } });
     }, { times: 1 });
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     try {
       await page.getByText("Loading sessions…").waitFor();
     } finally {
@@ -170,8 +176,12 @@ test("loading, malformed projection, retry and empty list", async () => {
     await page.route(endpoint, (route) => route.fulfill({ json: { source: "scoped_development", sessions: [] } }));
     await page.getByRole("button", { name: "Retry" }).click();
     const sessions = page.locator("[data-sessions]");
-    await page.getByText("There are no sessions in this view yet.").waitFor({ state: "attached" });
+    await page.getByText("There are no sessions in this view yet.").waitFor();
     assert.equal(await sessions.getAttribute("data-empty"), "");
+    // On a page about something else the empty panel leaves no gap.
+    await page.route("**" + api + "/research/overview", (route) => route.fulfill({ json: { source: "scoped_development", sessions: [] } }));
+    await page.goto("/ai");
+    await page.locator("[data-sessions][data-empty]").waitFor({ state: "attached" });
     assert.equal(await sessions.isVisible(), false);
   });
 });
@@ -185,7 +195,7 @@ test("Control shows capture and processing separately with pausable, scoped refr
       reads++;
       return route.fulfill({ json: { source: "scoped_development", sessions: [session] } });
     });
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     await sessionsReady(page);
     const panel = page.locator("[data-sessions]");
     const link = panel.getByRole("link", { name: /Plate <one>/ });
@@ -222,7 +232,7 @@ test("Control shows capture and processing separately with pausable, scoped refr
 test("Control waits while hidden and never overlaps slow session reads", async () => {
   await withPage(async (page) => {
     await page.clock.install();
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     await sessionsReady(page);
     const visibility = (hidden) => page.evaluate((value) => {
       Object.defineProperty(document, "hidden", { configurable: true, value });
@@ -259,7 +269,7 @@ test("Control waits while hidden and never overlaps slow session reads", async (
 test("Control clears stale rows on a failed refresh and stops polling after context loss", async () => {
   await withPage(async (page) => {
     await page.clock.install();
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     await sessionsReady(page);
     const panel = page.locator("[data-sessions]");
     const endpoint = "**" + api + "/control/overview";
@@ -387,7 +397,7 @@ test("both tabs keep separate fixed contexts across navigation", async () => {
     await page.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
     const research = await contextId(page);
     const second = await page.context().newPage();
-    await second.goto("/control");
+    await second.goto("/control/sessions");
     await second.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
     const control = await contextId(second);
     assert.notEqual(research, control);
@@ -395,7 +405,7 @@ test("both tabs keep separate fixed contexts across navigation", async () => {
       headers: { "X-Workspace-Context": research },
     });
     assert.equal(forged.status(), 409);
-    await second.getByRole("link", { name: "Research & AI Platform", exact: true }).click();
+    await second.getByRole("link", { name: "Overview", exact: true }).click();
     await second.getByRole("link", { name: /Synthetic multi-view capture/ }).waitFor();
     assert.equal(await contextId(second), research);
     assert.equal(await contextId(page), research);
@@ -419,7 +429,7 @@ test("a delayed authorized response is cleared when the context recheck is rejec
         captured(null);
       }
     }, { times: 1 });
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     try {
       const oldResponse = await Promise.race([capturedSignal, wait(5000, null, { ref: false })]);
       assert.match(oldResponse, /Synthetic plate capture/);
@@ -447,7 +457,7 @@ test("a delayed authorized response is cleared when the context recheck is rejec
 
 test("rechecking a disabled binding removes already rendered records", async () => {
   await withPage(async (page) => {
-    await page.goto("/control");
+    await page.goto("/control/sessions");
     await page.getByRole("link", { name: /Synthetic plate capture/ }).waitFor();
     await page.route("**" + api + "/control/context", (route) => route.fulfill({
       status: 503, json: { error: { code: "workspace_access_unavailable" } },
@@ -461,16 +471,23 @@ test("rechecking a disabled binding removes already rendered records", async () 
 
 test("global search finds pages, saved levels and stages, and the theme choice persists", async () => {
   await withPage(async (page) => {
+    let indexed = 0;
+    page.on("request", (request) => { if (request.url().endsWith("/search-index")) indexed++; });
     await page.goto("/ai");
+    await page.waitForLoadState("networkidle");
+    assert.equal(indexed, 0);
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Search and quick actions" });
     await dialog.waitFor();
     const input = dialog.getByRole("combobox");
-    assert.equal(await dialog.getByRole("option", { name: /Start a capture session/ }).count(), 1);
+    await dialog.getByRole("option", { name: /Start a capture session/ }).waitFor();
     await input.fill("S14");
     await dialog.getByRole("option", { name: /^S14/ }).first().waitFor();
     await input.fill("L12");
     assert.match(await dialog.getByRole("option").first().innerText(), /^L12/);
+    await input.fill("no such record");
+    await dialog.getByText(/^No match/).waitFor();
+    assert.equal(indexed, 1);
     await input.fill("roadmap");
     await page.keyboard.press("Enter");
     await page.waitForURL("**/control/roadmap");
@@ -574,12 +591,15 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
   });
 });
 
-test("Control Center groups every page into six sections with tabs, pipeline and honest status", async () => {
+test("one navigation groups every page into eleven sections with tabs, pipeline and honest status", async () => {
   await withPage(async (page) => {
-    await page.goto("/control");
-    const navigation = page.getByRole("navigation", { name: "Workspace" });
-    assert.deepEqual(await navigation.getByRole("link").allInnerTexts(),
-      ["Overview", "AI Engines", "Data Center", "Learning Center", "Experiments", "System"]);
+    const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
+    for (const path of ["/ai", "/ai/playground/runs", "/ai/studio/pair-check", "/control"]) {
+      await page.goto(path);
+      assert.deepEqual(await navigation.getByRole("link").allInnerTexts(),
+        ["Overview", "AI Studio", "AI Playground", "3D & AR", "AI Evolution", "Experiments", "Data Center",
+          "Research", "AI Engines", "Project Management", "Project Control"], path);
+    }
     await page.getByRole("heading", { name: "Tasks" }).waitFor();
     await page.getByRole("row", { name: /^Q1 / }).waitFor();
     assert.equal(await page.locator(".stage-track .track-cell").count(), 35);
@@ -598,7 +618,7 @@ test("Control Center groups every page into six sections with tabs, pipeline and
     await page.getByRole("row", { name: /NU FOOD 360x10 CC BY-SA 4.0/ }).first().waitFor();
     await page.goto("/control/experiments");
     assert.ok(await page.locator(".bars meter").count() > 0);
-    for (const path of ["/control/engines", "/control/datasets", "/control/experiments", "/control/rdls", "/control/backup", "/control/evolution"]) {
+    for (const path of ["/control/engines", "/control/datasets", "/control/experiments", "/control/rdls", "/control/backup", "/control/docs"]) {
       for (const viewport of [desktop, mobile]) {
         await page.setViewportSize(viewport);
         await page.goto(path);
@@ -623,7 +643,7 @@ test("desktop, tablet and mobile layouts reflow and the mobile menu supports Esc
     }
     await page.goto("/control");
     const toggle = page.getByRole("button", { name: "Menu", exact: true });
-    const navigation = page.getByRole("navigation", { name: "Workspace" });
+    const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await toggle.focus();
     await page.keyboard.press("Enter");
@@ -646,10 +666,10 @@ test("landmarks, keyboard skip link and automated accessibility by platform", as
     assert.deepEqual(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })), [], label);
   };
   await withPage(async (page) => {
-    for (const path of ["/ai", "/control"]) {
+    for (const path of ["/ai", "/control", "/control/sessions"]) {
       await page.setViewportSize(desktop);
       await page.goto(path);
-      await sessionsReady(page);
+      if (path !== "/control") await sessionsReady(page);
       assert.equal(await page.getByRole("main").count(), 1);
       assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
       await page.keyboard.press("Tab");
@@ -663,15 +683,255 @@ test("landmarks, keyboard skip link and automated accessibility by platform", as
   });
 });
 
+const levelPilot = "level-L12-real-food-burger-pilot";
+
+test("earlier addresses open the page that now holds them and keep the linked level", async () => {
+  await withPage(async (page) => {
+    for (const [old, now, title] of [
+      ["/control/evolution#" + levelPilot, "/ai/evolution#" + levelPilot, "AI Evolution"],
+      ["/control/versions", "/ai/evolution", "AI Evolution"],
+      ["/control/compare", "/ai/compare", "Compare"],
+      ["/control/project", "/control/project", "Project Management"],
+      ["/ai/playground", "/ai/playground/runs", "AI Playground"],
+      ["/ai/generate", "/ai/generate/colmap-sparse-v1", "Generate 3D"],
+      ["/ai/experiments", "/ai/experiments", "Research"],
+    ]) {
+      await page.goto(old);
+      await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+      assert.equal(new URL(page.url()).pathname + new URL(page.url()).hash, now);
+    }
+    await page.goto("/control/evolution#" + levelPilot);
+    const level = page.locator("#" + levelPilot);
+    await level.getByRole("heading", { name: "Evidence and reproduction" }).waitFor();
+    assert.ok(await level.evaluate((node) => node.getBoundingClientRect().top < innerHeight));
+  });
+});
+
+test("a list is searched, filtered, ordered and paged, and its address keeps that state", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai/evolution");
+    const cards = page.locator("#gallery .result-card:visible");
+    const first = () => cards.first().locator(".result-id").innerText();
+    const status = page.locator("[data-filter-status]");
+    const total = await page.locator("#gallery .result-card").count();
+    await page.locator("#levels[data-ready]").waitFor();
+    assert.equal(await cards.count(), 12);
+    await page.getByText("Page 1 of 2").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Previous" }).isDisabled(), true);
+    await page.getByRole("button", { name: "Next" }).click();
+    assert.equal(await cards.count(), total - 12);
+    assert.match(page.url(), /[?&]page=2/);
+    await page.reload();
+    await page.getByText("Page 2 of 2").waitFor();
+    assert.equal(await cards.count(), total - 12);
+
+    await page.getByLabel("Order").selectOption("Oldest first");
+    assert.equal(await first(), "L01");
+    await page.getByRole("searchbox", { name: "Search saved levels" }).fill("BURGER tray");
+    assert.equal(await status.innerText(), `1 of ${total} saved levels`);
+    assert.equal(await first(), "L12");
+    await page.getByRole("searchbox").fill("no such level");
+    await page.getByText("No saved levels match the search and filters.").waitFor();
+    assert.equal(await cards.count(), 0);
+    await page.getByRole("button", { name: "Show all" }).click();
+    assert.equal(await status.innerText(), `${total} of ${total} saved levels`);
+
+    await page.locator('[data-filter-menu="outcome"]').selectOption("Negative");
+    await page.getByRole("button", { name: "Real food" }).click();
+    const both = await cards.count();
+    assert.ok(both > 0 && both < total);
+    assert.equal(await cards.getByText("Negative", { exact: true }).count(), both);
+    await page.getByRole("button", { name: "Timeline" }).click();
+    assert.equal(await page.locator("#timeline .level-card:visible").count(), both);
+    const address = page.url();
+    await page.goto("/ai");
+    await page.goto(address);
+    await page.locator("#levels[data-ready]").waitFor();
+    assert.equal(await page.locator("#timeline .level-card:visible").count(), both);
+    assert.equal(await page.getByRole("button", { name: "Real food" }).getAttribute("aria-pressed"), "true");
+    // A link to a level that the filters hide still opens it.
+    await page.evaluate(() => { location.hash = "level-L05-p03-incremental-study"; });
+    await page.locator("#level-L05-p03-incremental-study[open]").waitFor();
+    assert.equal(await status.innerText(), `${total} of ${total} saved levels`);
+  });
+});
+
+test("without JavaScript every saved level, model and trial stays readable", async () => {
+  const context = await browser.newContext({ baseURL: fixture.origin, viewport: desktop, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto("/ai/evolution");
+    const cards = page.locator("#gallery .result-card");
+    assert.equal(await page.locator("#gallery .result-card:visible").count(), await cards.count());
+    assert.equal(await page.locator("#timeline .level-card:visible").count(), await cards.count());
+    await page.goto("/ai/3d-ar");
+    assert.equal(await page.locator("#library .result-card:visible").count(), 3);
+    await page.goto("/ai/playground/runs");
+    assert.equal(await page.locator(".run-card:visible").count(), 6);
+  } finally {
+    await context.close();
+  }
+});
+
+test("3D previews are small, load only near the screen and wait for a closed record", async () => {
+  await withPage(async (page) => {
+    const asked = [];
+    page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname.startsWith("/ai/models/")) asked.push(pathname.split("/")[3] + search);
+    });
+    await page.goto("/ai/evolution");
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(asked, [], "the only card with a 3D preview is below the screen");
+    await page.locator("#gallery canvas").scrollIntoViewIfNeeded();
+    await page.locator("#gallery canvas[data-ready='true']").waitFor();
+    assert.deepEqual(asked, ["l05-authored-sparse?limit=4000"]);
+    const version = page.locator("#version-colmap-food-pre-v1");
+    await version.scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    assert.equal(asked.length, 1);
+    await version.locator("summary").click();
+    await version.locator("canvas[data-ready='true']").waitFor();
+    assert.equal(asked.length, 2);
+    assert.match(asked[1], /^trial-0+1-colmap-food-pre-v1\?limit=4000$/);
+  });
+});
+
+test("two saved models open side by side, turn together and can be shared as a link", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai/3d-ar");
+    await page.locator("#model-view[data-ready='true']").waitFor();
+    assert.equal(await page.locator("#model-view-second").count(), 0);
+    await page.locator("#library").getByRole("link", { name: "Compare" }).first().click();
+    await page.waitForURL(/[?&]compare=/);
+    const views = [page.locator("#model-view"), page.locator("#model-view-second")];
+    const drawn = () => Promise.all(views.map((view) => view.evaluate((node) => node.toDataURL())));
+    for (const id of ["model-view", "model-view-second"]) await page.locator(`#${id}[data-ready='true']`).waitFor();
+    const before = await drawn();
+    await page.locator(".viewer-frame").last().focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(100);
+    const turned = await drawn();
+    assert.notEqual(turned[0], before[0]);
+    assert.notEqual(turned[1], before[1]);
+    await page.getByRole("button", { name: "Reset" }).click();
+    await page.waitForTimeout(100);
+    assert.deepEqual(await drawn(), before);
+    await page.getByRole("row", { name: /^Geometry / }).waitFor();
+    await page.setViewportSize(mobile);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole("link", { name: "Stop comparing" }).click();
+    await page.locator("#model-view[data-ready='true']").waitFor();
+    assert.equal(await page.locator("#model-view-second").count(), 0);
+  });
+});
+
+test("AI Playground pages and filters recorded runs and loads photos of the open run only", async () => {
+  await withPage(async (page) => {
+    const photos = new Set();
+    page.on("request", (request) => {
+      const found = /\/ai\/playground\/photo\/([0-9a-f]{32})\//.exec(request.url());
+      if (found) photos.add(Number(found[1]));
+    });
+    await page.goto("/ai/playground/runs");
+    const runs = page.locator(".run-card");
+    await page.getByText("8 of 8 runs · 13 trials · newest first").waitFor();
+    assert.equal(await runs.count(), 6);
+    await page.locator(".run-card[open] img").first().evaluate((image) => image.decode());
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual([...photos], [1]);
+    const row = page.locator(".run-card[open]").getByRole("row", { name: /colmap-surface-v1/ });
+    assert.match(await row.innerText(), /Failed[\s\S]+No surface could be built[\s\S]+No 3D result/);
+    await page.locator(".run-card[open]").getByRole("link", { name: "Compare the first two in 3D" }).waitFor();
+
+    await page.getByRole("link", { name: "Next" }).click();
+    await page.getByText("Page 2 of 2").waitFor();
+    assert.equal(await runs.count(), 2);
+    await page.getByRole("navigation", { name: "Filter trials" }).getByRole("link", { name: "Succeeded" }).click();
+    await page.getByText("1 of 8 runs").waitFor();
+    await page.goto(`/ai/playground/runs#trial-${"8".padStart(32, "0")}-colmap-surface-v1`);
+    await page.waitForURL(/[?&]run=0+8/);
+    await page.locator("#run-" + "8".padStart(32, "0") + "[open]").waitFor();
+  });
+});
+
+test("AI Playground checks a new comparison before it is sent and reports a refusal", async () => {
+  await withPage(async (page) => {
+    await page.goto("/ai/playground/runs");
+    let sent = 0;
+    page.on("request", (request) => { if (request.method() === "POST") sent++; });
+    const feedback = page.locator("#feedback");
+    const compare = page.getByRole("button", { name: "Compare my photos" });
+    const engines = page.locator("[name=engine]");
+    const chosen = await page.locator("[name=engine]:checked").count();
+    assert.equal(chosen, await engines.count() - 1, "the profile version needs its own photo");
+    const picture = (index) => ({ name: index + ".jpg", mimeType: "image/jpeg", buffer: Buffer.from("authored") });
+    await page.locator("#photos").setInputFiles([0, 1].map(picture));
+    await compare.click();
+    assert.match(await feedback.innerText(), /^Choose 4–24 JPEG files/);
+    for (const box of await engines.all()) await box.uncheck();
+    await compare.click();
+    assert.equal(await feedback.innerText(), "Choose at least one version.");
+    assert.equal(sent, 0);
+    await engines.first().check();
+    await page.locator("#photos").setInputFiles([0, 1, 2, 3].map(picture));
+    await compare.click();
+    await feedback.getByText("generation_busy").waitFor();
+    assert.equal(sent, 1);
+    assert.equal(await compare.isDisabled(), false);
+  });
+});
+
+test("tables become labelled blocks on a phone and keep their roles", async () => {
+  await withPage(async (page) => {
+    for (const [path, row, label] of [
+      ["/control", /^Q1 /, "State"], ["/control/datasets", /NU FOOD 360x10 CC BY-SA 4.0/, "Licence"],
+      ["/ai/playground/runs", /colmap-sparse-v1/, "Outcome"],
+    ]) {
+      await page.goto(path);
+      const found = page.getByRole("row", { name: row }).first();
+      await found.waitFor();
+      const labels = await found.evaluate((node) => [...node.querySelectorAll("td")].map((cell) =>
+        getComputedStyle(cell, "::before").content));
+      assert.ok(labels.some((text) => text.includes(label)), path + " " + labels);
+      const region = found.locator("xpath=ancestor::*[contains(@class, 'table-scroll')]");
+      assert.ok(await region.evaluate((node) => node.scrollWidth <= node.clientWidth), path);
+    }
+  }, mobile);
+});
+
+test("every page passes accessibility and overflow checks in the light desktop and dark phone layouts", async () => {
+  const index = await (await fetch(fixture.origin + "/ai/search-index")).json();
+  const addresses = [...index.pages.map((page) => page.url), "/ai/studio/pair-check"];
+  assert.ok(addresses.length > 30);
+  await Promise.all([[desktop, "light"], [mobile, "dark"]].map(([viewport, colorScheme]) => withPage(async (page) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    for (const path of addresses) {
+      assert.equal((await page.goto(path)).status(), 200, path);
+      await page.evaluate(axe.source);
+      const result = await page.evaluate(() => window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+      assert.deepEqual(result.violations.map(({ id, nodes }) => [id, nodes[0].target]), [], path + " " + colorScheme);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " " + colorScheme);
+      assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1, path);
+    }
+    assert.deepEqual(errors, []);
+  }, viewport)));
+});
+
 test("desktop and mobile screenshots show both local workspaces and context recovery", { skip: !process.env.MENUAR_SCREENSHOTS }, async () => {
   const path = resolve(process.env.MENUAR_SCREENSHOTS);
   await mkdir(path, { recursive: true });
   for (const [name, viewport] of [["desktop", desktop], ["mobile", mobile]]) {
     await withPage(async (page) => {
-      for (const [platform, root] of [["research", "/ai"], ["control", "/control"]]) {
-        await page.goto(root);
-        await sessionsReady(page);
-        await page.screenshot({ path: resolve(path, platform + "-" + name + ".png") });
+      for (const [file, address] of [
+        ["research", "/ai"], ["control", "/control"], ["evolution", "/ai/evolution"], ["playground", "/ai/playground/runs"],
+        ["library", "/ai/3d-ar"], ["experiments", "/control/experiments"], ["sessions", "/control/sessions"],
+      ]) {
+        await page.goto(address);
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({ path: resolve(path, file + "-" + name + ".png") });
       }
       await page.route("**" + api + "/control/context", (route) => route.fulfill({
         status: 409, json: { error: { code: "workspace_context_stale" } },

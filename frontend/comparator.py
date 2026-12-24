@@ -2,6 +2,9 @@
 
 from html import escape
 
+from frontend import views
+from frontend.catalog import Platform, pages
+
 
 def render(context: str, receipt: dict) -> str:
     job = escape(receipt["job_id"], quote=True)
@@ -28,12 +31,10 @@ def render(context: str, receipt: dict) -> str:
         body = '<p role="status">The comparator attempt has no terminal receipt. Operator recovery is required.</p>'
     else:
         body = f'<p role="status">The comparator attempt failed. {escape(receipt["reason"])}.</p>'
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>MenuAR AI · Single-view comparator</title>
-      <link rel="stylesheet" href="/workspace-static/workspace.css">
-      </head><body><main class="content">
-      <p><a href="/ai/studio">Research &amp; AI Platform · AI Studio</a></p>
-      <h1>TripoSR comparator</h1>
-      <p>Pretrained single-view development comparison. Physical scale and multiview support are unavailable.</p>
-      {body}</main></body></html>"""
+    return views.framed(
+        pages(Platform.RESEARCH)["studio"],
+        f'<section class="panel">{body}</section>',
+        title="TripoSR comparator",
+        summary="Pretrained single-view development comparison. Physical scale and multiview "
+        "support are unavailable.",
+    )

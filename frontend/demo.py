@@ -1,9 +1,12 @@
 """Run a disposable two-workspace fixture on direct loopback with no browser credentials."""
 
 import json
+import os
 import secrets
 import socket
 import sys
+from base64 import b64decode
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -29,6 +32,36 @@ LABELS = {
     ),
 }
 
+# A 120 x 90 drawing made for this fixture. It shows no food and no person.
+PICTURE = b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVG"
+    "ZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8"
+    "fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCABaAHgDASIAAhEBAxEB/8QAGgABAAIDAQAAAAAAAAAAAAAAAAIDAQQFBv/E"
+    "AC4QAAIBAgQEBQMFAQAAAAAAAAABAgMRBBIhMRNBUWEFMlJxgSKh0RQjQlORsf/EABgBAQEBAQEAAAAAAAAAAAAAAAAB"
+    "AgME/8QAGhEBAQEBAAMAAAAAAAAAAAAAAAERAgMhMf/aAAwDAQACEQMRAD8A9QADSAAAAAAV8elmy8WGa9rZtblhy5eH"
+    "1ni3V+jLxM2+trmerZ8jfEl+11AAaYAAAAAAAAAAABgQhKrrrGHXmwMOSTsrt9FqyShVlyjFd3dl0IRgrRSSJDRTwJc6"
+    "r+Eh+nX9k/8AS4jxIcXh5lntmy87EFfAlyqv5SZF06seUZLs7M2ANGqpK9ndS6PQkXyjGatJJoonCVLVXlD7ooAwndXR"
+    "kAAAABhuyb6AIR4s7PyR37vobJXQjlpR6tXfyWEoAEK1WFClKpUdoxWoVVjcXDB0HUlrJ6Rj1Z5+hiKssROu5viXvcrx"
+    "mKni67qT0W0Y9EYw28j0c85GLXpsJiY4mlmWklpJdGXnnsPXlh6qnD5XVHepVY1qanB3izj1zjUqYAMq15x4c1byS+zB"
+    "bWjmpSXO10Uxd4p9UVGQAAIzV4SXYkALqbvTi+yJFOHlZOm947excQYbSTbdktW2eb8Tx7xlXLB2owf0rr3PQ16McRRl"
+    "SqXyy3s7Hncd4ZWwl5L9yl6ktvc6ePN9pWkXYbeRSXYbeR3rK82sFinhqmutOXmXTuaptYXBVMRr5afqfP2MXM9q7aak"
+    "k07p6poyQo0o0KSpwvZdWTPO2xJ2i30RrU9KcfYsxEvpUFvL/nMiWIAAAAAItO6lF2kti+nUVRdJLdPkVEXG7TTaa2aA"
+    "2gURrSjpOOZeqP4LI1YT8sk+xBzcd4PCrephrQnzj/F/g5dChVjWlSlTkqnptqepFle9tdrm55LJhjn4Xw2MLTr2lL08"
+    "l+ToAjKpCHmkl2M22iRCpUVNa6t7JbsrlWlLSnGy9UvwQUbNttuT3bGDKu25S8z+3YyAAAAAAAAAAMOMZbpMyAI5EtnJ"
+    "e0mLS/sn/pIARyJ7uT95MKMY7JIkAAAAAAAAAP/Z"
+)
+# What each version of an authored run records: a reason it failed, or None for a 3D package.
+RUNS = (
+    {"colmap-sparse-v1": None, "colmap-food-pre-v1": None, "colmap-surface-v1": "no_surface"},
+    {"colmap-sparse-v1": "no_registered_model", "colmap-surface-v2": "no_registered_model"},
+    {"colmap-sparse-v1": "insufficient_geometry"},
+    {"colmap-surface-v1": "engine_error"},
+    {"colmap-food-pre-v1": "mask_error", "colmap-sparse-v1": "no_registered_model"},
+    {"colmap-surface-v2": "timeout"},
+    {"colmap-sparse-v1": "no_registered_model"},
+    {"colmap-surface-v1": "no_surface", "colmap-surface-v2": "no_surface"},
+)
+
 
 def grant_fixture(service: Service, platform: Platform) -> WorkspaceGrant:
     audience, purpose = AUDIENCE[platform]
@@ -53,7 +86,73 @@ def grant_fixture(service: Service, platform: Platform) -> WorkspaceGrant:
     return WorkspaceGrant(scope, reader_token)
 
 
-def demo_models(root: Path) -> list:
+def demo_trials(root: Path, points: tuple):
+    """Authored Playground runs in the temporary store, for ``--authored-trials``.
+
+    They only fill the page: no engine ran, every record and model says that it is authored, and
+    the attached runner refuses to start a comparison.
+    """
+    from backend import playground as runner
+    from backend.level_generation import GenerationBusy
+    from frontend import playground as routes
+    from scripts.phone_ar import package
+
+    class Authored(runner.Playground):
+        def submit(self, photos=None, levels=None):
+            raise GenerationBusy
+
+    runner.RUNS = routes.RUNS = root / "playground"
+    lab = Authored(None)
+    cloud, colors, name, body = points
+    seen = sha256(PICTURE).hexdigest()
+    for number, plan in enumerate(RUNS, 1):
+        ident = f"{number:032x}"
+        folder = runner.RUNS / ident
+        photos = []
+        for kind in ("original", "input"):
+            (folder / kind).mkdir(parents=True)
+        for index in range(4 + number):
+            for kind in ("original", "input"):
+                (folder / kind / f"{index:02d}.jpg").write_bytes(PICTURE)
+            photos.append({"name": f"{index:02d}.jpg", "sha256": seen, "input_sha256": seen})
+        trials = {}
+        for step, (level, reason) in enumerate(plan.items(), 1):
+            trial = {"commit": runner.VERSIONS[level], "status": "failed", "reason": reason}
+            trial |= {"seconds": 0.0, "metrics": {}, "options": {"source": "authored fixture"}}
+            if reason is None:
+                kept = cloud[::step], colors[::step]
+                manifest = package(
+                    None,
+                    folder / level / runner.model_dir(level),
+                    ident=f"trial-{ident}-{level}",
+                    title=f"Authored run {number}, {level}",
+                    data_class="synthetic",
+                    representation="sparse_points",
+                    source="frontend.demo --authored-trials (backend.spatial_study_demo)",
+                    note="Authored synthetic points for interface checks. Not food, and not made "
+                    "by the version that this record names.",
+                    level=level,
+                    keep=1.0,
+                    points=(*kept, name, body),
+                )
+                trial |= {"status": "succeeded", "model": manifest["id"], "reason": None}
+                trial |= {"files": manifest["files"], "metrics": {"points": len(kept[0])}}
+            trials[level] = trial
+        record = {
+            "id": ident,
+            "created": f"2026-12-01T10:{60 - number}:00+00:00",
+            "dish": f"Authored fixture {number}",
+            "photos": photos,
+            "environment": {},
+            "trials": trials,
+        }
+        runner.save(folder, record)
+        # The page lists runs by the time of their record, newest first.
+        os.utime(folder / "trial.json", (1_790_000_000 - number, 1_790_000_000 - number))
+    return lab
+
+
+def demo_models(root: Path, points: tuple | None) -> list:
     """Saved 3D packages for the viewer: ``--models DIR`` and/or the authored L05 package.
 
     ``--authored-model`` packages the authored synthetic P03 study (level L05) into the
@@ -65,7 +164,7 @@ def demo_models(root: Path) -> list:
     if "--models" in sys.argv:
         entries += models.load(Path(sys.argv[sys.argv.index("--models") + 1]))
     if "--authored-model" in sys.argv:
-        from scripts.phone_ar import authored_study_points, package
+        from scripts.phone_ar import package
 
         folder = root / "ar-models"
         package(
@@ -79,7 +178,7 @@ def demo_models(root: Path) -> list:
             note="Authored synthetic textured layers, not food. Physical scale unknown.",
             level="L05-p03-incremental-study",
             keep=1.0,
-            points=authored_study_points(),
+            points=points,
         )
         known = {entry.ident for entry in entries}
         entries += [entry for entry in models.load(folder) if entry.ident not in known]
@@ -143,8 +242,16 @@ def main() -> None:
             workspace_control=control,
         )
         app = create_app(settings)
-        app.state.ar_models = demo_models(root)
+        points = None
+        if {"--authored-model", "--authored-trials"} & set(sys.argv):
+            from scripts.phone_ar import authored_study_points
+
+            points = authored_study_points()
+        app.state.ar_models = demo_models(root, points)
         report("models_attached", models=len(app.state.ar_models))
+        if "--authored-trials" in sys.argv:
+            app.state.playground = demo_trials(root, points)
+            report("trials_attached", runs=len(RUNS))
         server = uvicorn.Server(
             uvicorn.Config(
                 app,
