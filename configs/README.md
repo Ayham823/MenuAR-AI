@@ -8,4 +8,6 @@
 
 Use the same Windows/Linux CPU lock for all foundation checks. Keep each device's worktree, environment, and data root independent. See [setup](../docs/00-project/stage-02/ENVIRONMENT.md).
 
+`engines` holds one file per engine version; see [engine versions](../backend/engine_catalog.py.md).
+
 `drive-deliveries.json` holds the trusted size and SHA-256 pins for each approved private Drive delivery. Add a new entry for each new delivery and never edit an existing one. `python -m scripts.resume --drive-dir <folder>` checks a downloaded folder against these pins.

@@ -1,0 +1,39 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "colmap-surface-v2",
+  "order": 30,
+  "title": "Textured surface v2",
+  "summary": "Surface v1 with closed holes, outline walls, and roughness and occlusion maps.",
+  "limits": "Walls that no photo saw are invented geometry and stay counted. Roughness is a heuristic.",
+  "engines": [
+    "E02",
+    "E03",
+    "E07",
+    "E08"
+  ],
+  "commit": "8f9c09e13a4e9e2c82e752a80ce763c948cc5626",
+  "sources": [
+    "ai/ar_model.py",
+    "ai/surface.py",
+    "ai/textured_ar.py",
+    "scripts/surface.py",
+    "ai/surface_realism.py"
+  ],
+  "command": [
+    "scripts.surface",
+    "build",
+    "{inputs}",
+    "{output}",
+    "--id",
+    "{id}",
+    "--level",
+    "{version}",
+    "--title",
+    "{version}"
+  ],
+  "result": "textured-surface",
+  "prepare": null,
+  "selected": true,
+  "timeout_seconds": 1200,
+  "packages": []
+}

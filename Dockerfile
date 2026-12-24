@@ -17,9 +17,11 @@ COPY frontend frontend
 COPY scripts scripts
 COPY training training
 COPY evaluation/levels.json evaluation/levels.json
+COPY evaluation/levels evaluation/levels
 COPY evaluation/real_food evaluation/real_food
 COPY evaluation/replica evaluation/replica
 COPY configs/roadmap.json configs/roadmap.json
+COPY configs/engines configs/engines
 COPY configs/drive-deliveries.json configs/drive-deliveries.json
 COPY NEXT_WORK.md NEXT_WORK.md
 RUN python -c "import scripts.launch_workspace, scripts.sync_data, scripts.phone_ar"
