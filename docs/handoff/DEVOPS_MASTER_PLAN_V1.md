@@ -1,49 +1,131 @@
-# Engineering & Research Platform DevOps Master Plan V1.0
+# MenuAR AI — main engineering plan (DevOps and DataOps)
 
-Working project record compiled from the owner’s instructions, the current
-project governance, the DevOps pull requests, and the Windows audit. The
-original standalone plan must be reconciled with this record when it is
-available. [NEXT_WORK](../../NEXT_WORK.md) is the execution queue.
-[Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) records
-owner decisions. The research scope stays within Stage 14 and the approved
-research roadmap and identifiers.
+The one engineering plan. It says what each stage DEV-00 to DEV-13 must deliver, what it depends
+on, and where it really stands. Tasks and their order live only in the
+[execution queue](../../NEXT_WORK.md#execution-queue). Owner decisions live in
+[Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189). The research plan of 35
+stages is separate and unchanged: the project stays in Stage 14.
 
-## Operating model
+## الخلاصة بالعربية
 
-- Develop and test locally on Windows first. Use Docker Linux containers for
-  the shared runtime. WSL remains an optional environment.
-- Use GitHub for source, review, and documentation. Do not commit local data,
-  databases, restricted weights, credentials, or private evidence to the public
-  repository. Work on a branch and submit a pull request.
-- Keep each of the three team members’ SQLite stores independent. Exchange
-  approved immutable, versioned data packages with a checksum inventory.
-  Keep delivery custody in the authorized private Drive destination.
-- Preserve experiment IDs, levels, provenance, failures, and teammate
-  contributions. Work within the current stage and recorded release approvals.
-- No paid services or permanent server are required by this plan.
+- هذه هي الخطة الهندسية الوحيدة. قائمة التنفيذ الوحيدة هي `NEXT_WORK.md`.
+- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. بُنيت أدوات DEV-04 إلى DEV-09 واختُبرت، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
+- DEV-10 موثّقة دون تطوير إضافي، وDEV-12 مؤجلة، وDEV-13 تحتاج حاسوبًا ثانيًا فعليًا.
+- لا تحذف أي خطوة ملفًا قديمًا، ولا تغيّر معرّف تجربة، ولا تبدأ مرحلة علمية جديدة.
 
-## Execution and verification
+## Fixed rules
 
-| Work | Verified status | Acceptance before completion |
+- GitHub holds code and documents. Docker holds the shared runtime. Private Google Drive holds
+  approved data. Each computer has its own SQLite database, which is never synchronized.
+- No permanent server, paid service or Kubernetes.
+- Keep every AI level, original photo, result and failure, with its original ID.
+- No destructive cleanup or data migration without the owner's approval.
+- A pull request merges after exact-head CI, review and owner approval.
+
+## Stages
+
+| Stage | Depends on | Accepted when | State on 2026-12-23 |
+| --- | --- | --- | --- |
+| DEV-00 Audit and planning | — | Inventory of Windows, WSL, GitHub, Docker and Drive is recorded | **Done.** Evidence kept |
+| DEV-01 CI/CD and dependencies | 00 | Locked installs; all required checks run on the exact commit | **Done** in #243. One dated security exception, see below |
+| DEV-02 Docker and runtime | 01 | Workspace and engines start from pinned images, also offline | **Done** in #244 |
+| DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done** with this change; [closing record](#dev-03-closing-record) |
+| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Built and tested.** Five collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
+| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Built and tested.** 14 ledger levels, 5 branch levels and 2 reports are listed; all commits verified |
+| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Built and tested.** `scripts.registry list`; the catalog covers single files |
+| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Built and tested on one computer.** Sync into an empty data folder and conflicts work there; the second computer is DEV-13 |
+| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Built and tested.** L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
+| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Built and tested on Windows.** Docker is covered by status; startup was accepted in DEV-02 |
+| DEV-10 Backup and recovery | 03 | Existing backup and restore paths are documented and tested | **Documented**, see [below](#dev-10-backup-and-recovery). No further development now |
+| DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Merged** in #249. Playground trials now also record CPU time and peak memory |
+| DEV-12 Distributed computing | real need | — | **Deferred** until one computer is not enough |
+| DEV-13 Two-computer acceptance | 04, 07, 09 | A second physical computer clones, restores, runs, syncs and recovers from the documents alone | **Waiting** for a second computer (queue item Q4) |
+
+A stage that waits for something does not hold back stages that do not depend on it.
+
+## The 24 domains
+
+The owner confirmed this original list on 24 December 2026. It replaces the derived list of the
+day before. Each domain belongs to one or more stages, and the stage table above holds the
+acceptance criteria. "Works" means tested on the owner's computer or in CI.
+
+| Domain | Stages | State | Main place |
+| --- | --- | --- | --- |
+| D01 Repository Engineering | DEV-00, DEV-01 | Works | [CONTRIBUTING](../../CONTRIBUTING.md), [where things live](WHERE_THINGS_LIVE.md) |
+| D02 Docker Engineering | DEV-02 | Works | [engines](../../scripts/engines.py.md), `compose.yaml` |
+| D03 Developer Environment | DEV-01, DEV-09 | Works | `uv.lock`, [start.ps1](../../start.ps1.md) |
+| D04 Container Registry | DEV-02 | **Open.** Images are built on each computer; none is published | Queue item Q18 |
+| D05 DataOps | DEV-03, DEV-04 | Works | [data catalog](../../scripts/data_catalog.py.md), [data versions](../../scripts/data_versions.py.md) |
+| D06 Shared Storage | DEV-04 | **Open.** The upload to Drive is not confirmed | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
+| D07 Distributed Development | DEV-07, DEV-13 | **Open.** Sync works on one computer; the second is not tested | [sync](../../scripts/workspace.py.md), Q4 |
+| D08 Distributed Computing | DEV-12 | Deferred until one computer is not enough | — |
+| D09 MLOps | DEV-05, DEV-08 | Level history works. Model promotion and training stay paused | [levels](../../scripts/levels.py.md) |
+| D10 Research Platform | DEV-05, DEV-11 | Works for saved results | [Research & AI](../../frontend/README.md) |
+| D11 Experiment Management | DEV-06 | Works | [registry](../../scripts/registry.py.md) |
+| D12 Artifact Management | DEV-04, DEV-06 | Works | [data versions](../../scripts/data_versions.py.md) |
+| D13 Reproducibility | DEV-08 | Works. L01 to L04 can be rebuilt; other levels keep results and inputs | [registry](../../scripts/registry.py.md#getting-an-old-version-back) |
+| D14 CI/CD | DEV-01 | CI works. There is no deployment, and none is needed now | [foundation.yml](../../.github/workflows/foundation.yml) |
+| D15 DevSecOps | DEV-01, DEV-11 | Works, with one dated exception | [CI and security](../11-testing/stage-08/CI-AND-SECURITY.md) |
+| D16 Observability | DEV-11 | Works | [DEV-11](DEV-11-OBSERVABILITY.md) |
+| D17 Backup & Recovery | DEV-10 | Works on one computer | [below](#dev-10-backup-and-recovery) |
+| D18 Infrastructure as Code | DEV-01, DEV-02 | Works: images, services and CI are defined in files. No servers | `Dockerfile`, `docker/`, `compose.yaml` |
+| D19 Release Management | DEV-08, DEV-13 | **Open.** The process is written; no release or tag exists | [releases](VIEWER_AND_RELEASES.md), Q18 |
+| D20 AI Agent Coordination | DEV-00 | Works | [AGENTS](../../AGENTS.md), [queue](../../NEXT_WORK.md) |
+| D21 Developer CLI | DEV-09 | Works | [status, doctor, sync](../../scripts/workspace.py.md) |
+| D22 Performance & Cost | DEV-11 | Performance is measured. No paid service is used | [DEV-11](DEV-11-OBSERVABILITY.md) |
+| D23 Quality Engineering | DEV-01, DEV-11 | Works | `tests/`, [development runbook](../00-project/cr-017/DEVELOPMENT.md) |
+| D24 Portability | DEV-02, DEV-13 | **Open.** Windows and Linux pass in CI; the second computer is not tested | [second computer](SECOND_COMPUTER_SETUP.md), Q4 |
+
+## Security exception
+
+`osv-scanner.toml` ignores one advisory, GHSA-rr9w-vmjp-9cg9 in Pillow 13.0.0, until 22 January
+2027. The owner approved it on 23 December 2026. No fixed release exists, and the fault needs
+`ImageMath`, which this project does not call. Every other advisory still fails the check. When
+the date passes the check fails again: upgrade Pillow, or ask the owner for a new decision.
+
+## DEV-03 closing record
+
+Closed on 2026-12-23 under the owner's instruction to finish the closing conditions, document the
+gaps and not let less critical tasks hold back independent work.
+
+| Condition | Result |
+| --- | --- |
+| #246, #247 and #248 merged after CI | Met |
+| Rebuilt catalog has no blocked item | Met: 1,185 files, 8 sound databases, 391 of 391 recovered files verified, 0 blocked |
+| Pinned deliveries match a fresh restore | Met for all three on the owner's computer |
+| Unclear rights and custody have a decision | Met: each data folder is listed in `configs/data-versions.json`. Unclear material is `local-only`, and the tools refuse to share it |
+| Restore on a second computer | Moved to DEV-13 (Q4). Not done, and not claimed |
+
+Known gaps. All related files stay in place:
+
+| Gap | Decision |
+| --- | --- |
+| 167 references without a located file, and 54 known from metadata only | Kept as unresolved in the catalog. Not evidence of data loss |
+| 94 mask digests without a file | Kept as unresolved |
+| 846 Drive files with no local match | Stay on Drive. Compare when a task needs them |
+| 1,130 indexed files without a declared licence | Not cleared for publication, training or evidence. The recovered WSL copy stays on its computer |
+| Missing manifest of the first Commons cohort | Stays missing. Do not substitute another |
+| Drive folder `2026-12-18-Claude-results` (five files) without pinned digests | Pin it after its bytes are read back and checked |
+
+## DEV-10 backup and recovery
+
+| What | How it is protected | How to restore |
 | --- | --- | --- |
-| DEV-00 — audit and planning | Audit compared Windows, WSL, GitHub, Docker, and Drive. A file-by-file WSL inventory and archive comparison were recorded. | Keep source copies and inventory evidence. Note differences and custody explicitly. |
-| DEV-01 | Merged #243 at `02fa245` after four checks. | Owner waived independent review for #243 and #244 only. |
-| DEV-02 | Merged #244 at `b7ac26d` after [six checks](https://github.com/Ayham823/MenuAR-AI/actions/runs/50833264773). Windows Docker Desktop offline recreation preserved the runtime fingerprint. | Keep the device evidence private. |
-| DEV-03 — Data Architecture & SQLite Infrastructure | Catalog v2 and recovery checks in #246. Evidence gaps remain open. | See [data catalog](../../scripts/data_catalog.py.md). Owner approved merge and explicitly waived independent review for #246 only. CI remains required. |
-| DEV-04 | Future versioning, incremental exchange, DVC, private Drive and content-addressed storage. | No synchronization or automatic promotion in DEV-03. |
+| Code and history | GitHub, each clone, and the `git-history` collection | `git clone` |
+| Approved deliveries | Drive, pinned by SHA-256 | `python -m scripts.sync_data` |
+| Versioned collections | Private DVC store | `python -m scripts.data_versions restore NAME` |
+| Playground trials | Automatic copy after each trial | [playground backup](../../scripts/playground_backup.py.md) |
+| Workspace database | `backend.backup`, separate for each computer | [recovery](../00-project/cr-017/RECOVERY.md) |
+| Old packages | Never deleted. `scripts.retention` only suggests | Owner decision |
 
-## Data consolidation
+A copy on the same disk does not protect against losing the disk.
 
-The Windows migration receipt matches each copied payload by SHA-256. Keep
-recovered run files and verified snapshots together under
-`.local/menuar-data/recovered/wsl-recovery-391` (relative to a default local
-checkout). This is a recovery archive. Native SQLite workspaces keep their own
-active data and identities. Select and validate assets before importing them
-into an active view or offering them for exchange. See
-[Where things live](WHERE_THINGS_LIVE.md) and the
-[engineering runbook](../00-project/cr-017/DEVELOPMENT.md).
+## Earlier records
 
-## DEV-03 closeout and outstanding decisions
+<details>
+<summary>DEV-03 working record, kept as written. The plan above replaces its next steps.</summary>
+
+### DEV-03 record of 21–23 December 2026
 
 [PR #246](https://github.com/Ayham823/MenuAR-AI/pull/246) adds private catalog
 v2 and report checks. Recovery covered 391 paths and eight closed SQLite
@@ -69,7 +151,7 @@ coverage and missing inputs. Keep the per-file audit private.
 - Keep DEV-04 on hold. A second-device restore receipt and disposition of
   unverified custody and rights remain outstanding.
 
-### Verification record
+#### Verification record
 
 The Windows rebuild retained the data IDs, paths, sizes and hashes of 1,067
 index entries. All 391 recovered files matched. Both rebuilds agreed. All
@@ -89,11 +171,11 @@ The 846 previously unmatched Drive entries still lack exact local matches
 within the audited roots. A missing hash match does not imply data loss.
 Keep per-file evidence private. No direct database sync or blanket import.
 
-### Local trial recovery checkpoint
+#### Local trial recovery checkpoint
 
 Each completed Playground batch records immutable inputs, revision IDs, environment versions, elapsed time, engine options and failure or artifact evidence. Verify a private snapshot in a fresh directory before team transfer. Q4 requires a second physical device. DEV-04 remains gated on the recorded prerequisites above.
 
-### Remaining DevOps work
+#### Remaining DevOps work at that time
 
 - [#247](https://github.com/Ayham823/MenuAR-AI/pull/247) precedes
   [#248](https://github.com/Ayham823/MenuAR-AI/pull/248). Both require green
@@ -120,3 +202,5 @@ root and host delivery mount. Both launches served the two existing Burger
 Profile previews and their original inputs. The second launch read the SQLite
 checkpoint left by the first in the test volume. This verifies same-host
 container recreation only.
+
+</details>

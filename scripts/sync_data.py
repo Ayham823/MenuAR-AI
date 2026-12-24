@@ -18,6 +18,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -77,16 +78,19 @@ def stage(candidate: Path, delivery: dict, into: Path) -> int:
                 shutil.copyfile(path, into / name)
                 count += 1
         return count
-    with zipfile.ZipFile(candidate) as archive:
-        for info in archive.infolist():
-            name = Path(info.filename).name
-            if info.is_dir() or name not in pins or (into / name).exists():
-                continue
-            if info.file_size != pins[name]["bytes"]:
-                continue
-            with archive.open(info) as stream, (into / name).open("xb") as out:
-                shutil.copyfileobj(stream, out)
-            count += 1
+    try:
+        with zipfile.ZipFile(candidate) as archive:
+            for info in archive.infolist():
+                name = Path(info.filename).name
+                if info.is_dir() or name not in pins or (into / name).exists():
+                    continue
+                if info.file_size != pins[name]["bytes"]:
+                    continue
+                with archive.open(info) as stream, (into / name).open("xb") as out:
+                    shutil.copyfileobj(stream, out)
+                count += 1
+    except (zipfile.BadZipFile, zlib.error, EOFError):
+        pass  # An unfinished download. The pins reject whatever came out of it.
     return count
 
 
@@ -142,7 +146,7 @@ def inventory(root: Path) -> dict[str, str]:
             raise ValueError("linked directory in restore")
         for path in folder.iterdir():
             if path.is_symlink() or path.is_junction():
-                raise ValueError("linked entry in restore")
+                raise ValueError(f"linked entry: {path.relative_to(root).as_posix()}")
             if path.is_dir():
                 visit(path)
             elif path.is_file():
@@ -209,13 +213,25 @@ def sync(
     if not complete:
         with tempfile.TemporaryDirectory(dir=data, prefix=".staging-") as scratch:
             staging = Path(scratch)
+            wrong = {}
+
+            def take(candidate: Path) -> int:
+                """Stage a source, but let a wrong file with a pinned name block no later source."""
+                count = stage(candidate, delivery, staging)
+                for name, state in _pinned_files(staging, delivery).items():
+                    if state != "ok" and (staging / name).exists():
+                        (staging / name).unlink()
+                        wrong[name] = state
+                return count
+
             if inbox.is_dir():
-                stage(inbox, delivery, staging)
+                take(inbox)
             for source in sources:
                 for candidate in _candidates(source, delivery):
-                    if stage(candidate, delivery, staging):
+                    if take(candidate):
                         result.setdefault("found_in", []).append(str(candidate))
             files = _pinned_files(staging, delivery)
+            files.update({name: wrong[name] for name in wrong if files[name] != "ok"})
             if not all(state == "ok" for state in files.values()):
                 result["files"] = files
                 result["error"] = "download incomplete or changed: some pinned files are missing"
