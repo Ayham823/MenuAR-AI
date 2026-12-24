@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
@@ -555,12 +555,16 @@ test("saved 3D packages open in the viewer and the gallery filters every saved l
     const cards = page.locator("#gallery .result-card");
     const total = await cards.count();
     assert.ok(total >= 14);
+    // Oldest first keeps L05, the only level with a 3D preview, on the first page.
+    await page.getByLabel("Order").selectOption("Oldest first");
     await page.locator("#gallery canvas").scrollIntoViewIfNeeded();
     await page.locator("#gallery canvas[data-ready='true']").waitFor();
     await page.getByRole("button", { name: "Real food" }).click();
-    const real = await page.locator("#gallery .result-card:visible").count();
+    const status = await page.locator("[data-filter-status]").innerText();
+    const real = Number.parseInt(status, 10);
     assert.ok(real > 0 && real < total);
-    assert.equal(await page.locator("[data-filter-status]").innerText(), `${real} of ${total} saved levels`);
+    assert.equal(status, `${real} of ${total} saved levels`);
+    assert.equal(await page.locator("#gallery .result-card:visible").count(), Math.min(real, 12));
     // Filters of different groups combine, and pressing a chip again releases it.
     await page.getByRole("button", { name: "With 3D" }).click();
     assert.equal(await page.locator("#gallery .result-card:visible").count(), 0);
@@ -718,19 +722,21 @@ test("a list is searched, filtered, ordered and paged, and its address keeps tha
     const status = page.locator("[data-filter-status]");
     const total = await page.locator("#gallery .result-card").count();
     await page.locator("#levels[data-ready]").waitFor();
+    const pages = Math.ceil(total / 12);
+    assert.ok(pages > 1);
     assert.equal(await cards.count(), 12);
-    await page.getByText("Page 1 of 2").waitFor();
+    await page.getByText(`Page 1 of ${pages}`).waitFor();
     assert.equal(await page.getByRole("button", { name: "Previous" }).isDisabled(), true);
     await page.getByRole("button", { name: "Next" }).click();
-    assert.equal(await cards.count(), total - 12);
+    assert.equal(await cards.count(), Math.min(total - 12, 12));
     assert.match(page.url(), /[?&]page=2/);
     await page.reload();
-    await page.getByText("Page 2 of 2").waitFor();
-    assert.equal(await cards.count(), total - 12);
+    await page.getByText(`Page 2 of ${pages}`).waitFor();
+    assert.equal(await cards.count(), Math.min(total - 12, 12));
 
     await page.getByLabel("Order").selectOption("Oldest first");
     assert.equal(await first(), "L01");
-    await page.getByRole("searchbox", { name: "Search saved levels" }).fill("BURGER tray");
+    await page.getByRole("searchbox", { name: "Search saved levels" }).fill("PILOT: rootsift-dense");
     assert.equal(await status.innerText(), `1 of ${total} saved levels`);
     assert.equal(await first(), "L12");
     await page.getByRole("searchbox").fill("no such level");
@@ -784,6 +790,8 @@ test("3D previews are small, load only near the screen and wait for a closed rec
       if (pathname.startsWith("/ai/models/")) asked.push(pathname.split("/")[3] + search);
     });
     await page.goto("/ai/evolution");
+    // Oldest first keeps the only level with a 3D preview (L05) on the first page.
+    await page.getByLabel("Order").selectOption("Oldest first");
     await page.waitForLoadState("networkidle");
     assert.deepEqual(asked, [], "the only card with a 3D preview is below the screen");
     await page.locator("#gallery canvas").scrollIntoViewIfNeeded();
@@ -797,7 +805,7 @@ test("3D previews are small, load only near the screen and wait for a closed rec
     await version.locator("canvas[data-ready='true']").waitFor();
     assert.equal(asked.length, 2);
     assert.match(asked[1], /^trial-0+1-colmap-food-pre-v1\?limit=4000$/);
-  });
+  }, mobile);
 });
 
 test("two saved models open side by side, turn together and can be shared as a link", async () => {
@@ -866,8 +874,13 @@ test("AI Playground checks a new comparison before it is sent and reports a refu
     const feedback = page.locator("#feedback");
     const compare = page.getByRole("button", { name: "Compare my photos" });
     const engines = page.locator("[name=engine]");
-    const chosen = await page.locator("[name=engine]:checked").count();
-    assert.equal(chosen, await engines.count() - 1, "the profile version needs its own photo");
+    const folder = new URL("../../configs/engines/", import.meta.url);
+    const names = (await readdir(folder)).filter((name) => name.endsWith(".json"));
+    const registry = await Promise.all(names.map(async (name) => JSON.parse(await readFile(new URL(name, folder), "utf8"))));
+    const chosen = await page.locator("[name=engine]:checked").evaluateAll((boxes) => boxes.map((box) => box.value));
+    assert.equal(await engines.count(), registry.length);
+    assert.deepEqual(chosen.sort(), registry.filter((item) => item.selected).map((item) => item.id).sort());
+    assert.ok(!chosen.includes("burger-profile-v1"), "the profile version needs its own photo");
     const picture = (index) => ({ name: index + ".jpg", mimeType: "image/jpeg", buffer: Buffer.from("authored") });
     await page.locator("#photos").setInputFiles([0, 1].map(picture));
     await compare.click();
