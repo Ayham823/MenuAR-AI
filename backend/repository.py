@@ -62,9 +62,14 @@ def attempt(connection, scope, job, number):
     )
 
 
-def verify_refs(connection, scope, record, store) -> None:
+def verify_refs(connection, scope, record, store, verified: set | None = None) -> None:
+    """Check references by digest. ``verified`` keeps those already checked in this transaction."""
+    verified = set() if verified is None else verified
     for reference in dict.fromkeys(artifact_refs(record)):
+        if reference in verified:
+            continue
         row = find(connection, "artifacts", scope, reference.identifier)
         if row["sha256"] != reference.sha256:
             raise Fault(422, "artifact_digest_mismatch")
         store.read(reference.identifier, row["sha256"], row["size_bytes"])
+        verified.add(reference)
