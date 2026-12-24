@@ -3,15 +3,14 @@
 `python -m scripts.levels` keeps every preserved development level viewable, reproducible and
 comparable without a parallel database.
 
-- **Ledger:** `evaluation/levels.json`, append-only. Each level records ID, stage, engines,
+- **Ledger:** `evaluation/levels.json` for L01 to L14 and one file per later level in
+  `evaluation/levels`. Saved levels never change. Each level records ID, stage, engines,
   evidence classification (`authored`, `real_reported`, `real_verified`,
   `external_replica` for public non-food replica data used only as a control, `inferred`,
   `unknown`), outcome (negative results are kept), full commit, sources, saved metrics with
   units, limitations and either a reproduction command or the reason it cannot be rerun here.
-- **Register:** `register ENTRY.json` appends one new level after the last one. It checks the
-  required fields, S01–S35 stage, E01–E08 engines, classification, saved metric values and
-  that the commit exists, and leaves every earlier byte of the ledger unchanged. Register each
-  new experiment or result in the PR that produces it.
+- **Register:** see [Add a level](#add-a-level). Register each new experiment or result, failures
+  included, in the PR that produces it.
 - **View saved:** `list`, `show ID` and `compare A B` read the ledger only and never recompute.
   Comparison marks metrics that are missing on one side or use different units, and warns when
   the evidence classes differ.
@@ -28,3 +27,21 @@ comparable without a parallel database.
 - **Verification:** `tests/test_levels.py` validates the ledger, metric matching, comparison,
   pinned-worktree reproduction of the Stage 08 drill, metric mismatch and refusal to reuse a
   destination.
+
+## Add a level
+
+1. `python -m scripts.levels next` prints the first number that no known branch uses. Run
+   `git fetch` first.
+2. From a finished Playground trial, `draft` fills in the commit, engine version, input and output
+   digests, options, metrics, time and memory. Local folder paths are left out:
+
+   ```powershell
+   python -m scripts.levels draft TRIAL.json colmap-surface-v2 entry.json --name short-name --title "Title" --stage S14 --classification real_reported --outcome mixed --limitations "What it does not show" --compare L14-public-real-food-n5k-colmap-sparse
+   ```
+
+   For other experiments, write the same JSON by hand.
+3. Check the entry, then `python -m scripts.levels register entry.json`. It refuses missing fields,
+   unknown commits and a number that another branch already uses.
+
+The optional `experiment` object may hold `engine_version`, `trial`, `inputs`, `source_sha256`,
+`options`, `environment`, `artifacts`, `resources`, `compared_with` and `conclusion`.

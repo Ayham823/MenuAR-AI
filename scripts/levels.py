@@ -161,28 +161,25 @@ def used_numbers() -> dict[int, set[str]]:
     used: dict[int, set[str]] = {}
     for ident in load():
         used.setdefault(number(ident), set()).add(ident)
-    seen = set()
     refs = _git(
         "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/heads", "refs/remotes"
     )
     commits = {line.split()[0] for line in refs.splitlines() if line.endswith(" commit")}
     folder = LEDGER.with_suffix("").relative_to(ROOT).as_posix()
-    for commit in sorted(commits):
-        listed = _git("ls-tree", commit, f"{folder}.json", f"{folder}/")
-        for line in listed.splitlines():
-            details, _, name = line.partition("\t")
-            blob = details.split()[2]
-            if name != f"{folder}.json":
-                idents = [name.rpartition("/")[2].removesuffix(".json")]
-            elif blob in seen:
-                continue
-            else:
-                seen.add(blob)
-                idents = [
-                    level["id"] for level in json.loads(_git("cat-file", "-p", blob))["levels"]
-                ]
-            for ident in idents:
-                used.setdefault(number(ident), set()).add(ident)
+    wanted = "".join(f"{commit}:{folder}{end}\n" for commit in commits for end in (".json", ""))
+    objects = {
+        tuple(line.split()[:2])
+        for line in _git("cat-file", "--batch-check", stdin=wanted).splitlines()
+        if not line.endswith(" missing")
+    }
+    for item, kind in objects:
+        if kind == "blob":
+            idents = [level["id"] for level in json.loads(_git("cat-file", "-p", item))["levels"]]
+        else:
+            names = _git("ls-tree", "--name-only", item).splitlines()
+            idents = [name[:-5] for name in names if name.endswith(".json")]
+        for ident in idents:
+            used.setdefault(number(ident), set()).add(ident)
     used.pop(0, None)
     return used
 
@@ -345,9 +342,9 @@ def compare(first: dict, second: dict) -> list[dict]:
     return rows
 
 
-def _git(*args: str, cwd: Path = ROOT) -> str:
+def _git(*args: str, cwd: Path = ROOT, stdin: str | None = None) -> str:
     return subprocess.run(
-        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+        ["git", *args], cwd=cwd, check=True, capture_output=True, encoding="utf-8", input=stdin
     ).stdout.strip()
 
 

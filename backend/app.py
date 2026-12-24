@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
+from backend.catalog_routes import router as catalog_router
 from backend.database import migrate
 from backend.errors import Fault
 from backend.level_generation import MAX_BODY_BYTES, Generation
@@ -256,6 +257,15 @@ def create_app(settings: Settings | None = None, *, enable_generation: bool = Fa
     def conflict(request: Request, error: sqlite3.IntegrityError):
         return error_response(409, "constraint_conflict", request.state.request_id)
 
+    @app.exception_handler(sqlite3.OperationalError)
+    def database_error(request: Request, error: sqlite3.OperationalError):
+        if getattr(error, "sqlite_errorcode", 0) & 0xFF in (
+            sqlite3.SQLITE_BUSY,
+            sqlite3.SQLITE_LOCKED,
+        ):
+            return error_response(503, "database_busy", request.state.request_id)
+        return unexpected(request, error)
+
     @app.exception_handler(HTTPException)
     def http_error(request: Request, error: HTTPException):
         return error_response(error.status_code, "http_error", request.state.request_id)
@@ -278,6 +288,7 @@ def create_app(settings: Settings | None = None, *, enable_generation: bool = Fa
         return {"status": "ready"}
 
     app.include_router(router)
+    app.include_router(catalog_router)
     app.include_router(workspace_api)
     app.include_router(observability_api)
     app.include_router(workspace_ui)
