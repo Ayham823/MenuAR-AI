@@ -189,15 +189,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; choose a new file")
-    clock = monotonic()
-    result = {"depth": _depth, "mesh": _mesh, "check": _check}[args.kind](args)
+    times = None
     if args.kind != "check":
-        summary = args.summary or (args.run[1] / "summary.json" if vars(args).get("run") else None)
-        result["processing_time"] = (
-            processing_time(json.loads(summary.read_text("utf-8")))
-            if summary
+        # Read first, so that a wrong path fails before the long part.
+        source = args.summary or (args.run[1] / "summary.json" if vars(args).get("run") else None)
+        times = (
+            processing_time(json.loads(source.read_text("utf-8")))
+            if source
             else {"total_s": None, "reason": "no summary.json was given"}
         )
+    clock = monotonic()
+    result = {"depth": _depth, "mesh": _mesh, "check": _check}[args.kind](args)
+    if times:
+        result["processing_time"] = times
     result["scoring_s"] = round(monotonic() - clock, 2)
     args.out.write_text(json.dumps(result, indent=1), "utf-8")
     print(json.dumps(result, indent=1))
