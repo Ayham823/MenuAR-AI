@@ -15,11 +15,11 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | ID | Work | State | Depends on | Done when / evidence |
 | --- | --- | --- | --- | --- |
 | Q19 | One reference for the state: #189, roadmap, README, status and handoff documents | In progress | — | Done when every source gives the same state and the Stages page shows it. |
-| Q20 | Sort the 22 old pull requests and the 128 November issues | In progress | — | Done when each has a recorded decision, useful work is in main and every branch is kept. The owner approved closing the rest on 25 December 2026. |
+| Q20 | Sort the 22 old pull requests and the 128 November issues | In progress | — | Done when each has a recorded decision, useful work is in main and every branch is kept. The owner approved closing the rest on 25 December 2026. [Decisions](docs/00-project/CR-019-OLD-WORK.md). |
 | Q28 | Bring in the approved public data and record licences | In progress | — | uCO3D burgers, Food Portion burgers and one HILO scene, about 1 GB, approved on 25 December 2026. Done when every file has a source, licence and checksum. The 1,130 catalogued files and FoodKit without a recorded licence are marked and not used. |
 | Q25 | Capture kit: marker sheet around the plate, one-page guide, measurement form and an automatic session check | In progress | — | Done when a person who did not prepare it photographs a dish with it and the check accepts the session. |
 | Q37 | One measurement tool: accuracy, completeness, dimensions, volume and processing time | In progress | — | Done when it repeats the 1.57 mm steak result and finds an error put into a known model on purpose. |
-| Q7 | Adaptive capture in the platform: ask for an angle, accept the photo, update the same session | Ready | — | Code from #240 fitted to the current pages. Level L17 worked on recorded photos ([record](evaluation/real_food/ADAPTIVE-CAPTURE.md)). |
+| Q7 | Adaptive capture in the platform: ask for an angle, accept the photo, update the same session | In progress | — | Code from #240 fitted to the current pages ([plan](backend/capture_plan.py.md)). Level L17 worked on recorded photos ([record](evaluation/real_food/ADAPTIVE-CAPTURE.md)). |
 | Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The owner switches the protection on from their account. |
 | Q3 | First burger session and a check of how its photos link | Blocked | Q25 | The report is kept, successful or not, and photo rights are recorded. A second person measures the burger. |
 | Q54 | AR size and stability on a table: a 10 cm cube, then a food model, with resizing locked | Awaiting owner | — | Error of 5% or less with a ruler on an iPhone and an Android phone. |
@@ -60,9 +60,9 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q4 | Second computer: run, restore and sync from the documents alone (D07, D24) | Ready | Q1 | Follow [the guide](docs/handoff/SECOND_COMPUTER_SETUP.md) and post the receipt to [#177](https://github.com/Ayham823/MenuAR-AI/issues/177). |
 | Q9 | Retention policy for old data versions on Drive | Awaiting owner | Q14 | The policy is recorded, with no automatic deletion. The Drive upload itself is confirmed ([data versions](scripts/data_versions.py.md)). |
 | Q18 | Publish Docker images or close the item (D04) | Awaiting owner | Q14 | Images are published, or the item is closed with its reason. |
-| Q23 | Pillow security exception, which ends on 22 January 2027 | Ready | — | CI passes without the exception, or the owner extends it in a recorded decision. |
+| Q23 | Pillow security exception, which ends on 22 January 2027 | Blocked | — | Waits for Pillow 13.1.0, planned for 2 January 2027. CI passes without the exception, or the owner extends it in a recorded decision. |
 | Q10 | MVP v1.0: first complete version, a stop on the way | Blocked | Q4, Q6, Q7, Q9 | An accepted real session that also runs on a second computer. |
-| Q60 | Update the literature and the research question | Ready | — | Newer work is added and the difference from ours is written. |
+| Q60 | Update the literature and the research question | In progress | — | Newer work is added and the difference from ours is written. |
 | Q61 | Fix the comparison protocol | Blocked | Q27, Q49, Q60 | Measures, photo count, processing time, number of dishes and analysis are fixed before the test dishes are photographed. |
 | Q31 | Locked test dishes: 26 to 46 | Blocked | Q61 | Sealed by checksum with a person who does not develop the models. |
 | Q62 | The locked test, once | Blocked | Q31, Q48, Q52 | Needs G04 and G05. A result and an error margin for each hypothesis H-01 to H-05. |
