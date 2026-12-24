@@ -1,10 +1,10 @@
 # Where everything lives / أين يوجد كل شيء
 
-One map for every computer, agent and teammate. Inventory taken 2026-12-16 at main `f6201bc`. Nothing was moved or deleted to make it; the rule is **add, never move or overwrite**.
+One map for every computer, agent and teammate. Inventory taken 2026-12-16 at main `f6201bc`, updated 2026-12-24. Nothing was moved or deleted to make it; the rule is **add, never move or overwrite**.
 
 ## الخلاصة بالعربية
 
-- **الكود والسجلات الصغيرة** ← GitHub فقط. كل مستوى/تجربة محفوظ في `evaluation/levels.json` (L01–L14) مع ملفات النتائج في `evaluation/`.
+- **الكود والسجلات الصغيرة** ← GitHub فقط. كل مستوى/تجربة محفوظ في `evaluation/levels.json` و`evaluation/levels/` (L01–L19) مع ملفات النتائج في `evaluation/`، وكل إصدار محرك ملف واحد في `configs/engines/`.
 - **البيانات الثقيلة** (صور، نماذج 3D، أرشيفات) ← Google Drive داخل `My Drive/MenuAR-AI/` فقط، كحزمة مؤرخة لا تُعدَّل، وبصمتها (SHA-256) مسجلة في `configs/drive-deliveries.json`.
 - **على كل حاسوب** ← مجلد بيانات واحد: `MENUAR_DATA` (افتراضيًا `<repo>/.local/menuar-data`). أمر واحد يجلب الحزم ويتحقق منها ويضعها فيه.
 - صور جديدة؟ ضعها في `MENUAR_DATA/captures/<التاريخ-الموضوع>/` ثم تُرفع كحزمة جديدة إلى Drive.
@@ -15,7 +15,9 @@ One map for every computer, agent and teammate. Inventory taken 2026-12-16 at ma
 | What | Where |
 | --- | --- |
 | Engines and platforms | `ai/`, `backend/`, `capture/`, `frontend/`, `training/`, `datasets/` (manifests only) |
-| Every saved level L01–L14, negatives included | `evaluation/levels.json`; result files in `evaluation/real_food/`, `evaluation/replica/`; `python -m scripts.levels list` |
+| Every saved level L01–L19, negatives included | `evaluation/levels.json` and one file per new level in `evaluation/levels/`; result files in `evaluation/real_food/`, `evaluation/replica/`; `python -m scripts.levels list` |
+| Every engine version with its pinned commit, sources and command | [`configs/engines/`](../../backend/engine_catalog.py.md) |
+| Records of the versioned private data | `configs/data-versions.json` |
 | Pins (SHA-256) of every Drive package | `configs/drive-deliveries.json` (append a new entry; never edit one) |
 | 35 stages, 7 gates, 8 engines | `configs/roadmap.json`, `docs/00-project/` |
 | The single task queue and status | `NEXT_WORK.md`, `PROJECT_STATUS.md`; decisions on [#189](https://github.com/Ayham823/MenuAR-AI/issues/189) |
@@ -47,6 +49,8 @@ New packages go into a new dated folder `MenuAR-AI/<YYYY-MM-DD>-<topic>/` with a
 | `inbox/<version>/` | Verified copies of downloaded Drive packages | `python -m scripts.sync_data` |
 | `restored/<version>/` | The extracted package (3D models, evidence) | `python -m scripts.sync_data` |
 | `registry.json` | What is restored here and where the 3D models are | `python -m scripts.sync_data`; read by `launch_workspace` |
+| `engine-runs/` | Outputs of the engine studies, failures included | You / engine scripts; versioned |
+| `private-runs/` | Databases, screenshots and notes that stay on this computer | You; never shared |
 | `dvc/`, `versions/` | Versioned collections and their restored copies | `python -m scripts.data_versions` |
 | `git-history/` | The complete Git history as one file | `python -m scripts.registry bundle` |
 | `captures/<YYYY-MM-DD>-<topic>/` | New original photos (with EXIF) before they become a Drive package | You / capture tools |

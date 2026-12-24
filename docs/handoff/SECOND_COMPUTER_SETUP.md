@@ -1,17 +1,66 @@
-# Second-computer onboarding
+# Second computer: install, restore, run and accept
 
-> **Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
+This is the acceptance test of DEV-13 (queue item [Q4](../../NEXT_WORK.md#execution-queue)). It counts only when a second physical computer does it from this page alone and its owner posts the result. Tests on one computer do not replace it.
 
-Use the current [CR-017 development runbook](../00-project/cr-017/DEVELOPMENT.md), [device profiles](../00-project/cr-017/DEVICE-PROFILES.md), [multi-device architecture](../00-project/cr-017/MULTI-DEVICE.md), [recovery](../00-project/cr-017/RECOVERY.md) and [two-host drill](../00-project/cr-017/TWO-HOST-DRILL.md). These govern exact commands, compatible profiles, roles and controls.
+## الخلاصة بالعربية
 
-- Get your own authorized GitHub account/access and approved device, inspect OS, CPU, memory, GPU, disk and patch status. Preserve existing files. Clone independently; fetch current main and record SHA, verify locks and integrity. Do not use a snapshot as a writable clone.
-- Use pinned CPU profile Python 3.12, uv 0.13.0, Node 22.17.1; use approved dependencies only. Follow the exact runbook for locked Python, lint/format, browser setup, the browser checks for the exact approved baseline, environment variables and fresh screenshot paths. Record test exit codes, versions and limitations. Reference counts are baseline-specific; do not force an old number on newer heads.
-- Independent local writable data root, scratch, output and local grants; never reuse credentials or copy live database. Verify synthetic recovery in fresh roots following runbook.
-- Exchange between two distinct physical hosts requires separate owner-approved participants, identities, scope, packet, digest and transport. Same-host tests do not complete acceptance.
-- If the owner provides the historical ZIP, verify the separately supplied SHA-256, extract to an empty directory and run the included VERIFY_HANDOFF.py; do not transfer other private artifacts. Keep original archive intact. Its baseline is historical, so refresh GitHub before work.
+ثبّت Git وPython 3.12، ثم نفّذ الأوامر أدناه بالترتيب في PowerShell. لا تنسخ قاعدة SQLite من حاسوب آخر، ولا تكتب فوق مجلد موجود. في النهاية انشر نتيجة الخطوات 3 إلى 6 في [#177](https://github.com/Ayham823/MenuAR-AI/issues/177).
 
-Report the device profile, baseline and lock identities, tests, evidence and blockers in the assigned Issue without secrets. Do not start another student's work.
+## Before you start
 
-## Review-only device
+- Windows x86-64 with Git and Python 3.12 (the `py` launcher). About 15 GB free disk space.
+- Your own GitHub account, and access to the private Drive folder `MenuAR-AI` for steps 4 and 5.
+- An empty folder. Do not copy a checkout, a database or credentials from another computer.
 
-Use the [viewer and release guide](VIEWER_AND_RELEASES.md) and [results catalog](RESULTS_CATALOG.md). Reading approved results does not require training, checkpoint installation, or a shared writable store. Git clone alone does not transfer ignored local experiment results.
+## Steps in PowerShell
+
+1. Get the stable version:
+
+   ```powershell
+   git clone https://github.com/Ayham823/MenuAR-AI.git
+   cd MenuAR-AI
+   git switch --detach v0.1.0
+   git rev-parse HEAD
+   ```
+
+2. Install and start. The first start installs the locked packages. Open the address it prints, then stop with Ctrl+C:
+
+   ```powershell
+   .\start.ps1
+   ```
+
+3. Check this computer. The result must have no `FAIL`:
+
+   ```powershell
+   .\start.ps1 -Doctor
+   ```
+
+4. Restore the approved deliveries. Download the folders named in [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json) from Drive, then:
+
+   ```powershell
+   .\start.ps1 -Sync
+   ```
+
+5. Restore the versioned data. Install Google Drive for desktop, wait until the folder `MenuAR-AI/dvc-store` is there, and use its path on this computer:
+
+   ```powershell
+   .venv\Scripts\python -m scripts.data_versions remote "G:/My Drive/MenuAR-AI/dvc-store"
+   .venv\Scripts\python -m scripts.data_versions restore playground-trials
+   .venv\Scripts\python -m scripts.data_versions restore engine-runs
+   .venv\Scripts\python -m scripts.registry verify --fetch
+   ```
+
+6. Run one comparison in the Playground with your own overlapping JPEG photos, restart the workspace, and check that the trial is still there. A failed reconstruction is a valid result if it is saved with its reason.
+
+To test the exchange in both directions, follow [two computers](../../scripts/data_versions.py.md#two-computers) from `git switch main`, publish one new file, and restore it on the first computer.
+
+## What to post
+
+The computer and Windows version, the commit from step 1, the full text of steps 3 to 5, the time of the run in step 6, and every error. Leave out user names, e-mail addresses and private photos.
+
+## Other cases
+
+- Linux or WSL: use the commands in [DEVELOPMENT](../00-project/cr-017/DEVELOPMENT.md) with `uv run --locked --no-sync python -m scripts.workspace doctor`.
+- Docker: [start and offline mode](../../scripts/container_bridge.py.md).
+- Reading results only: [viewer and releases](VIEWER_AND_RELEASES.md).
+- The formal two-host drill with named roles stays in the [CR-017 runbook](../00-project/cr-017/TWO-HOST-DRILL.md), with its [device profiles](../00-project/cr-017/DEVICE-PROFILES.md) and [recovery rules](../00-project/cr-017/RECOVERY.md).
