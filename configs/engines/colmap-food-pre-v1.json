@@ -1,0 +1,34 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "colmap-food-pre-v1",
+  "order": 50,
+  "title": "Food mask before sparse v1",
+  "summary": "Masks the background first, then runs the sparse recipe on the food only.",
+  "limits": "Points only. Pale food on a white plate is a known failure of the mask.",
+  "engines": [
+    "E01",
+    "E02",
+    "E03"
+  ],
+  "commit": "fcefebfe390f688f580b78aef34ea110bdb1d427",
+  "sources": [
+    "scripts/engines.py",
+    "ai/food_mask.py"
+  ],
+  "command": [
+    "scripts.engines",
+    "sfm",
+    "{inputs}",
+    "{output}",
+    "--camera-mode",
+    "SINGLE",
+    "--cpu-profile",
+    "--mask-dir",
+    "masks"
+  ],
+  "result": "sparse-points",
+  "prepare": "food-mask",
+  "selected": true,
+  "timeout_seconds": 1200,
+  "packages": []
+}

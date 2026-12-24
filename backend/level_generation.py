@@ -17,6 +17,7 @@ from time import monotonic
 from uuid import UUID, uuid4
 
 from backend import measured_run
+from backend.atomic import read_json, write_json
 from backend.diagnostics import log_cause
 from backend.operations import log_event
 from scripts.phone_ar import load_models, package
@@ -93,7 +94,7 @@ class Generation:
     def read(self, run_id: UUID) -> dict | None:
         path = self.directory(run_id) / "run.json"
         try:
-            receipt = json.loads(path.read_text("utf-8"))
+            receipt = read_json(path)
         except FileNotFoundError:
             return None
         if receipt["status"] == "processing" and self.current != run_id:
@@ -137,9 +138,7 @@ class Generation:
 
     @staticmethod
     def write(directory: Path, receipt: dict) -> None:
-        scratch = directory / ".run.tmp"
-        scratch.write_text(json.dumps(receipt, indent=2), "utf-8")
-        scratch.replace(directory / "run.json")
+        write_json(directory / "run.json", receipt)
 
     def run(self, run_id: UUID, receipt: dict) -> None:
         started = monotonic()

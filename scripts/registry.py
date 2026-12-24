@@ -1,4 +1,4 @@
-"""One read-only view of every level, report, trial, delivery and data version.
+"""One read-only view of every level, report, engine version, trial, delivery and data version.
 
 It joins the records the project already keeps and copies no values. ``verify`` checks that each
 recorded commit can still be fetched and still holds the record. ``bundle`` saves the complete Git
@@ -18,6 +18,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
+from backend import engine_catalog
 from scripts import data_versions, levels
 from scripts.sync_data import DATA, ROOT, deliveries, read_registry
 
@@ -47,17 +48,17 @@ def branch_records(path: Path = BRANCH_RECORDS) -> dict:
 
 def branch_level(record: dict) -> dict | None:
     """The full level entry as saved at its own commit, or None if that is not available."""
-    text = git("show", f"{record['recorded_at']}:evaluation/levels.json")
-    if text is None:
+    if git("cat-file", "-e", f"{record['recorded_at']}:evaluation/levels.json") is None:
         return None
-    return levels.validate(json.loads(text)["levels"]).get(record["id"])
+    return levels.load_at(record["recorded_at"], ROOT).get(record["id"])
 
 
 def engine_revisions() -> dict[str, tuple[str, list[str]]]:
-    """Pinned engine commits of the Playground, with the files taken from each."""
-    from backend.playground import VERSIONS, sources
-
-    return {name: (commit, sources(name)) for name, commit in VERSIONS.items()}
+    """Pinned commits of the engine versions, with the files taken from each."""
+    return {
+        name: (engine.commit, list(engine.sources))
+        for name, engine in engine_catalog.load().items()
+    }
 
 
 def trials(data: Path) -> list[dict]:
@@ -72,6 +73,7 @@ def trials(data: Path) -> list[dict]:
                         "id": f"trial-{record['id']}-{engine}",
                         "kind": "trial",
                         "outcome": trial["status"],
+                        "engine_version": engine,
                         "commit": trial["commit"],
                         "where": "this computer",
                         "inputs": [photo["input_sha256"] for photo in record["photos"]],
@@ -96,6 +98,7 @@ def collect(data: Path = DATA) -> list[dict]:
                 "commit": level["commit"],
                 "where": "main",
                 "rerun": level["reproduce"] is not None,
+                "engine_version": level.get("experiment", {}).get("engine_version"),
                 "sources": level["sources"],
             }
         )
@@ -124,6 +127,17 @@ def collect(data: Path = DATA) -> list[dict]:
                 "where": record["branch"],
                 "recorded_at": record["recorded_at"],
                 "sources": [record["path"]],
+            }
+        )
+    for ident, engine in engine_catalog.load().items():
+        rows.append(
+            {
+                "id": ident,
+                "kind": "engine",
+                "outcome": engine.result,
+                "commit": engine.commit,
+                "where": f"configs/engines/{ident}.json",
+                "sources": list(engine.sources),
             }
         )
     rows += trials(data)
@@ -275,6 +289,8 @@ def main() -> None:
                         result[0]["saved"] = level
                 if args.id in (main_levels := levels.load()):
                     result[0]["saved"] = main_levels[args.id]
+                if args.id in (engines := engine_catalog.load()):
+                    result[0]["saved"] = engine_catalog.record(engines[args.id])
                 lines = [json.dumps(result[0], indent=2, ensure_ascii=False)]
             else:
                 lines = [

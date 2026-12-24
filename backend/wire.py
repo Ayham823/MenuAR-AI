@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import MISSING, asdict, fields, is_dataclass
 from datetime import datetime
 from enum import StrEnum
-from functools import cache
+from functools import cache, lru_cache
 from types import NoneType, UnionType
 from typing import get_args, get_origin, get_type_hints
 
@@ -61,6 +61,16 @@ def decode_packet(schema: str, packet: dict):
         return Envelope(schema, V1, record).expect(schema, V1, record_type)
     except (ValueError, TypeError, AttributeError, OverflowError, RecursionError) as error:
         raise Fault(422, "invalid_contract") from error
+
+
+@lru_cache(maxsize=512)
+def saved_refs(schema: str, saved: str) -> tuple[ArtifactRef, ...]:
+    """The artifacts that a saved record names, after full validation of the record.
+
+    The key is the complete saved text, so a changed record is always decoded again. The files
+    themselves are not covered: callers still have to verify them.
+    """
+    return tuple(dict.fromkeys(artifact_refs(decode_packet(schema, json.loads(saved)))))
 
 
 @cache
