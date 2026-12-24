@@ -1,0 +1,278 @@
+"""Measurement sheet, session check and phone calibration on synthetic photos with known truth."""
+
+import importlib.util
+import json
+import re
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+HAS_ENGINES = all(importlib.util.find_spec(name) for name in ("cv2", "PIL"))
+KIT = Path(__file__).resolve().parent.parent / "capture" / "kit"
+
+
+def filled(**change):
+    data = {
+        "schema": "menuar.capture-measurements.v1",
+        "photographer": "A",
+        "measurer": "B",
+        "print_mm": {
+            "left_width": 195,
+            "left_height": 282,
+            "right_width": 195,
+            "right_height": 282,
+        },
+        "plate_mm": {"diameter": 200},
+        "food_mm": {
+            "length": [110, 111, 110],
+            "width": [104, 105, 104],
+            "height": [70, 71, 70],
+            "height_before": 71,
+        },
+        "rights": {"owner": "A", "private_research": True, "publication": False},
+    }
+    return data | change
+
+
+class LayoutTest(unittest.TestCase):
+    def test_markers_fit_the_pages_and_leave_the_plate_free(self):
+        from capture import sheet
+
+        self.assertEqual(sorted(sheet.CENTRES), list(range(1, 50)))
+        half = sheet.MARKER_MM / 2
+        for marker, (x, y) in sheet.CENTRES.items():
+            self.assertGreaterEqual(abs(x) - half, 7.5)  # printer margin at the page join
+            self.assertLessEqual(abs(x) + half, sheet.WIDTH / 2 - 7.5)
+            self.assertLessEqual(abs(y) + half, sheet.HEIGHT / 2 - 7.5)
+            if marker != sheet.CENTRE_ID:
+                nearest = np.linalg.norm(sheet.corners(marker), axis=1).min()
+                self.assertGreater(nearest, sheet.PLATE_MM / 2)
+        left = np.concatenate([sheet.corners(m) for m, c in sheet.CENTRES.items() if c[0] < 0])
+        self.assertEqual(
+            np.ptp(left, axis=0).round(6).tolist(), [sheet.PRINT_WIDTH_MM, sheet.PRINT_HEIGHT_MM]
+        )
+
+    def test_numbers_and_directions_agree(self):
+        from capture import sheet
+
+        for number in range(1, 13):
+            self.assertEqual(sheet.nearest_station(sheet.station_azimuth(number) + 14), number)
+
+    def test_form_fields_are_the_ones_the_check_reads(self):
+        text = (KIT / "form.html").read_text("utf-8")
+        names = set(re.findall(r'(?:name|data-[ntb])="([a-z_.0-9]+)"', text))
+
+        def leaves(value, path=""):
+            if isinstance(value, dict):
+                for key, inner in value.items():
+                    yield from leaves(inner, f"{path}{key}.")
+            elif isinstance(value, list):
+                for i in range(len(value)):
+                    yield f"{path}{i}"
+            else:
+                yield path[:-1]
+
+        wanted = set(leaves({k: v for k, v in filled().items() if k != "schema"}))
+        self.assertLessEqual(wanted, names)
+        self.assertIn("menuar.capture-measurements.v1", text)
+
+
+class MeasurementTest(unittest.TestCase):
+    def problems(self, **change):
+        from capture import session
+
+        return session.check_measurements(filled(**change))["problems"]
+
+    def test_complete_form_and_each_failure(self):
+        from capture import session
+
+        self.assertEqual(self.problems(), [])
+        self.assertEqual(self.problems(measurer=" a "), ["same_person"])
+        self.assertEqual(self.problems(rights={"owner": "A"}), ["rights"])
+        food = filled()["food_mm"]
+        self.assertEqual(self.problems(food_mm=food | {"width": [104, None]}), ["width_readings"])
+        self.assertEqual(self.problems(food_mm=food | {"width": [104, 109, 104]}), ["width_spread"])
+        self.assertEqual(self.problems(food_mm=food | {"height_before": 80}), ["food_changed"])
+        self.assertEqual(session.check_measurements(None)["problems"], ["missing"])
+        every = {*session.MEASURE, *session.PROBLEMS, *session.NOTES, *session.REASONS}
+        self.assertLessEqual({"same_person", "width_spread", "food_changed"}, every)
+
+    def test_print_size(self):
+        from capture import session
+
+        self.assertEqual(session.print_scale(None)[1], ["print_not_measured"])
+        printed = {k: v * 0.97 for k, v in filled()["print_mm"].items()}
+        scale, notes = session.print_scale(filled(print_mm=printed))
+        self.assertAlmostEqual(scale.right[1], 0.97)
+        self.assertEqual(notes, ["print_resized"])
+        wrong = filled()["print_mm"] | {"left_width": 19.5}
+        self.assertEqual(session.print_scale({"print_mm": wrong})[1], ["print_reading_wrong"])
+
+
+@unittest.skipUnless(HAS_ENGINES, "needs the engines dependency group")
+class SheetPhotoTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from capture import sheet
+        from tests import capture_scene as scene
+
+        cls.scene, cls.sheet = scene, sheet
+        cls.camera, cls.page, cls.truth, cls.images = scene.dish_photos()
+        cls.seen = {name: sheet.detect(image) for name, image in cls.images.items()}
+
+    def test_camera_poses_and_join_without_calibration(self):
+        solved = self.sheet.solve(self.seen, self.camera.size)
+        self.assertEqual(len(solved.poses), 24)
+        self.assertLess(abs(solved.camera.K[0, 0] / self.camera.K[0, 0] - 1), 0.005)
+        for name, pose in solved.poses.items():
+            R, t = self.truth[name]
+            self.assertLess(np.linalg.norm(pose.centre + R.T @ t), 1.5)  # mm at about 500 mm
+        for got, want in zip(solved.join, self.scene.JOIN, strict=True):
+            self.assertLess(abs(got - want), 0.25)
+
+    def test_plate_hides_the_centre_and_bare_sheet_shows_it(self):
+        self.assertFalse(any(self.sheet.CENTRE_ID in f for f in self.seen.values()))
+        R, t = self.truth["1-01.jpg"]
+        bare = self.scene.photo(self.page, self.camera, R, t, food=0)
+        self.assertIn(self.sheet.CENTRE_ID, self.sheet.detect(bare))
+
+    def test_marker_in_the_wrong_place_is_dropped(self):
+        image = self.images["1-01.jpg"].copy()
+        a, b = (self.seen["1-01.jpg"][m] for m in (3, 9))
+        x, y = a.min(axis=0).astype(int) - 8
+        u, v = b.min(axis=0).astype(int) - 8
+        size = (np.ptp(a, axis=0).max() + 16).astype(int)
+        image[v : v + size, u : u + size] = image[y : y + size, x : x + size]
+        image[y : y + size, x : x + size] = 245
+        found = self.sheet.detect(image)
+        self.assertNotIn(3, found)
+        self.assertGreater(len(found), 20)
+
+    def test_blur_is_measured_in_every_direction(self):
+        import cv2
+
+        name = "0-02.jpg"
+        sharp = self.sheet.edge_quality(self.images[name], self.seen[name])["blur_px"]
+        for kernel in (np.ones((1, 9)) / 9, np.ones((9, 1)) / 9):
+            image = cv2.filter2D(self.images[name], -1, kernel)
+            found = self.sheet.detect(image)
+            self.assertGreater(self.sheet.edge_quality(image, found)["blur_px"], sharp + 1.0)
+
+
+@unittest.skipUnless(HAS_ENGINES, "needs the engines dependency group")
+class SessionTest(unittest.TestCase):
+    """Whole folders through the command line, with small photos and a lowered size limit."""
+
+    @classmethod
+    def setUpClass(cls):
+        from capture import session
+        from tests import capture_scene as scene
+
+        cls.scene, cls.session = scene, session
+        cls.temp = TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.root = Path(cls.temp.name)
+        cls.camera, page, _, images = scene.dish_photos()
+        cls.good = cls.root / "good"
+        cls.good.mkdir()
+        for name, image in images.items():
+            cls.save(cls.good / name, image)
+        cls.box = cls.root / "box"
+        cls.box.mkdir()
+        for ring, number, R, t in scene.orbit(range(0, 12, 2), jitter=6):
+            image = scene.photo(page, cls.camera, R, t, food=0, box=(50.0, 63.0), seed=number)
+            cls.save(cls.box / f"{ring}-{number:02}.jpg", image)
+
+    @staticmethod
+    def save(path, gray, exif=True):
+        from PIL import Image
+
+        meta = Image.Exif()
+        if exif:
+            meta[0x0110] = "Test phone"
+            meta.get_ifd(0x8769)[0x920A] = 5.7
+        Image.fromarray(gray).convert("RGB").save(path, quality=95, exif=meta)
+
+    def run_kit(self, *argv):
+        from unittest.mock import patch
+
+        from scripts import capture_kit
+
+        out = StringIO()
+        limits = patch.dict(self.session.LIMITS, min_long_side_px=1500, max_blur_mm=1.2)
+        with limits, redirect_stdout(out):
+            code = capture_kit.main([str(a) for a in argv])
+        return code, out.getvalue()
+
+    def test_good_session_passes_and_bad_photos_are_named(self):
+        import cv2
+
+        form = self.root / "measurements.json"
+        form.write_text(json.dumps(filled()), "utf-8")
+        out = self.root / "report-good"
+        code, text = self.run_kit("check", self.good, out, "--measurements", form)
+        report = json.loads((out / "report.json").read_text("utf-8"))
+        reasons = {n: r["reasons"] for n, r in report["photos"].items() if r["reasons"]}
+        self.assertEqual((code, reasons), (0, {}), text)
+        self.assertEqual(report["rounds"]["low"]["missing_stations"], [])
+        self.assertTrue(report["geometry"]["scale_verified"])
+        self.assertIn('dir="rtl"', (out / "report.html").read_text("utf-8"))
+
+        bad = self.root / "bad"
+        bad.mkdir()
+        for path in self.good.iterdir():
+            if path.name not in ("1-05.jpg", "1-06.jpg"):
+                (bad / path.name).write_bytes(path.read_bytes())
+        (bad / "copy.jpg").write_bytes((bad / "0-01.jpg").read_bytes())
+        (bad / "phone.heic").write_bytes(b"x")
+        (bad / "broken.jpg").write_bytes(b"x")
+        gray = cv2.imread(str(bad / "0-02.jpg"), 0)
+        self.save(bad / "0-02.jpg", cv2.GaussianBlur(gray, (0, 0), 3.0))
+        gray = cv2.imread(str(bad / "0-03.jpg"), 0)
+        self.save(bad / "0-03.jpg", gray, exif=False)
+        gray = cv2.imread(str(bad / "0-04.jpg"), 0)
+        self.save(bad / "0-04.jpg", (gray * 0.3).astype(np.uint8))
+        gray = cv2.imread(str(bad / "0-07.jpg"), 0)
+        self.save(bad / "0-07.jpg", np.clip(gray * 2.0, 0, 255).astype(np.uint8))
+        out = self.root / "report-bad"
+        code, text = self.run_kit("check", bad, out)
+        report = json.loads((out / "report.json").read_text("utf-8"))
+        why = {n: r["reasons"] for n, r in report["photos"].items()}
+        self.assertEqual(code, 2)
+        self.assertEqual(why["copy.jpg"], ["duplicate"])
+        self.assertEqual(why["phone.heic"], ["heic"])
+        self.assertEqual(why["broken.jpg"], ["unreadable"])
+        self.assertEqual(why["0-02.jpg"], ["blurred"])
+        self.assertIn("not_original", why["0-03.jpg"])
+        self.assertEqual(why["0-04.jpg"], ["dark"])
+        self.assertEqual(why["0-07.jpg"], ["burnt"])
+        self.assertEqual(report["rounds"]["high"]["missing_stations"], [5, 6])
+        self.assertIn("round_high", report["photo_problems"])
+        self.assertFalse(report["geometry"]["scale_verified"])
+        self.assertIn("5، 6", text)
+
+    def test_calibration_measures_the_known_box_and_refuses_a_wrong_one(self):
+        out = self.root / "phone.json"
+        code, text = self.run_kit("calibrate", self.box, out, "--side", 50, "--height", 63)
+        self.assertEqual(code, 0, text)
+        result = json.loads(out.read_text("utf-8"))
+        self.assertEqual(result["object"]["photos"], 6)
+        self.assertFalse(result["print_measured"])
+        code, _ = self.run_kit(
+            "calibrate", self.box, self.root / "wrong.json", "--side", 50, "--height", 64.5
+        )
+        self.assertEqual(code, 2)
+        with self.assertRaises(SystemExit):
+            self.run_kit("calibrate", self.box, out, "--side", 50, "--height", 63)
+        report = self.root / "report-calibrated"
+        self.run_kit("check", self.good, report, "--calibration", out)
+        data = json.loads((report / "report.json").read_text("utf-8"))
+        self.assertEqual(data["geometry"]["camera_source"], "calibration file")
+
+
+if __name__ == "__main__":
+    unittest.main()
