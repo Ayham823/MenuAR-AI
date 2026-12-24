@@ -312,13 +312,23 @@ def drive_state(
     return results
 
 
+def uv_command() -> list[str]:
+    """How to start uv here: the program itself, or the Python module on Windows installs."""
+    if found := shutil.which("uv"):
+        return [found]
+    for name in ("python", "py", "python3"):
+        if (python := shutil.which(name)) and _run(python, "-m", "uv", "--version") is not None:
+            return [python, "-m", "uv"]
+    raise ValueError("uv is not installed; see docs/00-project/stage-02/ENVIRONMENT.md")
+
+
 def run_checks() -> list[dict]:
-    uv = shutil.which("uv") or "uv"
+    uv = uv_command()
     return [
         {
             "command": " ".join(command),
             "passed": subprocess.run(
-                [uv, "run", "--locked", "--no-sync", *command], cwd=ROOT
+                [*uv, "run", "--locked", "--no-sync", *command], cwd=ROOT
             ).returncode
             == 0,
         }

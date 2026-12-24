@@ -21,7 +21,7 @@ Requested by the owner on 2026-12-23 as queue item Q15. Starting commit `704bace
 | Error handling | Cause and next step for each code, engine log recognition, search by request ID | Done |
 | Security | Host name check against DNS rebinding, browser headers on all responses, 8 KiB address limit, no server banner, 64-connection limit | Done |
 | Project Control | One page with refresh, pause, light and dark themes, phone layout and keyboard-readable charts | Done |
-| After #248 merges | Measure Playground runs with `backend.measured_run` | Waiting for #248 |
+| After #248 merged | Measure Playground runs with `backend.measured_run` | Done. New trials record CPU time and peak memory; old trials are unchanged |
 | Later | History across restarts, notifications, measurement of killed runs and of Blender child processes | Not started |
 
 ## Results on the owner's Windows computer, 2026-12-23
