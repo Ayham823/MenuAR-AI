@@ -9,7 +9,8 @@ stages is separate and unchanged: the project stays in Stage 14.
 ## الخلاصة بالعربية
 
 - هذه هي الخطة الهندسية الوحيدة. قائمة التنفيذ الوحيدة هي `NEXT_WORK.md`.
-- اكتمل DEV-00 وDEV-01 وDEV-02 وDEV-03. دُمجت أدوات DEV-04 إلى DEV-09 في #250 بعد اختبارها، وأول رفع فعلي إلى Drive ينتظر استئناف المزامنة على حاسوب المالك.
+- أُغلق التطوير في 24 ديسمبر 2026 بالإصدار `v0.1.0`. اكتملت DEV-00 إلى DEV-03 وDEV-05 وDEV-06 وDEV-08 وDEV-09 وDEV-11.
+- بقي في DEV-04 تأكيد الرفع إلى Drive، وفي DEV-07 التجربة على حاسوبين.
 - DEV-10 موثّقة دون تطوير إضافي، وDEV-12 مؤجلة، وDEV-13 تحتاج حاسوبًا ثانيًا فعليًا.
 - لا تحذف أي خطوة ملفًا قديمًا، ولا تغيّر معرّف تجربة، ولا تبدأ مرحلة علمية جديدة.
 
@@ -24,20 +25,20 @@ stages is separate and unchanged: the project stays in Stage 14.
 
 ## Stages
 
-| Stage | Depends on | Accepted when | State on 2026-12-24 |
+| Stage | Depends on | Accepted when | State at closing, 2026-12-24 |
 | --- | --- | --- | --- |
 | DEV-00 Audit and planning | — | Inventory of Windows, WSL, GitHub, Docker and Drive is recorded | **Done.** Evidence kept |
 | DEV-01 CI/CD and dependencies | 00 | Locked installs; all required checks run on the exact commit | **Done** in #243. One dated security exception, see below |
 | DEV-02 Docker and runtime | 01 | Workspace and engines start from pinned images, also offline | **Done** in #244 |
 | DEV-03 Data architecture and SQLite | 02 | Independent catalog; every local data folder has a recorded rights decision; gaps documented | **Done**; [closing record](#dev-03-closing-record) |
-| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Merged** in #250 and tested. Five collections saved. Upload to Drive not confirmed: syncing is paused on the owner's computer |
-| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Merged** in #250 and tested. 14 ledger levels, 5 branch levels and 2 reports are listed; all commits verified |
-| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Merged** in #250 and tested. `scripts.registry list`; the catalog covers single files |
-| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Merged** in #250, tested on one computer. Sync into an empty data folder and conflicts work there; the second computer is DEV-13 |
-| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Merged** in #250 and tested. L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
-| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Merged** in #250, tested on Windows. Docker is covered by status; startup was accepted in DEV-02 |
+| DEV-04 DVC and Google Drive | 03 | Versions with SHA-256, incremental transfer, readback, and a restore from Drive | **Open: upload.** Merged in #250 and tested. Six collections are saved and read back from the store folder. Drive syncing was still paused at closing |
+| DEV-05 AI evolution registry | 03 | Every level, including those on unmerged branches, is listed with its full ID and exact commit | **Done** in #250, #252 and the closing pull request. L01 to L21 are in main with their full IDs, and new levels cannot share a number unnoticed |
+| DEV-06 Experiment and artifact registry | 04, 05 | One view of levels, trials, files and versions, built from the existing records | **Done** in #250 and #252. `scripts.registry list` shows levels, engine versions, trials, deliveries and data versions; the catalog covers single files |
+| DEV-07 Multi-computer sync | 04 | Two copies exchange versions; conflicts stop and keep both sides; no live SQLite | **Open: second computer.** Merged in #250. Sync into an empty data folder and conflicts are tested on one computer |
+| DEV-08 Historical reproducibility | 05 | Each recorded commit can be fetched and its saved results checked | **Done** in #250. L01 to L04 rebuilt from their own commits with 14 of 14 saved values equal. The full Git history is a data version |
+| DEV-09 Startup and developer CLI | 04 | `start.ps1` starts Windows and Docker, and offers status, doctor and sync | **Done** in #250, tested on Windows. Docker is covered by status; startup was accepted in DEV-02 |
 | DEV-10 Backup and recovery | 03 | Existing backup and restore paths are documented and tested | **Documented**, see [below](#dev-10-backup-and-recovery). No further development now |
-| DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Merged** in #249. Playground trials now also record CPU time and peak memory |
+| DEV-11 Observability, performance, security | 02 | Project Control shows health, performance, errors and security | **Done** in #249 and #250. Playground trials also record CPU time and peak memory |
 | DEV-12 Distributed computing | real need | — | **Deferred** until one computer is not enough |
 | DEV-13 Two-computer acceptance | 04, 07, 09 | A second physical computer clones, restores, runs, syncs and recovers from the documents alone | **Waiting** for a second computer (queue item Q4) |
 
@@ -56,10 +57,10 @@ acceptance criteria. "Works" means tested on the owner's computer or in CI.
 | D03 Developer Environment | DEV-01, DEV-09 | Works | `uv.lock`, [start.ps1](../../start.ps1.md) |
 | D04 Container Registry | DEV-02 | **Open.** Images are built on each computer; none is published | Queue item Q18 |
 | D05 DataOps | DEV-03, DEV-04 | Works | [data catalog](../../scripts/data_catalog.py.md), [data versions](../../scripts/data_versions.py.md) |
-| D06 Shared Storage | DEV-04 | **Open.** The upload to Drive is not confirmed | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
+| D06 Shared Storage | DEV-04 | **Open.** The data is ready in the store folder; the upload to Drive is not confirmed | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
 | D07 Distributed Development | DEV-07, DEV-13 | **Open.** Sync works on one computer; the second is not tested | [sync](../../scripts/workspace.py.md), Q4 |
 | D08 Distributed Computing | DEV-12 | Deferred until one computer is not enough | — |
-| D09 MLOps | DEV-05, DEV-08 | Level history works. Model promotion and training stay paused | [levels](../../scripts/levels.py.md) |
+| D09 MLOps | DEV-05, DEV-08 | Level history and the engine catalogue work. Model promotion and training stay paused | [levels](../../scripts/levels.py.md), [engines](../../backend/engine_catalog.py.md) |
 | D10 Research Platform | DEV-05, DEV-11 | Works for saved results | [Research & AI](../../frontend/README.md) |
 | D11 Experiment Management | DEV-06 | Works | [registry](../../scripts/registry.py.md) |
 | D12 Artifact Management | DEV-04, DEV-06 | Works | [data versions](../../scripts/data_versions.py.md) |
@@ -69,7 +70,7 @@ acceptance criteria. "Works" means tested on the owner's computer or in CI.
 | D16 Observability | DEV-11 | Works | [DEV-11](DEV-11-OBSERVABILITY.md) |
 | D17 Backup & Recovery | DEV-10 | Works on one computer | [below](#dev-10-backup-and-recovery) |
 | D18 Infrastructure as Code | DEV-01, DEV-02 | Works: images, services and CI are defined in files. No servers | `Dockerfile`, `docker/`, `compose.yaml` |
-| D19 Release Management | DEV-08, DEV-13 | **Open.** The process is written; no release or tag exists | [releases](VIEWER_AND_RELEASES.md), Q18 |
+| D19 Release Management | DEV-08, DEV-13 | Works. `v0.1.0` is the first release, and the steps for the next one are written | [releases](VIEWER_AND_RELEASES.md#releases) |
 | D20 AI Agent Coordination | DEV-00 | Works | [AGENTS](../../AGENTS.md), [queue](../../NEXT_WORK.md) |
 | D21 Developer CLI | DEV-09 | Works | [status, doctor, sync](../../scripts/workspace.py.md) |
 | D22 Performance & Cost | DEV-11 | Performance is measured. No paid service is used | [DEV-11](DEV-11-OBSERVABILITY.md) |
@@ -105,7 +106,7 @@ Known gaps. All related files stay in place:
 | 846 Drive files with no local match | Stay on Drive. Compare when a task needs them |
 | 1,130 indexed files without a declared licence | Not cleared for publication, training or evidence. The recovered WSL copy stays on its computer |
 | Missing manifest of the first Commons cohort | Stays missing. Do not substitute another |
-| Drive folder `2026-12-18-Claude-results` (five files) without pinned digests | Pin it after its bytes are read back and checked |
+| Drive folder `2026-12-18-Claude-results` without pinned digests | Pin it after its bytes are read back and checked. Copies of its runs are in the `engine-runs` collection |
 
 ## DEV-10 backup and recovery
 
