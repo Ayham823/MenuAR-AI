@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,7 +18,7 @@ from backend.app import create_app
 from backend.atomic import read_json, write_json
 from backend.errors import Fault
 from backend.settings import Settings
-from scripts import levels
+from scripts import levels, registry
 
 
 class AtomicRecordTests(unittest.TestCase):
@@ -140,7 +141,9 @@ class ReferenceTests(unittest.TestCase):
 
 class LevelFileTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.repository = Path(self.enterContext(TemporaryDirectory()))
+        self.root = self.repository / "evaluation"
+        self.root.mkdir()
         self.ledger = self.root / "levels.json"
         self.ledger.write_bytes(levels.LEDGER.read_bytes())
         self.record = {
@@ -179,7 +182,7 @@ class LevelFileTests(unittest.TestCase):
         before = self.ledger.read_bytes()
         levels.register(entry, self.ledger)
         self.assertEqual(self.ledger.read_bytes(), before)
-        saved = json.loads((self.root / "levels" / "L97-authored.json").read_text("utf-8"))
+        saved = json.loads((self.root / "levels" / "L97.json").read_text("utf-8"))
         self.assertEqual(saved, entry)
         self.assertEqual(list(levels.load(self.ledger)), [*levels.load(), "L97-authored"])
         with self.assertRaisesRegex(ValueError, "positive"):
@@ -191,8 +194,55 @@ class LevelFileTests(unittest.TestCase):
             levels.register(self.draft("L98-second"), self.ledger)
         with self.assertRaisesRegex(ValueError, "L99-elsewhere"):
             levels.register(self.draft("L99-here"), self.ledger, used={99: {"L99-elsewhere"}})
-        with self.assertRaisesRegex(ValueError, "L18-short-name"):
+        with self.assertRaisesRegex(ValueError, "L20-short-name"):
             levels.register(self.draft("unnumbered"), self.ledger)
+
+    def test_two_branches_with_the_same_number_cannot_merge(self):
+        def git(*args, check=True):
+            identity = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
+            return subprocess.run(
+                ["git", *identity, *args], cwd=self.repository, check=check, capture_output=True
+            )
+
+        git("init", "-q", "-b", "main")
+        git("add", ".")
+        git("commit", "-q", "-m", "ledger")
+        for branch, ident in (("one", "L98-first"), ("two", "L98-second"), ("three", "L99-free")):
+            git("checkout", "-q", "-b", branch, "main")
+            levels.register(self.draft(ident), self.ledger)
+            git("add", ".")
+            git("commit", "-q", "-m", ident)
+        git("checkout", "-q", "main")
+        git("merge", "-q", "--no-edit", "one")
+        self.assertNotEqual(git("merge", "--no-edit", "two", check=False).returncode, 0)
+        git("merge", "--abort")
+        git("merge", "-q", "--no-edit", "three")
+        self.assertEqual(list(levels.load(self.ledger))[-2:], ["L98-first", "L99-free"])
+        self.assertEqual(levels.load_at("HEAD", self.repository), levels.load(self.ledger))
+        commit = git("rev-parse", "HEAD").stdout.decode().strip()
+        with patch.object(registry, "ROOT", self.repository):
+            level = registry.branch_level({"id": "L99-free", "recorded_at": commit})
+            self.assertIsNone(registry.branch_level({"id": "L99-free", "recorded_at": "0" * 40}))
+        self.assertEqual(level, self.draft("L99-free"))
+
+    def test_only_the_two_historical_pairs_share_a_number(self):
+        recorded = [row["id"] for row in registry.branch_records()["levels"]]
+        saved = [*levels.load(), *recorded]
+        self.assertEqual(levels.clashes(saved), {})
+        for value, pair in levels.SHARED.items():
+            self.assertEqual({ident for ident in saved if levels.number(ident) == value}, pair)
+        self.assertEqual(
+            levels.clashes([*saved, "L15-third", "L17-other"]),
+            {
+                15: sorted([*levels.SHARED[15], "L15-third"]),
+                17: ["L17-adaptive-capture-replay-nutrition5k", "L17-other"],
+            },
+        )
+
+    def test_recorded_branch_numbers_stay_reserved_without_the_branches(self):
+        with patch.object(levels, "_git", return_value=""):
+            used = levels.used_numbers()
+        self.assertEqual({15, 16, 17} - set(used), set())
 
     def test_experiment_record_is_checked(self):
         for change in ({"artifacts": {"glb": "short"}}, {"inputs": [{"name": "x"}]}, {"other": 1}):
@@ -207,11 +257,11 @@ class LevelFileTests(unittest.TestCase):
     def test_edited_or_renamed_files_are_noticed(self):
         levels.register(self.draft(), self.ledger)
         levels.load(self.ledger)
-        path = self.root / "levels" / "L97-authored.json"
+        path = self.root / "levels" / "L97.json"
         entry = json.loads(path.read_text("utf-8")) | {"title": "A longer changed title"}
         path.write_text(json.dumps(entry), "utf-8")
         self.assertEqual(levels.load(self.ledger)["L97-authored"]["title"], entry["title"])
-        path.rename(path.with_name("L96-other.json"))
+        path.rename(path.with_name("L96.json"))
         with self.assertRaisesRegex(ValueError, "file name"):
             levels.load(self.ledger)
 
