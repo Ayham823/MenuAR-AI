@@ -1,0 +1,1833 @@
+{
+ "format": "menuar.learned-matching-evidence.v1",
+ "date": "2026-12-18",
+ "code_commit": "af2a7f37f725675ae7911403988601a325810267",
+ "release": "Owner approved downloading and using pretrained ALIKED/LightGlue weights for this experiment (project thread, 2026-12-18).",
+ "weights": {
+  "aliked-n16rot.onnx": {
+   "url": "https://github.com/colmap/colmap/releases/download/3.13.0/aliked-n16rot.onnx",
+   "sha256": "39c423d0a6f03d39ec89d3d1d61853765c2fb6a8b8381376c703e5758778a547",
+   "bytes": 2997054
+  },
+  "aliked-lightglue.onnx": {
+   "url": "https://github.com/colmap/colmap/releases/download/3.13.0/aliked-lightglue.onnx",
+   "sha256": "b9a5de7204648b18a8cf5dcac819f9d30de1a5961ef03756803c8b86c2dceb8d",
+   "bytes": 45804950
+  },
+  "note": "Same URLs and digests as compiled into PyCOLMAP 4.2.1; not committed."
+ },
+ "engine": {
+  "pycolmap": "4.2.1",
+  "onnxruntime": "1.32.0",
+  "numpy": "2.5.5",
+  "pillow": "13.0.0",
+  "python": "3.13.18",
+  "threads": 1,
+  "mapper_seed": 42,
+  "verification_ransac_seed": 42
+ },
+ "why_not_pycolmap_aliked": "The PyPI pycolmap 4.2.1 wheel aborts with 'ALIKED feature extraction requires ONNX support'; scripts.learned_matching runs the same ONNX exports with ONNX Runtime and COLMAP's pre/post-processing, then PyCOLMAP verification and mapping.",
+ "baseline": "SIFT rows are scripts.matching_sweep (v1 = scripts.engines sfm --cpu-profile recipe, guided = 8192 features + guided matching) rerun on this host; v1 and guided reproduced the L15 values exactly on every set.",
+ "sources": {
+  "nutrition5k": "https://github.com/google-research-datasets/Nutrition5k (CC BY 4.0); stream sha256 olives 6a9e74edf7ab88abae5e2f997676cd159469ad2953bab38353ce728f31f71e1b, bread ce0a27c9ed220256c0a5860ec4115682f6cf40597754bbe9e474eccf6fb7ba7a",
+  "burger": "owner photos of level L12; not committed, digests only",
+  "nufood": "NU FOOD 360x10 v1.1 (CC BY-SA 4.0, archive sha256 027dca648df755ee6ce5091425b2e32ea40cfc65cfa1289ae503d4794d1ee579); plastic replicas, auxiliary control only, not real-food evidence"
+ },
+ "prepare": "backend.level_generation.prepare (1600 px, JPEG q92); inputs byte-identical to L15 for the six shared sets",
+ "checks": {
+  "seeded_repeat": "Keypoints and LightGlue matches were byte-identical across two full bread runs. Unseeded verification (RANSAC seed -1) changed 46 of 91 inlier sets and the point count (2,483 vs 2,476), so the code now seeds it (42) and every learned row was re-verified and re-mapped from its stored matches; three seeded bread runs gave the same PLY (8db9fee29919...).",
+  "unseeded_nufood": "Before seeding, NU FOOD gave cheese aliked-lg 7/24 and fish aliked-lg-low 24/24 (1,017 points); seeded gave cheese 24/24 (499) and fish 24/24 (864). Registration on these replicas depends on the RANSAC seed.",
+  "pose_agreement_vs_guided_sift": {
+   "bread": 0.15,
+   "olives": 1.38,
+   "bread-wide": 0.63,
+   "olives-wide": 0.96,
+   "unit": "max difference in degrees of each photo's rotation from the first photo, aliked-lg vs guided SIFT, all 14 photos"
+  },
+  "nufood_ring_steps": "NU FOOD views 1-24 are two rings at about 30 degree steps (one step is the ring change). Seeded 24/24 models have only 14/23 (cheese aliked-lg), 10/23 (cheese low) and 9/23 (fish low) consecutive steps within 20-40 degrees, with steps of 2-127 degrees: many poses are wrong (likely the near-symmetric bun on a plain black background).",
+  "burger_tray_4k_points": "All 50 points of the 3-photo burger-tray aliked-lg-4k model lie on the printed feather of the tray, none on the burger (checked by drawing them on the photos)."
+ },
+ "timing": {
+  "isolated_bread": {
+   "v1": 31.1,
+   "guided": 132.2,
+   "aliked-lg": 948.2,
+   "aliked-lg_parts": {
+    "extract": 68.1,
+    "match_and_unseeded_verify": 864.8,
+    "map": 15.3
+   },
+   "unit": "seconds, one thread, at most one other one-thread job on the 4-core host"
+  },
+  "note": "Other times ran with up to 4 one-thread jobs on a 4-core container. aliked-lg-4k took 2,737-2,888 s per 14-photo set. LightGlue on CPU dominates."
+ },
+ "not_run": "burger-all aliked-lg-4k (out of memory in the first parallel attempt, not repeated); bread/olives aliked-lg-low (2,048-keypoint cap already reached at 0.2, so it changes nothing there).",
+ "private_outputs": "project files learned-matching/2026-12-18 (summaries, PLYs, databases, prep scripts, burger figure)",
+ "sets": {
+  "olives": {
+   "input": "dish_1551489812 camera A, frames 24-76 step 4 (same 14 as food-mask v2)",
+   "data_class": "public_real_food",
+   "photos": 14,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "036d08595566ade42006f3289e2e720203751901a588544639cf28a980fc846b"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "c21a44c27624d1db62a14df3e2fe18abb89ece8e2b4461ff13e3c0a2840a4510"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "be175db85fb328b037950ce08bc443f0e980785023a61a900b047d1dffd1a09c"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "b8afada566ebef2e389e25dd5a51be5e1d255e9b7e5d5cde37ea191c32829b31"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "cef2ee2b4b1755129af27de2c56daf55a14db17dda4c28ad14f4384c411a3955"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "c22019ea1685e8bfb4317ffda4d242ff10650248ea6a0dcda778f490a017a82e"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "f5ee422a90ec30af8744579a3f84e722e2b2d64ada65fcfedaf113d266e855c6"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "426d8a50b380e294d0e8f5f37203151f1c2ffd26b24a6c8eae9a0fff900c5306"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "6ec93990d9d1cd582aa648ca65b04ce334b77d190982b24dda471896d066444b"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "54962b843cc8a49473e1cc679c13882d04ea76136d15d9c0715958cfe9687637"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "820914ee629827a63cb3499e11450880d9915ff157b7c75884ccd2f4b3efeb10"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "ca422f276c120b6ee4fc1e40221b98f2ef0955c42168341f25b8541fb5f44287"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "ba80a1571a1740c54e43aa871042dd9d8fd64ccd5d29490bcadaa5e88579cf8f"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "3933ab85833ed95cc9fd9946ce7cb879eef18161fc620ac393fda4ff3d9ccf3a"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 91,
+     "models": 3,
+     "largest_registered": 14,
+     "largest_distinct_views": 7,
+     "linked_any_model": 14,
+     "largest_points": 4228,
+     "largest_reprojection_px": 1.1843,
+     "largest_ply_sha256": "36db22cbee89a6f42b1c9b3fb4bd7d1ea74d690f337472113bda28a4da9a99b1",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 16.1,
+      "match": 53.5,
+      "map": 48.0,
+      "total": 117.6
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 91,
+     "models": 4,
+     "largest_registered": 5,
+     "largest_distinct_views": 4,
+     "linked_any_model": 12,
+     "largest_points": 1214,
+     "largest_reprojection_px": 0.4477,
+     "largest_ply_sha256": "e1760b1fea7fc89f6152be9d8dd8c3327f9df3a512c1eafb3204be9eaf1d20f7",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg"
+     ],
+     "seconds": {
+      "extract": 20.1,
+      "match": 4.1,
+      "map": 7.4,
+      "total": 31.6
+     }
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 2,
+     "largest_registered": 14,
+     "largest_distinct_views": 7,
+     "linked_any_model": 14,
+     "largest_points": 2355,
+     "largest_reprojection_px": 1.2719,
+     "largest_ply_sha256": "54858454799df934f469a60d439eef892841da390e39b59094d34bf986b520e5",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 72.4,
+      "match_unseeded_verify": 902.7,
+      "verify": 0.7,
+      "map": 15.3
+     },
+     "keypoints_mean": 2029.4,
+     "raw_matches": 91929,
+     "largest_consecutive_rotations_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2,
+      2.4,
+      4.2,
+      2.9,
+      1.4,
+      4.3,
+      3.7
+     ]
+    }
+   ]
+  },
+  "bread": {
+   "input": "dish_1550710715 camera A, frames 24-76 step 4 (same 14 as the v1/v2 comparison)",
+   "data_class": "public_real_food",
+   "photos": 14,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "0da7c9ac44289ee1cd0260bb729ea44441a14e9aa5e4ef607856338a40caabeb"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "c93a8c0c93fcfa887c8a3dd9c88a4c372d5298c491d15951b245070fe7bb1443"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "f831e10d2504c3b3e2799e5604e183b3bef46ddf72f43114544c08438b924f6a"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "dcdb6d856d147a9fef23ceeb6bd981bdd06a0efcb7a3239520a398ad6614bc82"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "48c89da91f0b0535e7699a4e82aada1665cac919cb555ee3d03f96df2c9fe5d1"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "e352959c29747bffbe289a31daa09477a79db9b193633236c745a9688c33c3d7"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "086655389075672fe15746893d6885b37f662b8ee67be6d4f6db4ef66c2a4057"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "d306cd864960e4d41865329fae21ebb2cb6d4a9e12ad56d6c14d4909bd71569e"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "8d3743191febe9c05b8a6f27169d596a25265d03f3f7639f6713db970ceea0cc"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "e2982ef3a994e9d1b7cf1f9f1ace2c2e5a443f2d4e4e7fae817c5b6f4c34b116"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "6d5a76d68fdb2d0f4e35d38deaabb75d6f2040959c2555b2a9348758588d2780"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "cb16ccc6c7c2556600b608b6d713094fe66c80ad1fa20928a8f3ecb41d75f2cf"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "a85bdee403ac11fc8e0541cdfa200e0100bf3c33b9aeca5c125c91e309306ea5"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "95a9ff68b8fe4acd6d96b37a09b36367c8ad88e41465f196c731f4ba731bb772"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 7,
+     "linked_any_model": 14,
+     "largest_points": 5322,
+     "largest_reprojection_px": 1.0016,
+     "largest_ply_sha256": "dbfff6667d2fa9441b868b2e0679cb416f85f14da188f32ff3baa0f243746bee",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 20.5,
+      "match": 88.5,
+      "map": 29.9,
+      "total": 138.8
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 7,
+     "linked_any_model": 14,
+     "largest_points": 2749,
+     "largest_reprojection_px": 0.6735,
+     "largest_ply_sha256": "7301985a1a01be927d3b9683e347df87ecbecf8a3b19b8f97f05f91b30d6e996",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 19.5,
+      "match": 4.7,
+      "map": 11.4,
+      "total": 35.6
+     }
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 7,
+     "linked_any_model": 14,
+     "largest_points": 2486,
+     "largest_reprojection_px": 1.0289,
+     "largest_ply_sha256": "8db9fee2991956bcf4835777b0cc5612623dcd4df34a2acb67b76f32c97a1a42",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 72.8,
+      "match_unseeded_verify": 875.8,
+      "verify": 0.8,
+      "map": 11.5
+     },
+     "keypoints_mean": 2032.6,
+     "raw_matches": 94703,
+     "largest_consecutive_rotations_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2,
+      2.7,
+      4.9,
+      2.5,
+      1.5,
+      4.2,
+      4.1
+     ]
+    }
+   ]
+  },
+  "olives-wide": {
+   "input": "dish_1551489812 camera A, frames 54-132 step 6 (spans the camera motion)",
+   "data_class": "public_real_food",
+   "photos": 14,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "009567357da0498eeb86d801d3153ca895932ed09b2b561a881038cf9feeb405"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "54962b843cc8a49473e1cc679c13882d04ea76136d15d9c0715958cfe9687637"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "8912c674f5289ee5e4ccbb278ba1a80acdbf31a82bc9141a6d8abdb3a45ca366"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "ba80a1571a1740c54e43aa871042dd9d8fd64ccd5d29490bcadaa5e88579cf8f"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "7ade8fda747d432cb41f3348a21b92c7a535c3ced260932103ce11f18186b191"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "a2fdaccddc3eb22afec94a4cddbaef2f31fba24b836c24eb658b4b94f9f003bb"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "a03223255387833e30d169414db101ed0995a699085fd6467a9f078f60d7121e"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "bf475bc3db2b6bb7b5740ee04b213f6479b2ba149b57ce052c95cd791f8931b0"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "6d67e7dfa8d43b3c524adbcd38cfe0965bd6673ee2f198ebe430589f8046381f"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "5d60895f0f52d6664809eade6562ca406727ad981a54c09a598ca91f5486b2b9"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "cc95b028072e55d04a1d9ece8767da2cecb8a5d8944436ad4e447234f49e67a4"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "16e5ba441c864ad348363b8da9d1c707b96da2c02877fd6b17e365ecb078dcaa"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "c41a1f024949f64458c07982fdafe694611e85d33f0dbf96dc8c8cdb6f75bc32"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "515363764e2dea7a79b2f31dbf563120668e93fd052643063992557ed157bc48"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 5245,
+     "largest_reprojection_px": 1.1736,
+     "largest_ply_sha256": "650e3407e096773ab68f41f3bb7ab5ef0d50a64d3baadf2beb66ff4d5e8723d7",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 17.3,
+      "match": 34.5,
+      "map": 8.0,
+      "total": 59.7
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 1978,
+     "largest_reprojection_px": 0.647,
+     "largest_ply_sha256": "c10b65170101fa321171a17f4078598a18a8b7eaae3ef83db903c6c6fa0aaf20",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 16.4,
+      "match": 5.9,
+      "map": 6.7,
+      "total": 29.0
+     }
+    },
+    {
+     "config": "aliked-lg-4k",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "max_image_size": 1600,
+      "max_num_features": 4096,
+      "keypoint_min_score": 0.2,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 5134,
+     "largest_reprojection_px": 1.4893,
+     "largest_ply_sha256": "ebbd8e50ef3b471facc16123e4d7cff0c02e15d7a19e0a299884c9ad3fb8839c",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 84.1,
+      "match_unseeded_verify": 2639.0,
+      "verify": 1.2,
+      "map": 13.2
+     },
+     "keypoints_mean": 3516.6,
+     "raw_matches": 145143,
+     "largest_consecutive_rotations_deg": [
+      6.4,
+      3.2,
+      5.9,
+      6.5,
+      0.6,
+      6.6,
+      4.6,
+      2.8,
+      6.8,
+      4.9,
+      3.6,
+      8.4,
+      7.8
+     ]
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 2,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 3503,
+     "largest_reprojection_px": 1.401,
+     "largest_ply_sha256": "ee65e895213733731abe937227ed53aaea4f270020b4c72b1f974bdce197666f",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 65.3,
+      "match_unseeded_verify": 876.5,
+      "verify": 0.8,
+      "map": 7.3
+     },
+     "keypoints_mean": 2037.1,
+     "raw_matches": 87384,
+     "largest_consecutive_rotations_deg": [
+      6.4,
+      3.2,
+      5.9,
+      6.6,
+      0.5,
+      6.7,
+      4.7,
+      2.8,
+      6.9,
+      4.9,
+      3.6,
+      8.5,
+      7.9
+     ]
+    }
+   ]
+  },
+  "bread-wide": {
+   "input": "dish_1550710715 camera A, frames 54-132 step 6",
+   "data_class": "public_real_food",
+   "photos": 14,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "ab79118bb6ca52e3f1f39a258c1e40313fed8a0818fe215782f00db3f193c0f9"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "e2982ef3a994e9d1b7cf1f9f1ace2c2e5a443f2d4e4e7fae817c5b6f4c34b116"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "082ec3de07f012a210c795c1343108fae97dfbdf056d94e627d27c563ec3aa21"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "a85bdee403ac11fc8e0541cdfa200e0100bf3c33b9aeca5c125c91e309306ea5"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "e4383324ee441e3e4a21b1fdcf71604ca9560f7beb2195b083f9cfc931f9f3bd"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "ffca709b61d2705bf643e2c987f05762efe711f02a57d5d72a96a73c8a73c95d"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "b6393aabb46757177cc6a12ae397bff53bbd501ffb94a84abfbe2a7ba4ce4a56"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "343254ebfaa8d5bcafcd2c9df8d4960fd9a36198314cafed00e416d838141721"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "14a6debed27343843be43aebf48ea8e60502461d784e7f0d2defece2f353ed82"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "22612fe4620edeab1c91aa408c85fdf0c081e33fc225bc95770974237de5719e"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "d0da1828189c9b796cad7de8dffadb83d32a61469528aa77e283a7acc0790d8d"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "1ded553417e218e6062a2c08e1422ad4404f7ae63e6bb02ed6e18dc9da752357"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "07b2b0c428fff13054fa6ed20b1728d8a8b2eb2fbfbf8d476ddc90b6ce52d43c"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "cacf9cfcbac564ab401daf6e58f2a9d5025a1e107b75ddaf041f145a21fb23ce"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 5765,
+     "largest_reprojection_px": 0.9836,
+     "largest_ply_sha256": "70c12f98675e8a3a163b4d353ce2882dddc4ed7c4bccfb04fd96d4074ba1ebea",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 19.5,
+      "match": 56.5,
+      "map": 6.3,
+      "total": 82.3
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 2265,
+     "largest_reprojection_px": 0.7192,
+     "largest_ply_sha256": "4c30594e3a462b06363a1e89d190d3a3f70543f2080623c0317d6e94571837be",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 17.9,
+      "match": 4.1,
+      "map": 3.3,
+      "total": 25.2
+     }
+    },
+    {
+     "config": "aliked-lg-4k",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "max_image_size": 1600,
+      "max_num_features": 4096,
+      "keypoint_min_score": 0.2,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 5126,
+     "largest_reprojection_px": 1.2825,
+     "largest_ply_sha256": "796a522d4ba9bbd6bc5bcda6a8ca97edd86efc26bc345153820592cca6b42d28",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 86.6,
+      "match_unseeded_verify": 2790.3,
+      "verify": 1.0,
+      "map": 9.8
+     },
+     "keypoints_mean": 3603.2,
+     "raw_matches": 154876,
+     "largest_consecutive_rotations_deg": [
+      7.0,
+      2.7,
+      5.7,
+      6.9,
+      0.7,
+      6.0,
+      5.0,
+      2.7,
+      6.5,
+      5.5,
+      3.4,
+      7.8,
+      8.7
+     ]
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 91,
+     "models": 1,
+     "largest_registered": 14,
+     "largest_distinct_views": 13,
+     "linked_any_model": 14,
+     "largest_points": 3286,
+     "largest_reprojection_px": 1.1608,
+     "largest_ply_sha256": "d0d6dca150b89777e36af96c0c8964a62c79163e5851c132bd1fcb818edb49eb",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg"
+     ],
+     "seconds": {
+      "extract": 66.7,
+      "match_unseeded_verify": 880.8,
+      "verify": 0.7,
+      "map": 5.6
+     },
+     "keypoints_mean": 2038.4,
+     "raw_matches": 91026,
+     "largest_consecutive_rotations_deg": [
+      7.0,
+      2.7,
+      5.7,
+      6.9,
+      0.7,
+      6.1,
+      5.0,
+      2.7,
+      6.5,
+      5.5,
+      3.4,
+      7.8,
+      8.7
+     ]
+    }
+   ]
+  },
+  "burger-tray": {
+   "input": "owner L12 tray photos (6), WhatsApp re-encode, private",
+   "data_class": "real_reported",
+   "photos": 6,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "3be0180b7d4a2f44b109858f999a6a9b835e4054bc12873e44e00a62e2e6f10f"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "cccbf6e0d2efd57c6f8a2bab115f61550dc1a5a3887512b3700a3fad8a3f2c5c"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "604f4a73e5c7abccb9feed0878cdf74cef59ca75e106cc3371ef04f983ffb267"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "6c4e29a8ca73122ae0abe048bab2f667e0a627e1c71c82ad018be2f5d39dc8b4"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "f98db6b2853ac5c00206486f20c048f4fa5c50a058a8b94900013b4a26ee9eb4"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "458a069563282d8559e642742772540964cfd68afb4714cbc83a12e6d9f73e90"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 11,
+     "models": 1,
+     "largest_registered": 6,
+     "largest_distinct_views": 6,
+     "linked_any_model": 6,
+     "largest_points": 1037,
+     "largest_reprojection_px": 0.9333,
+     "largest_ply_sha256": "3a3ebe58e6bdb93c38a27d5a1678c269bd5b79454c3c0d49d8c927c2e703a7a9",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg"
+     ],
+     "seconds": {
+      "extract": 18.8,
+      "match": 74.4,
+      "map": 0.9,
+      "total": 94.1
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 7,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 20.4,
+      "match": 1.4,
+      "map": 0.1,
+      "total": 21.9
+     }
+    },
+    {
+     "config": "aliked-lg-4k",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 4096,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 9,
+     "models": 1,
+     "largest_registered": 3,
+     "largest_distinct_views": 3,
+     "linked_any_model": 3,
+     "largest_points": 50,
+     "largest_reprojection_px": 0.8809,
+     "largest_ply_sha256": "6ed71d89775d2d5d47b593a1a8f37e3c1fbd257cea7e5e7ef7d4079bf41b4a08",
+     "largest_images": [
+      "00.jpg",
+      "02.jpg",
+      "05.jpg"
+     ],
+     "seconds": {
+      "extract": 43.4,
+      "match_unseeded_verify": 398.7,
+      "verify": 0.6,
+      "map": 0.2
+     },
+     "keypoints_mean": 4092.7,
+     "raw_matches": 1863,
+     "largest_consecutive_rotations_deg": [
+      16.9,
+      106.4
+     ]
+    },
+    {
+     "config": "aliked-lg-low",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.05,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 10,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 37.3,
+      "match_unseeded_verify": 86.6,
+      "verify": 0.9,
+      "map": 0.1
+     },
+     "keypoints_mean": 2047.0,
+     "raw_matches": 1048
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "keypoint_min_score": 0.2,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 10,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 39.6,
+      "match_unseeded_verify": 92.3,
+      "verify": 0.8,
+      "map": 0.1
+     },
+     "keypoints_mean": 2047.0,
+     "raw_matches": 1048
+    }
+   ]
+  },
+  "burger-all": {
+   "input": "owner L12 photos, 6 tray + 2 wood (two scenes), private",
+   "data_class": "real_reported",
+   "photos": 8,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "3be0180b7d4a2f44b109858f999a6a9b835e4054bc12873e44e00a62e2e6f10f"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "cccbf6e0d2efd57c6f8a2bab115f61550dc1a5a3887512b3700a3fad8a3f2c5c"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "604f4a73e5c7abccb9feed0878cdf74cef59ca75e106cc3371ef04f983ffb267"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "6c4e29a8ca73122ae0abe048bab2f667e0a627e1c71c82ad018be2f5d39dc8b4"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "f98db6b2853ac5c00206486f20c048f4fa5c50a058a8b94900013b4a26ee9eb4"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "458a069563282d8559e642742772540964cfd68afb4714cbc83a12e6d9f73e90"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "ea4773b82f0b39ebe9d3ab6a5db26cc02991e1f1978d6dad95edfd028026173a"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "cf4c8c98e0ee1ad63ee35fa4127255443e921994c1eeae7650f9ed27140b9a98"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 14,
+     "models": 1,
+     "largest_registered": 7,
+     "largest_distinct_views": 7,
+     "linked_any_model": 7,
+     "largest_points": 1089,
+     "largest_reprojection_px": 0.828,
+     "largest_ply_sha256": "1aa00b720e89d7fabd5006115663a9316c4f75425f2700cbb74af7f1852c57ce",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg"
+     ],
+     "seconds": {
+      "extract": 25.5,
+      "match": 96.6,
+      "map": 1.9,
+      "total": 124.0
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 9,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 26.3,
+      "match": 1.6,
+      "map": 0.0,
+      "total": 27.9
+     }
+    },
+    {
+     "config": "aliked-lg-low",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.05,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 11,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 52.2,
+      "match_unseeded_verify": 162.8,
+      "verify": 1.9,
+      "map": 0.2
+     },
+     "keypoints_mean": 2047.1,
+     "raw_matches": 1400
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.2,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 11,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 50.4,
+      "match_unseeded_verify": 156.1,
+      "verify": 1.9,
+      "map": 0.2
+     },
+     "keypoints_mean": 2047.1,
+     "raw_matches": 1400
+    }
+   ]
+  },
+  "nufood-cheese-burger": {
+   "input": "NU FOOD 360x10 v1.1 09.cheese_burger orig views 1-24 (low and mid rings), PNG -> JPEG q95 -> prepare",
+   "data_class": "external_replica",
+   "photos": 24,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "fbed881eb9061297c8d6ca50f80a858f6efbd9ea2b5fc603277e158643d3d6f5"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "2047fa494bd23863e3a16d37b4c987a26e3c9eb0d4874300acfc0efb9a3780e5"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "7b66c9defc26a635737d65e9e08d21faf7fc37aac52e34621c7d060819280cf4"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "46dca831b33f1d582c2b02607f7220ee35bae82cb2ae5108a8ec8c4d7e09c9b4"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "4cd8c4b390c60eb850ebeda1186a93cd2cba77e616c6d2efe85177ec0ccc6b9e"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "bdf98cfab236945373c1ee21903e3f9ae2b1d5888fc6fb55b8fa88884c9c6dd9"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "83f4f0bf189f397c57951a53a9502be3c629305fa5f494ac839dfa4fc42572a8"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "e478b9226b736ec1ea299689f05854acd28da809cd078668444b52c81f1e56ea"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "538d9e955caac9aec056abd3123ed7d11de31c7946c7d796f249ce566a04231a"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "0b48600e620e52efe35d630c35b194a113e2b514f62437b79d634cd356135dd1"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "0fdfdf64462226dde13a9a8255bb97b29f6ee9d7248e35e91d0e4931c61ad34d"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "dd14a070e7d3b94e005bc8188bce50844b57e4ad94d673cd3dd3af932d0bc885"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "5d6150fb19b0872a2a1aaec03d825c631fd857549918dc20c348af1db62675b6"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "9046e955eea2ba5c1db02cfa1269ad79f321503ea8461082c879327816b5984c"
+    },
+    {
+     "name": "14.jpg",
+     "sha256": "383a24c5cd0907315b017bf37f8b2751ae31d32e29dd5836edb1c99ae2b01cd3"
+    },
+    {
+     "name": "15.jpg",
+     "sha256": "f246595f7536008e2853ef1b3b3fc6a52c07c086772f9c415b049d5db8f8cbc5"
+    },
+    {
+     "name": "16.jpg",
+     "sha256": "9957f63710e96ce6ce4e92c198b43f08e9c8118eaf278163b23b6435cd20cb4f"
+    },
+    {
+     "name": "17.jpg",
+     "sha256": "4827cdb2dca9722debd3eb0e7259f90f2147338c052ea5e82adb2cd45ebd3a98"
+    },
+    {
+     "name": "18.jpg",
+     "sha256": "19a8f9508cdc73e145175eda0a1fdd9bafe3bc7cc5ac2f5b2db1fc43319f6554"
+    },
+    {
+     "name": "19.jpg",
+     "sha256": "0395299be9da5127d47b5fdc2d20edf8c0f2900d3c9180a2f47faaaee80161a7"
+    },
+    {
+     "name": "20.jpg",
+     "sha256": "7787d1fd55e1b57194213c2eafbb46c33dd46e728fdf210d44614932f964fe92"
+    },
+    {
+     "name": "21.jpg",
+     "sha256": "90dc69c619fa3ca4794bbc1f49606c2a85a0476947b29094d3755aa8636aa62f"
+    },
+    {
+     "name": "22.jpg",
+     "sha256": "453aae41029a4f14b2211d30d3561be612f09a8ffd2ac6c2243835f56163d47d"
+    },
+    {
+     "name": "23.jpg",
+     "sha256": "5e9b738c793d431d60d9e06712c17b2f9c592d2329011414c0e5b0949c1d889f"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 12,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 9.4,
+      "match": 0.3,
+      "map": 0.1,
+      "total": 9.8
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 12,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 8.6,
+      "match": 0.4,
+      "map": 0.0,
+      "total": 9.0
+     }
+    },
+    {
+     "config": "aliked-lg-low",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.05,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 260,
+     "models": 5,
+     "largest_registered": 24,
+     "largest_distinct_views": 22,
+     "linked_any_model": 24,
+     "largest_points": 826,
+     "largest_reprojection_px": 1.3144,
+     "largest_ply_sha256": "002145da87a06f940172cd5eea8798a16935c6aeb2be3111e7af38f12b78a0a7",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg",
+      "14.jpg",
+      "15.jpg",
+      "16.jpg",
+      "17.jpg",
+      "18.jpg",
+      "19.jpg",
+      "20.jpg",
+      "21.jpg",
+      "22.jpg",
+      "23.jpg"
+     ],
+     "seconds": {
+      "extract": 31.9,
+      "match_unseeded_verify": 139.5,
+      "verify": 0.8,
+      "map": 5.8
+     },
+     "keypoints_mean": 531.0,
+     "raw_matches": 16453,
+     "largest_consecutive_rotations_deg": [
+      33.2,
+      7.3,
+      39.7,
+      24.8,
+      19.9,
+      49.1,
+      26.4,
+      16.9,
+      6.6,
+      19.2,
+      31.8,
+      17.5,
+      30.3,
+      12.0,
+      34.0,
+      25.6,
+      19.2,
+      40.8,
+      18.9,
+      20.3,
+      11.1,
+      12.0,
+      33.0
+     ]
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "keypoint_min_score": 0.2,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 251,
+     "models": 4,
+     "largest_registered": 24,
+     "largest_distinct_views": 23,
+     "linked_any_model": 24,
+     "largest_points": 499,
+     "largest_reprojection_px": 1.2548,
+     "largest_ply_sha256": "b2d5b200960688c8f709af8c32e5b1fa70d92f647fbad8e346c0110ee241ca1c",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg",
+      "14.jpg",
+      "15.jpg",
+      "16.jpg",
+      "17.jpg",
+      "18.jpg",
+      "19.jpg",
+      "20.jpg",
+      "21.jpg",
+      "22.jpg",
+      "23.jpg"
+     ],
+     "seconds": {
+      "extract": 33.4,
+      "match_unseeded_verify": 35.0,
+      "verify": 0.6,
+      "map": 2.2
+     },
+     "keypoints_mean": 189.7,
+     "raw_matches": 11202,
+     "largest_consecutive_rotations_deg": [
+      48.3,
+      21.2,
+      24.5,
+      51.0,
+      26.0,
+      23.9,
+      12.3,
+      35.5,
+      27.3,
+      59.1,
+      27.3,
+      51.6,
+      30.7,
+      73.3,
+      21.9,
+      27.5,
+      18.3,
+      12.8,
+      37.0,
+      20.8,
+      30.6,
+      72.4,
+      28.4
+     ]
+    }
+   ]
+  },
+  "nufood-fish-burger": {
+   "input": "NU FOOD 360x10 v1.1 10.fish_burger orig views 1-24 (low and mid rings), PNG -> JPEG q95 -> prepare",
+   "data_class": "external_replica",
+   "photos": 24,
+   "inputs": [
+    {
+     "name": "00.jpg",
+     "sha256": "0d77d045cfdadcf67b54a4b397b8ed562fa9617f0b04385b051bd3db9879fe52"
+    },
+    {
+     "name": "01.jpg",
+     "sha256": "20b136cd2fdedbdf79092a3afbdd06bd5ec66088fd2134d3d5749ec9f649d2b6"
+    },
+    {
+     "name": "02.jpg",
+     "sha256": "54ea774c4670dfd77c5a07e83c99a045153afbc59213717b3824ed268c6551ce"
+    },
+    {
+     "name": "03.jpg",
+     "sha256": "3084c3bc143e29ee9c356eb6724387601009795bc7c22c7cf521a1db03b5397c"
+    },
+    {
+     "name": "04.jpg",
+     "sha256": "b479c6e5ef8892e88a323b7a4867e469450aeb526fc29c9aabac49db0f8b4d82"
+    },
+    {
+     "name": "05.jpg",
+     "sha256": "5fabcd5a45ea69d44a08bdea614d142a74dd28a228754bf90b211a764428f514"
+    },
+    {
+     "name": "06.jpg",
+     "sha256": "bc194a31e7c97271f016a230e13a6b7a7bebbb279838c9409da2d849cbf2cf5a"
+    },
+    {
+     "name": "07.jpg",
+     "sha256": "34510265700716846bbe2a39166feac11408dbecb21942d6768903b8b20a3ea1"
+    },
+    {
+     "name": "08.jpg",
+     "sha256": "21f98d7595cc2bfa798e0b630861cb7c7f12b887498eea94f86693aed4816079"
+    },
+    {
+     "name": "09.jpg",
+     "sha256": "73f96ee9ccbf589f6116957a732126eaab0c23d09d5be89ae39cfd0552336042"
+    },
+    {
+     "name": "10.jpg",
+     "sha256": "8b48d47704e184f370e6a0c92f1fe8708b98f7b8fcedb63ec015860d9bc70ebd"
+    },
+    {
+     "name": "11.jpg",
+     "sha256": "c4378a7af3dec5405a1cf1fd604e33703c9da28c4b6bd4490a97562781cf5d71"
+    },
+    {
+     "name": "12.jpg",
+     "sha256": "a37b85267c4df612d0d6d06259c1a832b29058e8218bda6267fcf3a9335e0193"
+    },
+    {
+     "name": "13.jpg",
+     "sha256": "c8d314280411d374d97d561d9f8b2a738b9fa10729d9c053f3168fd9884dd234"
+    },
+    {
+     "name": "14.jpg",
+     "sha256": "e1c4711cc0e976eaecec35a0ca34b16f678cc38889a2402d9d49c049ff55cbca"
+    },
+    {
+     "name": "15.jpg",
+     "sha256": "6be6c20b72868469051d7d8e096475197213857a736e595626685f542892a368"
+    },
+    {
+     "name": "16.jpg",
+     "sha256": "930e486c7e8fc26fdb1ca489a17bf0e6ce4e94d45ee9a3bd45fec632808e2e73"
+    },
+    {
+     "name": "17.jpg",
+     "sha256": "06ae87233887c14661f460af2f8941d745b3978dd924fe8122109d381d4717e1"
+    },
+    {
+     "name": "18.jpg",
+     "sha256": "24ccedbf991d3cded9dce984b8e341c60897781838f9d559f019f4b40584d1b8"
+    },
+    {
+     "name": "19.jpg",
+     "sha256": "4b10c1ffff64e03647e92498007721f8055201a32f83c531823246d890c04934"
+    },
+    {
+     "name": "20.jpg",
+     "sha256": "f5480be63e89cec307b31423ef9b3e9c44c340590d11ce35f5861c586690271c"
+    },
+    {
+     "name": "21.jpg",
+     "sha256": "4ff1164d09c4ac52c4d0b3efb7c3168c4ce595d3576ffa4dfc74579adc7e3c1c"
+    },
+    {
+     "name": "22.jpg",
+     "sha256": "589ee9b6c635358bfe6f61538f75c0daee07e747c6c8419f30c3282c7aa42aa6"
+    },
+    {
+     "name": "23.jpg",
+     "sha256": "e7c613841f3af40ab7621f0b69b11979b17de9c69ab0428f531f0e1c628596b0"
+    }
+   ],
+   "runs": [
+    {
+     "config": "guided",
+     "engine": "sift",
+     "settings": {
+      "max_num_features": 8192,
+      "guided": true
+     },
+     "verified_pairs": 3,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 8.4,
+      "match": 0.3,
+      "map": 0.0,
+      "total": 8.7
+     }
+    },
+    {
+     "config": "v1",
+     "engine": "sift",
+     "settings": {},
+     "verified_pairs": 3,
+     "models": 0,
+     "largest_registered": 0,
+     "largest_distinct_views": 0,
+     "linked_any_model": 0,
+     "largest_points": 0,
+     "largest_reprojection_px": null,
+     "largest_ply_sha256": null,
+     "largest_images": [],
+     "seconds": {
+      "extract": 8.5,
+      "match": 0.2,
+      "map": 0.0,
+      "total": 8.7
+     }
+    },
+    {
+     "config": "aliked-lg-low",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "keypoint_min_score": 0.05,
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 196,
+     "models": 4,
+     "largest_registered": 24,
+     "largest_distinct_views": 24,
+     "linked_any_model": 24,
+     "largest_points": 864,
+     "largest_reprojection_px": 1.1984,
+     "largest_ply_sha256": "796a148704d9563e8596648ba9a44e56bfd875268a67294a674bb1fa70bd7f0a",
+     "largest_images": [
+      "00.jpg",
+      "01.jpg",
+      "02.jpg",
+      "03.jpg",
+      "04.jpg",
+      "05.jpg",
+      "06.jpg",
+      "07.jpg",
+      "08.jpg",
+      "09.jpg",
+      "10.jpg",
+      "11.jpg",
+      "12.jpg",
+      "13.jpg",
+      "14.jpg",
+      "15.jpg",
+      "16.jpg",
+      "17.jpg",
+      "18.jpg",
+      "19.jpg",
+      "20.jpg",
+      "21.jpg",
+      "22.jpg",
+      "23.jpg"
+     ],
+     "seconds": {
+      "extract": 31.9,
+      "match_unseeded_verify": 124.9,
+      "verify": 0.6,
+      "map": 347.6
+     },
+     "keypoints_mean": 515.2,
+     "raw_matches": 11278,
+     "largest_consecutive_rotations_deg": [
+      39.5,
+      17.7,
+      11.4,
+      73.1,
+      56.1,
+      126.6,
+      7.9,
+      45.2,
+      44.4,
+      20.9,
+      25.7,
+      33.7,
+      28.4,
+      29.3,
+      25.7,
+      102.0,
+      4.8,
+      2.1,
+      9.9,
+      6.4,
+      78.8,
+      30.0,
+      27.6
+     ]
+    },
+    {
+     "config": "aliked-lg",
+     "engine": "aliked-lightglue",
+     "settings": {
+      "max_image_size": 1600,
+      "max_num_features": 2048,
+      "keypoint_min_score": 0.2,
+      "match_min_score": 0.1
+     },
+     "verified_pairs": 134,
+     "models": 2,
+     "largest_registered": 3,
+     "largest_distinct_views": 3,
+     "linked_any_model": 5,
+     "largest_points": 68,
+     "largest_reprojection_px": 0.8255,
+     "largest_ply_sha256": "0099879b9c3e120fe641f7a4e4826d85a2d0d9a95f7c1ffba9d25e7fe9790565",
+     "largest_images": [
+      "01.jpg",
+      "02.jpg",
+      "14.jpg"
+     ],
+     "seconds": {
+      "extract": 34.4,
+      "match_unseeded_verify": 27.5,
+      "verify": 0.4,
+      "map": 182.5
+     },
+     "keypoints_mean": 163.6,
+     "raw_matches": 6034,
+     "largest_consecutive_rotations_deg": [
+      40.4,
+      38.0
+     ]
+    }
+   ]
+  }
+ }
+}

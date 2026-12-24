@@ -435,6 +435,126 @@
         }
       },
       "limitations": "Sparse points only (no surface, mesh or volume); scale unknown, self-calibrated. Turntable rotation treated as a static scene; camera D poorly registered; 9 disconnected models. Bread slices and printed mat are clearly shaped in top view, white plate nearly empty. Owner burger photos (L12 set) gave no model with the same tool. Not independently rerun."
+    },
+    {
+      "id": "L15-real-food-matching-sweep",
+      "title": "Matching sweep on olives, burger and bread: frame choice fixes olives, guided matching helps but can join unrelated photos",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "aec04c162d6d9b48f8b92607d9eb685f6cb7f7a5",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/MATCHING-SWEEP.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/matching-sweep-2026-12-18.json",
+        "https://github.com/google-research-datasets/Nutrition5k"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Inputs are public Nutrition5k frames (CC BY 4.0, refetch from gs://nutrition5k_dataset, stream sha256 in the evidence file) and the private owner burger photos of L12, so no command reruns from the repository alone. Prepare with backend.level_generation.prepare, then `uv run --locked --no-sync python -m scripts.matching_sweep --images <input> --out <new folder>` (engines group). Outputs (summaries + PLY) are in the private project files matching-sweep/2026-12-18.",
+      "metrics": {
+        "olives_v1_registered": {
+          "value": 5,
+          "unit": "of 14 photos (4 distinct views)"
+        },
+        "olives_guided_registered": {
+          "value": 14,
+          "unit": "of 14 photos (7 distinct views)"
+        },
+        "olives_guided_points": {
+          "value": 4228,
+          "unit": "points"
+        },
+        "olives_wide_frames_v1_registered": {
+          "value": 14,
+          "unit": "of 14 photos (13 distinct views)"
+        },
+        "bread_guided_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 14)"
+        },
+        "bread_feat8k_registered": {
+          "value": 11,
+          "unit": "of 14 photos (regression)"
+        },
+        "guided_time_ratio_olives": {
+          "value": 4.3,
+          "unit": "x v1 time (106 s / 24.5 s)"
+        },
+        "burger_tray_guided_registered": {
+          "value": 6,
+          "unit": "of 6 photos, points mostly on the tray"
+        },
+        "burger_all_false_registrations": {
+          "value": 1,
+          "unit": "photo from another scene linked by guided matching"
+        }
+      },
+      "limitations": "One rig and three foods; the Nutrition5k dish rotates in front of a fixed camera. Frames 24-76 hold 8 near-identical views. Food vs plate share of the new olive models not measured. Burger points lie on the printed tray, and guided matching linked a photo of a different burger (false pose). Learned matchers (ALIKED/LightGlue) not tested: they need weights and a release. No mesh, AR or scale test. Times are from a shared 4-core container."
+    },
+    {
+      "id": "L16-learned-matching-aliked-lightglue",
+      "title": "ALIKED + LightGlue against COLMAP SIFT on burger, bread, olives and replica burgers: no burger fix, bread/olives kept, much slower",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "af2a7f37f725675ae7911403988601a325810267",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/LEARNED-MATCHING.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/learned-matching-2026-12-18.json",
+        "https://github.com/colmap/colmap/releases/tag/3.13.0"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the pinned ONNX weights (COLMAP 3.13.0 release, sha256 in the evidence file; not committed), the engines and learned-matching groups, public Nutrition5k frames, the NU FOOD archive and the private L12 owner photos. Prepare with backend.level_generation.prepare, then `uv run --locked --no-sync python -m scripts.learned_matching --images <input> --weights <folder> --out <new folder>`. Outputs are in the private project files learned-matching/2026-12-18.",
+      "metrics": {
+        "burger_tray_aliked_registered": {
+          "value": 0,
+          "unit": "of 6 photos (v1 0, guided SIFT 6 on the tray)"
+        },
+        "burger_tray_aliked_4k_registered": {
+          "value": 3,
+          "unit": "of 6 photos, all 50 points on the printed tray"
+        },
+        "burger_all_false_registrations": {
+          "value": 0,
+          "unit": "photos from another scene (guided SIFT 1)"
+        },
+        "olives_aliked_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 5, guided 14)"
+        },
+        "bread_aliked_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 14)"
+        },
+        "bread_aliked_points": {
+          "value": 2486,
+          "unit": "points (v1 2,749, guided 5,322)"
+        },
+        "pose_difference_vs_guided_max": {
+          "value": 1.38,
+          "unit": "degrees, 4 Nutrition5k sets"
+        },
+        "bread_time_aliked": {
+          "value": 948.2,
+          "unit": "s one thread (v1 31.1 s, guided 132.2 s)"
+        },
+        "nufood_cheese_registered": {
+          "value": 24,
+          "unit": "of 24 replica photos, only 14 of 23 camera steps plausible (v1 0)"
+        },
+        "nufood_fish_low_registered": {
+          "value": 24,
+          "unit": "of 24 replica photos, only 9 of 23 camera steps plausible (v1 0)"
+        }
+      },
+      "limitations": "CPU single thread; ONNX pre/post-processing reimplemented from COLMAP source because the PyPI wheel has no ONNX. RANSAC verification seeded (42) and re-run from stored, byte-identical matches. NU FOOD burgers are plastic replicas (auxiliary, not real-food evidence) and their registrations change with the RANSAC seed. burger-all with 4,096 keypoints not run. No mesh, AR or scale test."
     }
   ]
 }
