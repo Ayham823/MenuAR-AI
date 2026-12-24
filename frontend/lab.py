@@ -275,7 +275,7 @@ def _setup(lab) -> str:
         "How to read a comparison",
         "<p>Every version gets the same oriented inputs. Time includes engine startup and "
         "packaging. A lower reprojection error is better for matching; visual realism needs a "
-        "separate review.</p><dl>"
+        "separate review.</p><dl class='details-list'>"
         + "".join(
             f"<dt>{escape(item.title)}</dt><dd>{escape(item.summary)} {escape(item.limits)}</dd>"
             for item in versions.catalogue()

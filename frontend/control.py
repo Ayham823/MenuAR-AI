@@ -397,8 +397,8 @@ def engines() -> str:
         else:
             action = "Not available to try yet."
         saved = level_links(engine["levels"])
-        runnable = " · ".join(
-            link(f"/ai/evolution#version-{version.id}", version.title)
+        used = ", ".join(
+            f'<a href="/ai/evolution#version-{version.id}">{escape(version.title)}</a>'
             for version in versions.catalogue()
             if ident in version.engines
         )
@@ -408,7 +408,7 @@ def engines() -> str:
             f"<p>{escape(engine['summary'])}</p>"
             f"<small>Stages: {escape(', '.join(engine['stages']))}"
             f"{f' · Saved levels: {saved}' if saved else ' · No saved level yet'}</small>"
-            f"{f'<small>Runnable versions: {runnable}</small>' if runnable else ''}"
+            f"{f'<small>Used by engine versions: {used}</small>' if used else ''}"
             f"<small>{action}</small></li>"
         )
     working = Counter(state_of(engine["status"])[0] for engine in items.values())
