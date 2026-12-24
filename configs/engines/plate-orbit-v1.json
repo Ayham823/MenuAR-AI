@@ -35,5 +35,31 @@
   "prepare": null,
   "selected": false,
   "timeout_seconds": 1200,
-  "packages": []
+  "packages": [],
+  "steps": [
+    [
+      "Plate and food",
+      "Colour separates the light plate, the food and the dark table."
+    ],
+    [
+      "Camera poses",
+      "The plate rim gives tilt and distance; the photo order gives the turn."
+    ],
+    [
+      "Calibration",
+      "Lens, turning direction and height offset where the food outlines agree best."
+    ],
+    [
+      "Shape",
+      "The volume that all but one outline allow. Hollows stay filled."
+    ],
+    [
+      "Texture",
+      "Photo colours; parts that no photo saw are filled from their surroundings."
+    ],
+    [
+      "Package",
+      "GLB, USDZ and a manifest that pins both files by SHA-256."
+    ]
+  ]
 }
