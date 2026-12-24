@@ -45,6 +45,29 @@
         ".txt"
       ]
     },
+    "engine-runs": {
+      "path": "engine-runs",
+      "scope": "private-team",
+      "rights": "Saved runs of the engines on Nutrition5k (CC BY 4.0) and NU FOOD 360x10 (CC BY-SA 4.0), and pose checks on the owner's own burger photos (private; the owner approved the shared Drive folder on 2026-12-24).",
+      "types": [
+        ".cfg",
+        ".glb",
+        ".gz",
+        ".h264",
+        ".jpg",
+        ".json",
+        ".jsonl",
+        ".log",
+        ".md",
+        ".png",
+        ".py",
+        ".sh",
+        ".sha256",
+        ".txt",
+        ".usdz",
+        ".zip"
+      ]
+    },
     "git-history": {
       "path": "git-history",
       "scope": "private-team",
@@ -82,6 +105,11 @@
       "path": "playground",
       "scope": "local-only",
       "rights": "Live working copy with engine databases; playground-trials holds the verified copies."
+    },
+    "private-runs": {
+      "path": "private-runs",
+      "scope": "local-only",
+      "rights": "Interface screenshots that show private photos, the internal study guide, and COLMAP databases and binary files of a stopped run. Outside the owner's approval of 2026-12-24."
     }
   },
   "versions": [
@@ -134,6 +162,16 @@
       "bytes": 5912181,
       "manifest_sha256": "4e1f2561a343df607245edc36cb1155126a04370208f8d88929b5f75371033da",
       "dvc_md5": "2f54634e86ac6893cb64171d035457b4.dir"
+    },
+    {
+      "collection": "engine-runs",
+      "version": "2026-12-24-6a7034c1ca96",
+      "parents": [],
+      "created": "2026-12-24T11:34:44Z",
+      "files": 305,
+      "bytes": 416494310,
+      "manifest_sha256": "6a7034c1ca96dd96e0f9c29b930c2b427b281d6ef1c4bf9883607a3a857b4a77",
+      "dvc_md5": "7394ef835b85321a3cb7ba0c8aba0679.dir"
     }
   ]
 }
