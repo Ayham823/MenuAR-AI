@@ -246,13 +246,13 @@ def _version_record(version, models: Sequence, trials: Trials) -> Record:
         else '<p class="hint">No trial of this version is recorded on this computer.</p>'
     )
     files = " · ".join(document(name, commit=version.commit) for name in version.sources)
-    run = button(f"/ai/playground/runs?version={version.ident}", "Trials in Playground", "flask")
+    run = button(f"/ai/playground/runs?version={version.id}", "Trials in Playground", "flask")
     view = button(model_address(models[0].ident), "Open in 3D", "cube") if models else ""
     return Record(
-        anchor=f"version-{version.ident}",
-        tag=version.ident,
+        anchor=f"version-{version.id}",
+        tag=version.id,
         title=version.title,
-        badges=badge(version.output, "info"),
+        badges=badge(versions.output(version), "info"),
         results=f"<p>{escape(version.summary)}</p>{results}",
         limits=version.limits,
         evidence=(
@@ -274,17 +274,17 @@ def _version_record(version, models: Sequence, trials: Trials) -> Record:
     )
 
 
+# The local bread comparison names its models but not their versions; this is their order.
+BREAD = ("colmap-sparse-v1", "colmap-surface-v1", "colmap-surface-v2")
+
+
 def bread_gallery(entries, phone) -> str:
     """Three versions on the same 14 photos, with each original beside its 3D result."""
     from frontend.models import bread_phone_capture
 
-    changes = (
-        ("Sparse reconstruction", "COLMAP triangulated matching points across the input views."),
-        ("Surface v1", "A connected mesh carries a photo texture. Hidden sides are inferred."),
-        ("Surface v2", "Hole closure, outline walls, roughness and occlusion maps."),
-    )
     cards = []
-    for item, (title, change) in zip(entries, changes, strict=True):
+    for item, version in zip(entries, map(versions.find, BREAD), strict=True):
+        title = escape(version.title)
         ident = escape(item.ident, quote=True)
         photo = f"/ai/models/{ident}/bread-photo/0"
         mesh = item.manifest.get("mesh")
@@ -298,9 +298,9 @@ def bread_gallery(entries, phone) -> str:
         cards.append(f"""<article class="result-card">
           <h4>{title}</h4>
           <div class="dish-pair"><a href="{photo}" target="_blank" rel="noopener">
-          <img loading="lazy" src="{photo}" alt="Original bread photo, first of 14"></a>{preview(item, title)}</div>
+          <img loading="lazy" src="{photo}" alt="Original bread photo, first of 14"></a>{preview(item, version.title)}</div>
           <p class="result-meta">Original photo · Drag the 3D preview</p>
-          <p>{escape(change)}</p><strong>{metric}</strong>
+          <p>{escape(version.summary)}</p><strong>{metric}</strong>
           <a class="card-action" href="{escape(model_address(item.ident), quote=True)}">{icon("cube")} Open in 3D</a>
           <a class="card-action" rel="ar" href="/ai/models/{ident}/download/usdz"><img loading="lazy" src="{photo}" width="28" height="28" alt=""> iPhone AR · USDZ</a>
           {code}<p class="hint">Physical AR evidence pending · Display scale</p></article>""")
@@ -333,7 +333,7 @@ def _versions(saved: Sequence, phone, lab) -> str:
     comparison = bread_comparison(saved)
     shared = dict(
         zip(
-            ("colmap-sparse-v1", "colmap-surface-v1", "colmap-surface-v2"),
+            BREAD,
             comparison[0] if comparison else (),
             strict=False,
         )
@@ -341,13 +341,11 @@ def _versions(saved: Sequence, phone, lab) -> str:
     trials = local_trials(lab)
     cards = []
     for version in versions.catalogue():
-        models = packages(saved, version.ident)
-        if version.ident in shared and shared[version.ident] not in models:
-            models = [shared[version.ident], *models]
-        cards.append(
-            template(_version_record(version, models, trials.get(version.ident, Trials())))
-        )
-    known = set(versions.KNOWN) | set(saved_levels())
+        models = packages(saved, version.id)
+        if version.id in shared and shared[version.id] not in models:
+            models = [shared[version.id], *models]
+        cards.append(template(_version_record(version, models, trials.get(version.id, Trials()))))
+    known = {version.id for version in versions.catalogue()} | set(saved_levels())
     others = Counter(item.level for item in saved if item.level and item.level not in known)
     rest = (
         '<p class="hint">Saved 3D results also name versions that this build does not run: '

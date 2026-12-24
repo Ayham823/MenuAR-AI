@@ -397,12 +397,18 @@ def engines() -> str:
         else:
             action = "Not available to try yet."
         saved = level_links(engine["levels"])
+        runnable = " · ".join(
+            link(f"/ai/evolution#version-{version.id}", version.title)
+            for version in versions.catalogue()
+            if ident in version.engines
+        )
         cards.append(
             f'<li class="engine" id="engine-{ident}"><div class="engine-head"><span class="stage-id">{ident}</span> '
             f"<strong>{escape(engine['name'])}</strong> {status(engine['status'])}</div>"
             f"<p>{escape(engine['summary'])}</p>"
             f"<small>Stages: {escape(', '.join(engine['stages']))}"
             f"{f' · Saved levels: {saved}' if saved else ' · No saved level yet'}</small>"
+            f"{f'<small>Runnable versions: {runnable}</small>' if runnable else ''}"
             f"<small>{action}</small></li>"
         )
     working = Counter(state_of(engine["status"])[0] for engine in items.values())
@@ -417,9 +423,9 @@ def engines() -> str:
 def model_registry() -> str:
     rows = (
         (
-            f'<a href="/ai/evolution#version-{escape(item.ident)}">{escape(item.title)}</a>'
-            f"<br><small><code>{escape(item.ident)}</code></small>",
-            escape(item.output),
+            f'<a href="/ai/evolution#version-{escape(item.id)}">{escape(item.title)}</a>'
+            f"<br><small><code>{escape(item.id)}</code></small>",
+            escape(versions.output(item)),
             commit(item.commit),
             " ".join(document(name, commit=item.commit) for name in item.sources),
         )
@@ -440,11 +446,16 @@ def pipelines() -> str:
             f"<p>{escape(detail)}</p></div></li>"
             for number, (name, detail) in enumerate(item.steps, 1)
         )
+        steps = (
+            f'<ol class="stepper">{steps}</ol>'
+            if steps
+            else '<p class="hint">No steps are recorded for this version.</p>'
+        )
         files = " · ".join(document(name, commit=item.commit) for name in item.sources)
         return (
             f'<section class="panel"><div class="section-head"><h2>{escape(item.title)}</h2>'
-            f"{link(f'/ai/evolution#version-{item.ident}', 'Results')}</div>"
-            f'<p>{escape(item.summary)}</p><ol class="stepper">{steps}</ol>'
+            f"{link(f'/ai/evolution#version-{item.id}', 'Results')}</div>"
+            f"<p>{escape(item.summary)}</p>{steps}"
             f'<p class="hint">Source files at {commit(item.commit)}: {files}</p></section>'
         )
 

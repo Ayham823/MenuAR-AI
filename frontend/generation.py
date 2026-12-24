@@ -47,7 +47,7 @@ def _measured(receipt: dict) -> str:
 
 
 def _about() -> str:
-    version = versions.KNOWN[LEVEL]
+    version = versions.find(LEVEL)
     return (
         f"<p>{escape(version.summary)}</p><p class='hint'>{escape(version.limits)}</p>"
         f"<p>{link(f'/ai/evolution#version-{LEVEL}', 'This version in AI Evolution')} "

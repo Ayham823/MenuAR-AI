@@ -62,7 +62,7 @@ def geometry(manifest: dict) -> tuple[str, str]:
     mesh = manifest.get("mesh")
     if kind(manifest) == "surface" and mesh:
         photos = f"{source.get('registered', '—')} of {source.get('photos', '—')} photos"
-        if manifest.get("level") == "burger-profile-v1":
+        if versions.outlined(manifest.get("level")):
             photos = "1 mapped photo · manual shape · rear repeated · no camera poses"
         return (
             "Surface",
@@ -91,7 +91,7 @@ def _origin(item, levels: dict) -> tuple[str, str]:
             f'<a href="{escape(level_address(item.level), quote=True)}">{escape(name)}</a> '
             f"{evidence(level['classification'])}",
         )
-    if item.level in versions.KNOWN:
+    if versions.find(item.level):
         name = versions.title(item.level)
         return name, f'<a href="/ai/evolution#version-{escape(item.level)}">{escape(name)}</a>'
     name = item.level or "Not recorded"

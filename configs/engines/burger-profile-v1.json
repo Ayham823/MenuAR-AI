@@ -4,7 +4,7 @@
   "order": 40,
   "title": "Burger profile v1",
   "summary": "Turns the outline of one annotated photo into a rounded preview.",
-  "limits": "Estimated from manual landmarks on the first photo. No camera poses and no measured size.",
+  "limits": "Estimated from manual landmarks on the first photo. The rear repeats the front. No camera poses, no measured size, and AR placement is unverified.",
   "engines": [
     "E07",
     "E08"
@@ -26,5 +26,23 @@
   "prepare": "reviewed-profile",
   "selected": false,
   "timeout_seconds": 1200,
-  "packages": []
+  "packages": [],
+  "steps": [
+    [
+      "Read landmarks",
+      "A reviewed outline that belongs to exactly one photo."
+    ],
+    [
+      "Shape",
+      "The outline is turned into a closed, rounded form."
+    ],
+    [
+      "Texture",
+      "The visible side is mapped and repeated on the unseen rear."
+    ],
+    [
+      "Package",
+      "GLB, USDZ and a manifest that pins both files by SHA-256."
+    ]
+  ]
 }

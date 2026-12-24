@@ -12,11 +12,12 @@ the source files taken from that commit, the command, the result type and the ti
    python -m backend.engine_catalog new colmap-surface-v3 --like colmap-surface-v2 --commit HEAD --title "Textured surface v3" --summary "What it does" --limits "What it has not shown"
    ```
 
-3. Edit `command`, `engines` or `packages` in the file if they differ, then run
+3. Edit `command`, `engines` or `packages` in the file if they differ. Describe the pipeline in
+   `steps` as `["Name", "What it does"]` pairs; the new file starts without any. Then run
    `python -m backend.engine_catalog check colmap-surface-v3`. It finds missing commits, files and
    imports.
 
-The version then appears in the Playground. Set `selected` to `false` to leave it unticked at first.
+The version then appears in the Playground, AI Evolution, AI Engines and Project Control. Set `selected` to `false` to leave it unticked at first.
 
 ## Rules
 

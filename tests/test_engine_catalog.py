@@ -103,6 +103,7 @@ class ValidationTests(unittest.TestCase):
             "packages": "numpy",
             "title": None,
             "surprise": 1,
+            "steps": [["Only a name"]],
             "format": "other",
         }
         for key, value in cases.items():

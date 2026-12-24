@@ -16,7 +16,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 
 from backend.errors import Fault
-from backend.playground import BURGER, PROFILE, VERSIONS
+from backend.playground import BURGER, VERSIONS
 from frontend import versions, views
 from frontend.access import read
 from frontend.catalog import Platform, pages
@@ -63,8 +63,12 @@ METRICS = (
 
 
 def photo_set(record: Mapping) -> str:
-    source = str(record["trials"].get(PROFILE, {}).get("options", {}).get("source", ""))
-    if source.startswith("NU FOOD"):
+    sources = (
+        str(trial.get("options", {}).get("source", ""))
+        for level, trial in record["trials"].items()
+        if versions.outlined(level)
+    )
+    if any(source.startswith("NU FOOD") for source in sources):
         return "replica"
     return "burger" if record["dish"] == "Burger" else "upload"
 
@@ -76,8 +80,8 @@ def _dish(record: Mapping) -> str:
 
 
 def _reason(level: str, trial: Mapping) -> str:
-    if level == PROFILE and trial.get("model"):
-        return versions.KNOWN[PROFILE].limits
+    if versions.outlined(level) and trial.get("model"):
+        return versions.find(level).limits
     reason = str(trial.get("reason") or "")
     return REASONS.get(reason, reason.replace("_", " "))
 
@@ -261,9 +265,9 @@ def _history(lab, share, query: Mapping[str, str]) -> str:
 def _setup(lab) -> str:
     """The one place that starts a comparison. Element ids are the contract with playground.js."""
     choices = "".join(
-        f'<label class="choice"><input type="checkbox" name="engine" {"" if item.ident == PROFILE else "checked"} '
-        f'value="{escape(item.ident, quote=True)}"><span><strong>{escape(item.title)}</strong>'
-        f"<small>{escape(item.output)} · <code>{escape(item.ident)}</code></small></span></label>"
+        f'<label class="choice"><input type="checkbox" name="engine" {"checked" if item.selected else ""} '
+        f'value="{escape(item.id, quote=True)}"><span><strong>{escape(item.title)}</strong>'
+        f"<small>{escape(versions.output(item))} · <code>{escape(item.id)}</code></small></span></label>"
         for item in versions.catalogue()
     )
     ready = len(list(BURGER.glob("tray_*.jpeg"))) == 6
@@ -271,9 +275,12 @@ def _setup(lab) -> str:
         "How to read a comparison",
         "<p>Every version gets the same oriented inputs. Time includes engine startup and "
         "packaging. A lower reprojection error is better for matching; visual realism needs a "
-        "separate review.</p><p><code>burger-profile-v1</code> uses one annotated photo for a "
-        "geometric preview only. <code>colmap-food-pre-v1</code> masks the background before "
-        "matching.</p>",
+        "separate review.</p><dl>"
+        + "".join(
+            f"<dt>{escape(item.title)}</dt><dd>{escape(item.summary)} {escape(item.limits)}</dd>"
+            for item in versions.catalogue()
+        )
+        + "</dl>",
     )
     missing = (
         ""
