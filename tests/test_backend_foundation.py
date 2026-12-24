@@ -149,7 +149,7 @@ class LevelFileTests(unittest.TestCase):
             "environment": {"numpy": "2.5.5"},
             "trials": {
                 "colmap-sparse-v1": {
-                    "commit": levels.load()["L01-stage06-training-fixture"]["commit"],
+                    "commit": levels._git("rev-parse", "HEAD").strip(),
                     "status": "failed",
                     "reason": "no_registered_model",
                     "seconds": 3.5,
