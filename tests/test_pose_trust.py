@@ -61,6 +61,14 @@ class PoseDifferenceTest(unittest.TestCase):
         self.assertEqual(self.trust.pose_differences(self.first, other, np.zeros(3)), {})
 
 
+class RepeatTest(unittest.TestCase):
+    def test_a_photo_no_split_confirms_is_rejected(self):
+        from ai.pose_trust import summarise
+
+        rows = summarise({"a.jpg": 5, "b.jpg": 2, "c.jpg": 0}, 5)
+        self.assertEqual([r["verdict"] for r in rows], ["confirmed", "weak", "rejected"])
+
+
 @unittest.skipUnless(HAS_SCIPY, "needs the engines group")
 class SplitTest(unittest.TestCase):
     def test_halves_share_no_track_and_source_is_unchanged(self):

@@ -202,3 +202,59 @@ def check(
         "trusted": bool(names) and counts["agree"] == len(names),
         "photos": photos,
     }
+
+
+def check_repeated(database: Path, images: Path, reference, out: Path, seeds, **options) -> dict:
+    """Repeat the check over several random splits.
+
+    With few matches one split alone also doubts right poses, because half the evidence is too
+    little to map. A photo that no split confirms is ``rejected``; one confirmed by fewer than
+    half of the splits is ``weak``; the rest are ``confirmed``.
+    """
+    runs = [check(database, images, reference, out / f"seed{s}", seed=s, **options) for s in seeds]
+    agreed = dict.fromkeys((p["photo"] for p in runs[0]["photos"]), 0)
+    for row in (p for r in runs for p in r["photos"]):
+        agreed[row["photo"]] += row["verdict"] == "agree"
+    photos = summarise(agreed, len(runs))
+    return {"version": VERSION, "seeds": list(seeds), "photos": photos, "runs": runs}
+
+
+def summarise(agreed: dict[str, int], splits: int) -> list[dict]:
+    def verdict(count):
+        return "rejected" if count == 0 else "weak" if count < splits / 2 else "confirmed"
+
+    return [
+        {"photo": name, "agreed": count, "splits": splits, "verdict": verdict(count)}
+        for name, count in sorted(agreed.items())
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m ai.pose_trust <run folder> <photos> <new folder>`` for a run folder that holds
+    ``database.db`` and ``sparse/`` (``scripts.engines sfm`` or ``scripts.matching_sweep``)."""
+    import argparse
+    import json
+
+    import pycolmap
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("run", type=Path)
+    parser.add_argument("photos", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--seeds", default="11,12,13,14,15")
+    args = parser.parse_args(argv)
+    if args.out.exists():
+        raise SystemExit(f"refusing to write into existing {args.out}")
+    pycolmap.logging.minloglevel = 2
+    models = [pycolmap.Reconstruction(p) for p in sorted((args.run / "sparse").iterdir())]
+    best = max(models, key=lambda r: (r.num_reg_images(), r.num_points3D()))
+    seeds = [int(s) for s in args.seeds.split(",")]
+    report = check_repeated(args.run / "database.db", args.photos, best, args.out, seeds)
+    (args.out / "trust.json").write_text(json.dumps(report, indent=1), "utf-8")
+    for row in report["photos"]:
+        print(row["photo"], row["verdict"], f"{row['agreed']}/{row['splits']}")
+    return 1 if any(r["verdict"] == "rejected" for r in report["photos"]) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
