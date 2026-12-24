@@ -555,6 +555,130 @@
         }
       },
       "limitations": "CPU single thread; ONNX pre/post-processing reimplemented from COLMAP source because the PyPI wheel has no ONNX. RANSAC verification seeded (42) and re-run from stored, byte-identical matches. NU FOOD burgers are plastic replicas (auxiliary, not real-food evidence) and their registrations change with the RANSAC seed. burger-all with 4,096 keypoints not run. No mesh, AR or scale test."
+    },
+    {
+      "id": "L18-pose-trust-and-photo-selection",
+      "title": "Split-half pose check rejects the photo of another burger; repeat-photo selection halves the bread photos",
+      "stage": "S14",
+      "engines": [
+        "E01",
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "0d5244aff5a325a4798eea0ae6ff6ad4ba0922f2",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/POSE-TRUST-AND-SELECTION.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/pose-trust-selection-2026-12-24.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group, delivery 2026-12-17.1 (bread) and the private L12 owner photos. Commands are in POSE-TRUST-AND-SELECTION.md; runs are in the private project files pose-trust/2026-12-24.",
+      "metrics": {
+        "false_photo_confirmed_splits": {
+          "value": 0,
+          "unit": "of 5 fresh splits (photo of another burger)"
+        },
+        "burger_tray_photos_rejected": {
+          "value": 0,
+          "unit": "of 6 photos of one scene"
+        },
+        "bread_photos_confirmed": {
+          "value": 7,
+          "unit": "of 7 photos"
+        },
+        "bread_repeats_removed": {
+          "value": 7,
+          "unit": "of 14 photos"
+        },
+        "surface_time_14_photos": {
+          "value": 902.66,
+          "unit": "s, shared PC"
+        },
+        "surface_time_7_photos": {
+          "value": 363.91,
+          "unit": "s, shared PC"
+        },
+        "holes_filled_14_photos": {
+          "value": 111,
+          "unit": "holes"
+        },
+        "holes_filled_7_photos": {
+          "value": 221,
+          "unit": "holes"
+        },
+        "heldout_psnr_photo09_14": {
+          "value": 32.4,
+          "unit": "dB"
+        },
+        "heldout_psnr_photo09_7": {
+          "value": 32.42,
+          "unit": "dB"
+        }
+      },
+      "limitations": "One known false photo and one good scene. The rule was chosen on development splits and checked on five fresh splits of the same photos. A single split doubted good bread photos. Selection doubles the holes to fill. The owner burger is still not modelled: its points lie on the tray."
+    },
+    {
+      "id": "L19-plate-orbit-replica-burger",
+      "title": "First closed textured burger model: cameras from the plate rim, shape from outlines (plastic replica, turntable)",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "external_replica",
+      "outcome": "mixed",
+      "commit": "0d5244aff5a325a4798eea0ae6ff6ad4ba0922f2",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/replica/PLATE-ORBIT-V1.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/replica/nufood-plate-orbit-v1.json",
+        "https://www.cs.is.i.nagoya-u.ac.jp/opensource/nufood/"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group and the 36 NU FOOD cheeseburger photos (CC BY-SA 4.0, sha256 in the evidence file). Commands are in PLATE-ORBIT-V1.md; inputs, runs and packages are in the private project files plate-orbit/2026-12-24.",
+      "metrics": {
+        "photos": {
+          "value": 36,
+          "unit": "photos (COLMAP v1 and guided SIFT linked 0 of 24)"
+        },
+        "triangles": {
+          "value": 60000,
+          "unit": "triangles"
+        },
+        "unseen_outline_iou": {
+          "value": 0.9452,
+          "unit": "mean of 6 unseen photos"
+        },
+        "previous_photo_iou": {
+          "value": 0.888,
+          "unit": "mean, previous photo shown instead"
+        },
+        "unseen_psnr_low_ring": {
+          "value": 17.15,
+          "unit": "dB (previous photo 13.72)"
+        },
+        "unseen_psnr_top_ring": {
+          "value": 16.58,
+          "unit": "dB (previous photo 21.48, better)"
+        },
+        "turn_error_before": {
+          "value": 4.03,
+          "unit": "degrees mean, simulated"
+        },
+        "turn_error_after": {
+          "value": 0.96,
+          "unit": "degrees mean"
+        },
+        "build_time_24": {
+          "value": 54.2,
+          "unit": "s, shared PC"
+        },
+        "peak_memory_24": {
+          "value": 1401,
+          "unit": "MB"
+        }
+      },
+      "limitations": "Plastic replica on a turntable with a black background, one dish. Not real food, not handheld, no reference shape, scale unknown. Colour from above is worse than showing the previous photo. Hollows are filled; 20 % of the texture was not photographed."
     }
   ]
 }
