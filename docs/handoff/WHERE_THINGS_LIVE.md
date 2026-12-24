@@ -34,7 +34,8 @@ Home folder: **`My Drive/MenuAR-AI/`**.
 | `MenuAR-AI/READY-FOR-DRIVE/` | Delivery **2026-12-14.1**: authored evidence (64 artifacts) and Blender v1 | Pinned, restore verified in cloud 2026-12-15 |
 | `MenuAR-AI/sync-2026-12-16/` | Delivery **2026-12-16.1**: AR packages L05/L14, Nutrition5k L13 runs, burger pilot L12 (private), plans, receipts, UI screenshots | Pinned (bundle, 3 tar parts) |
 | `MenuAR-AI/dvc-store/` | Versioned collections, stored by content. Do not edit by hand | Records in `configs/data-versions.json` |
-| `MenuAR-AI/Datasets/` | Empty | Reserved for licensed dataset copies |
+| `MenuAR-AI/2026-12-18-Claude-results/` | Delivery **2026-12-18.1**: matching, adaptive capture and surface v2 runs with local evidence | Pinned (bundle, 2 tar parts, and 9 more files) |
+| `MenuAR-AI/Datasets/` | `NU_FOOD_360x10` (22 files) and `FoodKit_dataset` (821 files) | Not pinned. FoodKit: see the last row of this table |
 | `My Drive/MenuAR-AI_COMPLETE_BACKUP_2026-12-04.7z` (5.9 GB, Drive root) | Old full backup from before the current workflow | Not pinned; keep as is |
 | `Ayham — Engineering Workspace/04_MenuAR_AI/Datasets/FoodKit_dataset/` | FoodKit images (per-class `images/` folders) | Not registered: licence, source and Stage 14 release not recorded; do not use as evidence until they are |
 

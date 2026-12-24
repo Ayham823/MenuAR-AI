@@ -151,6 +151,72 @@
         }
       ],
       "drive_folder_id": "15J_2Y5nTdHUt4je7pSsrzui5WaKZWvee"
+    },
+    {
+      "version": "2026-12-18.1",
+      "kind": "bundle",
+      "source_pr": 239,
+      "drive_folder": "My Drive/MenuAR-AI/2026-12-18-Claude-results",
+      "drive_folder_id": "1irlHxOX3z8Ibw6mzPnPYcyX2NWYWeMir",
+      "scope": "Results of 18 December 2026: learned matching runs (the split archive), adaptive capture and matching sweep runs, surface v2 model, local evidence of L15 to L17 and preview images",
+      "archive": {
+        "name": "MenuAR-Learned-Matching-Runs-2026-12-18.tar.gz",
+        "parts": [
+          "MenuAR-Learned-Matching-Runs-2026-12-18.tar.gz.part00",
+          "MenuAR-Learned-Matching-Runs-2026-12-18.tar.gz.part01"
+        ],
+        "bytes": 145307765,
+        "sha256": "54323285a76582f97f8baa006519dcb06f30d5678f1999fe5cc5975311fe106d",
+        "expected_members": 804
+      },
+      "files": {
+        "MenuAR-adaptive-capture-local-evidence-2026-12-18.zip": {
+          "bytes": 2361779,
+          "sha256": "42e8e1e7c89d747ad558abd57d85308d3346821f39d5b95090aa118eb979a035"
+        },
+        "MenuAR-Adaptive-Capture-Runs-2026-12-18.tar.gz": {
+          "bytes": 53902286,
+          "sha256": "e3e2730b9734899406116f7ad2a30ff1b60bc606eb6b76e6ec9cf9a00fffbee5"
+        },
+        "MenuAR-food-mask-v2-local-evidence-2026-12-18.zip": {
+          "bytes": 6496180,
+          "sha256": "95ba9e55743d56f3e218a3cc41e5a5a2faa427490de41aca44ff120fc5f9703a"
+        },
+        "MenuAR-Learned-Matching-RESTORE.txt": {
+          "bytes": 706,
+          "sha256": "c03efc8f759c7a155df1d4a3cbb346c7af947fce7999284d4fcc125f4a62830d"
+        },
+        "MenuAR-Learned-Matching-Runs-2026-12-18.tar.gz.part00": {
+          "bytes": 75000000,
+          "sha256": "60be39a8ed84dd449931b0efa5d7ce63326895c1421a15debc2e5e945e14a1e3"
+        },
+        "MenuAR-Learned-Matching-Runs-2026-12-18.tar.gz.part01": {
+          "bytes": 70307765,
+          "sha256": "fbff56f32530f6407be9383721b0237371fe6fced7b8d7dd9f4909017b0bf2de"
+        },
+        "MenuAR-Matching-Sweep-Runs-2026-12-18.tar.gz": {
+          "bytes": 39869587,
+          "sha256": "03cab7baf293550e6a0bfe59a5a9a0b5428d288cfcca0defc30ea94c55234fc7"
+        },
+        "MenuAR-preview-images.zip": {
+          "bytes": 28201910,
+          "sha256": "d74b97907816325fdfa593e370a9b2f15da8cc1219b8489c66665dade9fff9ff"
+        },
+        "MenuAR-surface-v2-local-evidence-2026-12-18.zip": {
+          "bytes": 4658544,
+          "sha256": "91e25cf5e0ccb2c993d6af78baa11c51a203dd68f0ecd967fdf6c6abc49653ba"
+        },
+        "MenuAR-Surface-v2-model-2026-12-18.zip": {
+          "bytes": 2342032,
+          "sha256": "e5d6a8e7532fb553a88cdbac7bec19b7e634018e6dd5258d437d93af17e36596"
+        },
+        "MenuAR-v2-results-local-evidence-2026-12-18.zip": {
+          "bytes": 6859,
+          "sha256": "b84e59ac5f364e2e376610a1d50817f46f6a03f724bfa00a195f8029704b445f"
+        }
+      },
+      "unique_evidence": true,
+      "verified_restores": []
     }
   ]
 }
