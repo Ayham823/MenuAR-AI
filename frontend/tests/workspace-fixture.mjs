@@ -36,7 +36,7 @@ export async function startWorkspaceFixture(stage) {
     ? ["-m", "backend.spatial_study_demo"]
     : ["-m", "frontend.demo", "--stdio-shutdown", "--fixture-diagnostics"];
   if (stage === "stage09") args.push("--stage09");
-  if (stage === "stage07") args.push("--authored-model");
+  if (stage === "stage07") args.push("--authored-model", "--authored-trials");
   const child = spawn(python, args, {
     cwd: repo, stdio: ["pipe", "pipe", "inherit"], windowsHide: true,
   });

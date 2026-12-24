@@ -34,5 +34,27 @@
   "prepare": null,
   "selected": true,
   "timeout_seconds": 1200,
-  "packages": []
+  "packages": [],
+  "steps": [
+    [
+      "Camera poses",
+      "The sparse recipe on one thread, then pinhole cameras."
+    ],
+    [
+      "Depth per photo",
+      "Plane-sweep stereo with a check between views."
+    ],
+    [
+      "Surface",
+      "Depth maps are fused only where the photos observed the food."
+    ],
+    [
+      "Texture",
+      "Each spot is coloured from the photos that see it best."
+    ],
+    [
+      "Package",
+      "GLB, USDZ and a manifest that pins both files by SHA-256."
+    ]
+  ]
 }

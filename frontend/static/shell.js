@@ -32,9 +32,9 @@ for (const button of document.querySelectorAll("[data-theme-toggle]")) {
 }
 
 const dialog = document.getElementById("palette");
-const source = document.getElementById("search-index");
-if (dialog && source) {
-  const index = JSON.parse(source.textContent);
+if (dialog) {
+  let index = null;
+  let request = null;
   const input = dialog.querySelector("#palette-input");
   const list = dialog.querySelector("#palette-results");
   const status = dialog.querySelector("#palette-status");
@@ -44,7 +44,8 @@ if (dialog && source) {
   const normalize = (text) => text.toLowerCase().normalize("NFKD");
   const score = (entry, terms) => {
     const title = normalize(entry.title);
-    const haystack = `${title} ${normalize(entry.detail ?? "")} ${normalize(entry.group ?? "")}`;
+    const rest = [entry.detail, entry.group, entry.words].map((text) => normalize(text ?? ""));
+    const haystack = [title, ...rest].join(" ");
     let total = 0;
     for (const term of terms) {
       if (!haystack.includes(term)) return 0;
@@ -63,15 +64,30 @@ if (dialog && source) {
     return svg;
   };
 
+  // The index is fetched once, when search is first used, so pages stay small.
+  function load() {
+    request ??= fetch(dialog.dataset.index, { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("unavailable");
+        return response.json();
+      })
+      .then((value) => { index = value; })
+      .catch(() => { request = null; });
+    return request;
+  }
+
   function render() {
+    if (!index) {
+      results = [];
+      list.replaceChildren();
+      status.textContent = request ? "Loading…" : "Search is unavailable. Close it and try again.";
+      return;
+    }
     const terms = normalize(input.value).split(/\s+/).filter(Boolean);
     if (terms.length === 0) {
-      results = [
-        ...index.actions.map((entry) => ({ ...entry, group: "Quick actions" })),
-        ...index.pages.slice(0, 12),
-      ];
+      results = [...index.actions, ...index.pages];
     } else {
-      results = [...index.actions.map((entry) => ({ ...entry, group: "Quick actions" })), ...index.pages, ...index.records]
+      results = [...index.actions, ...index.pages, ...index.records]
         .map((entry) => [score(entry, terms), entry])
         .filter(([value]) => value > 0)
         .sort((a, b) => b[0] - a[0])
@@ -136,9 +152,11 @@ if (dialog && source) {
   function open() {
     if (dialog.open) return;
     input.value = "";
+    const ready = load();
     render();
     dialog.showModal();
     input.focus();
+    if (!index) void ready.then(render);
   }
 
   input.addEventListener("input", render);
@@ -150,7 +168,8 @@ if (dialog && source) {
       highlight((active + step + results.length) % results.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      choose(active);
+      if (index) choose(active);
+      else void load().then(render).then(() => choose(active));
     }
   });
   dialog.addEventListener("click", (event) => {
@@ -171,14 +190,30 @@ if (dialog && source) {
   });
 }
 
-// Open an expandable section when a link targets it, such as /ai/evolution#level-L12-...
+// Open the expandable sections around the target of a link, such as /ai/evolution#level-L12-…
 function openTarget() {
-  const id = decodeURIComponent(location.hash.slice(1));
-  const target = id && document.getElementById(id);
-  if (target instanceof HTMLDetailsElement) {
-    target.open = true;
-    target.scrollIntoView({ block: "start" });
+  let target = null;
+  try {
+    target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  } catch {
+    return;
   }
+  let opened = false;
+  for (let node = target; node; node = node.parentElement) {
+    if (node instanceof HTMLDetailsElement && !node.open) {
+      node.open = true;
+      opened = true;
+    }
+  }
+  if (opened) target.scrollIntoView({ block: "start" });
 }
 addEventListener("hashchange", openTarget);
 openTarget();
+
+// Bring the current tab into view when a narrow screen cannot show the whole strip.
+const tab = document.querySelector(".tabs [aria-current]");
+if (tab) {
+  const strip = tab.parentElement;
+  const before = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+  strip.scrollLeft += before - (strip.clientWidth - tab.offsetWidth) / 2;
+}

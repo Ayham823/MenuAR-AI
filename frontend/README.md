@@ -7,7 +7,7 @@ uv sync --locked
 uv run --locked --no-sync python -m frontend.demo
 ```
 
-Open the printed loopback URL in the browser. The preview creates two separate synthetic read scopes in a temporary canonical store. Use the header link to go directly between Research & AI and the Master Control Center. The fixture prints the URL only. Its grants stay in the server, and its temporary data is discarded when it exits.
+Open the printed loopback URL in the browser. The preview creates two separate synthetic read scopes in a temporary canonical store. One menu leads to every page; each page still reads through the grant of its own platform. Add `--authored-model --authored-trials` to fill the 3D library and AI Playground with authored examples. The fixture prints the URL only. Its grants stay in the server, and its temporary data is discarded when it exits.
 
 ## Use a local development store
 
@@ -35,9 +35,9 @@ npm --prefix frontend run browser:install
 uv run --locked --no-sync npm --prefix frontend test
 ```
 
-The npm command runs all 15 Stage 07 and Stage 09 checks serially. The CI command uses the same suites and order. Set `MENUAR_TEST_PYTHON` to an absolute locked Python executable if PATH is ambiguous. The fixture prints phase timings and resource counters to stderr. Capture them on failure and keep the failing exit code.
+The npm command runs the Stage 07, Stage 09 and spatial study checks serially. The CI command uses the same suites and order. Set `MENUAR_TEST_PYTHON` to an absolute locked Python executable if PATH is ambiguous. The fixture prints phase timings and resource counters to stderr. Capture them on failure and keep the failing exit code.
 
-On Ubuntu, `npm --prefix frontend run browser:install:linux` installs browser system dependencies. `MENUAR_BROWSER_EXECUTABLE` can point to an existing Chromium binary. Set `MENUAR_SCREENSHOTS` to an absolute output directory to capture both workspaces, the stale-context recovery view, and Control Center Monitoring at desktop and mobile sizes.
+On Ubuntu, `npm --prefix frontend run browser:install:linux` installs browser system dependencies. `MENUAR_BROWSER_EXECUTABLE` can point to an existing Chromium binary. Set `MENUAR_SCREENSHOTS` to an absolute output directory to capture the main pages, the stale-context recovery view and Monitoring at desktop and mobile sizes.
 
 [Design and routes](../docs/02-architecture/stage-07/DESIGN-AND-ROUTES.md) · [Architecture and read API](../docs/02-architecture/stage-07/ARCHITECTURE.md) · [Verification report](../docs/00-project/stage-07/VERIFICATION.md)
 

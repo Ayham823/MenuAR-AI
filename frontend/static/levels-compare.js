@@ -1,6 +1,7 @@
 // Compare two saved levels from the ledger embedded in the page. Nothing is recomputed: values,
 // units and classifications come from evaluation/levels.json. Only metrics recorded in both levels
 // with the same unit are shown by default; the rest appear on request, marked "not comparable".
+// The address keeps the chosen pair, so a comparison can be linked: ?first=L12&second=L13.
 
 const data = document.getElementById("levels-data");
 const labels = JSON.parse(document.getElementById("level-labels").textContent);
@@ -34,7 +35,8 @@ function card(target, id, level) {
   const tag = document.createElement("span");
   tag.className = "result-id";
   tag.textContent = short(id);
-  head.append(tag, " ", badge(label, tone), " ", badge(level.outcome, labels.outcomes[level.outcome] || "neutral"));
+  const outcome = level.outcome[0].toUpperCase() + level.outcome.slice(1);
+  head.append(tag, " ", badge(label, tone), " ", badge(outcome, labels.outcomes[level.outcome] || "neutral"));
   const title = document.createElement("a");
   title.href = "/ai/evolution#level-" + id;
   title.textContent = level.title;
@@ -107,6 +109,8 @@ function draw(levels) {
 try {
   const levels = JSON.parse(data.textContent);
   const ids = Object.keys(levels);
+  const asked = new URLSearchParams(location.search);
+  const named = (key) => ids.find((id) => id === asked.get(key) || short(id) === asked.get(key));
   // Start with the newest adjacent pair that shares a comparable metric.
   for (let i = ids.length - 1; i > 0; i--) {
     if (sharedCount(levels[ids[i - 1]], levels[ids[i]]) > 0) {
@@ -114,6 +118,16 @@ try {
       second.value = ids[i];
       break;
     }
+  }
+  first.value = named("first") ?? first.value;
+  second.value = named("second") ?? second.value;
+  for (const control of [first, second]) {
+    control.addEventListener("change", () => {
+      const address = new URL(location.href);
+      address.searchParams.set("first", short(first.value));
+      address.searchParams.set("second", short(second.value));
+      history.replaceState(history.state, "", address);
+    });
   }
   for (const control of [first, second, toggle]) control.addEventListener("change", () => draw(levels));
   draw(levels);

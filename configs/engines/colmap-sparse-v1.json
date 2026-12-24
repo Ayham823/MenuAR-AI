@@ -26,5 +26,23 @@
   "prepare": null,
   "selected": true,
   "timeout_seconds": 1200,
-  "packages": []
+  "packages": [],
+  "steps": [
+    [
+      "Find features",
+      "SIFT, up to 2,048 per photo, one shared camera, on the CPU."
+    ],
+    [
+      "Match photos",
+      "Every pair of photos is compared."
+    ],
+    [
+      "Estimate cameras",
+      "Incremental mapping places the photos and triangulates points."
+    ],
+    [
+      "Package",
+      "GLB, USDZ and a manifest that pins both files by SHA-256."
+    ]
+  ]
 }

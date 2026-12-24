@@ -103,6 +103,7 @@ class ValidationTests(unittest.TestCase):
             "packages": "numpy",
             "title": None,
             "surprise": 1,
+            "steps": [["Only a name"]],
             "format": "other",
         }
         for key, value in cases.items():
@@ -226,6 +227,8 @@ class NewVersionTests(unittest.TestCase):
         catalog.create("fresh-v2", "fresh-v1", "HEAD", self.folder, title="Second")
         second = catalog.load(self.folder)["fresh-v2"]
         self.assertEqual((second.commit, second.title), (changed, "Second"))
+        self.assertTrue(self.engines["fresh-v1"].steps)
+        self.assertEqual(second.steps, ())
         self.assertIn("ai/helper.py", catalog.check(second, published=None)[0])
         with self.assertRaisesRegex(ValueError, "exists"):
             catalog.create("fresh-v2", "fresh-v1", "HEAD", self.folder)

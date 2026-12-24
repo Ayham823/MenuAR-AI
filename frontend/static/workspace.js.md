@@ -1,6 +1,6 @@
 # Workspace interactions
 
-Enhances direct navigation, scoped lookup and load/error feedback. Empty session lists and unregistered fixture panels stay hidden; the ID lookup stays collapsed unless a `?record=` link opens it. Record values render as text. Restored pages recheck access, and a stale context clears the record view and offers reload.
+Enhances direct navigation, scoped lookup and load/error feedback. On pages about something else, empty session lists and unregistered fixture panels stay hidden; the ID lookup stays collapsed unless a `?record=` link opens it. Record values render as text. Restored pages recheck access, and a stale context clears the record view and offers reload.
 
 Control shows capture state alongside the processing status of up to six authorized sessions. A complete session reflects the stored coverage decision. Per-engine activity, reconstruction quality and scale accuracy are unavailable here. Recorded job counts remain on the monitoring page.
 

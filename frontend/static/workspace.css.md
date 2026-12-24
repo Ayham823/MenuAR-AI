@@ -4,6 +4,4 @@ One token set (colour, type, radius, shadow) for both workspaces with light, dar
 
 See the [workspace runbook](../README.md) for verification commands.
 
-The bread comparison uses responsive cards, adjacent photo and 3D previews, and an expandable source strip.
-
-Wrap raw trial settings within narrow comparison cards.
+Wide tables become labelled blocks on a phone. Success, warning, failure and missing data use the same tones on every page.

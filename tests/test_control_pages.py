@@ -5,7 +5,14 @@ import unittest
 from pathlib import Path
 
 from frontend import control, queue
-from frontend.catalog import CATALOG, Platform, pages
+from frontend.catalog import (
+    CATALOG,
+    CONTROL_ALIASES,
+    CONTROL_MOVED,
+    NAVIGATION,
+    Platform,
+    pages,
+)
 from frontend.views import render_page
 from scripts.levels import load
 from scripts.resume import parse_queue
@@ -15,17 +22,41 @@ class ControlPagesTest(unittest.TestCase):
     def render(self, slug):
         return render_page(Platform.CONTROL, pages(Platform.CONTROL)[slug], "/control", "c" * 32)
 
-    def test_six_sections_keep_every_earlier_page(self):
+    def test_navigation_has_four_groups_and_eleven_sections(self):
+        self.assertEqual(
+            [(group, [section.title for section in found]) for group, found in NAVIGATION],
+            [
+                ("General", ["Overview"]),
+                ("AI Workspace", ["AI Studio", "AI Playground", "3D & AR"]),
+                ("Research", ["AI Evolution", "Experiments", "Data Center", "Research"]),
+                ("Engineering", ["AI Engines", "Project Management", "Project Control"]),
+            ],
+        )
+
+    def test_sections_keep_every_earlier_page(self):
         self.assertEqual(
             [label for label, _ in CATALOG[Platform.CONTROL]],
-            ["Overview", "AI Engines", "Data Center", "Learning Center", "Experiments", "System"],
+            [
+                "3D & AR",
+                "Experiments",
+                "Data Center",
+                "Research",
+                "AI Engines",
+                "Project Management",
+                "Project Control",
+            ],
         )
         earlier = {
             "", "roadmap", "sessions", "models", "pipelines", "configurations", "capture-scale",
             "quality", "datasets", "rdls", "training", "experiments", "evolution", "compare",
             "assets", "infrastructure", "monitoring", "costs", "docs", "security", "backup",
         }  # fmt: skip
-        self.assertTrue(earlier <= set(pages(Platform.CONTROL)))
+        current = set(pages(Platform.CONTROL))
+        self.assertEqual(earlier - current, {"evolution", "compare"})
+        self.assertFalse(current & (set(CONTROL_MOVED) | set(CONTROL_ALIASES)))
+        self.assertTrue(set(CONTROL_ALIASES.values()) <= current)
+        for old in earlier - current:
+            self.assertIn(CONTROL_MOVED[old].removeprefix("/ai/"), pages(Platform.RESEARCH))
 
     def test_queue_comes_from_next_work_and_missing_file_is_empty(self):
         rows = queue.load()
