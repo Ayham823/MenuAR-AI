@@ -1,4 +1,5 @@
 import unittest
+from importlib.util import find_spec
 
 import numpy as np
 
@@ -40,6 +41,7 @@ class DepthReferenceTest(unittest.TestCase):
         np.testing.assert_allclose(found, R, atol=1e-6)
         self.assertEqual(used.sum(), 30)
 
+    @unittest.skipUnless(find_spec("cv2"), "OpenCV (engines group) is not installed")
     def test_food_points_do_not_change_the_alignment(self):
         ref, _ = scene()
         rng = np.random.default_rng(1)
@@ -53,6 +55,7 @@ class DepthReferenceTest(unittest.TestCase):
         self.assertEqual(first[0], second[0])
         self.assertGreater(report["food_shift_px_median"], 10)
 
+    @unittest.skipUnless(find_spec("cv2"), "OpenCV (engines group) is not installed")
     def test_a_right_model_scores_zero_and_a_low_one_shows_its_bias(self):
         ref, still = scene(0.03)
         right = dr.score(ref, dr.model_depth(ref, *slab(0.03), still))
@@ -63,6 +66,7 @@ class DepthReferenceTest(unittest.TestCase):
         self.assertAlmostEqual(right["volume_above_sheet_ml"]["model"], 300, delta=9)
         self.assertLess(low["volume_above_sheet_ml"]["model"], 210)
 
+    @unittest.skipUnless(find_spec("cv2"), "OpenCV (engines group) is not installed")
     def test_missing_model_counts_as_missing_coverage(self):
         ref, still = scene()
         report = dr.score(ref, np.zeros(ref.depth.shape))
