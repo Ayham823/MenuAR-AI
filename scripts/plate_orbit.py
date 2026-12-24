@@ -5,7 +5,8 @@
 
 Photos are read in name order, one ring (camera height) after the other, with equal turns inside
 a ring. ``build`` writes ``summary.json`` and a GLB/USDZ package. ``unseen`` leaves photos out of
-every step and scores the model at those viewpoints. No feature matching and no weights.
+every step and scores the model at those viewpoints. ``turns`` measures how well wrong turns are
+corrected on photos that have equal turns. No feature matching and no weights.
 """
 
 from __future__ import annotations
@@ -43,12 +44,13 @@ def main(argv: list[str] | None = None) -> int:
     from scripts.surface import package
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["build", "unseen"])
+    parser.add_argument("command", choices=["build", "unseen", "turns"])
     parser.add_argument("photos", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--rings", required=True, help="photos per camera height, e.g. 12,12")
     parser.add_argument("--step", type=float, help="degrees between photos (default 360 / ring)")
     parser.add_argument("--skip", default="", help="unseen: photo numbers, counted from 1")
+    parser.add_argument("--uneven", action="store_true", help="correct unequal turns (handheld)")
     parser.add_argument("--plate-mm", type=float, help="measured plate diameter for real size")
     parser.add_argument("--id", default="plate-orbit-result")
     parser.add_argument("--class", dest="data_class", default="preview")
@@ -65,8 +67,19 @@ def main(argv: list[str] | None = None) -> int:
     skip = tuple(int(n) - 1 for n in args.skip.split(",") if n)
     if (args.command == "unseen") != bool(skip):
         raise SystemExit("--skip belongs to the unseen command and is required there")
+    if args.command == "turns":
+        rows = [
+            plate_orbit.turn_recovery(images, rings, options, spread, seed)
+            for spread, seed in ((0, 1), (4, 1), (4, 2), (8, 1), (8, 2))
+        ]
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "turns.json").write_text(json.dumps(rows, indent=1), "utf-8")
+        print(*rows, sep="\n")
+        return 0
     started = monotonic()
-    mesh, report = plate_orbit.build(images, [f.name for f in files], rings, options, skip)
+    mesh, report = plate_orbit.build(
+        images, [f.name for f in files], rings, options, skip, args.uneven
+    )
     scale = None
     if args.plate_mm:
         scale = {

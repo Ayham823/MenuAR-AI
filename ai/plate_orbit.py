@@ -342,9 +342,12 @@ def observe(images, options: Options) -> tuple[list, list, list]:
     return conics, outlines, reports
 
 
-def build(images, names, rings, options: Options, skip: tuple = ()) -> tuple[dict, dict]:
+def build(
+    images, names, rings, options: Options, skip: tuple = (), uneven: bool = False
+) -> tuple[dict, dict]:
     """Textured mesh from photos in capture order. ``skip`` photos are used for nothing except
-    their own rim ellipse, so they can score the result (see ``score_unseen``)."""
+    their own rim ellipse, so they can score the result (see ``score_unseen``). ``uneven`` corrects
+    the turn of every photo (handheld capture)."""
     from ai.surface import bake, unwrap
 
     conics, outlines, reports = observe(images, options)
@@ -360,6 +363,8 @@ def build(images, names, rings, options: Options, skip: tuple = ()) -> tuple[dic
     )
     turns = found["direction"] * slots + np.array(found["offsets_deg"])[rings]
     focal = found["focal_widths"] * images[0].shape[1]
+    if uneven:
+        turns = refine_turns(conics, images, outlines, focal, turns, options)
     cams = cameras(conics, images[0].shape[:2], focal, turns)
     verts, faces = hull_mesh([cams[i] for i in used], [outlines[i] for i in used], options)
     vmap, faces, uvs = unwrap(verts, faces)
@@ -368,6 +373,7 @@ def build(images, names, rings, options: Options, skip: tuple = ()) -> tuple[dic
     texture, coverage_report = bake([views[i] for i in used], verts, faces, uvs, 2048)
     mesh = {"positions": verts, "faces": faces, "uvs": uvs, "texture": texture, "views": views}
     mesh["outlines"] = outlines
+    found["turns_deg"] = [round(float(t), 2) for t in turns]
     return mesh, {"calibration": found, "rims": reports, "texture": coverage_report}
 
 
@@ -398,3 +404,95 @@ def score_unseen(mesh: dict, unseen, rings) -> list[dict]:
             }
         )
     return rows
+
+
+# ---------------------------------------------------------------- uneven turns (handheld)
+
+
+def _coarse_surface(cams, outlines, options: Options):
+    """Vertices and outward normals of the coarse hull."""
+    from scipy.ndimage import gaussian_filter
+    from skimage.measure import marching_cubes
+
+    points, dims, size = grid(options, options.coarse_voxels)
+    solid = np.pad(votes(points, cams, outlines).reshape(dims) <= options.misses, 1)
+    field = gaussian_filter(solid.astype(np.float32), 1.0)
+    verts, _, normals, _ = marching_cubes(field, 0.5, allow_degenerate=False)
+    slope = np.stack(np.gradient(field), -1)
+    normals = -slope[tuple(np.rint(verts).astype(int).T)]
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    return (verts - 1) * size + [-options.reach, options.low, -options.reach], normals
+
+
+def _colours(cam, colour, verts, normals):
+    """Colour under every vertex and how squarely the photo sees it (0 = not seen)."""
+    K, R, t = cam
+    ray = -R.T @ t - verts
+    facing = (normals * ray).sum(1) / np.linalg.norm(ray, axis=1)
+    u, v, inside = _pixels(verts, cam, colour.shape[:2])
+    out = np.zeros((len(verts), colour.shape[2]), np.float32)
+    out[inside] = colour[v[inside], u[inside]]
+    return out, np.where(inside & (facing > 0.3), facing, 0.0).astype(np.float32)
+
+
+def refine_turns(conics, images, outlines, focal, turns, options: Options, rounds: int = 4):
+    """Correct each photo's turn: where do its colours best fit the other photos' colours on
+    the common hull?
+
+    A person who walks around a table does not stop at exactly equal angles. Outlines alone
+    cannot tell: a round bun looks the same after a small turn (tried, error stayed at 3 to 4
+    degrees). Only a and b of CIELAB are compared, because the light stays with the camera on a
+    turntable. Only relative turns are observable, so the first photo stays fixed.
+    """
+    import cv2
+
+    shape = outlines[0].shape
+    turns = np.array(turns, float)
+    colour = [
+        cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_RGB2LAB), (0, 0), 2.0)[..., 1:].astype(
+            np.float32
+        )
+        for im in images
+    ]
+    for number in range(rounds):
+        cams = cameras(conics, shape, focal, turns)
+        verts, normals = _coarse_surface(cams, outlines, options)
+        seen = [_colours(c, i, verts, normals) for c, i in zip(cams, colour, strict=True)]
+        reach = 12.0 / 2**number
+        for i in range(1, len(turns)):
+            weight = sum(w for k, (_, w) in enumerate(seen) if k != i)
+            mean = sum(c * w[:, None] for k, (c, w) in enumerate(seen) if k != i)
+            mean = mean / np.maximum(weight, 1e-6)[:, None]
+            tried = turns[i] + np.linspace(-reach, reach, 9)
+            errors = []
+            for turn in tried:
+                cam = cameras([conics[i]], shape, focal, [turn])[0]
+                own, w = _colours(cam, colour[i], verts, normals)
+                w = w * (weight > 0.3)
+                gap = np.minimum(np.linalg.norm(own - mean, axis=1), 30)
+                errors.append(float((gap * w).sum() / max(w.sum(), 1e-6)))
+            turns[i] = tried[int(np.argmin(errors))]
+            cam = cameras([conics[i]], shape, focal, [turns[i]])[0]
+            seen[i] = _colours(cam, colour[i], verts, normals)
+    return turns
+
+
+def turn_recovery(images, rings, options: Options, spread_deg: float, seed: int) -> dict:
+    """Start from wrong turns (normal error of ``spread_deg``) and measure what is left after
+    ``refine_turns``. The photos must really have equal turns; that is the reference."""
+    conics, outlines, _ = observe(images, options)
+    found = calibrate(conics, outlines, rings, options)
+    true = turns_for(rings, found["offsets_deg"], options, found["direction"])
+    error = np.random.default_rng(seed).normal(0, spread_deg, len(images))
+    error[0] = 0
+    focal = found["focal_widths"] * images[0].shape[1]
+    after = refine_turns(conics, images, outlines, focal, true + error, options) - true
+    before, after = np.abs(error), np.abs(after - after[0])
+    return {
+        "spread_deg": spread_deg,
+        "seed": seed,
+        "before_mean_deg": round(float(before.mean()), 2),
+        "before_max_deg": round(float(before.max()), 2),
+        "after_mean_deg": round(float(after.mean()), 2),
+        "after_max_deg": round(float(after.max()), 2),
+    }
