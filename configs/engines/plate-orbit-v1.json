@@ -1,0 +1,65 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "plate-orbit-v1",
+  "order": 60,
+  "title": "Plate orbit v1",
+  "summary": "Cameras from the rim of a round plate, shape from the food outlines, colour from the photos. No feature matching.",
+  "limits": "Needs exactly 24 photos: 12 around a round plate on a darker table, then 12 from higher up. Shown only on a plastic turntable replica (level L19); on real steak it found no plate rim. Hollows stay filled and size is unknown.",
+  "engines": [
+    "E02",
+    "E03"
+  ],
+  "commit": "5c0a32550a9eb851244dfc8661de0b46a849749e",
+  "sources": [
+    "scripts/plate_orbit.py",
+    "ai/plate_orbit.py",
+    "ai/surface.py",
+    "ai/surface_realism.py",
+    "ai/textured_ar.py",
+    "ai/ar_model.py",
+    "scripts/surface.py"
+  ],
+  "command": [
+    "scripts.plate_orbit",
+    "build",
+    "{inputs}",
+    "{output}",
+    "--rings",
+    "12,12",
+    "--id",
+    "{id}",
+    "--level",
+    "{version}"
+  ],
+  "result": "textured-surface",
+  "prepare": null,
+  "selected": false,
+  "timeout_seconds": 1200,
+  "packages": [],
+  "steps": [
+    [
+      "Plate and food",
+      "Colour separates the light plate, the food and the dark table."
+    ],
+    [
+      "Camera poses",
+      "The plate rim gives tilt and distance; the photo order gives the turn."
+    ],
+    [
+      "Calibration",
+      "Lens, turning direction and height offset where the food outlines agree best."
+    ],
+    [
+      "Shape",
+      "The volume that all but one outline allow. Hollows stay filled."
+    ],
+    [
+      "Texture",
+      "Photo colours; parts that no photo saw are filled from their surroundings."
+    ],
+    [
+      "Package",
+      "GLB, USDZ and a manifest that pins both files by SHA-256."
+    ]
+  ]
+}

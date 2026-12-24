@@ -1,0 +1,613 @@
+{
+ "format": "menuar.pose-trust-evaluation.v1",
+ "date": "2026-12-24",
+ "classification": "real_reported",
+ "data": {
+  "bread": "Nutrition5k dish_1550710715 camera A frames 24-76 step 4 (CC BY 4.0), delivery 2026-12-17.1",
+  "burger": "8 private owner photos of level L12: 00-05 one tray, 06-07 another burger on wood"
+ },
+ "pose_trust": {
+  "version": "pose-split-half-v1",
+  "limit_deg": 3.0,
+  "burger-all-guided": {
+   "seeds": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "photos": [
+    {
+     "photo": "00.jpg",
+     "agreed": 1,
+     "splits": 5,
+     "verdict": "weak"
+    },
+    {
+     "photo": "01.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "02.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "03.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "04.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "05.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "06.jpg",
+     "agreed": 0,
+     "splits": 5,
+     "verdict": "rejected"
+    }
+   ],
+   "half_registered": [
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ]
+   ]
+  },
+  "burger-tray-guided": {
+   "seeds": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "photos": [
+    {
+     "photo": "00.jpg",
+     "agreed": 1,
+     "splits": 5,
+     "verdict": "weak"
+    },
+    {
+     "photo": "01.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "02.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "03.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "04.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "05.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    }
+   ],
+   "half_registered": [
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     6
+    ]
+   ]
+  },
+  "bread-7-v1": {
+   "seeds": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "photos": [
+    {
+     "photo": "00.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "08.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "09.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "10.jpg",
+     "agreed": 5,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "11.jpg",
+     "agreed": 4,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "12.jpg",
+     "agreed": 4,
+     "splits": 5,
+     "verdict": "confirmed"
+    },
+    {
+     "photo": "13.jpg",
+     "agreed": 4,
+     "splits": 5,
+     "verdict": "confirmed"
+    }
+   ],
+   "half_registered": [
+    [
+     7,
+     7
+    ],
+    [
+     7,
+     7
+    ],
+    [
+     7,
+     7
+    ],
+    [
+     7,
+     7
+    ],
+    [
+     4,
+     7
+    ]
+   ]
+  },
+  "bread-14-v1_single_split_seed42": {
+   "agree": 14,
+   "conflict": 0,
+   "unsupported": 0,
+   "half_points": [
+    1359,
+    1372
+   ]
+  },
+  "development_splits": {
+   "burger-all-1": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-all-2": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-all-3": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-all-4": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-all-5": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-all-6": [
+    "00.jpg:agree",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-tray-1": [
+    "00.jpg:agree",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree"
+   ],
+   "burger-tray-2": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree"
+   ],
+   "burger-tray-3": [
+    "00.jpg:agree",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree"
+   ],
+   "burger-tray-4": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree"
+   ],
+   "bread-sel-1": [
+    "00.jpg:agree",
+    "08.jpg:agree",
+    "09.jpg:agree",
+    "10.jpg:agree",
+    "11.jpg:agree",
+    "12.jpg:agree",
+    "13.jpg:agree"
+   ],
+   "bread-sel-2": [
+    "00.jpg:agree",
+    "08.jpg:agree",
+    "09.jpg:agree",
+    "10.jpg:agree",
+    "11.jpg:agree",
+    "12.jpg:unsupported",
+    "13.jpg:unsupported"
+   ],
+   "bread-sel-3": [
+    "00.jpg:unsupported",
+    "08.jpg:agree",
+    "09.jpg:agree",
+    "10.jpg:agree",
+    "11.jpg:unsupported",
+    "12.jpg:unsupported",
+    "13.jpg:unsupported"
+   ],
+   "bread-sel-4": [
+    "00.jpg:conflict",
+    "08.jpg:conflict",
+    "09.jpg:agree",
+    "10.jpg:agree",
+    "11.jpg:unsupported",
+    "12.jpg:unsupported",
+    "13.jpg:unsupported"
+   ],
+   "bread-sel-42": [
+    "00.jpg:agree",
+    "08.jpg:agree",
+    "09.jpg:agree",
+    "10.jpg:agree",
+    "11.jpg:agree",
+    "12.jpg:agree",
+    "13.jpg:agree"
+   ],
+   "burger-all-42": [
+    "00.jpg:conflict",
+    "01.jpg:agree",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:agree",
+    "06.jpg:unsupported"
+   ],
+   "burger-tray-42": [
+    "00.jpg:conflict",
+    "01.jpg:conflict",
+    "02.jpg:agree",
+    "03.jpg:agree",
+    "04.jpg:agree",
+    "05.jpg:conflict"
+   ]
+  }
+ },
+ "selection": {
+  "version": "frame-selection-v1",
+  "rows": [
+   {
+    "index": 0,
+    "sharpness": 596.9,
+    "state": "kept",
+    "gap": false
+   },
+   {
+    "index": 1,
+    "sharpness": 604.6,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00046,
+    "tracks_kept": 0.997
+   },
+   {
+    "index": 2,
+    "sharpness": 585.2,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00025,
+    "tracks_kept": 1.0
+   },
+   {
+    "index": 3,
+    "sharpness": 602.3,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00046,
+    "tracks_kept": 1.0
+   },
+   {
+    "index": 4,
+    "sharpness": 611.7,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00031,
+    "tracks_kept": 0.998
+   },
+   {
+    "index": 5,
+    "sharpness": 589.9,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00038,
+    "tracks_kept": 0.995
+   },
+   {
+    "index": 6,
+    "sharpness": 596.5,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00036,
+    "tracks_kept": 0.997
+   },
+   {
+    "index": 7,
+    "sharpness": 584.3,
+    "state": "repeat",
+    "gap": false,
+    "motion": 0.00159,
+    "tracks_kept": 0.998
+   },
+   {
+    "index": 8,
+    "sharpness": 429.4,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.01602,
+    "tracks_kept": 0.889
+   },
+   {
+    "index": 9,
+    "sharpness": 474.6,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.02007,
+    "tracks_kept": 0.856
+   },
+   {
+    "index": 10,
+    "sharpness": 459.4,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.01423,
+    "tracks_kept": 0.888
+   },
+   {
+    "index": 11,
+    "sharpness": 407.0,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.00708,
+    "tracks_kept": 0.925
+   },
+   {
+    "index": 12,
+    "sharpness": 407.7,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.01626,
+    "tracks_kept": 0.876
+   },
+   {
+    "index": 13,
+    "sharpness": 419.2,
+    "state": "kept",
+    "gap": false,
+    "motion": 0.01686,
+    "tracks_kept": 0.877
+   }
+  ]
+ },
+ "bread_v1": {
+  "14_photos": {
+   "registered": 14,
+   "points": 2749,
+   "mean_reprojection_px": 0.673335636961757
+  },
+  "7_photos": {
+   "registered": 7,
+   "points": 1513,
+   "mean_reprojection_px": 0.635391898072743
+  }
+ },
+ "surface_v2": {
+  "surf-sel": {
+   "held_out": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 32.07,
+     "covered_px": 307353
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 32.42,
+     "covered_px": 308264
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 32.33,
+     "covered_px": 297689
+    }
+   ],
+   "faces": 30372,
+   "walls": 3076,
+   "first_run_timings": {
+    "sparse_s": 46.17,
+    "depth_s": 229.33,
+    "surface_s": 27.58,
+    "texture_s": 35.28,
+    "realism_s": 25.56
+   },
+   "photos": 7,
+   "depth_valid": [
+    0.264,
+    0.2789,
+    0.2696,
+    0.2707,
+    0.2886,
+    0.2784,
+    0.2745
+   ],
+   "holes": {
+    "holes_filled": 221,
+    "holes_left_open": 1,
+    "fill_faces": 1166
+   }
+  },
+  "surf-v2": {
+   "held_out": [
+    {
+     "photo": "00.jpg",
+     "psnr_db": 33.41,
+     "covered_px": 323151
+    },
+    {
+     "photo": "09.jpg",
+     "psnr_db": 32.4,
+     "covered_px": 322534
+    },
+    {
+     "photo": "13.jpg",
+     "psnr_db": 31.77,
+     "covered_px": 309599
+    }
+   ],
+   "faces": 31900,
+   "walls": 3048,
+   "first_run_timings": {
+    "sparse_s": 152.47,
+    "depth_s": 609.47,
+    "surface_s": 41.61,
+    "texture_s": 63.06,
+    "realism_s": 36.05
+   },
+   "photos": 14,
+   "depth_valid": [
+    0.3215,
+    0.3226,
+    0.3221,
+    0.3224,
+    0.3201,
+    0.3204,
+    0.3211,
+    0.323,
+    0.2378,
+    0.3301,
+    0.3048,
+    0.3208,
+    0.2969,
+    0.291
+   ],
+   "holes": {
+    "holes_filled": 111,
+    "holes_left_open": 0,
+    "fill_faces": 567
+   }
+  }
+ }
+}

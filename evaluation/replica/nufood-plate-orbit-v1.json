@@ -1,0 +1,466 @@
+{
+ "format": "menuar.plate-orbit-evaluation.v1",
+ "date": "2026-12-24",
+ "classification": "external_replica",
+ "version": "plate-orbit-v1",
+ "source": {
+  "dataset": "NU FOOD 360x10, cheeseburger (plastic replica)",
+  "owner": "Nagoya University",
+  "license": "CC BY-SA 4.0",
+  "url": "https://www.cs.is.i.nagoya-u.ac.jp/opensource/nufood/"
+ },
+ "inputs": [
+  {
+   "name": "01.png",
+   "sha256": "06b5c4a727422b3d08119b44d1f2ce808daf8a4cfaa70c6a89be9962207faab8"
+  },
+  {
+   "name": "02.png",
+   "sha256": "35ab8e039cb646fa846d5376f1212701125a8e4b2448a7c79be9905754158eb6"
+  },
+  {
+   "name": "03.png",
+   "sha256": "29f493d1b93927cf92b9ec78778e2fb413a0e0a10d948d2356d40f39526ff6a8"
+  },
+  {
+   "name": "04.png",
+   "sha256": "9371a35b39355f97d6e733e7d6f06f93ae6497ff332f90f53ef4c34fa049e985"
+  },
+  {
+   "name": "05.png",
+   "sha256": "472889c5b77c1bd46602d3ed82cfe3953a7f504c6bd22e09f7bfce131e954d41"
+  },
+  {
+   "name": "06.png",
+   "sha256": "003a9a115a6cd9f7eda09f6a4006caff6c23a4ff8a0fede79464d190e9603403"
+  },
+  {
+   "name": "07.png",
+   "sha256": "b4a7e421eb24f04f0118fb3cf8de4619c50e16c82de93eb9c7aea6b77b0d516e"
+  },
+  {
+   "name": "08.png",
+   "sha256": "8c548ae7a2cc51adfb36be057f93db3a0d41cd7351fa148b156993578c312d56"
+  },
+  {
+   "name": "09.png",
+   "sha256": "e41ffea847576e74797f3d4e9e2542f42adc2bfb3d82e778fdb65dcdf6f2f4ef"
+  },
+  {
+   "name": "10.png",
+   "sha256": "0362f7920a138bd5995cf067b4f9ff8231b4d038f34c0223335dbc2e11f7e7ec"
+  },
+  {
+   "name": "11.png",
+   "sha256": "8c9548f1cd1dd487977ff583b50bab1633597360c3dbaa11ddf5e56906125e66"
+  },
+  {
+   "name": "12.png",
+   "sha256": "d841422da21515ab03f66b7e1dc3268245353480adb2996115e19630eb75b4d0"
+  },
+  {
+   "name": "13.png",
+   "sha256": "b6814b7d5ecb28093751883ba19241fa09e1e09e37a1aba3a11b30fb5832bde3"
+  },
+  {
+   "name": "14.png",
+   "sha256": "67517f450453e36bc891cac8a7a7903c9cd57b0e8b270a4b9cda900cbbebebce"
+  },
+  {
+   "name": "15.png",
+   "sha256": "0ff7e57a42e32a3bac4a6e204efdf76338c28a30e662d0633c31170b2c102db0"
+  },
+  {
+   "name": "16.png",
+   "sha256": "44bbbaf6a52f51b4b70f15593e7ff13b3c5beb2e6293413ca9dafded81faf969"
+  },
+  {
+   "name": "17.png",
+   "sha256": "fc05695aeb69b0fc6db31c95d7e00ec5401b2975f608e959cd38ec50c32f1679"
+  },
+  {
+   "name": "18.png",
+   "sha256": "0e4fe5e17058b58401a020cd0594eab269ee9151312177be09f2e9e84c3fbd79"
+  },
+  {
+   "name": "19.png",
+   "sha256": "1aa02937f54421d6f68d0a0f8f17627dffd3bafc0bbda15ef46636736ceb1de1"
+  },
+  {
+   "name": "20.png",
+   "sha256": "1137dd5f1d6e9ec809332a21bdf6046d531f4078e89a0b43818ac297442287fc"
+  },
+  {
+   "name": "21.png",
+   "sha256": "ef3504daceb5e1d2fbb7bea414a610617664e854f6b5fad01bf717206754eee3"
+  },
+  {
+   "name": "22.png",
+   "sha256": "c7fe0155417b90ae6bf8910a9c9a6a3451ad6c9bd42a5329e98dd24e48981377"
+  },
+  {
+   "name": "23.png",
+   "sha256": "236c63cc2b337c04f2bd39def80fdb01f3799769b3df8593ffbf428a4f3874da"
+  },
+  {
+   "name": "24.png",
+   "sha256": "a8a8be1eb5b60322e10f2c584f876802b0887094bf571f01ddacce340955143d"
+  },
+  {
+   "name": "25.png",
+   "sha256": "2f9b910c0fca94e5e2c1f2834c37472eed4bd6d0167f158833faec07eaf8aa78"
+  },
+  {
+   "name": "26.png",
+   "sha256": "c3680bd665a0a585ae06e836088d7ab32bd7821cec0b7e1092cca583b1f5946e"
+  },
+  {
+   "name": "27.png",
+   "sha256": "7633998afa245d074f3c6d689d688ab4f5b33192602bdfb90bf65bb04fb67925"
+  },
+  {
+   "name": "28.png",
+   "sha256": "5cb16822403e0194e6b64701c183b73b1a7036c8439a023773715625d45331e6"
+  },
+  {
+   "name": "29.png",
+   "sha256": "e205fa41e7c629fc49e529d094a602fd35f3b7c0979104b896751795a0b67423"
+  },
+  {
+   "name": "30.png",
+   "sha256": "468c336ff7e2bac573645fa04cf6f715e6d7c009abd2fa31f7b9af6549b430ec"
+  },
+  {
+   "name": "31.png",
+   "sha256": "ecd89c0ecfa4e5d57ee8280c795048f6f9940d30c9ad58c7ff6563b67774b25a"
+  },
+  {
+   "name": "32.png",
+   "sha256": "9b2204c9485b7a805dee192b6a6a3487bd47982e98ad652276a9a8b84644e31c"
+  },
+  {
+   "name": "33.png",
+   "sha256": "002aaf3072aef9030997497afa81c398557516b88df45ff2dbcb82fba155ebdb"
+  },
+  {
+   "name": "34.png",
+   "sha256": "1b253c281a67a90eb50742b72648cb8ca2832449ed8400805f7da741f7594bb1"
+  },
+  {
+   "name": "35.png",
+   "sha256": "bc3a9efddda9178da8c4daf40d08ab5315f54b59d62404f7d33aeaa5164b21cc"
+  },
+  {
+   "name": "36.png",
+   "sha256": "67aee3baea0dd3237690bc1432498c8d90f41cd3c5c094ed7b5d3b4f23e26c4a"
+  }
+ ],
+ "options": {
+  "step_deg": 30.0,
+  "plate_min_value": 110,
+  "plate_max_chroma": 14.0,
+  "food_min_chroma": 17.0,
+  "coarse_voxels": 72,
+  "voxels": 224,
+  "misses": 1,
+  "low": -0.16,
+  "high": 1.1,
+  "reach": 0.95
+ },
+ "build36": {
+  "calibration": {
+   "focal_widths": 1.0588235294117647,
+   "direction": -1,
+   "offsets_deg": [
+    0.0,
+    -3.0,
+    1.0
+   ],
+   "coherence": 0.9281884581868999
+  },
+  "package": {
+   "id": "nufood-cheeseburger-plate-orbit-v1",
+   "scale": {
+    "status": "display_only",
+    "meaning": "Resized to 0.24 m wide for viewing; not the real size.",
+    "extent_m": [
+     0.24,
+     0.1377,
+     0.2161
+    ]
+   },
+   "mesh": {
+    "triangles": 60000,
+    "vertices": 35317,
+    "texture_px": 2048,
+    "texture_coverage": 0.7968,
+    "material_maps": [],
+    "parity": {
+     "same_triangles": true,
+     "max_position_diff_m": 4.999923705617526e-08,
+     "max_uv_diff": 7.975463867104793e-08,
+     "same_texture_bytes": true,
+     "same_material_map": true,
+     "ok": true
+    }
+   },
+   "files": {
+    "glb": {
+     "name": "nufood-cheeseburger-plate-orbit-v1.glb",
+     "sha256": "35cc9456529ff5b95a7512bd3445fb2dcbf711b93b13ac73a55b6d210a586ee0",
+     "bytes": 2432976
+    },
+    "usdz": {
+     "name": "nufood-cheeseburger-plate-orbit-v1.usdz",
+     "sha256": "d5ce1f62a337bc74f9b31a35ebc630da38b6c866db12dff4639102f88a04c7ad",
+     "bytes": 5436292
+    }
+   }
+  },
+  "texture": {
+   "size": 2048,
+   "texels_on_surface": 2436730,
+   "texels_coloured": 1941671,
+   "coverage": 0.7968,
+   "gain_range": [
+    0.86,
+    1.382
+   ]
+  },
+  "seconds": 148.2
+ },
+ "build24": {
+  "wall_s": 54.2,
+  "cpu_s": 76.1,
+  "peak_memory_mb": 1401,
+  "cpu_load_percent_before_after": [
+   60,
+   56
+  ]
+ },
+ "unseen": {
+  "36": {
+   "photos_used": 30,
+   "skipped": [
+    "04.png",
+    "10.png",
+    "16.png",
+    "22.png",
+    "28.png",
+    "34.png"
+   ],
+   "focal_widths": 1.0588235294117647,
+   "offsets_deg": [
+    0.0,
+    -3.0,
+    -1.0
+   ],
+   "rows": [
+    {
+     "photo": "04.png",
+     "outline_iou": 0.9478,
+     "psnr_db": 16.97,
+     "previous_photo_iou": 0.9189,
+     "previous_photo_psnr_db": 13.46
+    },
+    {
+     "photo": "10.png",
+     "outline_iou": 0.9441,
+     "psnr_db": 17.32,
+     "previous_photo_iou": 0.9186,
+     "previous_photo_psnr_db": 13.98
+    },
+    {
+     "photo": "16.png",
+     "outline_iou": 0.9657,
+     "psnr_db": 17.61,
+     "previous_photo_iou": 0.8808,
+     "previous_photo_psnr_db": 16.47
+    },
+    {
+     "photo": "22.png",
+     "outline_iou": 0.9495,
+     "psnr_db": 16.98,
+     "previous_photo_iou": 0.9087,
+     "previous_photo_psnr_db": 17.12
+    },
+    {
+     "photo": "28.png",
+     "outline_iou": 0.9342,
+     "psnr_db": 16.81,
+     "previous_photo_iou": 0.8471,
+     "previous_photo_psnr_db": 22.08
+    },
+    {
+     "photo": "34.png",
+     "outline_iou": 0.9301,
+     "psnr_db": 16.35,
+     "previous_photo_iou": 0.854,
+     "previous_photo_psnr_db": 20.88
+    }
+   ],
+   "seconds": 231.7
+  },
+  "24": {
+   "photos_used": 20,
+   "skipped": [
+    "04.png",
+    "10.png",
+    "16.png",
+    "22.png"
+   ],
+   "focal_widths": 1.1111111111111112,
+   "offsets_deg": [
+    0.0,
+    -2.0
+   ],
+   "rows": [
+    {
+     "photo": "04.png",
+     "outline_iou": 0.9413,
+     "psnr_db": 16.78,
+     "previous_photo_iou": 0.9189,
+     "previous_photo_psnr_db": 13.46
+    },
+    {
+     "photo": "10.png",
+     "outline_iou": 0.9378,
+     "psnr_db": 17.35,
+     "previous_photo_iou": 0.9186,
+     "previous_photo_psnr_db": 13.98
+    },
+    {
+     "photo": "16.png",
+     "outline_iou": 0.9663,
+     "psnr_db": 17.52,
+     "previous_photo_iou": 0.8808,
+     "previous_photo_psnr_db": 16.47
+    },
+    {
+     "photo": "22.png",
+     "outline_iou": 0.9485,
+     "psnr_db": 16.72,
+     "previous_photo_iou": 0.9087,
+     "previous_photo_psnr_db": 17.12
+    }
+   ],
+   "seconds": 104.9
+  },
+  "12": {
+   "photos_used": 10,
+   "skipped": [
+    "16.png",
+    "22.png"
+   ],
+   "focal_widths": 1.0,
+   "offsets_deg": [
+    0.0
+   ],
+   "rows": [
+    {
+     "photo": "16.png",
+     "outline_iou": 0.9387,
+     "psnr_db": 17.84,
+     "previous_photo_iou": 0.8808,
+     "previous_photo_psnr_db": 16.47
+    },
+    {
+     "photo": "22.png",
+     "outline_iou": 0.9387,
+     "psnr_db": 19.27,
+     "previous_photo_iou": 0.9087,
+     "previous_photo_psnr_db": 17.12
+    }
+   ],
+   "seconds": 72.0
+  }
+ },
+ "turn_recovery_24_photos": [
+  {
+   "spread_deg": 0,
+   "seed": 1,
+   "before_mean_deg": 0.0,
+   "before_max_deg": 0.0,
+   "after_mean_deg": 0.44,
+   "after_max_deg": 1.12
+  },
+  {
+   "spread_deg": 4,
+   "seed": 1,
+   "before_mean_deg": 2.02,
+   "before_max_deg": 5.21,
+   "after_mean_deg": 0.58,
+   "after_max_deg": 1.97
+  },
+  {
+   "spread_deg": 4,
+   "seed": 2,
+   "before_mean_deg": 2.53,
+   "before_max_deg": 9.77,
+   "after_mean_deg": 1.23,
+   "after_max_deg": 2.62
+  },
+  {
+   "spread_deg": 8,
+   "seed": 1,
+   "before_mean_deg": 4.03,
+   "before_max_deg": 10.43,
+   "after_mean_deg": 0.96,
+   "after_max_deg": 2.07
+  },
+  {
+   "spread_deg": 8,
+   "seed": 2,
+   "before_mean_deg": 5.05,
+   "before_max_deg": 19.53,
+   "after_mean_deg": 1.15,
+   "after_max_deg": 3.0
+  }
+ ],
+ "turn_recovery_outlines_only": {
+  "note": "First version, outline fit only, same photos (coarse grid 64, focal 1.05, ring offset -3). It moved right turns by 3.06 degrees on average, so it was replaced by the colour fit.",
+  "rows": [
+   {
+    "spread_deg": 0,
+    "seed": 1,
+    "before_mean_deg": 0,
+    "after_mean_deg": 3.06,
+    "after_max_deg": 10.5
+   },
+   {
+    "spread_deg": 4,
+    "seed": 1,
+    "before_mean_deg": 2.02,
+    "after_mean_deg": 3.46,
+    "after_max_deg": 15.18
+   },
+   {
+    "spread_deg": 4,
+    "seed": 2,
+    "before_mean_deg": 2.53,
+    "after_mean_deg": 2.54,
+    "after_max_deg": 10.65
+   },
+   {
+    "spread_deg": 8,
+    "seed": 1,
+    "before_mean_deg": 4.03,
+    "after_mean_deg": 3.1,
+    "after_max_deg": 15.36
+   },
+   {
+    "spread_deg": 8,
+    "seed": 2,
+    "before_mean_deg": 5.05,
+    "after_mean_deg": 4.06,
+    "after_max_deg": 15.3
+   }
+  ]
+ },
+ "earlier_results_same_dish_views_1_24": {
+  "colmap_v1_registered": 0,
+  "guided_sift_registered": 0,
+  "aliked_lightglue": "24 of 24 registered, 14 of 23 turns within 20 to 40 degrees",
+  "source": "evaluation/real_food/learned-matching-2026-12-18.json"
+ }
+}

@@ -1,0 +1,260 @@
+{
+ "format": "menuar.depth-reference-evaluation.v1",
+ "date": "2026-12-24",
+ "classification": "real_reported",
+ "data": {
+  "dish": "Nutrition5k dish_1557862738",
+  "license": "CC BY 4.0",
+  "sha256": {
+   "side_angles/dish_1557862738/camera_A.h264": "50af08c4c35b3dc5d01116a9fe8b4bc8986069e78e1c1e071b27bf6b1c4c892b",
+   "realsense_overhead/dish_1557862738/rgb.png": "1f9331d6ae9051da3b1520ec76a3378ab0fe4fb1c82f86cb4bcc2d5a650e9931",
+   "realsense_overhead/dish_1557862738/depth_raw.png": "6e021299e1a997602263bc778094a7afc68c1e3ecf779c773d9e86eb2131bd98"
+  }
+ },
+ "reference": {
+  "focal_px": 616,
+  "metres_per_step": 0.0001,
+  "sheet_mm": [
+   216.2,
+   280.2
+  ],
+  "letter_mm": [
+   215.9,
+   279.4
+  ],
+  "sheet_noise_mm": 1.44
+ },
+ "runs": {
+  "steak-arc": {
+   "photos": [
+    {
+     "name": "008.png",
+     "sha256": "296185df5d73cc30993ce6548d8a3bbe02f5a8c5dbb81d45f7c1709ecf890c17"
+    },
+    {
+     "name": "056.png",
+     "sha256": "ce1e3d57d00b2cee81a9d65def5cd50f5b43a07f1583d1e9ef5623834340ec0d"
+    },
+    {
+     "name": "064.png",
+     "sha256": "4d0cb1b5b035cd9c4d55497ab09ff366a5b194d236c5dd8becf7ce5f8cd3ca25"
+    },
+    {
+     "name": "072.png",
+     "sha256": "36d690c894430c6b802fae1072f6e54a4b3d4acdc2a105202fad5f7006fd3266"
+    },
+    {
+     "name": "080.png",
+     "sha256": "0e9a8dee8a930051d43f3edd5ff778fc632c656077a0e8d47f08180ae6c7f42c"
+    },
+    {
+     "name": "088.png",
+     "sha256": "0d73a368427b063cf920a26516ca5c13e1aab66168d25bc1a9a9991413f480c6"
+    },
+    {
+     "name": "096.png",
+     "sha256": "1583352cc3e858d1b9a99856f9045b9389c4ac4d90c730da0c704422ef13ea2d"
+    },
+    {
+     "name": "104.png",
+     "sha256": "22a2bf98f22d43912d3362c5e20ffa3c6f6d20f5bcee5c902db59f36ecfd229d"
+    },
+    {
+     "name": "112.png",
+     "sha256": "9a8a0bd7207b9c75e7fa6fe3b1a61ca43ca20b6a3edcd6886fed386ca79036a6"
+    },
+    {
+     "name": "120.png",
+     "sha256": "72e4d0f31c5beb24c9949158bcb7c04b46130edd599af4c4a099afd344188861"
+    },
+    {
+     "name": "128.png",
+     "sha256": "37320cb973410b1d7cad0cfb899f8b82a236d329d469a591ad2489133f2b591a"
+    },
+    {
+     "name": "136.png",
+     "sha256": "595fad68d296fb66abca93f7bf40c8391586567eed41dc44ff53822e6b5b8325"
+    }
+   ],
+   "registered": 12,
+   "sparse_points": 2356,
+   "reprojection_px": 0.76896,
+   "faces": 26967,
+   "timings": {
+    "sparse_s": 69.27,
+    "depth_s": 434.78,
+    "surface_s": 38.88,
+    "texture_s": 54.38,
+    "realism_s": 21.05
+   },
+   "widest_angle_deg": 27.7,
+   "focal_px_at_1600": 2274,
+   "alignment": {
+    "sheet_points": 245,
+    "sheet_points_used": 182,
+    "sheet_error_mm": 0.87,
+    "sheet_noise_mm": 1.44,
+    "food_points": 0,
+    "food_shift_px_median": null
+   },
+   "score": {
+    "coverage": 0.8154,
+    "median_error_mm": 1.57,
+    "p90_error_mm": 4.95,
+    "bias_mm": 1.22,
+    "flat_slab_median_error_mm": 8.71,
+    "height_correlation": 0.896,
+    "reference_height_mm": [
+     10.9,
+     24.7,
+     37.5
+    ],
+    "volume_above_sheet_ml": {
+     "reference": 137.1,
+     "model": 138.4
+    }
+   },
+   "median_error_mm_with_other_overhead_focal": {
+    "600": 2.31,
+    "632": 1.01
+   },
+   "files": {
+    "glb": {
+     "name": "n5k-1557862738-steak-arc.glb",
+     "sha256": "36382978263dd939a2b473e98c1a70badf80cd039d7d167574aa4a7151fc9f95",
+     "bytes": 1388604
+    },
+    "usdz": {
+     "name": "n5k-1557862738-steak-arc.usdz",
+     "sha256": "a8bc60fc5d6fb8ca3dab4c49b3905ea764e6bc3fa85c1e2fe3b104ac8d0cade1",
+     "bytes": 2886713
+    }
+   }
+  },
+  "steak-recipe": {
+   "photos": [
+    {
+     "name": "024.png",
+     "sha256": "30ee6c113547b0e358a9764e08f62bcc428fd2b868d2dc7e586b94264451078d"
+    },
+    {
+     "name": "028.png",
+     "sha256": "8da55fdabeabc603eab5c50e74066903e109e503e60c2f5074e522e90139e9c8"
+    },
+    {
+     "name": "032.png",
+     "sha256": "479aaac47c4f81ca12381c8275430cd7977fc5f93446657436b8f7500a980431"
+    },
+    {
+     "name": "036.png",
+     "sha256": "15c3b262afb75f37b62507880c1ae02d1abd29b5c65151695ac0f3371010cc45"
+    },
+    {
+     "name": "040.png",
+     "sha256": "02979c4c6f3ebbfa9b2693251b843f7fa986559d46c42777d56d41ed836c5ca0"
+    },
+    {
+     "name": "044.png",
+     "sha256": "636ee279a2bb6a379cd9a9e277cff4c77230066ae5c17a8d68fba1a5db24e23f"
+    },
+    {
+     "name": "048.png",
+     "sha256": "62eae55ac928c1d2a8e469a8a8231ccecefa5adaa8de67454855e642093922a5"
+    },
+    {
+     "name": "052.png",
+     "sha256": "d1a3a5e1122e610a3f41ada01263f3552c96f77bda388f243518edbb6d02a3e4"
+    },
+    {
+     "name": "056.png",
+     "sha256": "ce1e3d57d00b2cee81a9d65def5cd50f5b43a07f1583d1e9ef5623834340ec0d"
+    },
+    {
+     "name": "060.png",
+     "sha256": "c709b85c9b171ffcfaac6c688b8a15dd009fb57783dda28d0c023659e518dedd"
+    },
+    {
+     "name": "064.png",
+     "sha256": "4d0cb1b5b035cd9c4d55497ab09ff366a5b194d236c5dd8becf7ce5f8cd3ca25"
+    },
+    {
+     "name": "068.png",
+     "sha256": "b2d911eeef022a6721a9ee82539a922c15f5518617b661730b47b13dec8cb67e"
+    },
+    {
+     "name": "072.png",
+     "sha256": "36d690c894430c6b802fae1072f6e54a4b3d4acdc2a105202fad5f7006fd3266"
+    },
+    {
+     "name": "076.png",
+     "sha256": "d1a0099a8756ee1016ac2b34c313c18ec0d5fcbabd0a1e6eb07d83b8e77951a7"
+    }
+   ],
+   "registered": 14,
+   "sparse_points": 2383,
+   "reprojection_px": 0.71519,
+   "faces": 29787,
+   "timings": {
+    "sparse_s": 75.39,
+    "depth_s": 340.88,
+    "surface_s": 34.3,
+    "texture_s": 57.55,
+    "realism_s": 34.0
+   },
+   "widest_angle_deg": 12.1,
+   "focal_px_at_1600": 3756,
+   "alignment": {
+    "sheet_points": 375,
+    "sheet_points_used": 276,
+    "sheet_error_mm": 1.01,
+    "sheet_noise_mm": 1.44,
+    "food_points": 0,
+    "food_shift_px_median": null
+   },
+   "score": {
+    "coverage": 0.8701,
+    "median_error_mm": 6.08,
+    "p90_error_mm": 17.39,
+    "bias_mm": -4.77,
+    "flat_slab_median_error_mm": 8.7,
+    "height_correlation": 0.468,
+    "reference_height_mm": [
+     10.9,
+     24.7,
+     37.5
+    ],
+    "volume_above_sheet_ml": {
+     "reference": 141.8,
+     "model": 119.1
+    }
+   },
+   "median_error_mm_with_other_overhead_focal": {
+    "600": 5.72,
+    "632": 6.48
+   },
+   "files": {
+    "glb": {
+     "name": "n5k-1557862738-steak-recipe.glb",
+     "sha256": "3ff931bae81c347759d47163a66de4d9497609c7fe4adf43846372f5d32a91de",
+     "bytes": 1510232
+    },
+    "usdz": {
+     "name": "n5k-1557862738-steak-recipe.usdz",
+     "sha256": "242bc37ebed642045d0830c0e2d853a27297debe79d161a0482ed1e5cb2f82e9",
+     "bytes": 3203777
+    }
+   }
+  }
+ },
+ "plate_orbit_v1": {
+  "photos": "steak-arc",
+  "options": "--rings 12 --step 5 --uneven",
+  "status": "failed",
+  "reason": "No ellipse fits the plate rim.",
+  "plate_mask_share": [
+   0.732,
+   0.71,
+   0.707
+  ]
+ }
+}
