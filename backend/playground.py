@@ -15,15 +15,12 @@ from threading import Thread
 from time import monotonic
 from uuid import uuid4
 
-from backend import measured_run
+from backend import engine_catalog, measured_run
+from backend.atomic import read_json, write_json
 from backend.level_generation import GenerationBusy, prepare
+from backend.operations import log_event
 from scripts.phone_ar import load_models, package
 from scripts.sync_data import DATA
-
-# isort: split
-from backend import engine_catalog
-from backend.atomic import read_json, write_json
-from backend.operations import log_event
 
 ROOT = Path(__file__).resolve().parents[1]
 # One JSON file per version in configs/engines; see backend/engine_catalog.py.

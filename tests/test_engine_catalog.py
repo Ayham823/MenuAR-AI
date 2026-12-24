@@ -139,6 +139,9 @@ class NewVersionTests(unittest.TestCase):
         (self.repository / "ai").mkdir(parents=True)
         self.engine = self.repository / "ai" / "fresh_engine.py"
         self.engine.write_text(ENGINE)
+        for name in ("backend/measured_run.py", "training/resources.py"):
+            (self.repository / name).parent.mkdir()
+            (self.repository / name).write_bytes((playground.ROOT / name).read_bytes())
         self.git("init", "-q")
         self.commit = self.save()
         self.folder = self.root / "engines"
@@ -198,6 +201,7 @@ class NewVersionTests(unittest.TestCase):
     def test_one_file_makes_a_new_version_run_and_a_failed_backup_keeps_the_result(self):
         lab, trial = self.run_trial()
         self.assertEqual(trial["status"], "succeeded", trial)
+        self.assertGreater(trial["resources"]["wall_seconds"], 0)
         self.assertEqual(trial["metrics"]["registered"], 4)
         self.assertEqual(trial["options"], {"seed": 1})
         (entry,) = lab.entries()
