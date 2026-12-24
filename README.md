@@ -2,7 +2,7 @@
 
 Research project: reconstruct real food from multiple images, guide the next camera view, learn food-specific reconstruction and scale, and eventually provide true-scale AR.
 
-**Development was closed on 24 December 2026 in one stable version, v0.1.0.** All levels, experiments and results are kept. [PROJECT_STATUS](PROJECT_STATUS.md) says what works and what does not, and [NEXT_WORK](NEXT_WORK.md) says where to resume. [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. Data acquisition, weight use, real capture, training, publication and stage changes each need a recorded release.
+**Development resumed on 25 December 2026 on the whole project.** [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) is the approved framework and [NEXT_WORK](NEXT_WORK.md) lists the tasks. [PROJECT_STATUS](PROJECT_STATUS.md) says what works and what does not. The last stable version is v0.1.0 of 24 December. All levels, experiments and results are kept. [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. Data acquisition, weight use, real capture, training, publication and stage changes each need a recorded release.
 
 ## Start here / ابدأ هنا
 
@@ -19,7 +19,7 @@ Research project: reconstruct real food from multiple images, guide the next cam
 | Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
 | Rules for AI agents | [AGENTS](AGENTS.md) |
 
-The current official stage is data collection and qualification (Stage 14). The engineering foundation is integrated on main; real-food reconstruction is not yet demonstrated in the integrated system. Original stages, gates, research hypotheses, decisions, and historical contributions remain intact. Older branch and issue identifiers are references, not active assignments.
+The open formal stage is data collection and qualification (Stage 14). The engineering foundation is integrated on main. One public bread dish has a textured surface and one public steak has a measured shape; the owner's own burger photos do not reconstruct yet. Original stages, gates, research hypotheses, decisions, and historical contributions remain intact. Older branch and issue identifiers are references, not active assignments.
 
 ## Development
 

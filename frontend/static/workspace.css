@@ -373,7 +373,7 @@ main { inline-size: min(100%, 90rem); align-self: center; padding: clamp(1rem, 3
 .phase h3 { font-size: .85rem; color: var(--muted); margin: 0 0 .4rem; }
 .stage-list, .engine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .stage-list li { display: grid; grid-template-columns: 2.6rem 1fr auto; align-items: center; gap: .5rem; padding: .4rem .55rem; border: 1px solid var(--border); border-radius: .5rem; font-size: .85rem; }
-.stage-list li small { grid-column: 2 / -1; color: var(--muted); }
+.stage-list li small { grid-column: 2 / -1; color: var(--muted); font-weight: 400; }
 .stage-list .gate { border-style: dashed; font-weight: 700; }
 .stage-id { font-family: ui-monospace, monospace; font-size: .78rem; color: var(--muted); }
 .engine-list { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .7rem; }

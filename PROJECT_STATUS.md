@@ -2,9 +2,9 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-## Closing state, 24 December 2026
+## Current state, 25 December 2026
 
-The owner closed development in one stable version, [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases). The formal research plan is unchanged and stays in Stage 14. To resume, start at [where to resume](NEXT_WORK.md#where-to-resume).
+The owner resumed development on the whole project. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework, [NEXT_WORK](NEXT_WORK.md) the 55 tasks, and [`configs/roadmap.json`](configs/roadmap.json) the state of every stage, gate and engine. Formal acceptance has not moved: S14 is the open stage, and no stage or gate is accepted yet. The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026, which contains:
 
 | Area | State |
 | --- | --- |
@@ -17,7 +17,11 @@ The owner closed development in one stable version, [`v0.1.0`](docs/handoff/VIEW
 
 Not verified: a second physical computer, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
 
-Older snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
+## Older snapshots
+
+The rest of this page is a record of earlier states, kept as written.
+
+Snapshot of 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).
 Hosted CI did not run on that baseline: the [main run](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912712534)
 was blocked by GitHub billing before its first step. Ruff and 381 Python tests
@@ -29,6 +33,8 @@ the L14 GLB. Physical phone placement, measured scale and independent
 second-computer acceptance remain open. Run `python -m scripts.resume` for the
 live state and next task. See [START_HERE](docs/handoff/START_HERE.md) and
 [NEXT_WORK](NEXT_WORK.md).
+
+The stage table as it stood before CR-019:
 
 | Stage | Status | Evidence / boundary |
 | --- | --- | --- |
@@ -43,7 +49,7 @@ live state and next task. See [START_HERE](docs/handoff/START_HERE.md) and
 
 Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md), [dependencies](docs/00-project/stage-01/01.07-DEPENDENCIES.md), [unified plan](docs/00-project/CR-007-UNIFIED-EXECUTION-PLAN.md). The old status columns are historical snapshots, not live task state.
 
-## Current integrated result — engineering only
+## Integrated result of 13 December 2026 — engineering only
 
 Organization merge #196: `0c126dc20086738d030541a067d581ab95c96128`. Candidate #199 combines student work from #197 and #198; its exact-head CI [49165845391](https://github.com/Ayham823/MenuAR-AI/actions/runs/49165845391) succeeded, but no independent human review was recorded at this snapshot. It is not included in the accepted baseline. Refresh live GitHub before use. See the [results catalog](docs/handoff/RESULTS_CATALOG.md).
 
