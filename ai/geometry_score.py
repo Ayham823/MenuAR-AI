@@ -13,6 +13,7 @@ from ai import depth_reference as dr
 
 VERSION = "geometry-score-v1"
 LIMITS_MM = (1.0, 2.0, 5.0)
+EXACT = 1e-7  # metres; a smaller distance counts as touching
 
 
 # ---------------------------------------------------------------- distances
@@ -68,10 +69,14 @@ def to_surface(points, verts, faces, count: int = 200_000, near: int = 8, seed: 
         tri = corners[owner[tree.query(p, near)[1]].ravel()]
         far = to_triangle(np.repeat(p, near, axis=0), tri[:, 0], tri[:, 1], tri[:, 2])
         out[at : at + 20_000] = far.reshape(len(p), near).min(axis=1)
-    edges = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    spacing = np.sqrt(np.linalg.norm(edges, axis=1).sum() / 2 / count)
-    close = np.flatnonzero(out < 5 * spacing)
+
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    size = np.linalg.norm(normal, axis=1)
+    normal /= np.where(size > 0, size, 1)[:, None]
+    spacing = np.sqrt(size.sum() / 2 / count)
+    close = np.flatnonzero((out < 5 * spacing) & (out > EXACT))
     reach = np.linalg.norm(corners - centre[:, None], axis=2).max(axis=1)
+    # Triangles of similar size share one search radius.
     group = np.floor(np.log2(np.maximum(reach, 1e-12)))
     for g in np.unique(group):
         members = np.flatnonzero(group == g)
@@ -79,14 +84,15 @@ def to_surface(points, verts, faces, count: int = 200_000, near: int = 8, seed: 
         for at in range(0, len(close), 5_000):
             ids = close[at : at + 5_000]
             found = centres.query_ball_point(points[ids], out[ids] + reach[members].max())
-            sizes = np.array([len(x) for x in found])
-            if not sizes.any():
+            who = np.repeat(ids, [len(x) for x in found])
+            if not len(who):
                 continue
-            who = np.repeat(ids, sizes)
-            which = members[np.concatenate([x for x in found if x]).astype(int)]
-            for k in range(0, len(who), 500_000):
-                w, tri = who[k : k + 500_000], corners[which[k : k + 500_000]]
-                np.minimum.at(out, w, to_triangle(points[w], tri[:, 0], tri[:, 1], tri[:, 2]))
+            which = members[np.concatenate(found).astype(int)]
+            # The triangle's own plane is a quick lower limit of its distance.
+            plane = np.abs(((points[who] - centre[which]) * normal[which]).sum(axis=1))
+            who, which = who[plane < out[who]], which[plane < out[who]]
+            tri = corners[which]
+            np.minimum.at(out, who, to_triangle(points[who], tri[:, 0], tri[:, 1], tri[:, 2]))
     return out
 
 
@@ -135,22 +141,27 @@ def volume(verts: np.ndarray, faces: np.ndarray, up, base: float | None = None) 
     """Volume between the surface and the table, counted triangle by triangle.
 
     For a closed mesh this is its exact volume. Below an open edge the sum acts as a vertical
-    wall down to ``base`` (height along ``up``; the lowest vertex by default). No number is given
-    when neighbouring triangles disagree about which side is outside.
+    wall down to ``base`` (height along ``up``; the lowest vertex by default), so a hole in the
+    top counts as an empty shaft. No number is given when neighbouring triangles disagree about
+    which side is outside.
     """
     up = unit(up)
-    _, same = np.unique(verts, axis=0, return_inverse=True)
-    f = same.ravel()[faces]
+    order = np.lexsort(verts.T)
+    first = np.r_[False, (verts[order[1:]] != verts[order[:-1]]).any(axis=1)]
+    same = np.empty(len(verts), np.int64)
+    same[order] = np.cumsum(first)
+    f = same[faces]
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
     edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
-    _, directed = np.unique(edges, axis=0, return_counts=True)
-    _, shared = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
-    open_edges = int((shared == 1).sum())
-    report = {"ml": None, "closed": open_edges == 0, "open_edges": open_edges}
-    if (directed > 1).any() or (shared > 2).any():
-        return report | {"closed": False, "reason": "triangles do not agree on the outside"}
+    # Every edge should be walked once in each direction by the triangles that share it.
+    _, which = np.unique(edges.min(axis=1) * len(verts) + edges.max(axis=1), return_inverse=True)
+    balance = np.bincount(which.ravel(), np.where(edges[:, 0] < edges[:, 1], 1, -1))
+    open_edges = int((np.abs(balance) == 1).sum())
+    report = {"ml": None, "closed": not balance.any(), "open_edges": open_edges}
+    if (np.abs(balance) > 1).any():
+        return report | {"reason": "triangles do not agree on the outside"}
     height = verts @ up
-    base = float(height.min()) if base is None else base
+    base = float(height[np.unique(faces)].min()) if base is None else base
     a, b, c = (verts[faces[:, k]] for k in range(3))
     floor_area = np.cross(b - a, c - a) @ up / 2
     total = float((floor_area * (height[faces].mean(axis=1) - base)).sum())
@@ -177,8 +188,8 @@ def _compare(model: dict, reference: dict, keys) -> dict:
 
 def score_mesh(model, reference, up=(0, 1, 0), limits=LIMITS_MM, count=50_000, seed=0) -> dict:
     """Compare ``(verts, faces)`` in metres with a reference mesh in the same position."""
-    accuracy = to_surface(sample(*model, count, seed)[0], *reference) * 1000
-    complete = to_surface(sample(*reference, count, seed)[0], *model) * 1000
+    accuracy = to_surface(sample(*model, count, seed)[0], *reference, 4 * count) * 1000
+    complete = to_surface(sample(*reference, count, seed)[0], *model, 4 * count) * 1000
     result = {
         "version": VERSION,
         "reference_type": "mesh",
@@ -275,6 +286,8 @@ def dome(radius: float = 0.05, height: float = 0.04, rings: int = 48, around: in
 
 def known_errors(verts, faces, up=(0, 1, 0), limits=LIMITS_MM, count=20_000) -> dict:
     """Damage a known model in five measured ways and check that the score reports each one."""
+    from ai.textured_ar import vertex_normals
+
     up = unit(up)
     size = dimensions(verts, up)
     results = {}
@@ -326,7 +339,7 @@ def known_errors(verts, faces, up=(0, 1, 0), limits=LIMITS_MM, count=20_000) -> 
     )
 
     # A shift is never farther from the surface than itself, and shows fully on level parts.
-    shift = 3.0
+    shift, swell = 3.0, 2.0
     case(
         "moved",
         f"{shift:g} mm up",
@@ -334,6 +347,18 @@ def known_errors(verts, faces, up=(0, 1, 0), limits=LIMITS_MM, count=20_000) -> 
         lambda s: {
             "accuracy max mm": (shift, s["accuracy"]["max_mm"], 0.1),
             "height_mm percent": (0, s["dimensions"]["error_percent"]["height_mm"], 0.1),
+        },
+    )
+
+    # Growing a shape by a fixed distance puts almost all of its surface at that distance.
+    grown = verts + vertex_normals(verts, faces) * swell / 1000
+    case(
+        "swollen",
+        f"{swell:g} mm thicker on every side",
+        (grown, faces),
+        lambda s: {
+            "accuracy median mm": (swell, s["accuracy"]["median_mm"], 0.1),
+            "completeness median mm": (swell, s["completeness"]["median_mm"], 0.1),
         },
     )
 

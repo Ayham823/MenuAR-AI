@@ -36,6 +36,15 @@ class VolumeTest(unittest.TestCase):
         self.assertIsNone(broken["ml"])
         self.assertIn("reason", broken)
 
+    def test_boxes_that_touch_along_an_edge_keep_their_volume(self):
+        corner = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float)
+        sides = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        box = np.array([t for a, b, c, d in sides for t in ((a, b, c), (a, c, d))])
+        verts = np.r_[corner, corner + [1, 1, 0]] * 0.1
+        both = gs.volume(verts, np.r_[box, box + 8], (0, 1, 0))
+        self.assertTrue(both["closed"])
+        self.assertAlmostEqual(both["ml"], 2000)
+
     def test_times_are_added_and_a_reused_run_is_marked(self):
         full = gs.processing_time({"timings": {"sparse_s": 60, "depth_s": 40.5}})
         self.assertEqual(full, {"total_s": 100.5, "steps": {"sparse_s": 60.0, "depth_s": 40.5}})
@@ -119,6 +128,16 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(result["processing_time"]["total_s"], 12)
             with self.assertRaises(SystemExit):
                 main(command)
+
+    def test_a_model_without_real_size_is_marked(self):
+        from scripts.geometry_score import display_only
+
+        with TemporaryDirectory() as folder:
+            model = Path(folder) / "model.glb"
+            self.assertFalse(display_only(model))
+            for status, want in (("display_only", True), ("metric", False)):
+                model.with_suffix(".json").write_text(json.dumps({"scale": {"status": status}}))
+                self.assertEqual(display_only(model), want)
 
 
 if __name__ == "__main__":

@@ -77,6 +77,15 @@ def digest(path: Path) -> dict:
     return {"name": path.name, "sha256": sha256(path.read_bytes()).hexdigest()}
 
 
+def display_only(path: Path) -> bool:
+    """True when the model's own manifest says that its size is not real."""
+    manifest = path.with_suffix(".json")
+    if path.suffix.lower() != ".glb" or not manifest.is_file():
+        return False
+    scale = json.loads(manifest.read_text("utf-8")).get("scale")
+    return isinstance(scale, dict) and scale.get("status") == "display_only"
+
+
 def _depth(args) -> dict:
     from ai import depth_reference
     from ai.geometry_score import score_depth
@@ -85,21 +94,26 @@ def _depth(args) -> dict:
     ref = load_reference(args.reference, args.masks, args.focal, args.unit)
     inputs = [args.reference / "rgb.png", args.reference / "depth_raw.png"]
     inputs += [args.masks / "sheet.png", args.masks / "food.png"]
-    result = {"alignment": None}
     if args.aligned:
         inputs.append(args.aligned)
         with np.load(args.aligned) as z:
             verts, faces, move = z["verts"], z["faces"], (float(z["s"]), z["R"], z["t"])
+        result = {"alignment": f"saved in {args.aligned.name}"}
     else:
         photos, run = args.run
         inputs.append(run / "summary.json")
+        aligned = args.out.with_suffix(".npz")
+        if aligned.exists():
+            raise SystemExit(f"{aligned} exists; choose a new file")
         # A repeated run rewrites its summary and times, so work on a copy.
         with TemporaryDirectory() as folder:
             copy = Path(folder) / "run"
             shutil.copytree(run, copy)
-            _, verts, faces, move, result["alignment"] = align_run(ref, photos, copy)
+            _, verts, faces, move, report = align_run(ref, photos, copy)
+        result = {"alignment": report}
         if move is None:
             return result | {"reason": "too few shared points on the sheet"}
+        np.savez_compressed(aligned, verts=verts, faces=faces, s=move[0], R=move[1], t=move[2])
     if args.lift_mm:
         s, R, t = move
         move = (s, R, t + depth_reference.sheet_plane(ref)[0] * args.lift_mm / 1000)
@@ -124,9 +138,10 @@ def _mesh(args) -> dict:
         verts = verts @ move[:3, :3].T + move[:3, 3]
         inputs.append(args.move)
     reference = read_model(args.reference, args.reference_unit)
-    return score_mesh((verts, faces), reference, UP[args.up]) | {
-        "inputs": [digest(p) for p in inputs]
-    }
+    result = score_mesh((verts, faces), reference, UP[args.up])
+    if display_only(args.model) or display_only(args.reference):
+        result["warning"] = "a model has display size only, so lengths and volume are not real"
+    return result | {"inputs": [digest(p) for p in inputs]}
 
 
 def _check(args) -> dict:
