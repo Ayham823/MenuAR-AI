@@ -10,7 +10,7 @@ import json
 import runpy
 import sys
 from pathlib import Path
-from time import monotonic, process_time
+from time import perf_counter, process_time
 
 from training.resources import peak_rss_bytes
 
@@ -28,7 +28,7 @@ def main() -> None:
         raise SystemExit(__doc__)
     receipt, module = Path(sys.argv[1]).resolve(), sys.argv[2]
     sys.argv = sys.argv[2:]
-    started = monotonic()
+    started = perf_counter()
     try:
         runpy.run_module(module, run_name="__main__", alter_sys=True)
     finally:
@@ -37,7 +37,7 @@ def main() -> None:
         except (ImportError, OSError):
             peak = None
         result = {
-            "wall_seconds": round(monotonic() - started, 3),
+            "wall_seconds": round(perf_counter() - started, 3),
             "cpu_seconds": round(process_time(), 3),
             "peak_rss_bytes": peak,
         }

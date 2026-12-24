@@ -2,7 +2,20 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-**Engineering, 24 December 2026.** #247 to #250 are merged after six of six CI checks each. The owner waived the independent review for #250 only; AI reviews were done. DEV-00 to DEV-03 are done. DEV-04 to DEV-09 and DEV-11 are merged, and DEV-04 to DEV-09 are tested on the owner's computer: five approved collections (323 files) are versioned with DVC and SHA-256, one [registry](scripts/registry.py.md) lists every level, trial and version, and `start.ps1` has status, doctor and sync. Their upload to Drive is not confirmed yet. The [main engineering plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) gives the state, dependencies and acceptance of every stage. Not verified: a second physical computer, and phone placement of the burger previews. The 14 ledger entries stay separate from the five branch-only levels, which are listed by full ID.
+## Closing state, 24 December 2026
+
+The owner closed development in one stable version, [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases). The formal research plan is unchanged and stays in Stage 14. To resume, start at [where to resume](NEXT_WORK.md#where-to-resume).
+
+| Area | State |
+| --- | --- |
+| Code | #247 to #254 and the closing pull request are merged. Six CI jobs ran on main after each merge from #250 on |
+| Levels | L01 to L21, 23 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
+| Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there |
+| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. The owner's burger has no camera-based model yet |
+| Data | Six private collections versioned with SHA-256. The Drive upload was not confirmed at closing |
+| Engineering plan | [DEV-00 to DEV-13 and D01 to D24](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
+
+Not verified: a second physical computer, the Drive upload, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
 
 Older snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).

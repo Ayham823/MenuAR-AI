@@ -4,7 +4,7 @@ Read [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) first
 
 ## Source and viewer
 
-On the second approved device, authenticate with your own GitHub account, independently clone the private repository, and fetch the reviewed revision. Do not overwrite an existing checkout or local changes.
+On the second approved device, clone the repository independently and fetch the reviewed revision. Do not overwrite an existing checkout or local changes.
 
 ~~~sh
 git clone https://github.com/Ayham823/MenuAR-AI.git
@@ -15,7 +15,7 @@ git rev-parse HEAD
 uv sync --locked
 ~~~
 
-Replace VERIFIED_MAIN_SHA with an exact accepted main commit or release containing scripts/review_viewer.py. The historical organization baseline 0c126dc20086738d030541a067d581ab95c96128 predates this launcher; do not use it for the commands below. Use approved Python 3.12 / uv 0.13.0; see [second computer setup](SECOND_COMPUTER_SETUP.md). No model checkpoints, GPU, training or large data are required for the authored UI preview:
+Replace VERIFIED_MAIN_SHA with `v0.1.0` or an exact accepted main commit containing scripts/review_viewer.py. The historical organization baseline 0c126dc20086738d030541a067d581ab95c96128 predates this launcher; do not use it for the commands below. Use approved Python 3.12 / uv 0.13.0; see [second computer setup](SECOND_COMPUTER_SETUP.md). No model checkpoints, GPU, training or large data are required for the authored UI preview:
 
 ~~~sh
 uv run --locked --no-sync python -m scripts.review_viewer fixture
@@ -43,19 +43,18 @@ Open the printed loopback URL (and study path for the authored study). The store
 - Real-food/private comparator/study packages, restricted weights, data and larger outputs need separate transfer rights and a reviewed private transport and reconstruction/import contract. Do not upload them to Releases, CI, Git LFS or Git by default. No such payload was available to this repository review.
 - The [results catalog](RESULTS_CATALOG.md) indexes receipts and links; retain actual results under the approved custody and retention controls.
 
-## First source prerelease
+## Releases
 
-After #199 and this coordination change are independently reviewed, merged, and the exact accepted main CI passes, the owner can create a private **draft prerelease**. Do not use a draft candidate SHA, move an existing tag, or attach data/weights. The connector currently has no release creation operation; use GitHub Releases UI or an authenticated local GitHub CLI.
+A release is a tag on an accepted main commit whose full CI has passed. It holds source and documents only. Private data stays in the [data versions](../../scripts/data_versions.py.md) and in the pinned Drive deliveries that the tagged commit names. Never move a tag, and never attach data, weights or databases.
 
-~~~sh
-git fetch origin
-git rev-parse origin/main
-# Replace VERIFIED_MAIN_SHA with the exact independently reviewed and tested SHA.
-gh release create v0.1.0-alpha.1 --repo Ayham823/MenuAR-AI --target VERIFIED_MAIN_SHA --draft --prerelease --title "MenuAR AI — Engineering alpha 1" --notes "Authored engineering baseline only. No verified real-food reconstruction, physical-scale AR, or academic acceptance."
-~~~
+| Version | What it is |
+| --- | --- |
+| `v0.1.0` | The stable version that closed development on 24 December 2026. It is an engineering baseline, not MVP v1.0, and claims no accuracy on real food |
 
-Check that the tag does not exist beforehand. Owner reviews the exact draft source and notes before publishing inside the private repository. No release is created or approved by this document.
+To make the next one: merge everything, run `foundation.yml` by hand on main (a push to main runs only the lock, lint and format checks), check that all six jobs pass, set the version in `pyproject.toml` and `CHANGELOG.md` in a pull request, and tag that merge commit. Publishing needs the owner's approval.
+
+To go back to a release, use `git switch --detach v0.1.0` in a clean checkout, or a [worktree](../../scripts/registry.py.md#getting-an-old-version-back) beside your work.
 
 ## Team and GitHub settings
 
-Use [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189), existing labels and [open PRs](https://github.com/Ayham823/MenuAR-AI/pulls) for the live board until an owner creates a private GitHub Project. Suggested fields: status, owner, stage/engine, dependency, review and evidence link. One active writer per task; preserve historical branches in the existing [history index](EXECUTION_HISTORY.md). Close superseded PRs only after checking attribution, exact integration and owner disposition; do not mass-delete branches. Protect main with PR-only changes, required exact-head Windows/Ubuntu and security checks, independent review and no force pushes if the plan permits. The observed private-repository ruleset endpoint returned 403 (plan limitation); retain manual gate discipline until protection is available. Keep repository private.
+Use [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189), existing labels and [open PRs](https://github.com/Ayham823/MenuAR-AI/pulls) for the live board until an owner creates a private GitHub Project. Suggested fields: status, owner, stage/engine, dependency, review and evidence link. One active writer per task; preserve historical branches in the existing [history index](EXECUTION_HISTORY.md). Close superseded PRs only after checking attribution, exact integration and owner disposition; do not mass-delete branches. Protect main with PR-only changes, required exact-head Windows/Ubuntu and security checks, independent review and no force pushes if the plan permits. Keep the manual gates until branch protection is set. On 24 December 2026 anyone could read the repository without signing in; whether it stays public is the owner's decision, so commit nothing private.

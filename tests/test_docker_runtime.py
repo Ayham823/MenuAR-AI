@@ -131,7 +131,8 @@ class DockerRuntimeTest(unittest.TestCase):
         reports = [f.relative_to(root).as_posix() for f in (root / "evaluation").glob("*/*.json")]
         self.assertTrue(reports)
         for path in reports:
-            self.assertIn("!" + path, rules)
+            folder = path.rpartition("/")[0]
+            self.assertTrue({"!" + path, f"!{folder}/*.json"} & set(rules), path)
         check_sources("".join(f"<code>{path}</code>" for path in reports))
         with self.assertRaisesRegex(RuntimeError, "Missing source"):
             check_sources("".join(f"<code>{path}</code>" for path in reports[1:]))

@@ -4,6 +4,15 @@
 
 Applies to all students, ChatGPT sessions, Codex agents and other contributors. Start with [START_HERE](docs/handoff/START_HERE.md), [PROJECT_STATUS](PROJECT_STATUS.md), [NEXT_WORK](NEXT_WORK.md), [CONTRIBUTING](CONTRIBUTING.md) and [collaboration workflow](docs/handoff/COLLABORATION_WORKFLOW.md).
 
+## Stable version
+
+Development was closed on 24 December 2026 in [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases). New work needs the owner's word to resume, and starts from current `origin/main` at [where to resume](NEXT_WORK.md#where-to-resume).
+
+- **Level:** one new file, `evaluation/levels/L<number>.json`, made with [`scripts.levels`](scripts/levels.py.md#add-a-level). Never edit a saved level or reuse a number.
+- **Engine version:** one new file in `configs/engines`, made with [`backend.engine_catalog`](backend/engine_catalog.py.md). Pages read it from there. Never repeat its texts in page code or change a published version.
+- **Private data:** a collection in `configs/data-versions.json`, saved with [`scripts.data_versions`](scripts/data_versions.py.md). Never in Git.
+- **Branches:** keep those that `python -m scripts.registry verify` marks `branch only`. Engine versions start from them.
+
 ## Continue work / أكمل العمل
 
 When the owner says "continue" or «أكمل العمل» on any authorized computer, in Claude Code, Codex or another agent, do this without relying on any conversation memory:

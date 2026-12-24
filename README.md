@@ -2,7 +2,7 @@
 
 Research project: reconstruct real food from multiple images, guide the next camera view, learn food-specific reconstruction and scale, and eventually provide true-scale AR.
 
-**Limited resumption — first real-food demonstration and approved repository organization only.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. No broader development, acquisition, weight use, real capture, inference, training, publication or stage transition without the applicable recorded release. Independent exact-head review and CI remain required.
+**Development was closed on 24 December 2026 in one stable version, v0.1.0.** All levels, experiments and results are kept. [PROJECT_STATUS](PROJECT_STATUS.md) says what works and what does not, and [NEXT_WORK](NEXT_WORK.md) says where to resume. [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. Data acquisition, weight use, real capture, training, publication and stage changes each need a recorded release.
 
 ## Start here / ابدأ هنا
 
@@ -12,9 +12,9 @@ Research project: reconstruct real food from multiple images, guide the next cam
 | --- | --- |
 | Where are we now? / أين وصلنا؟ | [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) |
 | Technical status and evidence | [PROJECT_STATUS](PROJECT_STATUS.md) |
-| Pending work (not authorization) | [NEXT_WORK](NEXT_WORK.md) |
+| Pending work and where to resume / العمل المتبقي | [NEXT_WORK](NEXT_WORK.md) |
 | Engineering plan, DEV-00 to DEV-13 / الخطة الهندسية | [Main engineering plan](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
-| View results on a second computer | [Viewer and releases](docs/handoff/VIEWER_AND_RELEASES.md) · [Results catalog](docs/handoff/RESULTS_CATALOG.md) |
+| Run it on a second computer / تشغيل على حاسوب ثانٍ | [Second computer](docs/handoff/SECOND_COMPUTER_SETUP.md) · [Viewer and releases](docs/handoff/VIEWER_AND_RELEASES.md) · [Results catalog](docs/handoff/RESULTS_CATALOG.md) |
 | New student setup | [START_HERE](docs/handoff/START_HERE.md) |
 | Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
 | Rules for AI agents | [AGENTS](AGENTS.md) |
@@ -29,7 +29,7 @@ Drive folder and run `uv run --locked python -m scripts.sync_data` first ([how i
 Private data with a history (trials, 3D results, inputs) is versioned with DVC and checked with SHA-256:
 `uv run --locked python -m scripts.data_versions status` ([how it works](scripts/data_versions.py.md)).
 On Windows, `.\start.ps1 -Status`, `-Doctor` and `-Sync` report, check and update this computer
-([details](scripts/workspace.py.md)). [One registry](scripts/registry.py.md) lists every level, trial and version.
+([details](scripts/workspace.py.md)). [One registry](scripts/registry.py.md) lists every level, engine version, trial and data version.
 The launcher prepares a dedicated local database and prints the Research & AI and Control Center
 addresses. Use the [portable workspace guide](docs/handoff/MVP_WORKSPACE.md) for the isolated
 Docker mode, resumable review, and optional CPU matcher comparison.
@@ -64,4 +64,4 @@ See the [CR-017 engineering runbook](docs/00-project/cr-017/DEVELOPMENT.md) for 
 
 ## Windows AI Playground
 
-Run .\start.ps1 from PowerShell in the checkout and open http://127.0.0.1:8767/ai/playground/runs. See [Windows setup](start.ps1.md) and [private recovery](scripts/playground_backup.py.md). This entry point uses the native Windows CPU environment. The offline Docker viewer is a separate deployment profile.
+Run .\start.ps1 from PowerShell in the checkout and open http://127.0.0.1:8767/ai/playground/runs. Every engine version is one file in [`configs/engines`](backend/engine_catalog.py.md), and all pages read it from there. See [Windows setup](start.ps1.md) and [private recovery](scripts/playground_backup.py.md). This entry point uses the native Windows CPU environment. The offline Docker viewer is a separate deployment profile.

@@ -164,13 +164,14 @@ class RegisterTests(unittest.TestCase):
             ledger = Path(folder) / "levels.json"
             original = LEDGER.read_text("utf-8")
             ledger.write_text(original, "utf-8")
+            earlier = list(load(ledger))
             self.assertEqual(register(self.entry(), ledger), "L99-example")
             updated = ledger.read_text("utf-8")
             prefix = original[: original.rstrip().rfind("\n  ]")]
             self.assertTrue(updated.startswith(prefix))
             levels = load(ledger)
             self.assertEqual(list(levels)[-1], "L99-example")
-            self.assertEqual(list(levels)[:-1], list(load()))
+            self.assertEqual(list(levels)[:-1], earlier)
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 register(self.entry(), ledger)
 

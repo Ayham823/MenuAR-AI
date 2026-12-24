@@ -50,7 +50,16 @@ class RegistryTests(unittest.TestCase):
             self.assertRegex(row["recorded_at"], "^[0-9a-f]{40}$")
 
     def test_list_works_without_the_branch_commits(self):
-        with TemporaryDirectory() as folder, mock.patch.object(registry, "git", return_value=None):
+        record = {"recorded_at": "0" * 40, "branch": "claude/unmerged"}
+        book = {
+            "levels": [{"id": "L98-unmerged", **record}],
+            "reports": [{"id": "unmerged", "title": "Report", "path": "REPORT.md", **record}],
+        }
+        with (
+            TemporaryDirectory() as folder,
+            mock.patch.object(registry, "git", return_value=None),
+            mock.patch.object(registry, "branch_records", return_value=book),
+        ):
             rows = registry.collect(Path(folder))
         kinds = {row["kind"] for row in rows}
         self.assertEqual(

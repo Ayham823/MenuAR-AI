@@ -164,6 +164,11 @@ jobs:
           uv run --locked --no-sync python -c "import cv2, fast_simplification, numpy, pycolmap, scipy, skimage, xatlas"
       - name: Run the surface suite with engines enabled
         run: uv run --locked --no-sync python -m unittest discover -s tests -p "test_surface.py" -v
+      - name: Run the other engine suites
+        run: >-
+          uv run --locked --no-sync python -m unittest -v
+          tests.test_surface_realism tests.test_frame_selection
+          tests.test_plate_orbit tests.test_pose_trust tests.test_depth_reference
 
   container-smoke:
     if: github.event_name != 'push'

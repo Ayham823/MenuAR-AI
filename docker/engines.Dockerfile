@@ -12,10 +12,14 @@ FROM ${PYTHON_IMAGE} AS blender
 ARG BLENDER_VERSION=4.5.17
 ARG BLENDER_SHA256=b7d09d1aa7c346fed1e56390e815dbf1589d47324734fbad9e2007fe75ca0b8d
 ARG BLENDER_URL=https://download.blender.org/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz
+ARG BLENDER_MIRROR=https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz
+# A broken download continues from where it stopped. The checksum covers the joined file.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
-    && (curl -fsSL --retry 3 -o /tmp/blender.tar.xz "${BLENDER_URL}" || \
-        curl -fsSL --retry 3 -o /tmp/blender.tar.xz "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz") \
+    && for url in "${BLENDER_URL}" "${BLENDER_MIRROR}" "${BLENDER_URL}" "${BLENDER_MIRROR}" "${BLENDER_MIRROR}"; do \
+        curl -fsSL -C - --speed-limit 50000 --speed-time 60 -o /tmp/blender.tar.xz "${url}" && break; \
+        sleep 5; \
+    done \
     && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
     && mkdir /opt/blender \
     && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \

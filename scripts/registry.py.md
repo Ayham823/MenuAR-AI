@@ -12,12 +12,13 @@ the ledger, the trials and the version records stay the only sources.
 
 ## Levels on unmerged branches
 
-`evaluation/branch-records.json` lists them by full ID and exact commit. L15 and L16 are each used
-by two different levels, so always use the full ID. Listing a level is not acceptance. When its
+`evaluation/branch-records.json` lists them by full ID and exact commit. It is empty since
+24 December 2026, when every level reached main. L15 and L16 are each used by two different levels,
+so always use the full ID. Listing a level is not acceptance. When its
 branch merges, the level is in `evaluation/levels.json` or `evaluation/levels`: remove the entry
 here. The registry reads both places at the recorded commit.
 
-`verify` marks commits that are not in main. Do not delete their branches. Two Playground engines
+`verify` marks commits that are not in main. Do not delete their branches. Some engine versions
 also start from such commits.
 
 ## Getting an old version back

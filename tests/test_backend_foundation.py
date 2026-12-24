@@ -180,11 +180,12 @@ class LevelFileTests(unittest.TestCase):
         self.assertEqual(entry["experiment"]["options"], {"threads": 2})
         self.assertEqual(entry["engines"], ["E02", "E03"])
         before = self.ledger.read_bytes()
+        earlier = list(levels.load(self.ledger))
         levels.register(entry, self.ledger)
         self.assertEqual(self.ledger.read_bytes(), before)
         saved = json.loads((self.root / "levels" / "L97.json").read_text("utf-8"))
         self.assertEqual(saved, entry)
-        self.assertEqual(list(levels.load(self.ledger)), [*levels.load(), "L97-authored"])
+        self.assertEqual(list(levels.load(self.ledger)), [*earlier, "L97-authored"])
         with self.assertRaisesRegex(ValueError, "positive"):
             self.draft(outcome="positive")
 
