@@ -4,6 +4,7 @@ import re
 import unittest
 from dataclasses import replace
 from hashlib import sha256
+from html import unescape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -17,7 +18,16 @@ from backend.app import create_app, prepare
 from backend.database import transaction
 from backend.settings import Settings, WorkspaceGrant
 from frontend.access import CONTEXT_HEADER, LocalWorkspace
-from frontend.catalog import AUDIENCE, CATALOG, Platform, platform_root
+from frontend.catalog import (
+    AUDIENCE,
+    CATALOG,
+    CONTROL_ALIASES,
+    CONTROL_MOVED,
+    RESEARCH_ALIASES,
+    SECTIONS,
+    Platform,
+    platform_root,
+)
 from frontend.read_api import overview
 from frontend.views import badge
 
@@ -101,9 +111,9 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(client.get("/health/ready").status_code, 200)
 
     def test_each_registered_route_has_active_navigation_and_semantic_main(self):
+        sections = [section.path for section in SECTIONS]
         for platform in Platform:
             root = platform_root(platform)
-            other = "/control" if platform is Platform.RESEARCH else "/ai"
             for _, group in CATALOG[platform]:
                 for page in group:
                     path = f"{root}/{page.slug}".rstrip("/")
@@ -111,12 +121,87 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, path)
                     self.assertIn('<main id="main-content"', response.text)
                     self.assertEqual(response.text.count('aria-current="page"'), 1)
-                    self.assertIn(f'class="workspace-link" href="{other}"', response.text)
+                    menu = response.text.split('id="workspace-nav"', 1)[1].split("</nav>", 1)[0]
+                    self.assertEqual(re.findall(r'<a href="([^"]+)"', menu), sections, path)
                     self.assertIn("default-src 'none'", response.headers["Content-Security-Policy"])
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
                     self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
                     self.assertNotIn("Set-Cookie", response.headers)
         self.assertEqual(self.client.get("/control/missing").status_code, 404)
+
+    def test_earlier_addresses_open_the_page_that_now_holds_them(self):
+        for root, aliases in (("/ai", RESEARCH_ALIASES), ("/control", CONTROL_ALIASES)):
+            for old, new in aliases.items():
+                page = self.client.get(f"{root}/{old}", follow_redirects=False)
+                self.assertEqual(page.status_code, 200, old)
+                current = self.client.get(f"{root}/{new}".rstrip("/")).text
+                heading = re.search(r"<h1.*?</h1>", current)[0]
+                self.assertIn(heading, page.text, old)
+        for old, address in CONTROL_MOVED.items():
+            page = self.client.get(f"/control/{old}", follow_redirects=False)
+            self.assertEqual((page.status_code, page.headers["Location"]), (307, address))
+            self.assertIn("default-src 'none'", page.headers["Content-Security-Policy"])
+            self.assertEqual(self.client.get(f"/control/{old}").status_code, 200)
+        with TestClient(
+            create_app(Settings(self.settings.root)), base_url=ORIGIN, client=PEER
+        ) as disabled:
+            # A moved page checks access before it names another address.
+            for path in ("/control/evolution", "/ai/generate", "/ai/playground/runs"):
+                page = disabled.get(path, follow_redirects=False)
+                self.assertEqual(page.status_code, 503, path)
+                self.assertNotIn('id="workspace-nav"', page.text)
+
+    def test_every_internal_link_and_anchor_resolves(self):
+        texts = {
+            page.path: self.client.get(page.path).text
+            for section in SECTIONS
+            for page in section.pages
+        }
+        index = self.client.get("/ai/search-index").json()
+        links = {item["url"] for group in index.values() for item in group if "url" in item}
+        for text in texts.values():
+            links.update(re.findall(r'<a\b[^>]*\shref="(/[^"]*)"', text))
+        self.assertGreater(len(links), 100)
+        for link in sorted(links):
+            address, _, anchor = unescape(link).partition("#")
+            with self.subTest(link):
+                if address not in texts:
+                    response = self.client.get(address)
+                    self.assertEqual(response.status_code, 200)
+                    texts[address] = response.text
+                if anchor:
+                    self.assertIn(f'id="{anchor}"', texts[address])
+
+    def test_grouping_pages_keeps_each_workspace_context(self):
+        contexts = {platform: self.bind(platform) for platform in Platform}
+        for section in SECTIONS:
+            for page in section.pages:
+                found = re.findall(
+                    r'<meta name="workspace-context" content="([a-f0-9]{32})">',
+                    self.client.get(page.path).text,
+                )
+                self.assertEqual(found, [contexts[page.platform]], page.path)
+
+    def test_search_index_needs_the_read_grant_and_holds_committed_records_only(self):
+        for root in ("/ai", "/control"):
+            response = self.client.get(f"{root}/search-index")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            index = response.json()
+            self.assertEqual(set(index), {"actions", "pages", "records"})
+            self.assertEqual(
+                [item["url"] for item in index["pages"]],
+                [page.path for section in SECTIONS for page in section.pages],
+            )
+            for actor, token in self.readers.values():
+                self.assertNotIn(actor.scope, response.text)
+                self.assertNotIn(token, response.text)
+        rejected = self.client.get("/ai/search-index", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(rejected.status_code, 403)
+        with TestClient(
+            create_app(Settings(self.settings.root)), base_url=ORIGIN, client=PEER
+        ) as disabled:
+            self.assertEqual(disabled.get("/control/search-index").status_code, 503)
 
     def test_no_browser_credentials_are_issued_or_rendered(self):
         for platform, (actor, token) in self.readers.items():

@@ -2,10 +2,10 @@
 
 import json
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
@@ -17,9 +17,26 @@ from backend.schemas import Command, PathID
 from backend.spatial_study import owned_study, study_image, study_snapshot
 from backend.stage09_records import IntegrationView, fixture_thumbnails, projection
 from backend.triposr_comparator import owned_asset, owned_receipt
-from frontend import comparator, generation, models, playground, read_api, spatial_study, views
+from frontend import (
+    comparator,
+    generation,
+    lab,
+    models,
+    playground,
+    read_api,
+    spatial_study,
+    views,
+)
 from frontend.access import CONTEXT_HEADER, read
-from frontend.catalog import RESEARCH_ALIASES, Platform, pages, platform_root
+from frontend.catalog import (
+    CONTROL_ALIASES,
+    CONTROL_MOVED,
+    RESEARCH_ALIASES,
+    Platform,
+    pages,
+    platform_root,
+)
+from frontend.shell import search_index
 
 api = APIRouter(prefix="/api/v1/workspace", tags=["Stage 07 workspace"])
 ui = APIRouter(include_in_schema=False)
@@ -135,9 +152,10 @@ def html(content: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(content, status_code=status, headers=UI_HEADERS)
 
 
-def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
+def display(request: Request, platform: Platform, slug: str) -> Response:
     page = pages(platform).get(slug)
-    if page is None:
+    moved = CONTROL_MOVED.get(slug) if platform is Platform.CONTROL else None
+    if page is None and moved is None:
         return html(views.denied(platform, 404), 404)
     try:
         context = read(
@@ -145,14 +163,24 @@ def display(request: Request, platform: Platform, slug: str) -> HTMLResponse:
         )
     except Fault as error:
         return html(views.denied(platform, error.status), error.status)
-    phone = getattr(request.app.state, "phone_share", None)
-    saved = getattr(request.app.state, "ar_models", [])
-    lab = getattr(request.app.state, "playground", None)
-    if lab and slug == "3d-ar":
-        saved = [*saved, *lab.entries()]
+    if address := moved or page.address:
+        return RedirectResponse(address, status_code=307, headers=UI_HEADERS)
+    state = request.app.state
+    saved = getattr(state, "ar_models", [])
+    trials = getattr(state, "playground", None)
+    if trials and slug == "3d-ar":
+        saved = [*saved, *trials.entries()]
     response = html(
         views.render_page(
-            platform, page, platform_root(platform), context, phone, saved, request.query_params
+            platform,
+            page,
+            platform_root(platform),
+            context,
+            getattr(state, "phone_share", None),
+            saved,
+            request.query_params,
+            trials,
+            lab.live_share(state) if trials else None,
         )
     )
     if platform is Platform.RESEARCH and slug == "studio":
@@ -167,9 +195,25 @@ def home() -> RedirectResponse:
     return RedirectResponse("/ai", status_code=307)
 
 
+@ui.get("/ai/search-index")
+def research_search(request: Request) -> Response:
+    return _search(request, Platform.RESEARCH)
+
+
+@ui.get("/control/search-index")
+def control_search(request: Request) -> Response:
+    return _search(request, Platform.CONTROL)
+
+
+def _search(request: Request, platform: Platform) -> Response:
+    """What the search dialog can find; committed catalogs only, behind the same access check."""
+    read(request, platform, lambda *_: None, require_context=False)
+    return JSONResponse(search_index(), headers=UI_HEADERS)
+
+
 @ui.get("/ai")
 @ui.get("/ai/{slug}")
-def research(request: Request, slug: str = "") -> HTMLResponse:
+def research(request: Request, slug: str = "") -> Response:
     return display(request, Platform.RESEARCH, RESEARCH_ALIASES.get(slug, slug))
 
 
@@ -194,9 +238,12 @@ def _model(request: Request, ident: str):
 @ui.get("/ai/generate/{version}")
 @ui.get("/ai/generate/{version}/{run_id}")
 def generate_view(request: Request, version: str, run_id: UUID | None = None) -> Response:
-    context = read(
-        request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
-    )
+    try:
+        context = read(
+            request, Platform.RESEARCH, lambda _, binding: binding.context, require_context=False
+        )
+    except Fault as error:
+        return html(views.denied(Platform.RESEARCH, error.status), error.status)
     store = getattr(request.app.state, "generation", None)
     record = store.read(run_id) if store is not None and run_id is not None else None
     if version != LEVEL or (run_id is not None and record is None):
@@ -297,11 +344,18 @@ def original_bread_photo(request: Request, ident: str, index: int) -> Response:
 
 
 @ui.get("/ai/models/{ident}/points")
-def model_points(request: Request, ident: str) -> Response:
+def model_points(
+    request: Request,
+    ident: str,
+    limit: Annotated[int, Query(ge=1, le=models.POINT_LIMIT)] = models.POINT_LIMIT,
+) -> Response:
+    """Saved points for the viewer; a preview asks for fewer, thinned evenly."""
     entry = _model(request, ident)
     if entry is None:
         return JSONResponse({"detail": "not found"}, 404, headers=UI_HEADERS)
-    return JSONResponse(models.points(entry), headers={**UI_HEADERS, "Cache-Control": "no-store"})
+    return JSONResponse(
+        models.points(entry, limit), headers={**UI_HEADERS, "Cache-Control": "no-store"}
+    )
 
 
 @ui.get("/ai/models/{ident}/download/{kind}")
@@ -447,13 +501,10 @@ def spatial_receipt(request: Request, response: Response, study_id: PathID):
 
 @ui.get("/control")
 @ui.get("/control/{slug}")
-def control(request: Request, slug: str = "") -> HTMLResponse:
-    slug = {"project": "", "evidence": "quality", "versions": "evolution", "ar": "assets"}.get(
-        slug, slug
-    )
-    return display(request, Platform.CONTROL, slug)
+def control(request: Request, slug: str = "") -> Response:
+    return display(request, Platform.CONTROL, CONTROL_ALIASES.get(slug, slug))
 
 
-ui.get("/ai/playground/runs")(playground.page)
+ui.get("/ai/playground/runs")(lab.page)
 ui.get("/ai/playground/photo/{ident}/{index}")(playground.photo)
 api.post("/research/playground", openapi_extra=CONTEXT_PARAMETER)(playground.command)

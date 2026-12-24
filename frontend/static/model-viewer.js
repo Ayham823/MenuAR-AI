@@ -1,22 +1,21 @@
 // Draw saved 3D packages on <canvas data-model>. Points, colours and counts come from
 // /ai/models/<id>/points, which reads the hash-checked package; nothing is filled in or smoothed.
 // Textured surface packages are drawn from their own GLB with WebGL (photo texture, soft light).
-// Thumbnails render once when visible and turn while dragged; the main viewer adds zoom, reset,
-// a turntable and keyboard control.
+//
+// The main viewer shows one model, or two that turn together. Previews are loaded one at a time,
+// only while they are in view, after the main viewer. They all share one WebGL context: a browser
+// keeps about sixteen, and drops the oldest when a page asks for more.
 
-const cache = new Map();
-const THUMB_POINTS = 4000;
+const PREVIEW_POINTS = 4000;
+const PREVIEW_TEXTURE = 512;
+const KEPT_PREVIEWS = 3;
 
-function load(id) {
-  if (!cache.has(id)) {
-    cache.set(id, fetch(`/ai/models/${encodeURIComponent(id)}/points`, { cache: "no-store" })
-      .then((response) => {
-        if (!response.ok) throw new Error("unavailable");
-        return response.json();
-      })
-      .then((data) => (data.kind === "mesh" ? loadMesh(data) : prepare(data))));
-  }
-  return cache.get(id);
+async function load(id, preview) {
+  const limit = preview ? `?limit=${PREVIEW_POINTS}` : "";
+  const response = await fetch(`/ai/models/${encodeURIComponent(id)}/points${limit}`, { cache: "no-store" });
+  if (!response.ok) throw new Error("unavailable");
+  const data = await response.json();
+  return data.kind === "mesh" ? loadMesh(data, preview) : prepare(data);
 }
 
 function prepare(data) {
@@ -38,7 +37,7 @@ function prepare(data) {
   return { ...data, n, xyz, rgb: data.colors };
 }
 
-async function loadMesh(data) {
+async function loadMesh(data, preview) {
   const response = await fetch(data.glb, { cache: "no-store" });
   if (!response.ok) throw new Error("unavailable");
   const bytes = await response.arrayBuffer();
@@ -67,7 +66,10 @@ async function loadMesh(data) {
     for (let a = 0; a < 3; a++) position[i + a] = (position[i + a] - centre[a]) / radius;
   }
   const image = doc.images[doc.textures[doc.materials[0].pbrMetallicRoughness.baseColorTexture.index].source];
-  const texture = await createImageBitmap(new Blob([slice(image.bufferView)], { type: image.mimeType }));
+  const texture = await createImageBitmap(
+    new Blob([slice(image.bufferView)], { type: image.mimeType }),
+    preview ? { resizeWidth: PREVIEW_TEXTURE, resizeHeight: PREVIEW_TEXTURE } : {},
+  );
   return {
     ...data,
     mesh: true,
@@ -95,10 +97,11 @@ void main() {
   colour = vec4(min(base * (0.72 + 0.18 * sky + 0.3 * key), vec3(1.0)), 1.0);
 }`;
 
-class Surface {
-  constructor(canvas, model) {
+class Renderer {
+  constructor(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
     if (!gl) throw new Error("webgl2 unavailable");
+    this.canvas = canvas;
     this.gl = gl;
     const compile = (type, source) => {
       const shader = gl.createShader(type);
@@ -106,27 +109,37 @@ class Surface {
       gl.compileShader(shader);
       return shader;
     };
-    const program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("shader");
-    this.program = program;
-    const buffer = (name, data, size) => {
-      const location = gl.getAttribLocation(program, name);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    this.program = gl.createProgram();
+    gl.attachShader(this.program, compile(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(this.program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
+    gl.linkProgram(this.program);
+    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) throw new Error("shader");
+  }
+
+  // Hold one model on the graphics card at a time; the one before it is released.
+  use(model) {
+    if (this.model === model) return;
+    const gl = this.gl;
+    this.release?.();
+    const buffers = [];
+    const buffer = (target, data) => {
+      const made = gl.createBuffer();
+      gl.bindBuffer(target, made);
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+      buffers.push(made);
+    };
+    const attribute = (name, data, size) => {
+      const location = gl.getAttribLocation(this.program, name);
+      buffer(gl.ARRAY_BUFFER, data);
       gl.enableVertexAttribArray(location);
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
     };
-    this.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.vao);
-    buffer("p", model.position, 3);
-    buffer("n", model.normal, 3);
-    buffer("t", model.uv, 2);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
-    this.count = model.index.length;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    attribute("p", model.position, 3);
+    attribute("n", model.normal, 3);
+    attribute("t", model.uv, 2);
+    buffer(gl.ELEMENT_ARRAY_BUFFER, model.index);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, model.texture);
@@ -134,10 +147,21 @@ class Surface {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.model = model;
+    this.release = () => {
+      gl.deleteVertexArray(vao);
+      gl.deleteTexture(texture);
+      for (const made of buffers) gl.deleteBuffer(made);
+    };
   }
 
-  draw(width, height, yaw, pitch, zoom) {
-    const gl = this.gl;
+  draw(model, width, height, yaw, pitch, zoom) {
+    const { canvas, gl } = this;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    this.use(model);
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -145,255 +169,296 @@ class Surface {
     gl.useProgram(this.program);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     // Same turn as the point view: yaw about Y, then pitch towards the viewer (column-major).
-    const model = [cy, sy * sp, sy * cp, 0, 0, cp, -sp, 0, sy, -cy * sp, -cy * cp, 0, 0, 0, 0, 1];
+    const turn = [cy, sy * sp, sy * cp, 0, 0, cp, -sp, 0, sy, -cy * sp, -cy * cp, 0, 0, 0, 0, 1];
     const f = 1 / Math.tan(0.35), aspect = width / height, near = 0.1, far = 20;
     const a = (far + near) / (near - far), b = (2 * far * near) / (near - far);
     const distance = 4.4 / zoom; // perspective(...) * translate(0, 0, -distance)
     const view = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, a, -1, 0, 0, b - a * distance, distance];
-    gl.uniformMatrix4fv(gl.getUniformLocation(this.program, "m"), false, model);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.program, "m"), false, turn);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.program, "v"), false, view);
-    gl.bindVertexArray(this.vao);
-    gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, model.index.length, gl.UNSIGNED_INT, 0);
   }
 }
 
-function thin(model, limit) {
-  if (model.mesh || model.n <= limit) return model;
-  const step = Math.ceil(model.n / limit), n = Math.floor(model.n / step);
-  const xyz = new Float32Array(n * 3), rgb = new Array(n * 3);
+function drawPoints(context, model, width, height, yaw, pitch, zoom, dot) {
+  context.clearRect(0, 0, width, height);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const scale = Math.min(width, height) * 0.4 * zoom;
+  const n = model.n, depth = new Float32Array(n), sx = new Float32Array(n), syy = new Float32Array(n);
+  const order = new Uint32Array(n);
   for (let i = 0; i < n; i++) {
-    for (let a = 0; a < 3; a++) {
-      xyz[i * 3 + a] = model.xyz[i * step * 3 + a];
-      rgb[i * 3 + a] = model.rgb[i * step * 3 + a];
-    }
+    const x = model.xyz[i * 3], y = model.xyz[i * 3 + 1], z = model.xyz[i * 3 + 2];
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+    const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    const perspective = 3 / (3 + z2);
+    sx[i] = width / 2 + x1 * scale * perspective;
+    syy[i] = height / 2 - y2 * scale * perspective;
+    depth[i] = z2;
+    order[i] = i;
   }
-  return { ...model, n, xyz, rgb };
+  order.sort((a, b) => depth[b] - depth[a]);
+  const size = Math.max(1.5, dot * Math.sqrt(zoom));
+  for (const i of order) {
+    context.fillStyle = `rgb(${model.rgb[i * 3]},${model.rgb[i * 3 + 1]},${model.rgb[i * 3 + 2]})`;
+    context.fillRect(sx[i] - size / 2, syy[i] - size / 2, size, size);
+  }
 }
 
-class View {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.context = null;
-    this.interactive = canvas.dataset.interactive === "true";
-    this.status = canvas.parentElement.querySelector("[data-viewer-status]");
+// Surfaces rest on the floor (Y up), so they are seen from above; point packages keep their framing.
+const tilt = (model) => (model.mesh ? -0.55 : 0.45);
+const STEEPEST = 1.45;
+
+function pixels(canvas) {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  return {
+    ratio,
+    width: Math.round(canvas.clientWidth * ratio) || canvas.width,
+    height: Math.round(canvas.clientHeight * ratio) || canvas.height,
+  };
+}
+
+// Drag with the pointer; two fingers pinch when the view can zoom.
+function draggable(canvas, turn, zoom) {
+  const pointers = new Map();
+  let pinch = 0;
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, [event.clientX, event.clientY]);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    const last = pointers.get(event.pointerId);
+    if (!last) return;
+    pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    if (pointers.size === 2 && zoom) {
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) zoom(distance / pinch);
+      pinch = distance;
+      return;
+    }
+    turn((event.clientX - last[0]) * 0.01, (event.clientY - last[1]) * 0.01);
+  });
+  const end = (event) => {
+    pointers.delete(event.pointerId);
+    pinch = 0;
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+}
+
+// The main viewer. Every view follows one camera, so two compared models turn together.
+class Camera {
+  constructor(canvases) {
+    this.views = canvases.map((canvas) => new View(canvas, this));
+    this.spinning = false;
     this.reset();
-    this.spin = false;
-    this.bind();
+    addEventListener("resize", () => this.draw());
+  }
+
+  show() {
+    return Promise.all(this.views.map((view) => view.show()));
   }
 
   reset() {
     this.yaw = -0.6;
-    // surfaces rest on the floor (Y up): look down at them; point packages keep their framing
-    this.pitch = this.model?.mesh ? -0.55 : 0.45;
+    this.pitch = 0;
     this.zoom = 1.4;
     this.draw();
   }
 
-  async show(id) {
-    this.canvas.dataset.model = id;
-    if (this.status) this.status.textContent = "Loading saved points…";
-    try {
-      const model = await load(id);
-      this.model = this.interactive ? model : thin(model, THUMB_POINTS);
-      if (model.mesh) {
-        this.replaceCanvas();
-        this.surface = new Surface(this.canvas, model);
-        this.pitch = -0.55;
-      }
-      if (this.status) {
-        this.status.textContent = model.mesh
-          ? `Textured surface: ${model.triangles?.toLocaleString() ?? "?"} triangles, ${model.texture_px}px photo texture`
-          : `${model.shown.toLocaleString()} of ${model.total.toLocaleString()} saved points shown`;
-      }
-      this.canvas.dataset.ready = "true";
-      this.draw();
-    } catch {
-      this.model = null;
-      if (this.status) this.status.textContent = "This saved model could not be read.";
-      this.canvas.dataset.ready = "error";
-    }
-  }
-
-  replaceCanvas() {
-    // A canvas keeps the first context type it was asked for; switching between a point
-    // package (2D) and a surface (WebGL) needs a fresh element with the same attributes.
-    if (!this.context && !this.surface) return;
-    const fresh = this.canvas.cloneNode(false);
-    this.canvas.replaceWith(fresh);
-    this.canvas = fresh;
-    this.context = null;
-    this.surface = null;
-    this.bind();
-  }
-
-  size() {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(this.canvas.clientWidth * ratio) || this.canvas.width;
-    const height = Math.round(this.canvas.clientHeight * ratio) || this.canvas.height;
-    if (this.canvas.width !== width || this.canvas.height !== height) {
-      this.canvas.width = width;
-      this.canvas.height = height;
-    }
-    return { width, height, ratio };
-  }
-
-  draw() {
-    const model = this.model;
-    if (!model) return;
-    const { width, height, ratio } = this.size();
-    if (model.mesh) {
-      this.surface?.draw(width, height, this.yaw, this.pitch, this.zoom);
-      return;
-    }
-    if (this.surface) {
-      this.replaceCanvas();
-      return this.draw();
-    }
-    this.context ??= this.canvas.getContext("2d");
-    const ctx = this.context;
-    ctx.clearRect(0, 0, width, height);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const scale = Math.min(width, height) * 0.4 * this.zoom;
-    const n = model.n, depth = new Float32Array(n), sx = new Float32Array(n), syy = new Float32Array(n);
-    const order = new Uint32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = model.xyz[i * 3], y = model.xyz[i * 3 + 1], z = model.xyz[i * 3 + 2];
-      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
-      const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-      const perspective = 3 / (3 + z2);
-      sx[i] = width / 2 + x1 * scale * perspective;
-      syy[i] = height / 2 - y2 * scale * perspective;
-      depth[i] = z2;
-      order[i] = i;
-    }
-    order.sort((a, b) => depth[b] - depth[a]);
-    const dot = Math.max(1.5, (this.interactive ? 2.2 : 1.6) * ratio * Math.sqrt(this.zoom));
-    for (const i of order) {
-      ctx.fillStyle = `rgb(${model.rgb[i * 3]},${model.rgb[i * 3 + 1]},${model.rgb[i * 3 + 2]})`;
-      ctx.fillRect(sx[i] - dot / 2, syy[i] - dot / 2, dot, dot);
-    }
-  }
-
-  turn(dx, dy) {
+  turn(dx, dy, base = 0) {
     this.yaw += dx;
-    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy));
+    this.pitch = Math.max(-STEEPEST - base, Math.min(STEEPEST - base, this.pitch + dy));
     this.draw();
   }
 
-  scaleBy(factor) {
+  scale(factor) {
     this.zoom = Math.max(0.4, Math.min(6, this.zoom * factor));
     this.draw();
   }
 
-  toggleSpin(button) {
-    this.spin = !this.spin;
-    button?.setAttribute("aria-pressed", String(this.spin));
+  draw() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      for (const view of this.views) view.draw();
+    });
+  }
+
+  spin(button) {
+    this.spinning = !this.spinning;
+    button.setAttribute("aria-pressed", String(this.spinning));
     const step = () => {
-      if (!this.spin) return;
+      if (!this.spinning) return;
       this.turn(0.01, 0);
       requestAnimationFrame(step);
     };
-    if (this.spin && !matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(step);
+    if (this.spinning && !matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(step);
   }
+}
 
-  bind() {
-    const canvas = this.canvas;
-    const pointers = new Map();
-    let pinch = 0;
-    canvas.addEventListener("pointerdown", (event) => {
-      canvas.setPointerCapture(event.pointerId);
-      pointers.set(event.pointerId, [event.clientX, event.clientY]);
-    });
-    canvas.addEventListener("pointermove", (event) => {
-      const last = pointers.get(event.pointerId);
-      if (!last) return;
-      if (pointers.size === 2 && this.interactive) {
-        pointers.set(event.pointerId, [event.clientX, event.clientY]);
-        const [a, b] = [...pointers.values()];
-        const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) this.scaleBy(distance / pinch);
-        pinch = distance;
-        return;
-      }
-      this.turn((event.clientX - last[0]) * 0.01, (event.clientY - last[1]) * 0.01);
-      pointers.set(event.pointerId, [event.clientX, event.clientY]);
-    });
-    const end = (event) => {
-      pointers.delete(event.pointerId);
-      pinch = 0;
-    };
-    canvas.addEventListener("pointerup", end);
-    canvas.addEventListener("pointercancel", end);
-    if (!this.interactive) return;
+class View {
+  constructor(canvas, camera) {
+    this.canvas = canvas;
+    this.camera = camera;
+    this.status = canvas.parentElement.querySelector("[data-viewer-status]");
+    const turn = (dx, dy) => camera.turn(dx, dy, this.model ? tilt(this.model) : 0);
+    draggable(canvas, turn, (factor) => camera.scale(factor));
     canvas.addEventListener("wheel", (event) => {
       event.preventDefault();
-      this.scaleBy(event.deltaY < 0 ? 1.1 : 1 / 1.1);
+      camera.scale(event.deltaY < 0 ? 1.1 : 1 / 1.1);
     }, { passive: false });
-    if (this.bound) return;
-    this.bound = true;
-    const frame = canvas.closest(".viewer-frame");
-    frame?.addEventListener("keydown", (event) => {
+    canvas.closest(".viewer-frame")?.addEventListener("keydown", (event) => {
       const keys = {
-        ArrowLeft: () => this.turn(-0.15, 0), ArrowRight: () => this.turn(0.15, 0),
-        ArrowUp: () => this.turn(0, -0.15), ArrowDown: () => this.turn(0, 0.15),
-        "+": () => this.scaleBy(1.2), "=": () => this.scaleBy(1.2), "-": () => this.scaleBy(1 / 1.2),
-        "0": () => this.reset(),
+        ArrowLeft: () => turn(-0.15, 0), ArrowRight: () => turn(0.15, 0),
+        ArrowUp: () => turn(0, -0.15), ArrowDown: () => turn(0, 0.15),
+        "+": () => camera.scale(1.2), "=": () => camera.scale(1.2), "-": () => camera.scale(1 / 1.2),
+        "0": () => camera.reset(),
       };
       if (keys[event.key]) {
         event.preventDefault();
         keys[event.key]();
       }
     });
-    addEventListener("resize", () => this.draw());
+  }
+
+  async show() {
+    try {
+      const model = await load(this.canvas.dataset.model, false);
+      if (model.mesh) this.renderer = new Renderer(this.canvas);
+      this.model = model;
+      this.draw();
+      this.status.textContent = model.mesh
+        ? `Textured surface: ${model.triangles?.toLocaleString() ?? "?"} triangles, ${model.texture_px}px photo texture`
+        : `${model.shown.toLocaleString()} of ${model.total.toLocaleString()} saved points shown`;
+      this.canvas.dataset.ready = "true";
+    } catch {
+      this.model = null;
+      this.status.textContent = "This saved model could not be read.";
+      this.canvas.dataset.ready = "error";
+    }
+  }
+
+  draw() {
+    const { canvas, model } = this;
+    if (!model) return;
+    const { ratio, width, height } = pixels(canvas);
+    const { yaw, zoom } = this.camera;
+    const pitch = Math.max(-STEEPEST, Math.min(STEEPEST, this.camera.pitch + tilt(model)));
+    if (model.mesh) {
+      this.renderer.draw(model, width, height, yaw, pitch, zoom);
+      return;
+    }
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    drawPoints(canvas.getContext("2d"), model, width, height, yaw, pitch, zoom, 2.2 * ratio);
   }
 }
 
-const main = document.getElementById("model-view");
-if (main) {
-  const view = new View(main);
-  view.show(main.dataset.model);
+// Previews: a still picture until it is dragged. Only the last few keep their model in memory.
+const kept = new Map();
+let shared = null;
+
+async function previewModel(id) {
+  const model = kept.get(id) ?? await load(id, true);
+  kept.delete(id);
+  kept.set(id, model);
+  if (kept.size > KEPT_PREVIEWS) {
+    const [oldest] = kept.keys();
+    kept.get(oldest).texture?.close();
+    kept.delete(oldest);
+  }
+  return model;
+}
+
+class Preview {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.box = canvas.parentElement;
+    this.yaw = -0.6;
+    this.pitch = null;
+    draggable(canvas, (dx, dy) => {
+      this.yaw += dx;
+      this.pitch = Math.max(-STEEPEST, Math.min(STEEPEST, this.pitch + dy));
+      void this.draw().catch(() => {});
+    });
+  }
+
+  async show() {
+    this.box.dataset.state = "loading";
+    try {
+      await this.draw();
+      this.canvas.dataset.ready = "true";
+      delete this.box.dataset.state;
+    } catch {
+      this.canvas.dataset.ready = "error";
+      this.box.dataset.state = "failed";
+    }
+  }
+
+  async draw() {
+    const { canvas } = this;
+    const model = await previewModel(canvas.dataset.model);
+    this.pitch ??= tilt(model);
+    const { ratio, width, height } = pixels(canvas);
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (model.mesh) {
+      shared ??= new Renderer(document.createElement("canvas"));
+      shared.draw(model, width, height, this.yaw, this.pitch, 1.4);
+      context.drawImage(shared.canvas, 0, 0);
+    } else {
+      drawPoints(context, model, width, height, this.yaw, this.pitch, 1.4, 1.6 * ratio);
+    }
+  }
+}
+
+const mains = [...document.querySelectorAll("canvas[data-interactive]")];
+let first = Promise.resolve();
+if (mains.length) {
+  const camera = new Camera(mains);
   const actions = {
-    reset: () => view.reset(),
-    in: () => view.scaleBy(1.25),
-    out: () => view.scaleBy(1 / 1.25),
+    reset: () => camera.reset(),
+    in: () => camera.scale(1.25),
+    out: () => camera.scale(1 / 1.25),
   };
   for (const button of document.querySelectorAll("[data-view]")) {
     button.addEventListener("click", () => {
-      if (button.dataset.view === "spin") view.toggleSpin(button);
+      if (button.dataset.view === "spin") camera.spin(button);
       else actions[button.dataset.view]();
     });
   }
-  for (const pick of document.querySelectorAll("[data-pick]")) {
-    pick.addEventListener("click", () => {
-      const id = pick.dataset.pick;
-      for (const other of document.querySelectorAll("[data-pick]")) {
-        other.setAttribute("aria-pressed", String(other === pick));
-      }
-      for (const info of document.querySelectorAll("[data-model-info]")) {
-        info.hidden = info.dataset.modelInfo !== id;
-      }
-      const url = new URL(location.href);
-      url.searchParams.set("model", id);
-      history.replaceState(null, "", url);
-      view.reset();
-      view.show(id);
-    });
-  }
+  first = camera.show();
 }
 
-const thumbs = [...document.querySelectorAll("canvas.model-canvas--thumb[data-model]")];
-const reveal = (canvas) => new View(canvas).show(canvas.dataset.model);
-if ("IntersectionObserver" in window) {
-  const watcher = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        watcher.unobserve(entry.target);
-        reveal(entry.target);
-      }
-    }
-  }, { rootMargin: "200px" });
-  thumbs.forEach((canvas) => watcher.observe(canvas));
-} else {
-  thumbs.forEach(reveal);
+const waiting = new Set();
+let working = false;
+
+async function work() {
+  if (working) return;
+  working = true;
+  await first;
+  while (waiting.size) {
+    const [preview] = waiting;
+    waiting.delete(preview);
+    watcher.unobserve(preview.canvas);
+    await preview.show();
+  }
+  working = false;
+}
+
+const previews = new Map();
+const watcher = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting) waiting.add(previews.get(target));
+    else waiting.delete(previews.get(target));
+  }
+  void work();
+}, { rootMargin: "120px" });
+for (const canvas of document.querySelectorAll("canvas.model-canvas--thumb[data-model]")) {
+  previews.set(canvas, new Preview(canvas));
+  watcher.observe(canvas);
 }
