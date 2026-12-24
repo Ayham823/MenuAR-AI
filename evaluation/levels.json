@@ -435,6 +435,345 @@
         }
       },
       "limitations": "Sparse points only (no surface, mesh or volume); scale unknown, self-calibrated. Turntable rotation treated as a static scene; camera D poorly registered; 9 disconnected models. Bread slices and printed mat are clearly shaped in top view, white plate nearly empty. Owner burger photos (L12 set) gave no model with the same tool. Not independently rerun."
+    },
+    {
+      "id": "L15-real-food-matching-sweep",
+      "title": "Matching sweep on olives, burger and bread: frame choice fixes olives, guided matching helps but can join unrelated photos",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "aec04c162d6d9b48f8b92607d9eb685f6cb7f7a5",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/MATCHING-SWEEP.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/matching-sweep-2026-12-18.json",
+        "https://github.com/google-research-datasets/Nutrition5k"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Inputs are public Nutrition5k frames (CC BY 4.0, refetch from gs://nutrition5k_dataset, stream sha256 in the evidence file) and the private owner burger photos of L12, so no command reruns from the repository alone. Prepare with backend.level_generation.prepare, then `uv run --locked --no-sync python -m scripts.matching_sweep --images <input> --out <new folder>` (engines group). Outputs (summaries + PLY) are in the private project files matching-sweep/2026-12-18.",
+      "metrics": {
+        "olives_v1_registered": {
+          "value": 5,
+          "unit": "of 14 photos (4 distinct views)"
+        },
+        "olives_guided_registered": {
+          "value": 14,
+          "unit": "of 14 photos (7 distinct views)"
+        },
+        "olives_guided_points": {
+          "value": 4228,
+          "unit": "points"
+        },
+        "olives_wide_frames_v1_registered": {
+          "value": 14,
+          "unit": "of 14 photos (13 distinct views)"
+        },
+        "bread_guided_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 14)"
+        },
+        "bread_feat8k_registered": {
+          "value": 11,
+          "unit": "of 14 photos (regression)"
+        },
+        "guided_time_ratio_olives": {
+          "value": 4.3,
+          "unit": "x v1 time (106 s / 24.5 s)"
+        },
+        "burger_tray_guided_registered": {
+          "value": 6,
+          "unit": "of 6 photos, points mostly on the tray"
+        },
+        "burger_all_false_registrations": {
+          "value": 1,
+          "unit": "photo from another scene linked by guided matching"
+        }
+      },
+      "limitations": "One rig and three foods; the Nutrition5k dish rotates in front of a fixed camera. Frames 24-76 hold 8 near-identical views. Food vs plate share of the new olive models not measured. Burger points lie on the printed tray, and guided matching linked a photo of a different burger (false pose). Learned matchers (ALIKED/LightGlue) not tested: they need weights and a release. No mesh, AR or scale test. Times are from a shared 4-core container."
+    },
+    {
+      "id": "L16-learned-matching-aliked-lightglue",
+      "title": "ALIKED + LightGlue against COLMAP SIFT on burger, bread, olives and replica burgers: no burger fix, bread/olives kept, much slower",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "af2a7f37f725675ae7911403988601a325810267",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/LEARNED-MATCHING.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/learned-matching-2026-12-18.json",
+        "https://github.com/colmap/colmap/releases/tag/3.13.0"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the pinned ONNX weights (COLMAP 3.13.0 release, sha256 in the evidence file; not committed), the engines and learned-matching groups, public Nutrition5k frames, the NU FOOD archive and the private L12 owner photos. Prepare with backend.level_generation.prepare, then `uv run --locked --no-sync python -m scripts.learned_matching --images <input> --weights <folder> --out <new folder>`. Outputs are in the private project files learned-matching/2026-12-18.",
+      "metrics": {
+        "burger_tray_aliked_registered": {
+          "value": 0,
+          "unit": "of 6 photos (v1 0, guided SIFT 6 on the tray)"
+        },
+        "burger_tray_aliked_4k_registered": {
+          "value": 3,
+          "unit": "of 6 photos, all 50 points on the printed tray"
+        },
+        "burger_all_false_registrations": {
+          "value": 0,
+          "unit": "photos from another scene (guided SIFT 1)"
+        },
+        "olives_aliked_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 5, guided 14)"
+        },
+        "bread_aliked_registered": {
+          "value": 14,
+          "unit": "of 14 photos (v1 14)"
+        },
+        "bread_aliked_points": {
+          "value": 2486,
+          "unit": "points (v1 2,749, guided 5,322)"
+        },
+        "pose_difference_vs_guided_max": {
+          "value": 1.38,
+          "unit": "degrees, 4 Nutrition5k sets"
+        },
+        "bread_time_aliked": {
+          "value": 948.2,
+          "unit": "s one thread (v1 31.1 s, guided 132.2 s)"
+        },
+        "nufood_cheese_registered": {
+          "value": 24,
+          "unit": "of 24 replica photos, only 14 of 23 camera steps plausible (v1 0)"
+        },
+        "nufood_fish_low_registered": {
+          "value": 24,
+          "unit": "of 24 replica photos, only 9 of 23 camera steps plausible (v1 0)"
+        }
+      },
+      "limitations": "CPU single thread; ONNX pre/post-processing reimplemented from COLMAP source because the PyPI wheel has no ONNX. RANSAC verification seeded (42) and re-run from stored, byte-identical matches. NU FOOD burgers are plastic replicas (auxiliary, not real-food evidence) and their registrations change with the RANSAC seed. burger-all with 4,096 keypoints not run. No mesh, AR or scale test."
+    },
+    {
+      "id": "L18-pose-trust-and-photo-selection",
+      "title": "Split-half pose check rejects the photo of another burger; repeat-photo selection halves the bread photos",
+      "stage": "S14",
+      "engines": [
+        "E01",
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "0d5244aff5a325a4798eea0ae6ff6ad4ba0922f2",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/POSE-TRUST-AND-SELECTION.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/pose-trust-selection-2026-12-24.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group, delivery 2026-12-17.1 (bread) and the private L12 owner photos. Commands are in POSE-TRUST-AND-SELECTION.md; runs are in the private project files pose-trust/2026-12-24.",
+      "metrics": {
+        "false_photo_confirmed_splits": {
+          "value": 0,
+          "unit": "of 5 fresh splits (photo of another burger)"
+        },
+        "burger_tray_photos_rejected": {
+          "value": 0,
+          "unit": "of 6 photos of one scene"
+        },
+        "bread_photos_confirmed": {
+          "value": 7,
+          "unit": "of 7 photos"
+        },
+        "bread_repeats_removed": {
+          "value": 7,
+          "unit": "of 14 photos"
+        },
+        "surface_time_14_photos": {
+          "value": 902.66,
+          "unit": "s, shared PC"
+        },
+        "surface_time_7_photos": {
+          "value": 363.91,
+          "unit": "s, shared PC"
+        },
+        "holes_filled_14_photos": {
+          "value": 111,
+          "unit": "holes"
+        },
+        "holes_filled_7_photos": {
+          "value": 221,
+          "unit": "holes"
+        },
+        "heldout_psnr_photo09_14": {
+          "value": 32.4,
+          "unit": "dB"
+        },
+        "heldout_psnr_photo09_7": {
+          "value": 32.42,
+          "unit": "dB"
+        }
+      },
+      "limitations": "One known false photo and one good scene. The rule was chosen on development splits and checked on five fresh splits of the same photos. A single split doubted good bread photos. Selection doubles the holes to fill. The owner burger is still not modelled: its points lie on the tray."
+    },
+    {
+      "id": "L19-plate-orbit-replica-burger",
+      "title": "First closed textured burger model: cameras from the plate rim, shape from outlines (plastic replica, turntable)",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "external_replica",
+      "outcome": "mixed",
+      "commit": "0d5244aff5a325a4798eea0ae6ff6ad4ba0922f2",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/replica/PLATE-ORBIT-V1.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/replica/nufood-plate-orbit-v1.json",
+        "https://www.cs.is.i.nagoya-u.ac.jp/opensource/nufood/"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group and the 36 NU FOOD cheeseburger photos (CC BY-SA 4.0, sha256 in the evidence file). Commands are in PLATE-ORBIT-V1.md; inputs, runs and packages are in the private project files plate-orbit/2026-12-24.",
+      "metrics": {
+        "photos": {
+          "value": 36,
+          "unit": "photos (COLMAP v1 and guided SIFT linked 0 of 24)"
+        },
+        "triangles": {
+          "value": 60000,
+          "unit": "triangles"
+        },
+        "unseen_outline_iou": {
+          "value": 0.9452,
+          "unit": "mean of 6 unseen photos"
+        },
+        "previous_photo_iou": {
+          "value": 0.888,
+          "unit": "mean, previous photo shown instead"
+        },
+        "unseen_psnr_low_ring": {
+          "value": 17.15,
+          "unit": "dB (previous photo 13.72)"
+        },
+        "unseen_psnr_top_ring": {
+          "value": 16.58,
+          "unit": "dB (previous photo 21.48, better)"
+        },
+        "turn_error_before": {
+          "value": 4.03,
+          "unit": "degrees mean, simulated"
+        },
+        "turn_error_after": {
+          "value": 0.96,
+          "unit": "degrees mean"
+        },
+        "build_time_24": {
+          "value": 54.2,
+          "unit": "s, shared PC"
+        },
+        "peak_memory_24": {
+          "value": 1401,
+          "unit": "MB"
+        }
+      },
+      "limitations": "Plastic replica on a turntable with a black background, one dish. Not real food, not handheld, no reference shape, scale unknown. Colour from above is worse than showing the previous photo. Hollows are filled; 20 % of the texture was not photographed."
+    },
+    {
+      "id": "L20-real-food-shape-accuracy",
+      "title": "First shape accuracy on real food: 1.6 mm with selected photos, 6.1 mm with the earlier fixed choice",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03",
+        "E08"
+      ],
+      "classification": "real_reported",
+      "outcome": "mixed",
+      "commit": "5c0a32550a9eb851244dfc8661de0b46a849749e",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/DEPTH-REFERENCE.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/depth-reference-2026-12-24.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group and Nutrition5k dish_1557862738 (sha256 in the evidence file). Commands are in DEPTH-REFERENCE.md; inputs, masks and runs are in the private project files nutrition5k/2026-12-24-shape-check.",
+      "metrics": {
+        "median_error_selected": {
+          "value": 1.57,
+          "unit": "mm height, 12 photos"
+        },
+        "median_error_fixed_choice": {
+          "value": 6.08,
+          "unit": "mm height, 14 photos"
+        },
+        "p90_error_selected": {
+          "value": 4.95,
+          "unit": "mm"
+        },
+        "p90_error_fixed_choice": {
+          "value": 17.39,
+          "unit": "mm"
+        },
+        "median_error_flat_slab": {
+          "value": 8.71,
+          "unit": "mm (baseline)"
+        },
+        "coverage_selected": {
+          "value": 0.8154,
+          "unit": "of the food area"
+        },
+        "coverage_fixed_choice": {
+          "value": 0.8701,
+          "unit": "of the food area"
+        },
+        "reference_noise": {
+          "value": 1.44,
+          "unit": "mm"
+        },
+        "reprojection_selected": {
+          "value": 0.769,
+          "unit": "px"
+        },
+        "reprojection_fixed_choice": {
+          "value": 0.715,
+          "unit": "px (lower, although the shape is worse)"
+        }
+      },
+      "limitations": "One dish, one camera and one run per photo set. Size comes from the depth image, not from the reconstruction. The overhead focal length is nominal; 600 to 632 px gives 1.0 to 2.3 mm for the selected photos. Steep sides are missing. Movement of the food between video and depth image is unchecked."
+    },
+    {
+      "id": "L21-plate-orbit-real-steak",
+      "title": "The plate engine fails on real steak: a white plate on a white sheet has no visible rim",
+      "stage": "S14",
+      "engines": [
+        "E02",
+        "E03"
+      ],
+      "classification": "real_reported",
+      "outcome": "negative",
+      "commit": "5c0a32550a9eb851244dfc8661de0b46a849749e",
+      "sources": [
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/DEPTH-REFERENCE.md",
+        "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/depth-reference-2026-12-24.json"
+      ],
+      "reproduce": null,
+      "reproduce_note": "Needs the engines group and Nutrition5k dish_1557862738 (sha256 in the evidence file). Commands are in DEPTH-REFERENCE.md; inputs, masks and runs are in the private project files nutrition5k/2026-12-24-shape-check.",
+      "metrics": {
+        "models_built": {
+          "value": 0,
+          "unit": "of 1 attempt"
+        },
+        "photos": {
+          "value": 12,
+          "unit": "photos, part of a circle with uneven steps"
+        },
+        "plate_mask_share": {
+          "value": 0.71,
+          "unit": "of the photo, because the sheet is masked as plate"
+        }
+      },
+      "limitations": "The photos do not meet the needs of the engine (round plate on a darker table, photos all the way around). It has no success on real food; that needs a new capture."
     }
   ]
 }

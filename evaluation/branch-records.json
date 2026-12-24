@@ -1,11 +1,6 @@
 {
   "format": "menuar.branch-records.v1",
-  "note": "Levels and reports that exist only on unmerged branches. Each entry points to the exact commit that holds the record; values are read from there and never copied here. Listing is not acceptance. Full IDs are kept: L15 and L16 are each used by two different levels.",
-  "levels": [
-    {"id": "L15-real-food-matching-sweep", "recorded_at": "8ff976dbba8e5560a7db179361af3e587e141b17", "branch": "claude/project-thread-gfi4fx"},
-    {"id": "L16-learned-matching-aliked-lightglue", "recorded_at": "1eb9457ffb805fce50852e8cf002f82c2820c8f3", "branch": "claude/project-thread-hrpjqx"}
-  ],
-  "reports": [
-    {"id": "colmap-v1-repeatability", "title": "Repeatability of COLMAP v1 with one and two threads", "recorded_at": "1ab39fbb142722ae8ebb9ab3d6c999dab82a1b0a", "branch": "claude/project-thread-b6rqeh", "path": "evaluation/real_food/COLMAP-VERSIONED-V1-WINDOWS.md"}
-  ]
+  "note": "Levels and reports that exist only on unmerged branches. Each entry points to the exact commit that holds the record; values are read from there and never copied here. Listing is not acceptance. Full IDs are kept: L15 and L16 are each used by two different levels. Empty since 24 December 2026, when every level and report reached main.",
+  "levels": [],
+  "reports": []
 }

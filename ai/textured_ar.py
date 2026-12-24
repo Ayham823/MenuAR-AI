@@ -2,7 +2,8 @@
 
 Both files carry the *same* vertices, triangles, UVs and texture bytes, so the two platforms show
 the same surface; ``read_glb`` and ``read_usdz`` let tests prove that. Y is up, the dish rests on
-Y=0 and units are metres. A model without a verified metric scale is resized to
+Y=0 and units are metres. An optional ``orm`` image (glTF occlusion / roughness / metallic in
+R / G / B) adds per-texel ambient occlusion and roughness to both packages. A model without a verified metric scale is resized to
 ``ai.ar_model.DISPLAY_WIDTH_M`` and labelled ``display_only``.
 """
 
@@ -67,8 +68,17 @@ def _check(positions, faces, uvs):
         raise ValueError("positions and UVs must be finite")
 
 
-def glb(positions, faces, uvs, texture_jpeg: bytes, *, name: str = "MenuAR result") -> bytes:
-    """Binary glTF 2.0: one lit PBR primitive with a baseColor JPEG texture and normals."""
+def glb(
+    positions,
+    faces,
+    uvs,
+    texture_jpeg: bytes,
+    *,
+    name: str = "MenuAR result",
+    orm_jpeg: bytes | None = None,
+) -> bytes:
+    """Binary glTF 2.0: one lit PBR primitive with a baseColor JPEG texture and normals, and
+    optionally an occlusion/roughness/metallic JPEG."""
     positions = np.asarray(positions, np.float32)
     faces = np.asarray(faces, np.uint32)
     uvs = np.asarray(uvs, np.float32)
@@ -84,10 +94,17 @@ def glb(positions, faces, uvs, texture_jpeg: bytes, *, name: str = "MenuAR resul
         views.append(view)
         binary += chunk
         offset += len(chunk)
-    image_offset = offset
-    binary += texture_jpeg
-    views.append({"buffer": 0, "byteOffset": image_offset, "byteLength": len(texture_jpeg)})
-    binary += b"\0" * (-len(binary) % 4)
+    images = [texture_jpeg] + ([orm_jpeg] if orm_jpeg else [])
+    for data in images:
+        views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data)})
+        binary += data
+        binary += b"\0" * (-len(binary) % 4)
+    pbr = {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": ROUGHNESS}
+    material = {"name": "food_photo_texture", "pbrMetallicRoughness": pbr, "doubleSided": True}
+    if orm_jpeg:
+        pbr["roughnessFactor"] = 1
+        pbr["metallicRoughnessTexture"] = {"index": 1}
+        material["occlusionTexture"] = {"index": 1}
     document = {
         "asset": {"version": "2.0", "generator": "MenuAR AI ai.textured_ar"},
         "scene": 0,
@@ -104,20 +121,10 @@ def glb(positions, faces, uvs, texture_jpeg: bytes, *, name: str = "MenuAR resul
                 ]
             }
         ],
-        "materials": [
-            {
-                "name": "food_photo_texture",
-                "pbrMetallicRoughness": {
-                    "baseColorTexture": {"index": 0},
-                    "metallicFactor": 0,
-                    "roughnessFactor": ROUGHNESS,
-                },
-                "doubleSided": True,
-            }
-        ],
-        "textures": [{"source": 0, "sampler": 0}],
+        "materials": [material],
+        "textures": [{"source": i, "sampler": 0} for i in range(len(images))],
         "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}],
-        "images": [{"bufferView": 4, "mimeType": "image/jpeg"}],
+        "images": [{"bufferView": 4 + i, "mimeType": "image/jpeg"} for i in range(len(images))],
         "buffers": [{"byteLength": len(binary)}],
         "bufferViews": views,
         "accessors": [
@@ -168,12 +175,13 @@ def read_glb(data: bytes) -> dict:
     idx = np.frombuffer(raw(acc[prim["indices"]]["bufferView"]), np.uint32)
     uv = uv.reshape(-1, 2).copy()
     uv[:, 1] = 1 - uv[:, 1]
-    image = document["images"][0]
+    images = [raw(image["bufferView"]) for image in document["images"]]
     return {
         "positions": pos.reshape(-1, 3),
         "faces": idx.reshape(-1, 3).astype(np.int64),
         "uvs": uv,
-        "texture": raw(image["bufferView"]),
+        "texture": images[0],
+        "orm": images[1] if len(images) > 1 else None,
         "document": document,
     }
 
@@ -183,7 +191,7 @@ def _fmt(array: np.ndarray, width: int) -> str:
     return ", ".join("(" + ", ".join(f"{v:.7g}" for v in row) + ")" for row in flat)
 
 
-def usda(positions, faces, uvs, *, texture_name: str = "texture.jpg") -> str:
+def usda(positions, faces, uvs, *, texture_name: str = "texture.jpg", orm_name: str | None = None):
     """USD ASCII layer with UsdPreviewSurface + UsdUVTexture (the subset Quick Look supports)."""
     positions = np.asarray(positions, np.float32)
     faces = np.asarray(faces, np.int64)
@@ -194,6 +202,24 @@ def usda(positions, faces, uvs, *, texture_name: str = "texture.jpg") -> str:
     indices = ", ".join(map(str, faces.reshape(-1).tolist()))
     counts = ", ".join(["3"] * len(faces))
     material = "/Root/Materials/FoodPhoto"
+    if orm_name:
+        rough = f"float inputs:roughness.connect = <{material}/ORM.outputs:g>"
+        occlusion = f"\n                float inputs:occlusion.connect = <{material}/ORM.outputs:r>"
+        orm_shader = f"""
+
+            def Shader "ORM"
+            {{
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @{orm_name}@
+                float2 inputs:st.connect = <{material}/Reader.outputs:result>
+                token inputs:sourceColorSpace = "raw"
+                token inputs:wrapS = "clamp"
+                token inputs:wrapT = "clamp"
+                float outputs:r
+                float outputs:g
+            }}"""
+    else:
+        rough, occlusion, orm_shader = f"float inputs:roughness = {ROUGHNESS}", "", ""
     return f"""#usda 1.0
 (
     customLayerData = {{ string creator = "MenuAR AI ai.textured_ar" }}
@@ -228,7 +254,7 @@ def Xform "Root" (kind = "component")
             {{
                 uniform token info:id = "UsdPreviewSurface"
                 color3f inputs:diffuseColor.connect = <{material}/Texture.outputs:rgb>
-                float inputs:roughness = {ROUGHNESS}
+                {rough}{occlusion}
                 float inputs:metallic = 0
                 token outputs:surface
             }}
@@ -242,7 +268,7 @@ def Xform "Root" (kind = "component")
                 token inputs:wrapS = "clamp"
                 token inputs:wrapT = "clamp"
                 float3 outputs:rgb
-            }}
+            }}{orm_shader}
 
             def Shader "Reader"
             {{
@@ -266,13 +292,16 @@ def _stored(archive: zipfile.ZipFile, stream: BytesIO, name: str, data: bytes) -
     archive.writestr(info, data)
 
 
-def usdz(positions, faces, uvs, texture_jpeg: bytes) -> bytes:
-    """USDZ package: the layer first, then the texture, both stored and 64-byte aligned."""
-    layer = usda(positions, faces, uvs).encode("utf-8")
+def usdz(positions, faces, uvs, texture_jpeg: bytes, orm_jpeg: bytes | None = None) -> bytes:
+    """USDZ package: the layer first, then the texture(s), all stored and 64-byte aligned."""
+    orm_name = "orm.jpg" if orm_jpeg else None
+    layer = usda(positions, faces, uvs, orm_name=orm_name).encode("utf-8")
     stream = BytesIO()
     with zipfile.ZipFile(stream, "w", zipfile.ZIP_STORED) as archive:
         _stored(archive, stream, "model.usda", layer)
         _stored(archive, stream, "texture.jpg", texture_jpeg)
+        if orm_jpeg:
+            _stored(archive, stream, "orm.jpg", orm_jpeg)
     return stream.getvalue()
 
 
@@ -288,6 +317,8 @@ def read_usdz(data: bytes) -> dict:
                 raise ValueError("USDZ members must be stored")
         text = archive.read("model.usda").decode("utf-8")
         texture = archive.read("texture.jpg")
+        names = archive.namelist()
+        orm = archive.read("orm.jpg") if "orm.jpg" in names else None
 
     def array(kind, name):
         match = re.search(_ARRAY.format(kind=re.escape(kind), name=re.escape(name)), text, re.S)
@@ -301,5 +332,6 @@ def read_usdz(data: bytes) -> dict:
         "faces": array("int", "faceVertexIndices").astype(np.int64).reshape(-1, 3),
         "uvs": array("texCoord2f", "primvars:st").reshape(-1, 2),
         "texture": texture,
+        "orm": orm,
         "members": [(m.filename, m.header_offset) for m in members],
     }

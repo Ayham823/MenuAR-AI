@@ -29,6 +29,7 @@ from time import monotonic
 import numpy as np
 
 VERSION = "colmap-surface-v1"
+VERSION_V2 = "colmap-surface-v2"
 
 
 @dataclass
@@ -71,6 +72,20 @@ class Options:
     texture_size: int = 2048
     texture_width: int = 1600
     close_sides: bool = True
+    # v2 realism layer (ai.surface_realism): holes closed, walls from the welded outline with
+    # their own texture strip, occlusion + roughness maps. False reproduces v1 byte for byte.
+    realism: bool = False
+
+    @classmethod
+    def preset(cls, version: str, **changes) -> Options:
+        """``v1`` (colmap-surface-v1, kept replayable) or ``v2`` (colmap-surface-v2)."""
+        if version not in ("v1", "v2"):
+            raise ValueError("version must be v1 or v2")
+        return cls(realism=version == "v2", **changes)
+
+    @property
+    def version(self) -> str:
+        return VERSION_V2 if self.realism else VERSION
 
     def as_dict(self) -> dict:
         return dict(self.__dict__)
@@ -427,9 +442,11 @@ def keep_main(verts, faces, keep_fraction: float = 0.05):
     return compact(verts, faces[keep])
 
 
-def keep_subject(verts, faces, up: np.ndarray, grow: float = 0.08):
+def keep_subject(verts, faces, up: np.ndarray, grow: float = 0.08, min_share: float | None = None):
     """Keep the largest part (by area) and the parts lying over its footprint seen from above;
-    drops plate-rim and mat strips around the dish that are not connected to the food."""
+    drops plate-rim and mat strips around the dish that are not connected to the food.
+    ``min_share`` (v2) also keeps every part with at least that share of the largest part's
+    area: a dish can be several separate pieces (two bread slices)."""
     from scipy.spatial import Delaunay
 
     labels = components(verts, faces)[faces[:, 0]]
@@ -447,6 +464,8 @@ def keep_subject(verts, faces, up: np.ndarray, grow: float = 0.08):
     for label in np.flatnonzero(sizes > 0):
         ids = np.unique(faces[labels == label])
         keep_label[label] = label == main or inside[ids].mean() >= 0.6
+        if min_share is not None and sizes[label] >= min_share * sizes[main]:
+            keep_label[label] = True
     return compact(verts, faces[keep_label[labels]])
 
 
@@ -550,8 +569,8 @@ def _sample(image: np.ndarray, uv: np.ndarray) -> np.ndarray:
     return out.reshape(-1, 3)[:n].astype(np.float32)
 
 
-def texels(faces, uvs, verts, size: int):
-    """Every texel covered by a triangle: (rows, cols, triangle, 3D position)."""
+def texels(faces, uvs, verts, size: int, return_bary: bool = False):
+    """Every texel covered by a triangle: (rows, cols, triangle, 3D position[, barycentric])."""
     tex = uvs[faces] * size
     tex[..., 1] = size - tex[..., 1]  # v up, image rows down
     ids = _raster_ids(tex - 0.5, np.arange(len(faces)), (size, size))
@@ -567,6 +586,8 @@ def texels(faces, uvs, verts, size: int):
     bary = np.clip(np.stack([1 - l1 - l2, l1, l2], -1), 0, 1)
     bary /= np.maximum(bary.sum(axis=1, keepdims=True), 1e-12)
     world = (verts[faces[tri]] * bary[..., None]).sum(axis=1)
+    if return_bary:
+        return rows, cols, tri, world, bary
     return rows, cols, tri, world
 
 
@@ -780,9 +801,12 @@ def scale_from_marker(views: list[View], marker_mm: float, dictionary: str = "DI
     """
     import cv2
 
+    parameters = cv2.aruco.DetectorParameters()
+    # sub-pixel corners: on the 14 real bread cameras with a drawn 50 mm sheet this cut the
+    # scale error from 0.33 % to 0.13 % and the side spread from 0.62 % to 0.36 %
+    parameters.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
     detector = cv2.aruco.ArucoDetector(
-        cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary)),
-        cv2.aruco.DetectorParameters(),
+        cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary)), parameters
     )
     seen: dict[int, list] = {}
     for view in views:
@@ -893,7 +917,7 @@ def run(
     files = image_files(images)
     summary = {
         "format": "menuar.surface.v1",
-        "version": VERSION,
+        "version": options.version,
         "options": options.as_dict(),
         "inputs": [
             {"name": p.relative_to(images).as_posix(), "sha256": sha256(p.read_bytes()).hexdigest()}
@@ -974,8 +998,14 @@ def run(
     verts, faces = surface_mesh(sdf, weight, origin, size)
     keep = common_region(views, verts)
     faces = faces[keep[faces].all(axis=1)]
-    verts, faces = keep_subject(*compact(verts, faces), up)
+    verts, faces = keep_subject(
+        *compact(verts, faces), up, min_share=0.25 if options.realism else None
+    )
     summary["mesh_raw_faces"] = int(len(faces))
+    if options.realism:
+        from ai.surface_realism import fill_holes
+
+        verts, faces, summary["holes"] = fill_holes(verts, faces)
     verts = taubin(verts, faces)
     verts, faces = simplify(verts, faces, options.target_faces)
     verts, faces = keep_main(verts, faces, keep_fraction=0.01)
@@ -984,6 +1014,10 @@ def run(
     clock = monotonic()
     tex_views, _ = undistorted_views(images, work, poses["best"], options.texture_width)
     vmap, tfaces, uvs = unwrap(verts, faces)
+    if options.realism:
+        from ai.surface_realism import fit_to_band
+
+        uvs = fit_to_band(uvs)
     tverts = verts[vmap]
     texture, coverage = bake(tex_views, tverts, tfaces, uvs, options.texture_size)
     timings["texture_s"] = round(monotonic() - clock, 2)
@@ -999,7 +1033,14 @@ def run(
     floor = float(np.percentile(placed[:, 1], 0.5))
     placed[:, 1] -= floor
     walls = 0
-    if options.close_sides:
+    orm_map = None
+    if options.realism:
+        clock = monotonic()
+        placed, tfaces, uvs, texture, orm_map, walls, coverage["realism"] = _realism(
+            tex_views, tverts, placed, tfaces, uvs, texture, options
+        )
+        timings["realism_s"] = round(monotonic() - clock, 2)
+    elif options.close_sides:
         height = float(placed[:, 1].max())
         placed, tfaces, uvs, walls = close_to_floor(placed, tfaces, uvs, height * 0.02)
     coverage["unobserved_side_wall_faces"] = walls
@@ -1022,9 +1063,44 @@ def run(
         "faces": tfaces,
         "uvs": uvs,
         "texture": texture,
+        "orm": orm_map,
         "views": tex_views,
         "placement": {"R": R, "target": target, "floor": floor},
     }
+
+
+def _realism(views, world, placed, faces, uvs, texture, options: Options):
+    """v2 realism layer on the trimmed, placed surface (see ``ai.surface_realism``)."""
+    from ai import surface_realism as real
+
+    before = real.surface_report(placed, faces)
+    spread, known = real.view_spread(views, world, faces, uvs)
+    rough, rough_info = real.roughness_from_spread(spread, known)
+    height = float(placed[:, 1].max())
+    placed, faces, uvs, source_uv, wall_faces = real.walls_with_band(
+        placed, faces, uvs, height * 0.02, options.texture_size
+    )
+    ao, where = real.ambient_occlusion(placed, faces, uvs)
+    texture = texture.copy()
+    painted = real.paint_walls(texture, faces, uvs, source_uv, placed, wall_faces, ao)
+    size = ao.shape[0]
+    strip = np.zeros(ao.shape, bool)
+    strip[int(np.floor((1 - real.WALL_BAND) * size)) - 1 :] = True
+    on_wall = wall_faces[where["tri"]]
+    texel_ao = ao[where["rows"], where["cols"]]
+    report = {
+        "before_walls": before,
+        "after_walls": real.surface_report(placed, faces),
+        "wall_texels_painted": painted,
+        "occlusion_mean_surface": round(float(texel_ao[~on_wall].mean()), 4),
+        "occlusion_mean_walls": round(float(texel_ao[on_wall].mean()), 4)
+        if on_wall.any()
+        else None,
+        "roughness": rough_info
+        | {"mean_surface": round(float(rough[known].mean()), 4) if known.any() else None},
+        "orm_size": size,
+    }
+    return placed, faces, uvs, texture, real.orm(ao, rough, strip), int(wall_faces.sum()), report
 
 
 def to_world(mesh: dict) -> np.ndarray:
