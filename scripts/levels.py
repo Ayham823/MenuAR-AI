@@ -1,7 +1,8 @@
-"""List, show, compare and reproduce preserved MenuAR AI development levels.
+"""List, show, compare, register and reproduce preserved MenuAR AI development levels.
 
-The ledger is ``evaluation/levels.json``. ``show`` and ``compare`` read saved results only and
-never recompute. ``reproduce`` runs a level's recorded command at its pinned commit in a new
+Levels L01 to L14 are in ``evaluation/levels.json``. Each later level is one file in
+``evaluation/levels``, so branches that add levels do not edit the same file. ``show`` and
+``compare`` read saved results only and never recompute. ``reproduce`` runs a level's recorded command at its pinned commit in a new
 isolated worktree (or the current checkout with ``--current``), stores the output and a
 receipt under a new directory, and checks every recorded metric.
 """
@@ -41,6 +42,46 @@ STAGE = re.compile(r"S(0[1-9]|[12][0-9]|3[0-5])")
 ENGINE = re.compile(r"E0[1-8]")
 
 
+NUMBER = re.compile(r"L(\d{2,4})-[a-z0-9]+(-[a-z0-9]+)*")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+# Optional record of how a result was made, so that two levels can be compared fairly.
+EXPERIMENT = {
+    "engine_version": str,
+    "trial": str,
+    "inputs": list,
+    "source_sha256": dict,
+    "options": dict,
+    "environment": dict,
+    "artifacts": dict,
+    "resources": dict,
+    "compared_with": list,
+    "conclusion": str,
+}
+_loaded: dict[Path, tuple[tuple, dict[str, dict]]] = {}
+
+
+def number(ident: str) -> int:
+    """The number of a level ID, or 0 for an ID without one."""
+    match = NUMBER.fullmatch(ident)
+    return int(match[1]) if match else 0
+
+
+def check_experiment(ident: str, experiment: object) -> None:
+    if not isinstance(experiment, dict) or not experiment:
+        raise ValueError(f"experiment must be an object: {ident}")
+    for key, value in experiment.items():
+        if key not in EXPERIMENT or not isinstance(value, EXPERIMENT[key]):
+            raise ValueError(f"unknown or invalid experiment field {key}: {ident}")
+    digests = [*experiment.get("source_sha256", {}).values()]
+    digests += experiment.get("artifacts", {}).values()
+    for item in experiment.get("inputs", []):
+        if not isinstance(item, dict) or not item.get("name") or "sha256" not in item:
+            raise ValueError(f"every experiment input needs a name and a SHA-256: {ident}")
+        digests += [value for key, value in item.items() if key.endswith("sha256")]
+    if not all(isinstance(value, str) and DIGEST.fullmatch(value) for value in digests):
+        raise ValueError(f"experiment digests must be SHA-256: {ident}")
+
+
 def validate(entries: list[dict]) -> dict[str, dict]:
     """Validate ledger entries; return levels by ID in recorded order."""
     levels: dict[str, dict] = {}
@@ -58,17 +99,104 @@ def validate(entries: list[dict]) -> dict[str, dict]:
             "path" in metric for metric in level["metrics"].values()
         ):
             raise ValueError(f"reproducible level metrics need output paths: {ident}")
+        if "experiment" in level:
+            check_experiment(ident, level["experiment"])
         levels[ident] = level
     return levels
 
 
+def _files(path: Path) -> list[os.DirEntry]:
+    """The files of the levels that are saved beside a ledger, in level order."""
+    try:
+        with os.scandir(path.with_suffix("")) as folder:
+            found = [item for item in folder if item.name.endswith(".json")]
+    except FileNotFoundError:
+        return []
+    return sorted(found, key=lambda item: (number(item.name[:-5]), item.name))
+
+
+def _merge(ledger: str, files: list[tuple[str, str]]) -> dict[str, dict]:
+    entries = json.loads(ledger)["levels"]
+    for name, text in files:
+        entry = json.loads(text)
+        if not isinstance(entry, dict) or f"{entry.get('id')}.json" != name:
+            raise ValueError(f"level file name and ID differ: {name}")
+        entries.append(entry)
+    return validate(entries)
+
+
 def load(path: Path = LEDGER) -> dict[str, dict]:
-    """Load and validate the ledger; return levels by ID in recorded order."""
-    return validate(json.loads(path.read_text("utf-8"))["levels"])
+    """Load and validate every level; return levels by ID in recorded order.
+
+    Unchanged files are read once. Copy a level before changing it.
+    """
+    files = _files(path)
+    info = path.stat()
+    signature = (
+        (info.st_mtime_ns, info.st_size),
+        *((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files),
+    )
+    known = _loaded.get(path)
+    if known is None or known[0] != signature:
+        texts = [(item.name, Path(item.path).read_text("utf-8")) for item in files]
+        known = _loaded[path] = (signature, _merge(path.read_text("utf-8"), texts))
+    return dict(known[1])
 
 
-def register(entry: dict, path: Path = LEDGER, check_commit: bool = True) -> str:
-    """Append one new level after the last one; earlier ledger bytes stay unchanged."""
+def load_at(revision: str) -> dict[str, dict]:
+    """The levels as saved at a commit or branch, from both places."""
+    if revision.startswith("-"):
+        raise ValueError(f"invalid revision: {revision}")
+    folder = LEDGER.with_suffix("").relative_to(ROOT).as_posix()
+    listed = _git("ls-tree", "--name-only", revision, f"{folder}/").splitlines()
+    names = [name for name in listed if name.endswith(".json")]
+    return _merge(
+        _git("show", f"{revision}:{folder}.json"),
+        [(name.rpartition("/")[2], _git("show", f"{revision}:{name}")) for name in names],
+    )
+
+
+def used_numbers() -> dict[int, set[str]]:
+    """Level numbers on every branch known to this clone, with the IDs that use them."""
+    used: dict[int, set[str]] = {}
+    for ident in load():
+        used.setdefault(number(ident), set()).add(ident)
+    seen = set()
+    refs = _git(
+        "for-each-ref", "--format=%(objectname) %(objecttype)", "refs/heads", "refs/remotes"
+    )
+    commits = {line.split()[0] for line in refs.splitlines() if line.endswith(" commit")}
+    folder = LEDGER.with_suffix("").relative_to(ROOT).as_posix()
+    for commit in sorted(commits):
+        listed = _git("ls-tree", commit, f"{folder}.json", f"{folder}/")
+        for line in listed.splitlines():
+            details, _, name = line.partition("\t")
+            blob = details.split()[2]
+            if name != f"{folder}.json":
+                idents = [name.rpartition("/")[2].removesuffix(".json")]
+            elif blob in seen:
+                continue
+            else:
+                seen.add(blob)
+                idents = [
+                    level["id"] for level in json.loads(_git("cat-file", "-p", blob))["levels"]
+                ]
+            for ident in idents:
+                used.setdefault(number(ident), set()).add(ident)
+    used.pop(0, None)
+    return used
+
+
+def register(
+    entry: dict,
+    path: Path = LEDGER,
+    check_commit: bool = True,
+    used: dict[int, set[str]] | None = None,
+) -> str:
+    """Save one new level as its own file; earlier levels stay unchanged.
+
+    ``used`` holds the numbers taken on other branches, from ``used_numbers``.
+    """
     missing = [key for key in REQUIRED if key not in entry]
     if missing:
         raise ValueError(f"missing fields: {', '.join(missing)}")
@@ -80,21 +208,91 @@ def register(entry: dict, path: Path = LEDGER, check_commit: bool = True) -> str
         isinstance(metric, dict) and "value" in metric for metric in entry["metrics"].values()
     ):
         raise ValueError("every metric needs a saved value")
-    text = path.read_text("utf-8")
-    validate([*json.loads(text)["levels"], entry])
+    levels = load(path)
+    validate([*levels.values(), entry])
+    ident = entry["id"]
+    if not number(ident):
+        raise ValueError("a new level ID looks like L18-short-name")
+    taken = {other for other in levels if number(other) == number(ident)}
+    taken |= (used or {}).get(number(ident), set()) - {ident}
+    if taken:
+        raise ValueError(f"number {number(ident)} is used by {', '.join(sorted(taken))}")
+    unknown = set(entry.get("experiment", {}).get("compared_with", [])) - set(levels)
+    if unknown:
+        raise ValueError(f"compared with unknown levels: {', '.join(sorted(unknown))}")
     if check_commit:
         try:
             _git("cat-file", "-e", entry["commit"] + "^{commit}")
         except (OSError, subprocess.CalledProcessError) as error:
             raise ValueError(f"commit is not in this repository: {entry['commit']}") from error
-    end = text.rstrip().rfind("\n  ]")
-    if end < 0 or text[:end].rstrip()[-1] != "}":
-        raise ValueError("ledger layout not recognised; append by hand")
-    block = json.dumps(entry, indent=2, ensure_ascii=False).replace("\n", "\n    ")
-    updated = text[:end].rstrip() + ",\n    " + block + "\n  ]\n}\n"
-    validate(json.loads(updated)["levels"])
-    path.write_text(updated, "utf-8")
-    return entry["id"]
+    text = json.dumps(entry, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    folder = path.with_suffix("")
+    folder.mkdir(exist_ok=True)
+    with (folder / f"{ident}.json").open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    return ident
+
+
+def _portable(value: object) -> bool:
+    """False for a text that names a folder of this computer."""
+    return not (isinstance(value, str) and re.match(r"[A-Za-z]:[\\/]|/|\\\\", value))
+
+
+def from_trial(record: dict, engine: str, ident: str, **described) -> dict:
+    """A level entry from a saved Playground trial, failed trials included.
+
+    Measured values, digests and settings come from the trial. The author still states the
+    classification, the outcome, the limitations and the sources.
+    """
+    from backend.engine_catalog import load as engine_versions
+
+    trial = record["trials"].get(engine)
+    if trial is None:
+        raise ValueError(f"trial {record['id']} did not run {engine}")
+    if trial["status"] not in {"succeeded", "failed"}:
+        raise ValueError(f"trial {record['id']} is not finished: {trial['status']}")
+    if trial["status"] == "failed" and described["outcome"] == "positive":
+        raise ValueError("a failed trial cannot have a positive outcome")
+    metrics = {
+        name: {"value": value, "unit": None}
+        for name, value in (trial.get("metrics") or {}).items()
+        if isinstance(value, (int, float))
+    }
+    metrics["status"] = {"value": trial["status"], "unit": None}
+    if trial.get("reason"):
+        metrics["reason"] = {"value": trial["reason"], "unit": None}
+    metrics["seconds"] = {"value": trial["seconds"], "unit": "s"}
+    experiment = {
+        "engine_version": engine,
+        "trial": record["id"],
+        "inputs": [
+            {key: photo[key] for key in ("name", "sha256", "input_sha256")}
+            for photo in record["photos"]
+        ],
+        "source_sha256": trial.get("sources", {}),
+        "options": {k: v for k, v in (trial.get("options") or {}).items() if _portable(v)},
+        "environment": record.get("environment", {}),
+        "artifacts": {kind: item["sha256"] for kind, item in trial.get("files", {}).items()},
+        "resources": trial.get("resources") or {"wall_seconds": trial["seconds"]},
+        "compared_with": described.pop("compared_with", []),
+    }
+    versions = engine_versions()
+    return {
+        "id": ident,
+        "title": described["title"],
+        "stage": described["stage"],
+        "engines": list(versions[engine].engines) if engine in versions else [],
+        "classification": described["classification"],
+        "outcome": described["outcome"],
+        "commit": trial["commit"],
+        "sources": described["sources"],
+        "reproduce": None,
+        "reproduce_note": f"Run {engine} in the Playground on the same photos. The input digests "
+        "are in this record. The photos are kept with the private trial.",
+        "metrics": metrics,
+        "limitations": described["limitations"],
+        "experiment": {key: value for key, value in experiment.items() if value},
+    }
 
 
 def lookup(output: object, path: str) -> object:
@@ -249,8 +447,21 @@ def main() -> None:
     again.add_argument("level")
     again.add_argument("--into", type=Path, help="new directory (default .local/levels/...)")
     again.add_argument("--current", action="store_true", help="use this checkout, not the pin")
-    new = commands.add_parser("register", help="append one new level from a JSON file")
+    new = commands.add_parser("register", help="save one new level from a JSON file")
     new.add_argument("entry", type=Path)
+    commands.add_parser("next", help="first level number that no known branch uses")
+    draft = commands.add_parser("draft", help="write a level entry from a saved Playground trial")
+    draft.add_argument("trial", type=Path, help="trial.json of the trial")
+    draft.add_argument("engine", help="engine version inside the trial")
+    draft.add_argument("output", type=Path, help="new JSON file for the entry")
+    draft.add_argument("--name", required=True, help="short name after the level number")
+    draft.add_argument("--title", required=True)
+    draft.add_argument("--stage", required=True)
+    draft.add_argument("--classification", required=True, choices=sorted(CLASSES))
+    draft.add_argument("--outcome", required=True, choices=sorted(OUTCOMES))
+    draft.add_argument("--limitations", required=True)
+    draft.add_argument("--source", action="append", default=[], dest="sources")
+    draft.add_argument("--compare", action="append", default=[], dest="compared_with")
     args = parser.parse_args()
     levels = load()
     try:
@@ -264,8 +475,28 @@ def main() -> None:
                 for row in result
             )
         elif args.command == "register":
-            result = {"registered": register(json.loads(args.entry.read_text("utf-8")))}
-            text = f"Registered {result['registered']} in {LEDGER.relative_to(ROOT)}"
+            entry = json.loads(args.entry.read_text("utf-8"))
+            result = {"registered": register(entry, used=used_numbers())}
+            folder = LEDGER.with_suffix("").relative_to(ROOT).as_posix()
+            text = f"Registered {result['registered']} in {folder}"
+        elif args.command == "next":
+            result = {"next": max(used_numbers(), default=0) + 1}
+            text = f"L{result['next']:02d}"
+        elif args.command == "draft":
+            ident = f"L{max(used_numbers(), default=0) + 1:02d}-{args.name}"
+            described = {
+                key: getattr(args, key)
+                for key in (
+                    *("title", "stage", "classification", "outcome", "limitations"),
+                    *("sources", "compared_with"),
+                )
+            }
+            saved = json.loads(args.trial.read_text("utf-8"))
+            result = from_trial(saved, args.engine, ident, **described)
+            validate([result])
+            with args.output.open("x", encoding="utf-8") as handle:
+                handle.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+            text = f"Wrote {ident} to {args.output}. Check it, then use: register {args.output}"
         elif args.command == "show":
             result = levels[args.level]
             text = _describe(result)
