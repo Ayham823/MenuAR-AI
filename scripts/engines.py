@@ -131,6 +131,8 @@ def sfm(args) -> int:
     extraction.max_image_size = args.max_image_size
     reader = pycolmap.ImageReaderOptions()
     reader.camera_model = args.camera_model
+    if args.mask_dir:
+        reader.mask_path = str(args.mask_dir.resolve())
     extraction_options, matching_options, mapping_options = {}, {}, {}
     if args.cpu_profile:
         threads = args.threads
@@ -169,6 +171,7 @@ def sfm(args) -> int:
             "cpu_profile": args.cpu_profile,
             "threads": args.threads if args.cpu_profile else None,
             "sift_max_features": extraction.sift.max_num_features,
+            "feature_masks": bool(args.mask_dir),
         },
         "inputs": [
             {"name": str(p.relative_to(images)), "sha256": sha256(p.read_bytes()).hexdigest()}
@@ -234,6 +237,9 @@ def main(argv: list[str] | None = None) -> int:
         choices=range(1, 65),
         metavar="1-64",
         help="CPU threads for --cpu-profile (default 2, the v1 recipe; 1 gives repeatable output)",
+    )
+    sparse.add_argument(
+        "--mask-dir", type=Path, help="COLMAP feature masks named <image name>.png (black = drop)"
     )
     sparse.set_defaults(run=sfm)
     render = commands.add_parser("blender", help="run Blender in background mode with these args")
