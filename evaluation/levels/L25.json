@@ -1,16 +1,17 @@
 {
   "id": "L25-food-mask-without-white-plate",
-  "title": "Food mask that needs no white plate, scored on public burger photos kept aside",
+  "title": "Food mask that needs no white plate, scored on public burger photos",
   "stage": "S14",
   "engines": [
     "E02"
   ],
   "classification": "real_reported",
   "outcome": "mixed",
-  "commit": "7969593a825610370fabf920feca84ba8c5c5e00",
+  "commit": "242bc62879d9308d34ec1859fba393c0a52e72a1",
   "sources": [
     "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/FOOD-MASK-V3.md",
     "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/food-mask-v3/results.json",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/food-mask-v3/results-cc-by.json",
     "https://huggingface.co/datasets/issai/Food_Portion_Benchmark",
     "https://github.com/facebookresearch/uco3d"
   ],
@@ -18,7 +19,7 @@
   "reproduce_note": "The photos stay outside Git. With the private folder engine-runs/food-mask-v3/2026-12-25: python -m scripts.food_mask_score run <folder>/manifest.json NEW.json --split check --method box-cut-v3, then show NEW.json.",
   "metrics": {
     "plates_good_new": {
-      "value": 43,
+      "value": 38,
       "unit": "of 60 photos, box overlap 0.8 or more"
     },
     "plates_good_before": {
@@ -30,29 +31,37 @@
       "unit": "of 60 photos, box overlap 0.8 or more (plate-orbit)"
     },
     "plates_mean_new": {
-      "value": 0.806,
+      "value": 0.795,
       "unit": "box overlap, 60 photos"
     },
     "clips_good_new": {
-      "value": 32,
+      "value": 36,
       "unit": "of 36 frames, mask overlap 0.8 or more"
     },
     "clips_mean_new": {
-      "value": 0.898,
+      "value": 0.935,
       "unit": "mask overlap, 36 frames"
     },
     "linked_failed_single": {
-      "value": 6,
+      "value": 0,
       "unit": "of 72 frames under 0.5, each photo alone"
     },
     "linked_failed_session": {
-      "value": 3,
+      "value": 0,
       "unit": "of 72 frames under 0.5, linked photos together"
     },
     "table_plane_tune_mean": {
       "value": 0.847,
-      "unit": "mask overlap, 24 tune frames; 0.849 without it (negative)"
+      "unit": "mask overlap, 24 tune frames; 0.849 without it (negative), first settings"
+    },
+    "plates_good_first_settings": {
+      "value": 43,
+      "unit": "of 60 photos, box overlap 0.8 or more (first settings, no longer used)"
+    },
+    "clips_good_first_settings": {
+      "value": 32,
+      "unit": "of 36 frames, mask overlap 0.8 or more (first settings, no longer used)"
     }
   },
-  "limitations": "Burgers only, from public datasets; the choice must be confirmed on the five dishes photographed for the project. Boxes were drawn by people but test only the outer limits. The clip masks were made by tools, and 17 outlines were traced by Claude, not by a person. Two separate burgers are often cut to one, and white plates seen from above are done better by plate-orbit. The Food Portion Benchmark photos are CC BY-NC 4.0: research only, never in the product."
+  "limitations": "Second look: these photos had been scored once before with other settings. The settings were chosen on 32 CC BY 4.0 photos of six dishes, too few to settle them, and the design of the method dates from when research-only photos were in view. Burgers only, from public datasets; the choice must be confirmed on the five dishes photographed for the project. Boxes were drawn by people but test only the outer limits. The clip masks were made by tools, and the outlines were traced by Claude, not by a person. Two separate burgers are often cut to one, and white plates seen from above are done better by plate-orbit. The Food Portion Benchmark photos are CC BY-NC 4.0: research only, never in the product."
 }

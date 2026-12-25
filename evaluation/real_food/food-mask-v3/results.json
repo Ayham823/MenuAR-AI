@@ -1,6 +1,7 @@
 {
  "format": "menuar.food-mask-score.v1",
  "date": "2026-12-25",
+ "note": "First look. The box-cut settings here were set by hand with photos for research only in view and are no longer used; results-cc-by.json has the current ones. The other methods have not changed.",
  "parameters": {
   "work_long_edge": 320,
   "lightness_weight": 0.6,
