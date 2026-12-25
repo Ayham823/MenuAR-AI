@@ -238,6 +238,7 @@
         "L20-real-food-shape-accuracy",
         "L21-plate-orbit-real-steak",
         "L22-real-burgers-from-outlines",
+        "L23-geometry-score-tool",
         "L26-surface-v2-real-burger-failed"
       ]
     },
@@ -756,9 +757,10 @@
         "S23"
       ],
       "status": "foundation",
-      "summary": "Evidence registry, lineage, receipts and restore drills. The seven confidence dimensions are not implemented.",
+      "summary": "One tool measures accuracy, completeness, size, volume and time, and finds errors put into known models. Evidence registry, lineage and restore drills work. The seven confidence dimensions are not implemented.",
       "levels": [
-        "L03-stage09-integrated-workflow"
+        "L03-stage09-integrated-workflow",
+        "L23-geometry-score-tool"
       ],
       "try": {
         "label": "Experiments & Evaluation",
