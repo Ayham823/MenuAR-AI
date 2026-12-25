@@ -2,9 +2,7 @@
 
 import re
 import unittest
-from base64 import b64encode
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
@@ -13,20 +11,12 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from PIL import Image
-from test_capture_plan import receipt as capture
 
 from backend.app import create_app
 from backend.level_generation import LEVEL, Generation
 from scripts.launch_workspace import close_settings, open_settings
-
-
-def jpeg(index: int) -> str:
-    image = Image.new("RGB", (16, 16))
-    image.putpixel((index % 16, index // 16), (255, 255, 255))
-    buffer = BytesIO()
-    image.save(buffer, format="JPEG", quality=95)
-    return b64encode(buffer.getvalue()).decode("ascii")
+from tests.test_capture_plan import jpeg, needs_pillow
+from tests.test_capture_plan import receipt as capture
 
 
 def wait_for(store: Generation, run: Mock, calls: int) -> None:
@@ -84,6 +74,7 @@ class GenerationRoutes(unittest.TestCase):
         wrong = self.client.post(self.api, headers=self.headers, json=request | {"parent": "../x"})
         self.assertEqual((wrong.status_code, submit.call_count), (422, 2))
 
+    @needs_pillow
     def test_added_photos_join_the_same_session_and_show_what_they_changed(self):
         store = Generation(self.state)
         self.app.state.generation = store

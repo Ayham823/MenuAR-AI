@@ -1,10 +1,26 @@
 """Adaptive capture plan: which photos to add after a run, and what added photos filled."""
 
 import unittest
+from base64 import b64encode
+from importlib.util import find_spec
+from io import BytesIO
 from math import cos, radians, sin
 
 from backend import capture_plan
 from backend.capture_plan import FILLED, MAX_SHOTS, STEP, geometry, plan, progress, svg
+
+needs_pillow = unittest.skipUnless(find_spec("PIL"), "install the engines profile")
+
+
+def jpeg(index: int) -> str:
+    """A small photo that differs for each index."""
+    from PIL import Image
+
+    image = Image.new("RGB", (16, 16))
+    image.putpixel((index % 16, index // 16), (255, 255, 255))
+    buffer = BytesIO()
+    image.save(buffer, format="JPEG", quality=95)
+    return b64encode(buffer.getvalue()).decode("ascii")
 
 
 def camera(name: str, azimuth: float, elevation: float = 40.0, distance: float = 2.0, turn=0.0):
@@ -177,22 +193,12 @@ class Plan(unittest.TestCase):
 
 
 class SessionLimit(unittest.TestCase):
+    @needs_pillow
     def test_a_grown_session_may_hold_more_photos_than_a_first_upload(self):
-        import base64
-        from io import BytesIO
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from PIL import Image
-
         from backend.level_generation import MAX_IMAGES, prepare
-
-        def jpeg(index: int) -> str:
-            buffer = BytesIO()
-            image = Image.new("RGB", (16, 16))
-            image.putpixel((index % 16, index // 16), (255, 255, 255))
-            image.save(buffer, format="JPEG", quality=95)
-            return base64.b64encode(buffer.getvalue()).decode("ascii")
 
         photos = [jpeg(i) for i in range(MAX_IMAGES + 6)]
         with TemporaryDirectory() as first, TemporaryDirectory() as grown:
