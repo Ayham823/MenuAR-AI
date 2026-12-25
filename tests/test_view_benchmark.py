@@ -157,7 +157,7 @@ class SettingsTest(unittest.TestCase):
         config = json.loads((ROOT / "configs/benchmarks/next-photo-v1.json").read_text("utf-8"))
         self.assertEqual(config["version"], vb.VERSION)
         self.assertGreater(min(config["scanned"]["photos"]), len(config["scanned"]["start_images"]))
-        self.assertGreater(min(config["food"]["photos"]), len(config["food"]["start_offsets"]))
+        self.assertGreater(min(config["food"]["photos"]), config["food"]["start_photos"])
 
 
 if __name__ == "__main__":

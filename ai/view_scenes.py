@@ -203,10 +203,18 @@ class ScannedObject:
 # ---------------------------------------------------------------- real food photos
 
 
-FOOD = dict(mvs_width=480, planes=96, voxels=128)
+FOOD = dict(mvs_width=320, planes=64, voxels=128)
 
 
-def prepare_video(photos: Path, masks: Path, sparse: Path, out: Path, threads=3, reach=15):
+def _directions(model, names):
+    """Unit vector from the point every camera looks at to each camera."""
+    images = {i.name: i for i in model.images.values()}
+    poses = [np.asarray(images[n].cam_from_world().matrix()) for n in names]
+    views = [sf.View(n, None, None, p[:, :3], p[:, 3]) for n, p in zip(names, poses, strict=True)]
+    return unit(np.array([v.centre for v in views]) - sf.look_at(views))
+
+
+def prepare_video(photos: Path, masks: Path, sparse: Path, out: Path, threads=3, reach_deg=35):
     """Undistort with the whole video's lens, then find features and match nearby photos once."""
     import cv2
     import pycolmap as pc
@@ -235,13 +243,10 @@ def prepare_video(photos: Path, masks: Path, sparse: Path, out: Path, threads=3,
         reader_options=reader, extraction_options=extraction, device=pc.Device.cpu,
     )  # fmt: skip
     names = sorted(p.name for p in (out / "food/images").iterdir())
-    n = len(names)
-    pairs = [
-        f"{names[i]} {names[j]}\n"
-        for i in range(n)
-        for j in range(i + 1, n)
-        if min(j - i, n - j + i) <= reach
-    ]
+    # Every pair of photos taken from similar directions, also when the video passes twice.
+    way = _directions(model, names)
+    near = np.triu(way @ way.T > np.cos(np.radians(reach_deg)), 1)
+    pairs = [f"{names[i]} {names[j]}\n" for i, j in np.argwhere(near)]
     (out / "pairs.txt").write_text("".join(pairs), "utf-8")
     pc.match_image_pairs(
         database,
@@ -266,7 +271,8 @@ class FoodVideo:
         whole = pc.Reconstruction(folder / "food/sparse")
         self.names = sorted(i.name for i in whole.images.values())
         self.files = [folder / "food/images" / n for n in self.names]
-        self._evidence, self._models = {}, {}
+        self._models = {}
+        self._windows()
         views, cloud = self._views(whole, range(len(self.names)))
         # Put the food at the origin, z up, 0.1 m wide ("mm" in the scores are then % of width).
         target = sf.look_at(views)
@@ -297,13 +303,37 @@ class FoodVideo:
         self.box = verts.min(axis=0) - 0.008, verts.max(axis=0) + 0.008
         self.sites = move(np.array([v.centre for v in views]), self.frame) - verts.mean(axis=0)
 
+    def _windows(self):
+        """Food masks, and one window size that holds the food in every photo (stereo runs only
+        there)."""
+        import cv2
+
+        self.masks, self.small, boxes = {}, {}, []
+        for name in self.names:
+            mask = cv2.imread(str(self.folder / "mask/images" / name), 0) > 127
+            size = (
+                self.options.mvs_width,
+                round(mask.shape[0] * self.options.mvs_width / mask.shape[1]),
+            )
+            self.masks[name] = mask
+            small = cv2.resize(mask.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
+            self.small[name] = small > 0
+            rows, columns = np.nonzero(small)
+            boxes.append([columns.min(), rows.min(), columns.max() + 1, rows.max() + 1])
+        boxes, margin = np.array(boxes), 12
+        full = np.array(size)
+        self.window = np.minimum((boxes[:, 2:] - boxes[:, :2]).max(axis=0) + 2 * margin, full)
+        corner = (boxes[:, 2:] + boxes[:, :2] - self.window) // 2
+        self.corners = dict(
+            zip(self.names, np.clip(corner, 0, full - self.window).tolist(), strict=True)
+        )
+
     def _views(self, model, ids):
-        """Pinhole views at stereo width; the food mask is the only part used for depth."""
+        """Pinhole views at stereo width, cut to the window around the food."""
         import cv2
 
         by_name = {i.name: i for i in model.images.values()}
         views = []
-        self.masks = getattr(self, "masks", {})
         for i in ids:
             image = by_name.get(self.names[i])
             if image is None or not image.has_pose:
@@ -318,10 +348,11 @@ class FoodVideo:
             pose = np.asarray(image.cam_from_world().matrix())
             ids3 = {p.point3D_id for p in image.points2D if p.has_point3D()}
             rgb = cv2.cvtColor(cv2.resize(bgr, size, interpolation=cv2.INTER_AREA), 4)
+            x, y = self.corners[self.names[i]]
+            w, h = self.window
+            K[:2, 2] -= x, y
+            rgb = rgb[y : y + h, x : x + w].copy()
             views.append(sf.View(self.names[i], rgb, K, pose[:, :3], pose[:, 3], ids3))
-            if self.names[i] not in self.masks:
-                mask = cv2.imread(str(self.folder / "mask/images" / self.names[i]), 0)
-                self.masks[self.names[i]] = (mask > 127, s)
         points = model.points3D
         cloud = {
             "xyz": np.array([p.xyz for p in points.values()]).reshape(-1, 3),
@@ -330,13 +361,23 @@ class FoodVideo:
         return views, cloud
 
     def _depths(self, views, cloud):
-        import cv2
-
         near = sf.choose_neighbours(views, self.options.neighbours)
-        depths, _ = sf.depth_maps(views, cloud, near, self.options)
+        inside = np.zeros(len(cloud["xyz"]))
+        for view in views:
+            inside += self._on_food_at(view, cloud["xyz"])
+        food = cloud["xyz"][inside > 0.8 * len(views)]
+        depths = []
+        for r, view in enumerate(views):
+            z = view.project(food)[1]
+            if len(food) < 20 or not near[r]:
+                depths.append(np.zeros(view.image.shape[:2], np.float32))
+                continue
+            closest, farthest = np.percentile(z, 2) * 0.9, np.percentile(z, 98) * 1.1
+            depths.append(sf.depth_map(views, r, near[r], closest, farthest, self.options)[0])
+        depths = sf.consistent(views, depths, near, self.options)
         for view, depth in zip(views, depths, strict=True):
-            mask = self.masks[view.name][0].astype(np.uint8)
-            depth[cv2.resize(mask, depth.shape[::-1], interpolation=cv2.INTER_NEAREST) == 0] = 0
+            (x, y), (h, w) = self.corners[view.name], depth.shape
+            depth[~self.small[view.name][y : y + h, x : x + w]] = 0
         return depths
 
     def _mesh(self, views, depths, matrix, min_weight=2):
@@ -355,6 +396,15 @@ class FoodVideo:
             return None
         verts, faces = sf.keep_main(*sf.compact(verts, faces))
         return sf.taubin(verts, faces), faces
+
+    def start(self, first: int, count: int, apart_deg: float = 4.0) -> tuple[int, ...]:
+        """``count`` neighbouring photos, each at least ``apart_deg`` from the others."""
+        way = unit(self.sites)
+        chosen = [first]
+        for i in np.argsort(-np.round(way @ way[first], 9), kind="stable"):
+            if len(chosen) < count and (way[chosen] @ way[i]).max() < np.cos(np.radians(apart_deg)):
+                chosen.append(int(i))
+        return tuple(chosen)
 
     def plan(self, start, count):
         """Walk on in one direction, in equal steps no longer than a photo can still link."""
@@ -426,8 +476,16 @@ class FoodVideo:
         seen = np.array(seen, bool).reshape(-1, len(taken))
         return Evidence(move(points, matrix) - self.reference[0].mean(axis=0), seen, linked)
 
+    def _on_food_at(self, view, points):
+        uv, z = view.project(points)
+        at = np.rint(uv + self.corners[view.name]).astype(int)
+        mask = self.small[view.name]
+        ok = (z > 0) & (at >= 0).all(axis=1) & (at < mask.shape[::-1]).all(axis=1)
+        ok[ok] = mask[at[ok, 1], at[ok, 0]]
+        return ok
+
     def _on_food(self, name, xy) -> bool:
-        mask = self.masks[name][0]
+        mask = self.masks[name]
         x, y = int(xy[0]), int(xy[1])
         return 0 <= y < mask.shape[0] and 0 <= x < mask.shape[1] and bool(mask[y, x])
 

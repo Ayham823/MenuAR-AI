@@ -95,9 +95,7 @@ def food(prepared: Path, clip: str, work: Path, config: dict):
 
     rules = config["food"]
     made = FoodVideo(clip, prepared / clip, work, rules["step_deg"])
-    starts = [
-        tuple((s + k) % len(made.names) for k in rules["start_offsets"]) for s in rules["starts"]
-    ]
+    starts = [made.start(first, rules["start_photos"]) for first in rules["starts"]]
     return made, starts, rules["photos"]
 
 
