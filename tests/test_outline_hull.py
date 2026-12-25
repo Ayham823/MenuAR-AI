@@ -61,7 +61,9 @@ class OutlineHullTest(unittest.TestCase):
         self.assertAlmostEqual(float(placed[:, 1].max()), 2 * RADIUS, delta=0.15)
         corners = placed[mesh["faces"]]
         volume = np.einsum("ij,ij->", corners[:, 0], np.cross(corners[:, 1], corners[:, 2])) / 6
-        self.assertAlmostEqual(volume, 4 / 3 * np.pi, delta=0.45)  # positive: faces look outwards
+        ball = 4 / 3 * np.pi  # positive: faces look outwards; an outer hull is a little too large
+        self.assertGreater(volume, 0.97 * ball)
+        self.assertLess(volume, 1.2 * ball)
 
     def test_a_few_wrong_masks_do_not_cut_the_model(self):
         from ai.outline_hull import Options, carve
@@ -74,7 +76,17 @@ class OutlineHullTest(unittest.TestCase):
             for masks, misses in ((outlines, 0), (wrong, 3), (wrong, 2))
         ]
         self.assertGreaterEqual(inside[1], inside[0])
-        self.assertLess(inside[2], 0.01 * inside[0])  # corners outside some photos remain
+        self.assertEqual(inside[2], 0)
+
+    def test_points_that_most_photos_do_not_show_are_left_out(self):
+        from ai.outline_hull import Options, carve
+
+        views, outlines, _, _ = scene()
+        far = (np.full(3, -4.0), np.full(3, 4.0), Options(voxels=24, misses=0))
+        field, low, size = carve(views, outlines, *far)
+        kept = np.argwhere(field > 0) * size + low
+        self.assertGreater(len(kept), 0)
+        self.assertLess(np.linalg.norm(kept, axis=1).max(), 1.5)
 
     def test_table_is_found_and_needs_points_around_the_food(self):
         from ai.outline_hull import table_up

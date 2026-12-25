@@ -23,6 +23,7 @@ VERSION = "outline-hull-v1"
 class Options:
     voxels: int = 160  # along the longest side
     misses: int = 3  # outlines that may miss a point (mask errors)
+    in_frame: float = 0.5  # share of the photos that must have a point in frame
     margin: float = 0.35  # room around the linked food points, as a share of their size
     faces: int = 30_000
     texture_size: int = 2048
@@ -87,13 +88,14 @@ def carve(views, outlines, low, high, options: Options) -> tuple[np.ndarray, np.
     grid = np.stack(np.meshgrid(*[np.arange(d) for d in dims], indexing="ij"), -1)
     points = (grid.reshape(-1, 3) * size + low).astype(np.float32)
     worst = np.full((options.misses + 1, len(points)), np.inf, np.float32)
-    every = np.arange(len(points))
+    every, framed = np.arange(len(points)), np.zeros(len(points), np.int32)
     for view, food in zip(views, outlines, strict=True):
         inside = cv2.distanceTransform(food.astype(np.uint8), cv2.DIST_L2, 5)
         outside = cv2.distanceTransform((~food).astype(np.uint8), cv2.DIST_L2, 5)
         uv, z = view.project(points)
         h, w = food.shape
         ok = (z > 0) & (uv[:, 0] >= 0) & (uv[:, 0] <= w - 1) & (uv[:, 1] >= 0) & (uv[:, 1] <= h - 1)
+        framed += ok
         at = np.where(ok[:, None], uv, 0).astype(np.float32)
         lines = [part.reshape(-1, 1024) for part in _padded(at)]
         signed = cv2.remap(inside - outside, *lines, cv2.INTER_LINEAR).reshape(-1)[: len(points)]
@@ -101,7 +103,8 @@ def carve(views, outlines, low, high, options: Options) -> tuple[np.ndarray, np.
         last = worst.argmax(axis=0)  # keep the smallest values, the largest of them decides
         worst[last, every] = np.minimum(worst[last, every], signed)
     value = worst.max(axis=0)
-    return np.where(np.isfinite(value), value, -size).reshape(dims), low, size
+    known = np.isfinite(value) & (framed >= options.in_frame * len(views))
+    return np.where(known, value, -size).reshape(dims), low, size
 
 
 def _padded(uv: np.ndarray) -> list[np.ndarray]:

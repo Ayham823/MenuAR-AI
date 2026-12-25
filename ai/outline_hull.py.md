@@ -11,7 +11,8 @@ underneath. Colour comes from up to 40 photos spread over the directions.
 | `score` | Outline overlap and colour difference on the held-out photos |
 | `inside_by` | Distance from the linked food points to the surface, as a share of the width |
 
-Limits: it is the outer hull. Hollows are filled in, and the underside is invented. The held-out
+Limits: it is the outer hull. Hollows are filled in, and the underside is invented. Without photos
+from above, the top ends in a point that the food does not have. The held-out
 photos did take part in linking the cameras, so they do not test the cameras. There is no real size
 without a reference. Command: [`scripts.outline_hull`](../scripts/outline_hull.py.md). Tests:
 `tests/test_outline_hull.py`.

@@ -107,6 +107,11 @@
       "scope": "local-only",
       "rights": "Live working copy with engine databases; playground-trials holds the verified copies."
     },
+    "public-data": {
+      "path": "public",
+      "scope": "local-only",
+      "rights": "Licensed public files (docs/05-datasets/DATA-RIGHTS.md). Not copied: scripts.public_data fetches and checks them again."
+    },
     "private-runs": {
       "path": "private-runs",
       "scope": "local-only",
