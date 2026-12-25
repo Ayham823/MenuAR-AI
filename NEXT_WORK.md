@@ -22,7 +22,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q7 | Adaptive capture in the platform: ask for an angle, accept the photo, update the same session | Done | — | Code from #240 fitted to the current pages ([plan](backend/capture_plan.py.md)). Level L17 worked on recorded photos ([record](evaluation/real_food/ADAPTIVE-CAPTURE.md)), and L22 on a real burger: 92° to 346° around. |
 | Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The owner switches the protection on from their account. CI also refuses a new source file without its `.md`. |
 | Q3 | First burger session and a check of how its photos link | Blocked | Q25 | The report is kept, successful or not, and photo rights are recorded. A second person measures the burger. |
-| Q54 | AR size and stability on a table: a 10 cm cube, then a food model, with resizing locked | Awaiting owner | — | Error of 5% or less with a ruler on an iPhone and an Android phone. |
+| Q54 | AR size and stability on a table: a 10 cm cube, then a food model, with resizing locked | Awaiting owner | — | Error of 5% or less with a ruler on an iPhone and an Android phone. Loading time and stability are recorded with the phone model and system version. |
 | Q59 | Acceptance of stages S01 to S13 with the supervisor | Awaiting owner | Q19 | A written decision for each stage. The owner sets the meeting. |
 | Q26 | Calibrate the phone camera and check the sheet on an object of known size | In progress | Q25 | Size error of 1% or less on the known object. The tools are in main: 0.28% error on synthetic photos. Open until a real phone measures the known box. |
 | Q38 | Compare ways to link photos: SIFT, ALIKED, LoMa, Depth Anything 3 and the marker sheet | Ready | Q37, Q28 | One table on the same photos with link rate, error and time. The burger session joins it when it exists. |
@@ -37,10 +37,10 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q39 | Fast preview after each photo, separate from the final model | Blocked | Q6 | Updates in about 15 seconds on the owner's computer. Median and slowest 5% are recorded. |
 | Q43 | Limits with shiny, transparent and liquid dishes | Blocked | Q27 | An illustrated list of what works and what does not. |
 | Q44 | Scale from a known reference: marker sheet and plate diameter | Blocked | Q3, Q26 | Size error of 3% or less on the pilot wave. |
-| Q45 | Length, width, height and volume from the model | Blocked | Q37, Q44 | Each dish compared with caliper and measured volume. |
+| Q45 | Length, width, height and volume from the model | Blocked | Q37, Q44 | Each dish compared with caliper and measured volume. Each measured dish has a reference shape aligned with its model, for Q62. |
 | Q46 | Confidence map on the model: observed, weak, estimated | Blocked | Q6, Q45 | The weak areas really have the larger error. |
-| Q24 | Heavy work as one package that moves to a stronger computer (D08) | Awaiting owner | — | The same job gives a close result on two computers and returns to the registry. Decision 8: which computer. |
-| Q40 | Final model: current surface against Gaussian and OpenMVS | Blocked | Q24, Q27, Q37 | The best by the measurement tool becomes the default, with its time recorded. RealityScan is an outside comparison only. |
+| Q24 | Heavy work as one package that moves to a stronger computer (D08) | Awaiting owner | — | The same job gives a close result on two computers and returns to the registry. Decision 8: which computer. Each run records time, memory, graphics memory, file size, hardware and system version. |
+| Q40 | Final model: current surface against Gaussian and OpenMVS | Blocked | Q24, Q27, Q37 | The best by the measurement tool becomes the default, with its time recorded. RealityScan is an outside comparison only. Mesh and texture quality are checked too. |
 | Q41 | Realistic material and light (PBR) | Blocked | Q40 | Model colour closer to photos that were not used, and no shadows baked into the material. |
 | Q42 | Complete unseen parts (optional) | Blocked | Q40 | Each completed part is marked estimated and never measured. Needs a card with 24 GB. |
 | Q22 | Second copy of the 943 files that exist only on the owner's computer, a look into WSL and the 4 December backup, and room for new dish photos | Awaiting owner | — | A full restore into an empty folder gives the same checksums. Needs an external disk or Drive space. |
@@ -54,7 +54,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q53 | Supporting algorithms: FAAR and adaptive correction | Blocked | Q52 | One small experiment for each, then a written decision to continue or stop. |
 | Q55 | A whole session in the browser that resumes after an interruption | Blocked | Q7, Q33 | From capture to AR without a command line, covered by an automatic test. A session and its files can be deleted, with a test. |
 | Q56 | Show every new result on both platforms: level, comparison, confidence map and QR | In progress | — | Continues with every task. No accepted result stays outside the platform, and earlier levels stay viewable. |
-| Q66 | Complete the two platforms: a result page for each run, thumbnails, faster loading, tools inside Project Control | Blocked | Q20 | Each item has a browser test and the items deferred on 24 December are closed. |
+| Q66 | Complete the two platforms: a result page for each run, thumbnails, faster loading, tools inside Project Control | Blocked | Q20 | Each item has a browser test and the items deferred on 24 December are closed. The result page shows the result, its reference and its failures for a person to review. |
 | Q57 | Customer page: choose a dish, turn it and place it on the table | Blocked | Q40, Q54 | Works on both phones without accounts, and shows the model in the page when the phone has no AR. |
 | Q58 | Trial with people who are not experts | Blocked | Q55 | At least five people. Problems are recorded and fixed. |
 | Q4 | Second computer: run, restore and sync from the documents alone (D07, D24) | Ready | Q1 | Follow [the guide](docs/handoff/SECOND_COMPUTER_SETUP.md) and post the receipt to [#177](https://github.com/Ayham823/MenuAR-AI/issues/177). |
@@ -65,7 +65,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q60 | Update the literature and the research question | Awaiting owner | — | Newer work is added and the difference from ours is written. The text is in main ([#259](https://github.com/Ayham823/MenuAR-AI/pull/259)). Its proposals wait for the owner's decision. |
 | Q61 | Fix the comparison protocol | Blocked | Q27, Q49, Q60 | Measures (with LPIPS or a stated alternative), photo count, processing time, number of dishes and analysis are fixed before the test dishes are photographed. |
 | Q31 | Locked test dishes: 26 to 46 | Blocked | Q61 | Sealed by checksum with a person who does not develop the models. |
-| Q62 | The locked test, once | Blocked | Q31, Q48, Q52 | Needs G04 and G05. A result and an error margin for each hypothesis H-01 to H-05, and a blinded human rating. |
+| Q62 | The locked test, once | Blocked | Q31, Q48, Q52 | Needs G04 and G05. A result and an error margin for each hypothesis H-01 to H-05, and a blinded human rating. Shape measures count only with a valid reference and alignment. |
 | Q63 | Independent rerun | Blocked | Q4, Q62 | Another person gets the same numbers. |
 | Q64 | Report, presentation, study guide, final release, and rights and publication package | Blocked | Q63 | The G07 condition is met. The study guide stays outside the public repository. |
 | Q65 | Extensions: live video, multi-task model, restaurants, commercial project | Held | Q64 | A written decision for each after G07. |

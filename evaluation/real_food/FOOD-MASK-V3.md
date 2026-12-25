@@ -83,9 +83,10 @@ photos, all CC BY 4.0: clips 6-85851-57804 and 16-34616-67955 and the Nutrition5
 any other licence. Every dish counts the same. The Food Portion Benchmark photos, and the outlines
 over them, were only scored. The search is in [`tune-cc-by.json`](food-mask-v3/tune-cc-by.json).
 
-**These photos are too few to settle the numbers.** They show six dishes, two of them burgers. Four
-chosen values lie at the edge of the range that was searched, so better ones may lie outside it. The
-range was not widened after the scores were seen.
+**These photos are too few to settle the numbers.** They show six dishes, two of them burgers. Ten
+chosen values lie at the edge of the range that was searched, such as the number of colours and the
+width of the edge band, so better ones may lie outside it. The range was not widened after the
+scores were seen.
 
 **What is not independent:**
 
