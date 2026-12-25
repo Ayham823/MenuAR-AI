@@ -38,6 +38,8 @@ LIMITS = {
     "max_print_error": 0.01,
     "max_reading_spread_mm": 3.0,
     "max_height_change_mm": 3.0,
+    "min_food_across_mm": 20.0,  # smaller length, width or plate values are centimetres
+    "min_plate_mm": 60.0,
 }
 FOOD_TOP_MM = 110.0  # framing: a cylinder over the plate circle, up to this height
 
@@ -107,11 +109,15 @@ def _dish(height: float) -> np.ndarray:
     return np.vstack([np.column_stack([xy, np.full(48, z)]) for z in (0.0, height)])
 
 
-def _largest_gap(azimuths: list[float]) -> float:
+def _largest_gap(azimuths: list[float]) -> tuple[float, list[int]]:
+    """Degrees without a photo, and the printed numbers at both ends."""
     if not azimuths:
-        return 360.0
+        return 360.0, []
     ordered = np.sort(np.asarray(azimuths))
-    return float(np.diff(np.append(ordered, ordered[0] + 360)).max())
+    gaps = np.diff(np.append(ordered, ordered[0] + 360))
+    at = int(gaps.argmax())
+    ends = [ordered[at], ordered[(at + 1) % len(ordered)]]
+    return float(gaps[at]), [sheet.nearest_station(a) for a in ends]
 
 
 def observe(folder: Path) -> tuple[dict, dict, dict]:
@@ -126,7 +132,7 @@ def observe(folder: Path) -> tuple[dict, dict, dict]:
     def one(path):
         try:
             gray, facts = read_photo(path)
-        except (ValueError, OSError):
+        except (ValueError, OSError, SyntaxError, cv2.error):  # empty and broken files
             return None
         mask = facts.pop("_clipped").astype(np.float32)
         small = cv2.resize(mask, None, fx=0.125, fy=0.125, interpolation=cv2.INTER_AREA)
@@ -166,11 +172,38 @@ def _solve(group, size, camera, scale) -> sheet.Solution | None:
     return better
 
 
+def has_camera_data(key: tuple) -> bool:
+    return key[2] is not None or key[3] is not None
+
+
+def _calibrated_camera(calibration: dict | None, key: tuple) -> sheet.Camera | None:
+    """The saved lens, only when it passed and belongs to the phone and lens of these photos."""
+    if calibration is None:
+        return None
+    if calibration.get("schema") != CALIBRATION:
+        raise SystemExit(f"the calibration file is not {CALIBRATION}")
+    if calibration.get("passed") is not True:
+        reason = calibration.get("reason") or f"error {calibration.get('error')}"
+        raise SystemExit(f"the calibration did not pass ({reason}): calibrate the phone again")
+    if not calibration.get("camera") or not calibration.get("lens"):
+        raise SystemExit("the calibration file has no camera or lens: calibrate the phone again")
+    if not has_camera_data(key):
+        return None  # not original files: every photo is reported, and no lens can be compared
+    if tuple(calibration["lens"]) != key:
+        raise SystemExit(
+            f"the calibration is for {calibration['lens']}, these photos are {list(key)} "
+            "(width, height, phone, focal length, 35 mm focal length, zoom): "
+            "calibrate again with this phone and camera setting"
+        )
+    return sheet.Camera.from_dict(calibration["camera"])
+
+
 def check_photos(
     folder: Path,
-    camera: sheet.Camera | None = None,
+    calibration: dict | None = None,
     scale: sheet.PrintScale | None = None,
-) -> tuple[dict, sheet.Solution | None]:
+) -> tuple[dict, sheet.Solution | None, bool]:
+    """Rows, solution, and whether the saved calibration was used."""
     import cv2
 
     rows, seen, clipped = observe(folder)
@@ -192,13 +225,9 @@ def check_photos(
             group[name] = seen[name]
         elif "not_original" not in row["reasons"]:
             row["reasons"].append("other_lens")
-    solution = None
+    solution = camera = None
     if group:
-        if camera and camera.size != tuple(main[:2]):
-            raise SystemExit(
-                f"the calibration is for {camera.size[0]}x{camera.size[1]} photos, "
-                f"these are {main[0]}x{main[1]}: calibrate again with this camera setting"
-            )
+        camera = _calibrated_camera(calibration, main)
         solution = _solve(group, tuple(main[:2]), camera, scale)
     for name in group:
         row = rows[name]
@@ -246,7 +275,7 @@ def check_photos(
             row["reasons"].append("burnt")
     for row in rows.values():
         row["usable"] = not row["reasons"]
-    return rows, solution
+    return rows, solution, camera is not None
 
 
 # ---------------------------------------------------------------- measurements
@@ -271,7 +300,9 @@ def check_measurements(data: dict | None) -> dict:
         return {"complete": False, "problems": ["missing"], "food_mm": None}
     if data.get("schema") != MEASUREMENTS:
         raise SystemExit(f"the measurements file is not {MEASUREMENTS}")
-    problems = []
+    problems = [
+        n for n in print_scale(data)[1] if n in ("print_not_measured", "print_reading_wrong")
+    ]
     people = [str(data.get(k) or "").strip().casefold() for k in ("photographer", "measurer")]
     if not all(people):
         problems.append("names")
@@ -302,6 +333,12 @@ def check_measurements(data: dict | None) -> dict:
     plate = data.get("plate_mm") or {}
     if any(not isinstance(plate.get(k), (int, float)) for k in ("diameter", "surface_height")):
         problems.append("plate")
+    across = [result[k]["mean"] for k in ("length", "width") if k in result]
+    diameter = plate.get("diameter")
+    if any(v < LIMITS["min_food_across_mm"] for v in across) or (
+        isinstance(diameter, (int, float)) and diameter < LIMITS["min_plate_mm"]
+    ):
+        problems.append("centimetres")
     return {
         "complete": not problems,
         "problems": problems,
@@ -316,19 +353,17 @@ def check_measurements(data: dict | None) -> dict:
 
 def check(folder: Path, measurements: dict | None, calibration: dict | None = None) -> dict:
     scale, notes = print_scale(measurements)
-    if calibration and calibration.get("schema") != CALIBRATION:
-        raise SystemExit(f"the calibration file is not {CALIBRATION}")
-    camera = sheet.Camera.from_dict(calibration["camera"]) if calibration else None
-    rows, solution = check_photos(folder, camera, scale)
+    rows, solution, calibrated = check_photos(folder, calibration, scale)
     usable = {n: r for n, r in rows.items() if r["usable"]}
     rounds, problems = {}, []
     for key in ROUNDS:
         members = [r for r in usable.values() if r["round"] == key]
-        gap = _largest_gap([r["azimuth_deg"] for r in members])
+        gap, ends = _largest_gap([r["azimuth_deg"] for r in members])
         have = {r["station"] for r in members}
         rounds[key] = {
             "usable": len(members),
             "largest_gap_deg": round(gap, 1),
+            "gap_between": ends,
             "missing_stations": [k for k in range(1, sheet.STATIONS + 1) if k not in have],
         }
         if len(members) < LIMITS["min_per_round"] or gap > LIMITS["max_gap_deg"]:
@@ -358,7 +393,7 @@ def check(folder: Path, measurements: dict | None, calibration: dict | None = No
     if solution:
         report["geometry"] = {
             "camera": solution.camera.as_dict(),
-            "camera_source": "these photos" if camera is None else "calibration file",
+            "camera_source": "calibration file" if calibrated else "these photos",
             "rms_px": round(solution.rms_px, 3),
             "page_join_mm_mm_deg": [round(v, 2) for v in solution.join],
             "scale_verified": "print_not_measured" not in notes
@@ -400,6 +435,9 @@ NOTES = {
 }
 MEASURE = {
     "missing": "لا يوجد ملف قياسات",
+    "print_not_measured": NOTES["print_not_measured"],
+    "print_reading_wrong": NOTES["print_reading_wrong"],
+    "centimetres": "بعض الأطوال صغيرة جدًا، كأنها بالسنتيمتر. اكتبها بالمليمتر",
     "names": "اسم المصوّر أو اسم من يقيس ناقص",
     "same_person": "المصوّر هو من قاس. يجب أن يقيس شخص آخر",
     "rights": "صاحب الصور أو موافقته على الاستعمال ناقصة",
@@ -420,6 +458,9 @@ def _round_line(key: str, report: dict) -> str:
     part = report["rounds"][key]
     numbers = "، ".join(map(str, part["missing_stations"]))
     if f"round_{key}" in report["photo_problems"]:
+        if not numbers:
+            first, last = part["gap_between"]
+            return f"{ROUNDS[key]}: أضف صورة في منتصف المسافة بين الرقمين {first} و{last}"
         return f"{ROUNDS[key]}: أعد التصوير عند الأرقام {numbers}"
     return f"{ROUNDS[key]}: مكتملة" + (f"، ومن دون صورة عند {numbers}" if numbers else "")
 
@@ -438,7 +479,7 @@ def summary_lines(report: dict) -> list[str]:
         )
     lines.append("القياسات مكتملة" if done["complete"] else "القياسات غير مكتملة")
     lines += [MEASURE[p] for p in done["problems"]]
-    return lines + [NOTES[n] for n in report["notes"]]
+    return lines + [NOTES[n] for n in report["notes"] if n not in done["problems"]]
 
 
 def page(report: dict) -> str:

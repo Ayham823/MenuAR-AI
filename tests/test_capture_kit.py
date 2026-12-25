@@ -100,6 +100,37 @@ class MeasurementTest(unittest.TestCase):
         self.assertEqual(self.problems(plate_mm={"diameter": 200}), ["plate"])
         self.assertEqual(session.check_measurements(None)["problems"], ["missing"])
 
+    def test_missing_or_wrong_ruler_readings_make_the_form_incomplete(self):
+        from capture import session
+
+        printed = filled()["print_mm"]
+        for wrong, problem in (
+            ({}, "print_not_measured"),
+            (printed | {"right_width": None}, "print_not_measured"),
+            (printed | {"left_width": 19.5}, "print_reading_wrong"),
+        ):
+            result = session.check_measurements(filled(print_mm=wrong))
+            self.assertEqual((result["complete"], result["problems"]), (False, [problem]))
+            self.assertIn(problem, session.MEASURE)
+
+    def test_centimetres_are_reported(self):
+        food = filled()["food_mm"] | {"length": [11, 11.1, 11]}
+        self.assertEqual(self.problems(food_mm=food), ["centimetres"])
+        plate = {"diameter": 20, "surface_height": 12}
+        self.assertEqual(self.problems(plate_mm=plate), ["centimetres"])
+
+    def test_a_gap_between_two_photographed_numbers_is_named(self):
+        from capture import session, sheet
+
+        angles = [sheet.station_azimuth(k) for k in range(1, 13)]
+        angles[1] -= 12
+        angles[2] += 12
+        gap, ends = session._largest_gap(angles)
+        self.assertEqual((round(gap), ends), (54, [2, 3]))
+        part = {"missing_stations": [], "gap_between": ends}
+        report = {"rounds": {"low": part}, "photo_problems": ["round_low"]}
+        self.assertIn("بين الرقمين 2 و3", session._round_line("low", report))
+
     def test_print_size(self):
         from capture import session
 
@@ -291,6 +322,7 @@ class SessionTest(unittest.TestCase):
         (bad / "copy.jpg").write_bytes((bad / "0-01.jpg").read_bytes())
         (bad / "phone.heic").write_bytes(b"x")
         (bad / "broken.jpg").write_bytes(b"x")
+        (bad / "empty.jpg").write_bytes(b"")
         gray = cv2.imread(str(bad / "0-02.jpg"), 0)
         self.save(bad / "0-02.jpg", cv2.GaussianBlur(gray, (0, 0), 3.0))
         gray = cv2.imread(str(bad / "0-03.jpg"), 0)
@@ -314,6 +346,7 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(why["copy.jpg"], ["duplicate"])
         self.assertEqual(why["phone.heic"], ["heic"])
         self.assertEqual(why["broken.jpg"], ["unreadable"])
+        self.assertEqual(why["empty.jpg"], ["unreadable"])
         self.assertEqual(why["0-02.jpg"], ["blurred"])
         self.assertEqual(why["0-03.jpg"], ["not_original"])
         self.assertEqual(why["0-04.jpg"], ["dark"])
@@ -344,6 +377,22 @@ class SessionTest(unittest.TestCase):
         self.run_kit("check", self.good, report, "--calibration", out)
         data = json.loads((report / "report.json").read_text("utf-8"))
         self.assertEqual(data["geometry"]["camera_source"], "calibration file")
+        failed = json.loads((self.root / "wrong.json").read_text("utf-8"))
+        self.assertFalse(failed["passed"])
+        key = tuple(result["lens"])
+        for refused in (
+            failed,
+            {"schema": result["schema"], "passed": False, "reason": "needs 12 photos"},
+            {k: v for k, v in result.items() if k != "camera"},
+            {k: v for k, v in result.items() if k != "lens"},
+            result | {"lens": [*key[:2], "Other phone", *key[3:]]},
+            result | {"lens": [*key[:3], 2.2, *key[4:]]},
+        ):
+            with self.assertRaises(SystemExit):
+                self.session._calibrated_camera(refused, key)
+        file = self.root / "wrong.json"
+        with self.assertRaises(SystemExit):
+            self.run_kit("check", self.good, self.root / "refused", "--calibration", file)
 
 
 if __name__ == "__main__":

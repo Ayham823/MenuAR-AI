@@ -36,10 +36,13 @@ def calibrate(
         "sheet": sheet.VERSION,
         "made": date.today().isoformat(),
         "phone": main[2],
+        "lens": list(main),
         "photos": {n: rows[n]["sha256"] for n in names},
         "left_out": [n for n in rows if n not in names],
         "print_measured": scale is not None,
     }
+    if not session.has_camera_data(main):
+        return result | {"passed": False, "reason": "these are not the original photo files"}
     if len(names) < MIN_PHOTOS:
         return result | {"passed": False, "reason": f"needs {MIN_PHOTOS} photos of one lens"}
     fit = sheet.solve({n: seen[n] for n in names[::2]}, size, None, scale)

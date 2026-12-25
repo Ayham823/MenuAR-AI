@@ -36,6 +36,10 @@ visible or not flat.
 - **The form passes** when a second person took three readings of length, width and height, the
   plate was measured, the food did not sink by more than 3 mm, and the rights are filled in.
 
+Missing or impossible ruler readings of the print, and lengths that look like centimetres, make the
+form incomplete. A calibration is refused when it did not pass, or belongs to another phone, lens,
+zoom or photo size.
+
 The exit code is 0 only when both pass. `report.json` also holds the camera and one pose for each
 photo, in sheet millimetres, for pixels as stored in the file (EXIF rotation not applied).
 
@@ -59,5 +63,8 @@ yet**, so nothing here shows accuracy on a real object.
 - The limits are first choices from synthetic photos. Review them after the first real session.
 - The flatness check reports two edges lifted by about 4 mm. One corner lifted by 4 mm passes, and
   moves the computed cameras by about 1.6 mm.
+- A page that slips during the session is mostly not detected: a 5 mm slip can stay near the flatness
+  limit, and a sheet curled by 1 mm looks like a 3 mm slip. Tape both pages down.
+- A height typed in centimetres is not noticed when length, width and plate are in millimetres.
 - The check does not see a plate that moved on the sheet, or focus on the wrong part of the food.
 - It says nothing about photo linking or model quality.
