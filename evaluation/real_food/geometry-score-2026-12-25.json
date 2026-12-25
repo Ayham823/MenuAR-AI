@@ -1,0 +1,1062 @@
+{
+ "format": "menuar.geometry-score-evaluation.v1",
+ "date": "2026-12-25",
+ "tool": "geometry-score-v1",
+ "commit": "0a49f352f75d5e265085b3ce34be2bd3583b2476",
+ "steak": {
+  "classification": "real_reported",
+  "dish": "Nutrition5k dish_1557862738 (CC BY 4.0)",
+  "photos_and_reference": "evaluation/real_food/depth-reference-2026-12-24.json",
+  "rebuilt_from_photos": {
+   "glb_sha256": "36382978263dd939a2b473e98c1a70badf80cd039d7d167574aa4a7151fc9f95",
+   "usdz_sha256": "a8bc60fc5d6fb8ca3dab4c49b3905ea764e6bc3fa85c1e2fe3b104ac8d0cade1",
+   "same_files_as_24_december": true,
+   "same_score_as_24_december": true,
+   "same_tool_score_as_saved_model": true,
+   "alignment": {
+    "sheet_points": 245,
+    "sheet_points_used": 182,
+    "sheet_error_mm": 0.87,
+    "sheet_noise_mm": 1.44,
+    "food_points": 0,
+    "food_shift_px_median": null
+   },
+   "processing_time": {
+    "total_s": 670.69,
+    "steps": {
+     "sparse_s": 35.8,
+     "depth_s": 474.97,
+     "surface_s": 63.94,
+     "texture_s": 64.31,
+     "realism_s": 31.67
+    }
+   }
+  },
+  "selected_photos": {
+   "overhead_focal_px": 616.0,
+   "sheet_noise_mm": 1.44,
+   "heights": {
+    "coverage": 0.8154,
+    "median_error_mm": 1.57,
+    "p90_error_mm": 4.95,
+    "bias_mm": 1.22,
+    "flat_slab_median_error_mm": 8.71,
+    "height_correlation": 0.896,
+    "reference_height_mm": [
+     10.9,
+     24.7,
+     37.5
+    ],
+    "volume_above_sheet_ml": {
+     "reference": 137.1,
+     "model": 138.4
+    }
+   },
+   "accuracy": {
+    "median_mm": 1.569,
+    "mean_mm": 2.592,
+    "p90_mm": 4.947,
+    "max_mm": 38.828,
+    "within": {
+     "1mm": 0.3165,
+     "2mm": 0.6398,
+     "5mm": 0.9013
+    }
+   },
+   "completeness": {
+    "covered": 0.8154,
+    "within": {
+     "1mm": 0.2581,
+     "2mm": 0.5217,
+     "5mm": 0.735
+    }
+   },
+   "dimensions": {
+    "model": {
+     "length_mm": 119.64,
+     "width_mm": 80.37,
+     "height_mm": 46.87
+    },
+    "reference": {
+     "length_mm": 113.59,
+     "width_mm": 86.36,
+     "height_mm": 45.78
+    },
+    "error_percent": {
+     "height_mm": 2.38
+    },
+    "whole_food_reference": {
+     "length_mm": 111.6,
+     "width_mm": 87.9,
+     "height_mm": 45.56
+    }
+   },
+   "volume": {
+    "covered_part": {
+     "model": {
+      "ml": 138.4
+     },
+     "reference": {
+      "ml": 137.1
+     },
+     "error_percent": {
+      "ml": 0.95
+     }
+    },
+    "whole_food_reference_ml": 156.7
+   },
+   "processing_time": {
+    "total_s": 618.36,
+    "steps": {
+     "sparse_s": 69.27,
+     "depth_s": 434.78,
+     "surface_s": 38.88,
+     "texture_s": 54.38,
+     "realism_s": 21.05
+    }
+   }
+  },
+  "earlier_fixed_choice": {
+   "overhead_focal_px": 616.0,
+   "sheet_noise_mm": 1.44,
+   "heights": {
+    "coverage": 0.8701,
+    "median_error_mm": 6.08,
+    "p90_error_mm": 17.39,
+    "bias_mm": -4.77,
+    "flat_slab_median_error_mm": 8.7,
+    "height_correlation": 0.468,
+    "reference_height_mm": [
+     10.9,
+     24.7,
+     37.5
+    ],
+    "volume_above_sheet_ml": {
+     "reference": 141.8,
+     "model": 119.1
+    }
+   },
+   "accuracy": {
+    "median_mm": 6.076,
+    "mean_mm": 8.401,
+    "p90_mm": 17.392,
+    "max_mm": 38.953,
+    "within": {
+     "1mm": 0.0651,
+     "2mm": 0.135,
+     "5mm": 0.4238
+    }
+   },
+   "completeness": {
+    "covered": 0.8701,
+    "within": {
+     "1mm": 0.0567,
+     "2mm": 0.1174,
+     "5mm": 0.3688
+    }
+   },
+   "dimensions": {
+    "model": {
+     "length_mm": 111.85,
+     "width_mm": 87.96,
+     "height_mm": 35.9
+    },
+    "reference": {
+     "length_mm": 111.12,
+     "width_mm": 87.98,
+     "height_mm": 45.7
+    },
+    "error_percent": {
+     "height_mm": -21.44
+    },
+    "whole_food_reference": {
+     "length_mm": 111.6,
+     "width_mm": 87.9,
+     "height_mm": 45.56
+    }
+   },
+   "volume": {
+    "covered_part": {
+     "model": {
+      "ml": 119.1
+     },
+     "reference": {
+      "ml": 141.8
+     },
+     "error_percent": {
+      "ml": -16.01
+     }
+    },
+    "whole_food_reference_ml": 156.7
+   },
+   "processing_time": {
+    "total_s": 542.12,
+    "steps": {
+     "sparse_s": 75.39,
+     "depth_s": 340.88,
+     "surface_s": 34.3,
+     "texture_s": 57.55,
+     "realism_s": 34.0
+    }
+   }
+  },
+  "selected_photos_lifted_5_mm": {
+   "known_error_put_in": {
+    "lift_mm": 5.0
+   },
+   "overhead_focal_px": 616.0,
+   "sheet_noise_mm": 1.44,
+   "heights": {
+    "coverage": 0.8166,
+    "median_error_mm": 6.28,
+    "p90_error_mm": 8.41,
+    "bias_mm": 6.15,
+    "flat_slab_median_error_mm": 8.72,
+    "height_correlation": 0.88,
+    "reference_height_mm": [
+     10.9,
+     24.7,
+     37.5
+    ],
+    "volume_above_sheet_ml": {
+     "reference": 137.3,
+     "model": 160.5
+    }
+   },
+   "accuracy": {
+    "median_mm": 6.284,
+    "mean_mm": 6.588,
+    "p90_mm": 8.413,
+    "max_mm": 43.557,
+    "within": {
+     "1mm": 0.0156,
+     "2mm": 0.0293,
+     "5mm": 0.2055
+    }
+   },
+   "completeness": {
+    "covered": 0.8166,
+    "within": {
+     "1mm": 0.0128,
+     "2mm": 0.024,
+     "5mm": 0.1678
+    }
+   },
+   "dimensions": {
+    "model": {
+     "length_mm": 117.51,
+     "width_mm": 79.81,
+     "height_mm": 51.88
+    },
+    "reference": {
+     "length_mm": 113.59,
+     "width_mm": 86.36,
+     "height_mm": 45.78
+    },
+    "error_percent": {
+     "height_mm": 13.32
+    },
+    "whole_food_reference": {
+     "length_mm": 111.6,
+     "width_mm": 87.9,
+     "height_mm": 45.56
+    }
+   },
+   "volume": {
+    "covered_part": {
+     "model": {
+      "ml": 160.5
+     },
+     "reference": {
+      "ml": 137.3
+     },
+     "error_percent": {
+      "ml": 16.9
+     }
+    },
+    "whole_food_reference_ml": 156.7
+   }
+  }
+ },
+ "known_errors": {
+  "note": "Each check holds [expected, measured].",
+  "models": {
+   "dome": {
+    "model": "authored dome",
+    "ok": true,
+    "volume_ml": 209.299,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        5.0
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.012
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.999
+       ],
+       "completeness median mm": [
+        2.0,
+        1.999
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "31.0 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.6902,
+        0.7037
+       ]
+      }
+     }
+    }
+   },
+   "F001": {
+    "model": "F001_simplified.obj",
+    "sha256": "7712985f199765123fb7b644ca35668818e2939b618862b7005751cdce30f3eb",
+    "ok": true,
+    "volume_ml": 940.027,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        5.0
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        2.993
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        2.0
+       ],
+       "completeness median mm": [
+        2.0,
+        2.0
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "22.9 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.7709,
+        0.7759
+       ]
+      }
+     }
+    }
+   },
+   "F010": {
+    "model": "F010_simplified.obj",
+    "sha256": "dcdded0bdb0b18a071bcc2eb44ff09980fd9edcd2956d8db429fe0c633a7c32c",
+    "ok": true,
+    "volume_ml": 131.091,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        4.99
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.0
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.993
+       ],
+       "completeness median mm": [
+        2.0,
+        1.996
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "27.0 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.7297,
+        0.74
+       ]
+      }
+     }
+    }
+   },
+   "C001": {
+    "model": "C001_simplified.obj",
+    "sha256": "2ce8d3f3ebca33ef98cba52b45d72d28b1e039cf6f7dfb20ad581f785b721933",
+    "ok": true,
+    "volume_ml": 83.498,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        4.99
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.005
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.99
+       ],
+       "completeness median mm": [
+        2.0,
+        1.992
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "22.7 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.7728,
+        0.7937
+       ]
+      }
+     }
+    }
+   },
+   "C429": {
+    "model": "C429_simplified.obj",
+    "sha256": "d5ddfa2f15a4f6e4f395d1c7fc0dcdf18fcbb1a588f5c238dc8afa2b9e502430",
+    "ok": true,
+    "volume_ml": 265.431,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        4.99
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.0
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.994
+       ],
+       "completeness median mm": [
+        2.0,
+        1.994
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "17.8 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.8224,
+        0.8355
+       ]
+      }
+     }
+    }
+   },
+   "C700": {
+    "model": "C700_simplified.obj",
+    "sha256": "7927a839ac9dbe0752c6dcc8f88197dc607708b80d6cea36cb66d4dfcadb5ece",
+    "ok": true,
+    "volume_ml": 473.775,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        5.0
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        10.0
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.0
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.996
+       ],
+       "completeness median mm": [
+        2.0,
+        1.996
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "27.3 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.7274,
+        0.7291
+       ]
+      }
+     }
+    }
+   },
+   "burger": {
+    "model": "nufood-cheeseburger-plate-orbit-v1.glb",
+    "sha256": "35cc9456529ff5b95a7512bd3445fb2dcbf711b93b13ac73a55b6d210a586ee0",
+    "ok": true,
+    "volume_ml": 3425.094,
+    "closed": true,
+    "cases": {
+     "unchanged": {
+      "put_in": "nothing",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "completeness max mm": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "too large": {
+      "put_in": "5 % larger",
+      "ok": true,
+      "checks": {
+       "length_mm percent": [
+        5,
+        5.0
+       ],
+       "width_mm percent": [
+        5,
+        5.0
+       ],
+       "height_mm percent": [
+        5,
+        5.0
+       ],
+       "volume percent": [
+        15.76,
+        15.76
+       ]
+      }
+     },
+     "taller": {
+      "put_in": "10 % taller only",
+      "ok": true,
+      "checks": {
+       "height_mm percent": [
+        10,
+        9.99
+       ],
+       "length_mm percent": [
+        0,
+        0.0
+       ],
+       "volume percent": [
+        10,
+        10.0
+       ]
+      }
+     },
+     "moved": {
+      "put_in": "3 mm up",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        3.0,
+        3.0
+       ],
+       "height_mm percent": [
+        0,
+        0.0
+       ]
+      }
+     },
+     "swollen": {
+      "put_in": "2 mm thicker on every side",
+      "ok": true,
+      "checks": {
+       "accuracy median mm": [
+        2.0,
+        1.99
+       ],
+       "completeness median mm": [
+        2.0,
+        1.99
+       ]
+      }
+     },
+     "part missing": {
+      "put_in": "24.5 % of the surface removed",
+      "ok": true,
+      "checks": {
+       "accuracy max mm": [
+        0,
+        0.0
+       ],
+       "complete within 1 mm": [
+        0.7554,
+        0.758
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "published_sizes": {
+  "classification": "published volumes of the same scans",
+  "data": "HILO, https://zenodo.org/records/15263380 (CC BY 4.0), simplified meshes",
+  "table_sha256": "aa2c573e56530db4b8971f56f2092c88c8d9106497ad04eb5fb339c2efc84530",
+  "objects": 253,
+  "closed": 253,
+  "volume_difference_percent": {
+   "median": 0.03,
+   "p90": 0.096,
+   "max": 1.813,
+   "within_0.1": 229,
+   "within_1": 252,
+   "food_packages": {
+    "objects": 33,
+    "median": 0.015,
+    "max": 0.043
+   }
+  },
+  "largest_side_difference_percent": {
+   "median": 0.089,
+   "max": 14.72,
+   "objects_within_1": 222,
+   "objects_within_3": 239
+  },
+  "over_half_a_percent_volume": {
+   "C203": {
+    "name": "cookie pan",
+    "measured_ml": 71.96,
+    "published_ml": 73.289
+   },
+   "C205": {
+    "name": "muffin pan",
+    "measured_ml": 36.144,
+    "published_ml": 36.346
+   },
+   "C515": {
+    "name": "cheese grater",
+    "measured_ml": 237.117,
+    "published_ml": 239.011
+   }
+  }
+ }
+}
