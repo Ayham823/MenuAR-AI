@@ -16,6 +16,9 @@ Fixed rules: photos every 10°, an open side is wider than 15°, an added photo 
 [bread and olives replays](../evaluation/real_food/ADAPTIVE-CAPTURE.md). A capture is complete when
 every photo is linked, no side is open and the photos have more than one height.
 
+On a real burger from uCO3D (level L22) the plan grew 10 photos on one side (92°) to 35 (346°) in four
+rounds, with every photo linked. The added photos were the nearest frames of the recorded video.
+
 Limits: it is geometry of camera positions, not of visible food surface. Runs saved before camera
 positions were recorded get no plan. Two runs of one session are separate reconstructions, so they
 are aligned by the angles of their shared photos; a mean error above 8° is shown as uncertain.

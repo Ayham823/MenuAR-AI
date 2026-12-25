@@ -9,9 +9,9 @@ The owner resumed development on the whole project. [CR-019](docs/00-project/CR-
 | Area | State |
 | --- | --- |
 | Code | #247 to #254 and the closing pull request are merged. Six CI jobs ran on main after each merge from #250 on |
-| Levels | L01 to L21, 23 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
+| Levels | L01 to L22 and L26, 25 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
 | Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there |
-| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. The owner's burger has no camera-based model yet |
+| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. Four public burgers are closed coloured models without real size: the outline overlap on unused photos is 96% to 97% ([record](evaluation/real_food/BURGER-FROM-OUTLINES.md)). The owner's burger has no camera-based model yet |
 | Data | Six private collections versioned with SHA-256 and uploaded to Drive on 24 December 2026, after the release. All 599 store files are there with matching checksums, and one file per collection was downloaded again and matched |
 | Engineering plan | [DEV-00 to DEV-13 and D01 to D24](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
 
