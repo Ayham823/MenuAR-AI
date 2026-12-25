@@ -1,0 +1,18 @@
+{
+  "version": "next-photo-v1",
+  "random_seeds": [0, 1, 2],
+  "score_samples": 5000,
+  "scanned": {
+    "passes": ["scene_00_s0_c1", "scene_00_s1_c1"],
+    "start_arcs": [0, 2, 4, 6],
+    "start_images": [6, 8],
+    "photos": [4, 6, 8, 12]
+  },
+  "food": {
+    "clips": ["6-85851-57804", "9-26114-747", "12-66401-14400", "20-94670-95291"],
+    "starts": [0, 60],
+    "start_offsets": [0, 3, 6, 9],
+    "photos": [8, 12, 16, 24],
+    "step_deg": 10
+  }
+}
