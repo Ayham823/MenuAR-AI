@@ -2,8 +2,8 @@
 
 ``cut`` proposes boxes whose colours differ from the ring around them, separates each box with a
 small GrabCut, picks the mask that looks most like food lying on a support, and then cleans its
-edge on a larger crop. OpenCV and NumPy, on the CPU. The numbers in ``PARAMETERS`` were set by hand
-on the tune photos named in ``evaluation/real_food/FOOD-MASK-V3.md``.
+edge on a larger crop. OpenCV and NumPy, on the CPU. ``scripts.food_mask_tune`` chose the numbers in
+``PARAMETERS`` on CC BY 4.0 photos only; see ``evaluation/real_food/FOOD-MASK-V3.md``.
 """
 
 import cv2
@@ -13,33 +13,33 @@ SEED = 34
 PARAMETERS = {
     "work_long_edge": 320,
     "lightness_weight": 0.6,
-    "chroma_gain": 1.5,
-    "palette": 20,
-    "palette_blend": 14,
+    "chroma_gain": 2.0,
+    "palette": 28,
+    "palette_blend": 8,
     "box_scales": [0.12, 0.16, 0.21, 0.28, 0.37, 0.48, 0.62, 0.8],
     "box_aspects": [0.6, 0.8, 1.0, 1.3, 1.7, 2.2],
     "proposals": 28,
-    "proposal_overlap_max": 0.6,
+    "proposal_overlap_max": 0.5,
     "first_cut_px": 150,
     "choice": {
-        "edge_share": 4.0,
-        "edge_contrast": 0.04,
-        "support_spread": -0.03,
-        "rim_differs_from_core": -0.02,
-        "off_centre": -1.5,
-        "solid": 1.0,
-        "touches_border": -3.0,
-        "tiny": -1.0,
-        "colourful": 0.1,
-        "cold": -0.1,
+        "edge_share": 2.102,
+        "edge_contrast": 0.055,
+        "support_spread": -0.056,
+        "rim_differs_from_core": -0.011,
+        "off_centre": -1.038,
+        "solid": 2.372,
+        "touches_border": -0.566,
+        "tiny": -1.423,
+        "colourful": 0.122,
+        "cold": -0.176,
     },
     "refine_passes": 2,
-    "refine_band": 0.2,
+    "refine_band": 0.26,
     "refine_px": 320,
-    "trim_hue_distance": 0.15,
+    "trim_hue_distance": 0.22,
     "trim_core_ratio": 0.6,
-    "trim_shadow_hue_degrees": 12,
-    "trim_support_chroma_min": 20,
+    "trim_shadow_hue_degrees": 6,
+    "trim_support_chroma_min": 30,
     "agreement": 4.0,
     "seed_food": 0.8,
     "seed_other": 0.1,
@@ -241,12 +241,17 @@ def _score(facts: dict) -> float:
     return sum(weight * facts[name] for name, weight in PARAMETERS["choice"].items())
 
 
-def candidates(bgr: np.ndarray) -> list[tuple[float, np.ndarray]]:
-    """Small masks with their scores, best first."""
+def prepare(bgr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The small photo in CIELAB, and with the colour weights that the cut uses."""
     k = PARAMETERS["work_long_edge"] / max(bgr.shape[:2])
     way = cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR
     smooth = cv2.bilateralFilter(cv2.resize(bgr, None, fx=k, fy=k, interpolation=way), 7, 30, 5)
-    lab, colours = cv2.cvtColor(smooth, cv2.COLOR_BGR2LAB), _weighted_lab(smooth)
+    return cv2.cvtColor(smooth, cv2.COLOR_BGR2LAB), _weighted_lab(smooth)
+
+
+def candidates(bgr: np.ndarray) -> list[tuple[float, np.ndarray]]:
+    """Small masks with their scores, best first."""
+    lab, colours = prepare(bgr)
     found = []
     for box in propose(lab):
         mask = _first_cut(colours, box)

@@ -8,7 +8,8 @@ CPU only (OpenCV, NumPy), no learned weights, and the same photo always gives th
 | `cut_session` | Linked photos of one dish. Photos that disagree about which 3D points are food correct each other, and the agreed points guide the final edge |
 | `model_tracks` | The input of `cut_session`, from a sparse COLMAP model |
 
-`PARAMETERS` holds every setting. They were set by hand on the tune photos only.
+`PARAMETERS` holds the settings. [`scripts.food_mask_tune`](../scripts/food_mask_tune.py.md) chose them on
+CC BY 4.0 photos only, never on photos for research only.
 
 Limits: it expects one main dish near the middle. Grey or white food on a grey or white plate is
 untested. The mask holds the food only and says nothing about the plate. Results:

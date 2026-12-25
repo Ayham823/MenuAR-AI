@@ -6,6 +6,9 @@ from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+if not all(find_spec(name) for name in ("numpy", "PIL")):
+    raise unittest.SkipTest("install the engines profile")
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -149,6 +152,28 @@ class Scores(unittest.TestCase):
         self.assertEqual(len(result["photos"]), 1)
         summary = food_mask_score.summarise([result])
         self.assertEqual([r["good"] for r in summary], [1, 1])
+
+
+@unittest.skipUnless(find_spec("cv2"), "needs the engines group")
+class Tuning(unittest.TestCase):
+    def test_refuses_a_tune_photo_without_a_commercial_licence(self):
+        from scripts.food_mask_tune import tune_photos
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "m.json"
+            for licence in ("CC BY-NC 4.0", None):
+                item = {"id": "a", "split": "tune", "licence": licence}
+                other = {"id": "b", "split": "tune", "licence": "CC BY 4.0"}
+                path.write_text(json.dumps([other, item]), "utf-8")
+                with self.assertRaisesRegex(SystemExit, "'a'"):
+                    tune_photos(path)
+            path.write_text(json.dumps([other, item | {"split": "score-only"}]), "utf-8")
+            self.assertEqual([i["id"] for i in tune_photos(path)], ["b"])
+
+    def test_every_dish_counts_the_same(self):
+        from scripts.food_mask_tune import by_dish
+
+        self.assertEqual(by_dish([("a", 1.0), ("a", 1.0), ("a", 1.0), ("b", 0.0)]), 0.5)
 
 
 class ComparisonMetrics(unittest.TestCase):
