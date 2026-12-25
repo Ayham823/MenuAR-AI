@@ -44,6 +44,23 @@ class VolumeTest(unittest.TestCase):
         both = gs.volume(verts, np.r_[box, box + 8], (0, 1, 0))
         self.assertTrue(both["closed"])
         self.assertAlmostEqual(both["ml"], 2000)
+        self.assertNotIn("warning", both)
+
+    def test_a_separate_piece_with_inverted_faces_gives_a_warning(self):
+        verts, faces = gs.dome(rings=8, around=16)
+        alone = gs.volume(verts, faces, (0, 1, 0))
+        self.assertNotIn("warning", alone)
+        self.assertNotIn("warning", gs.volume(verts, faces[:, ::-1], (0, 1, 0)))
+        two = np.r_[verts, verts * 0.5 + [0.2, 0, 0]]
+        right = gs.volume(two, np.r_[faces, faces + len(verts)], (0, 1, 0))
+        self.assertNotIn("warning", right)
+        self.assertAlmostEqual(right["ml"], alone["ml"] * 1.125, places=2)
+        wrong = gs.volume(two, np.r_[faces, faces[:, ::-1] + len(verts)], (0, 1, 0))
+        self.assertTrue(wrong["closed"])
+        self.assertIn("warning", wrong)
+        self.assertEqual(wrong["subtracted"]["pieces"], 1)
+        self.assertAlmostEqual(wrong["subtracted"]["ml"], alone["ml"] / 8, places=2)
+        self.assertAlmostEqual(wrong["ml"], alone["ml"] * 0.875, places=2)
 
     def test_times_are_added_and_a_reused_run_is_marked(self):
         full = gs.processing_time({"timings": {"sparse_s": 60, "depth_s": 40.5}})

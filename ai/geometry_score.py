@@ -137,13 +137,30 @@ def dimensions(verts: np.ndarray, up) -> dict:
     }
 
 
+def _pieces(edge_of_corner: np.ndarray, faces: int) -> np.ndarray:
+    """A label for every triangle; triangles joined through an edge of exactly two share it."""
+    order = np.argsort(edge_of_corner, kind="stable")
+    _, first, count = np.unique(edge_of_corner[order], return_index=True, return_counts=True)
+    first = first[count == 2]
+    a, b = order[first] % faces, order[first + 1] % faces
+    label = np.arange(faces)
+    while (label[a] != label[b]).any():
+        low = np.minimum(label[a], label[b])
+        np.minimum.at(label, label[a], low)
+        np.minimum.at(label, label[b], low)
+        while (label != label[label]).any():
+            label = label[label]
+    return label
+
+
 def volume(verts: np.ndarray, faces: np.ndarray, up, base: float | None = None) -> dict:
     """Volume between the surface and the table, counted triangle by triangle.
 
     For a closed mesh this is its exact volume. Below an open edge the sum acts as a vertical
     wall down to ``base`` (height along ``up``; the lowest vertex by default), so a hole in the
     top counts as an empty shaft. No number is given when neighbouring triangles disagree about
-    which side is outside.
+    which side is outside. Separate pieces cannot disagree that way, so a piece that counts
+    against the rest gives a warning.
     """
     up = unit(up)
     order = np.lexsort(verts.T)
@@ -151,7 +168,8 @@ def volume(verts: np.ndarray, faces: np.ndarray, up, base: float | None = None) 
     same = np.empty(len(verts), np.int64)
     same[order] = np.cumsum(first)
     f = same[faces]
-    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+    real = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])
+    faces, f = faces[real], f[real]
     edges = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     # Every edge should be walked once in each direction by the triangles that share it.
     _, which = np.unique(edges.min(axis=1) * len(verts) + edges.max(axis=1), return_inverse=True)
@@ -164,8 +182,17 @@ def volume(verts: np.ndarray, faces: np.ndarray, up, base: float | None = None) 
     base = float(height[np.unique(faces)].min()) if base is None else base
     a, b, c = (verts[faces[:, k]] for k in range(3))
     floor_area = np.cross(b - a, c - a) @ up / 2
-    total = float((floor_area * (height[faces].mean(axis=1) - base)).sum())
-    return report | {"ml": round(abs(total) * 1e6, 3)}
+    each = floor_area * (height[faces].mean(axis=1) - base) * 1e6
+    total = float(each.sum())
+    report["ml"] = round(abs(total), 3)
+    piece = np.bincount(_pieces(which.ravel(), len(faces)), each) * (1 if total >= 0 else -1)
+    against = piece[piece < -0.0005]
+    if len(against):
+        report["subtracted"] = {"pieces": len(against), "ml": round(float(-against.sum()), 3)}
+        report["warning"] = (
+            "separate pieces were subtracted: a hollow space, or faces that point the wrong way"
+        )
+    return report
 
 
 def _change(model, reference) -> float | None:
