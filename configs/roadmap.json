@@ -239,6 +239,7 @@
         "L21-plate-orbit-real-steak",
         "L22-real-burgers-from-outlines",
         "L23-geometry-score-tool",
+        "L25-food-mask-without-white-plate",
         "L26-surface-v2-real-burger-failed"
       ]
     },
@@ -689,7 +690,8 @@
       "levels": [
         "L07-real-food-burger-screening",
         "L08-real-food-second-pair-screening",
-        "L12-real-food-burger-pilot"
+        "L12-real-food-burger-pilot",
+        "L25-food-mask-without-white-plate"
       ],
       "try": {
         "label": "Start a capture session",

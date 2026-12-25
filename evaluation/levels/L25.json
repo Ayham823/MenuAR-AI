@@ -3,7 +3,7 @@
   "title": "Food mask that needs no white plate, scored on public burger photos",
   "stage": "S14",
   "engines": [
-    "E02"
+    "E01"
   ],
   "classification": "real_reported",
   "outcome": "mixed",
