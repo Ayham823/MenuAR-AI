@@ -1,7 +1,7 @@
 {
   "format": "menuar.roadmap.v1",
-  "note": "Machine-readable status of the 35 stages, 7 gates and 8 engines. Names and predecessors follow docs/00-project/stage-01/01.06-MASTER-BACKLOG.md (checked by tests). Change a status only in a reviewed PR backed by recorded acceptance on #189.",
-  "as_of": "2026-12-15",
+  "note": "Machine-readable status of the 35 stages, 7 gates and 8 engines. Names and predecessors follow docs/00-project/stage-01/01.06-MASTER-BACKLOG.md with the changes of docs/00-project/CR-019-PARALLEL-FRAMEWORK.md (checked by tests). Predecessors hold back acceptance, not development. Change a status only in a reviewed PR backed by recorded acceptance on #189.",
+  "as_of": "2026-12-25",
   "stages": [
     {
       "id": "S01",
@@ -9,6 +9,10 @@
       "phase": "Initial foundation",
       "predecessors": [],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -19,6 +23,15 @@
         "S01"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q4",
+        "Q19",
+        "Q20",
+        "Q21",
+        "Q24",
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -29,6 +42,10 @@
         "S02"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -39,6 +56,10 @@
         "S03"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -49,6 +70,12 @@
         "S04"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q9",
+        "Q22",
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -59,6 +86,10 @@
         "S04"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q59"
+      ],
       "levels": [
         "L01-stage06-training-fixture"
       ]
@@ -71,6 +102,11 @@
         "S04"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q19",
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -83,6 +119,12 @@
         "S07"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q18",
+        "Q23",
+        "Q59"
+      ],
       "levels": [
         "L02-stage08-recovery-drill",
         "L09-drive-delivery-2026-12-14-1"
@@ -96,6 +138,10 @@
         "S08"
       ],
       "status": "provisional",
+      "track": 1,
+      "tasks": [
+        "Q59"
+      ],
       "levels": [
         "L03-stage09-integrated-workflow",
         "L05-p03-incremental-study",
@@ -110,6 +156,11 @@
         "S09"
       ],
       "status": "registered",
+      "track": 8,
+      "tasks": [
+        "Q59",
+        "Q60"
+      ],
       "levels": []
     },
     {
@@ -120,6 +171,12 @@
         "S09"
       ],
       "status": "registered",
+      "track": 8,
+      "tasks": [
+        "Q38",
+        "Q40",
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -130,6 +187,12 @@
         "S09"
       ],
       "status": "registered",
+      "track": 8,
+      "tasks": [
+        "Q38",
+        "Q59",
+        "Q60"
+      ],
       "levels": []
     },
     {
@@ -141,6 +204,12 @@
         "S12"
       ],
       "status": "registered",
+      "track": 2,
+      "tasks": [
+        "Q25",
+        "Q26",
+        "Q59"
+      ],
       "levels": []
     },
     {
@@ -151,10 +220,26 @@
         "S13"
       ],
       "status": "open",
+      "track": 2,
+      "tasks": [
+        "Q3",
+        "Q27",
+        "Q28",
+        "Q30",
+        "Q31"
+      ],
       "levels": [
         "L04-stage14-authored-pipeline",
         "L07-real-food-burger-screening",
-        "L08-real-food-second-pair-screening"
+        "L08-real-food-second-pair-screening",
+        "L12-real-food-burger-pilot",
+        "L13-public-real-food-nutrition5k",
+        "L14-public-real-food-n5k-colmap-sparse",
+        "L20-real-food-shape-accuracy",
+        "L21-plate-orbit-real-steak",
+        "L22-real-burgers-from-outlines",
+        "L23-geometry-score-tool",
+        "L26-surface-v2-real-burger-failed"
       ]
     },
     {
@@ -167,6 +252,11 @@
         "S14"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q37",
+        "Q38"
+      ],
       "levels": []
     },
     {
@@ -177,6 +267,11 @@
         "S15"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q37",
+        "Q38"
+      ],
       "levels": []
     },
     {
@@ -184,9 +279,16 @@
       "name": "Backend & Platform Foundation",
       "phase": "Research selection and architecture",
       "predecessors": [
-        "G01"
+        "S09"
       ],
       "status": "not_started",
+      "track": 7,
+      "tasks": [
+        "Q10",
+        "Q55",
+        "Q56",
+        "Q66"
+      ],
       "levels": []
     },
     {
@@ -197,6 +299,14 @@
         "S17"
       ],
       "status": "not_started",
+      "track": 3,
+      "tasks": [
+        "Q32",
+        "Q33",
+        "Q34",
+        "Q35",
+        "Q36"
+      ],
       "levels": []
     },
     {
@@ -207,6 +317,11 @@
         "S18"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q6",
+        "Q38"
+      ],
       "levels": []
     },
     {
@@ -214,9 +329,16 @@
       "name": "Multi-View Reconstruction",
       "phase": "Continuous intelligence",
       "predecessors": [
-        "S19"
+        "S19",
+        "G01"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q6",
+        "Q43",
+        "Q44"
+      ],
       "levels": []
     },
     {
@@ -227,6 +349,11 @@
         "G02"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q7",
+        "Q39"
+      ],
       "levels": []
     },
     {
@@ -234,9 +361,14 @@
       "name": "Metric Intelligence",
       "phase": "Continuous intelligence",
       "predecessors": [
-        "S21"
+        "S20"
       ],
       "status": "not_started",
+      "track": 5,
+      "tasks": [
+        "Q44",
+        "Q45"
+      ],
       "levels": []
     },
     {
@@ -247,6 +379,11 @@
         "S22"
       ],
       "status": "not_started",
+      "track": 5,
+      "tasks": [
+        "Q46",
+        "Q48"
+      ],
       "levels": []
     },
     {
@@ -257,6 +394,10 @@
         "G03"
       ],
       "status": "not_started",
+      "track": 6,
+      "tasks": [
+        "Q49"
+      ],
       "levels": []
     },
     {
@@ -267,6 +408,11 @@
         "S24"
       ],
       "status": "not_started",
+      "track": 2,
+      "tasks": [
+        "Q29",
+        "Q50"
+      ],
       "levels": []
     },
     {
@@ -277,6 +423,10 @@
         "S25"
       ],
       "status": "not_started",
+      "track": 6,
+      "tasks": [
+        "Q51"
+      ],
       "levels": []
     },
     {
@@ -284,10 +434,14 @@
       "name": "Metric Scale Training",
       "phase": "Training and research decisions",
       "predecessors": [
-        "S22",
-        "S25"
+        "S14",
+        "S22"
       ],
       "status": "not_started",
+      "track": 5,
+      "tasks": [
+        "Q47"
+      ],
       "levels": []
     },
     {
@@ -299,6 +453,12 @@
         "S27"
       ],
       "status": "not_started",
+      "track": 6,
+      "tasks": [
+        "Q36",
+        "Q52",
+        "Q53"
+      ],
       "levels": []
     },
     {
@@ -309,6 +469,10 @@
         "S28"
       ],
       "status": "not_started",
+      "track": 6,
+      "tasks": [
+        "Q52"
+      ],
       "levels": []
     },
     {
@@ -316,9 +480,13 @@
       "name": "FAAR & Supporting Training",
       "phase": "Training and research decisions",
       "predecessors": [
-        "G04"
+        "S29"
       ],
       "status": "not_started",
+      "track": 6,
+      "tasks": [
+        "Q53"
+      ],
       "levels": []
     },
     {
@@ -326,9 +494,16 @@
       "name": "High-Fidelity Reconstruction",
       "phase": "Product evaluation and delivery",
       "predecessors": [
-        "G04"
+        "G02",
+        "S22"
       ],
       "status": "not_started",
+      "track": 4,
+      "tasks": [
+        "Q40",
+        "Q41",
+        "Q42"
+      ],
       "levels": []
     },
     {
@@ -336,9 +511,17 @@
       "name": "Website & Control Center",
       "phase": "Product evaluation and delivery",
       "predecessors": [
-        "S31"
+        "S17"
       ],
       "status": "not_started",
+      "track": 7,
+      "tasks": [
+        "Q55",
+        "Q56",
+        "Q57",
+        "Q58",
+        "Q66"
+      ],
       "levels": []
     },
     {
@@ -346,9 +529,15 @@
       "name": "True-Scale AR",
       "phase": "Product evaluation and delivery",
       "predecessors": [
-        "S32"
+        "S22",
+        "S31"
       ],
       "status": "not_started",
+      "track": 7,
+      "tasks": [
+        "Q54",
+        "Q57"
+      ],
       "levels": []
     },
     {
@@ -356,9 +545,15 @@
       "name": "Scientific Evaluation",
       "phase": "Product evaluation and delivery",
       "predecessors": [
+        "G04",
         "G05"
       ],
       "status": "not_started",
+      "track": 8,
+      "tasks": [
+        "Q61",
+        "Q62"
+      ],
       "levels": []
     },
     {
@@ -369,6 +564,12 @@
         "G06"
       ],
       "status": "not_started",
+      "track": 8,
+      "tasks": [
+        "Q63",
+        "Q64",
+        "Q65"
+      ],
       "levels": []
     }
   ],
@@ -377,43 +578,103 @@
       "id": "G01",
       "after": "S16",
       "scope": "Research and feasibility",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "Five dishes photographed and measured, at least three methods compared with the same tool, and the licence of every tool recorded",
+      "evidence": "Comparison table and session files",
+      "fallback": "Repeat the pilot wave before any large collection",
+      "tasks": [
+        "Q27",
+        "Q28",
+        "Q37",
+        "Q38",
+        "Q59"
+      ]
     },
     {
       "id": "G02",
       "after": "S20",
       "scope": "Multi-view reconstruction",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "90% of accepted sessions give one connected model, median surface error of 3 mm or less, and a rerun gives the same result",
+      "evidence": "A record of every session, successful or failed",
+      "fallback": "Make the marker sheet mandatory and limit the supported dishes",
+      "tasks": [
+        "Q6",
+        "Q43",
+        "Q44"
+      ]
     },
     {
       "id": "G03",
       "after": "S23",
       "scope": "Continuous intelligence",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "The preview updates after each photo, size error is 3% or less with the marker sheet, and low-confidence areas really have the larger error",
+      "evidence": "Caliper measurements and the error map",
+      "fallback": "Show the measurement without a confidence number",
+      "tasks": [
+        "Q39",
+        "Q45",
+        "Q46"
+      ]
     },
     {
       "id": "G04",
       "after": "S29",
       "scope": "Learned decision",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "The view model is compared with four methods on dishes it was not trained on, the learned scale with its alternatives, and the stopping rule is tested",
+      "evidence": "The result of each dish with each method",
+      "fallback": "The best simple method goes into the product and the negative result is written",
+      "tasks": [
+        "Q47",
+        "Q48",
+        "Q51",
+        "Q52"
+      ]
     },
     {
       "id": "G05",
       "after": "S33",
       "scope": "Integrated product",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "A whole session on iPhone and Android, AR size within 5%, and four of five people who are not experts succeed",
+      "evidence": "Session recordings and ruler photos",
+      "fallback": "Limit support to the phone that passed",
+      "tasks": [
+        "Q40",
+        "Q41",
+        "Q54",
+        "Q55",
+        "Q57",
+        "Q58",
+        "Q66"
+      ]
     },
     {
       "id": "G06",
       "after": "S34",
       "scope": "Scientific validation",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "The locked test is opened once after code and protocol are fixed, and each hypothesis has a result and an error margin",
+      "evidence": "The result package and its checksums",
+      "fallback": "It is not reopened, and the result is written as it is",
+      "tasks": [
+        "Q62"
+      ]
     },
     {
       "id": "G07",
       "after": "S35",
       "scope": "Delivery",
-      "status": "not_reached"
+      "status": "not_reached",
+      "condition": "Another person runs the release on their computer and gets the numbers of the report",
+      "evidence": "Run receipt, report and presentation",
+      "fallback": "Repair the package and repeat the trial",
+      "tasks": [
+        "Q63",
+        "Q64"
+      ]
     }
   ],
   "engines": [
@@ -424,10 +685,11 @@
         "S18"
       ],
       "status": "prototype",
-      "summary": "Two-photo screening and capture diagnostics work; real food pairs gave 0 supported matches.",
+      "summary": "Photo checks, session diagnosis and food masks work. Hand-held burger photos gave no supported match.",
       "levels": [
         "L07-real-food-burger-screening",
-        "L08-real-food-second-pair-screening"
+        "L08-real-food-second-pair-screening",
+        "L12-real-food-burger-pilot"
       ],
       "try": {
         "label": "Start a capture session",
@@ -441,11 +703,14 @@
         "S19"
       ],
       "status": "prototype",
-      "summary": "Calibrated pose and triangulation on authored views; real-food pose not established.",
+      "summary": "Links all 14 public bread photos, and a pose check rejects a photo that does not belong. Four of five public burger videos link completely. The owner's own burger photos do not link yet.",
       "levels": [
         "L05-p03-incremental-study",
-        "L10-nufood-replica-matching-sweep",
-        "L11-nufood-replica-p03-asift"
+        "L14-public-real-food-n5k-colmap-sparse",
+        "L15-real-food-matching-sweep",
+        "L16-learned-matching-aliked-lightglue",
+        "L18-pose-trust-and-photo-selection",
+        "L22-real-burgers-from-outlines"
       ],
       "try": {
         "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
@@ -459,9 +724,13 @@
         "S21"
       ],
       "status": "prototype",
-      "summary": "Incremental sparse tracks on authored views (164 to 223 points); no real-food surface.",
+      "summary": "Closed coloured models of four real burgers from their outlines, without real size. Textured surface from 14 public bread photos. Step-by-step updates run on authored views only.",
       "levels": [
-        "L05-p03-incremental-study"
+        "L05-p03-incremental-study",
+        "L15-surface-v1-nutrition5k-bread",
+        "L16-surface-v2-nutrition5k-bread",
+        "L22-real-burgers-from-outlines",
+        "L26-surface-v2-real-burger-failed"
       ],
       "try": {
         "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
@@ -475,8 +744,10 @@
         "S27"
       ],
       "status": "unavailable",
-      "summary": "Physical scale is unknown; measured plate scale exists only in historical PR #141.",
-      "levels": [],
+      "summary": "No accepted measurement yet. The printed marker was tested only drawn into photos.",
+      "levels": [
+        "L20-real-food-shape-accuracy"
+      ],
       "try": null
     },
     {
@@ -486,9 +757,10 @@
         "S23"
       ],
       "status": "foundation",
-      "summary": "Evidence registry, lineage, receipts and restore drills; seven confidence dimensions not implemented.",
+      "summary": "One tool measures accuracy, completeness, size, volume and time, and finds errors put into known models. Evidence registry, lineage and restore drills work. The seven confidence dimensions are not implemented.",
       "levels": [
-        "L03-stage09-integrated-workflow"
+        "L03-stage09-integrated-workflow",
+        "L23-geometry-score-tool"
       ],
       "try": {
         "label": "Experiments & Evaluation",
@@ -506,11 +778,11 @@
         "S29"
       ],
       "status": "prototype",
-      "summary": "Fixed bridge view and calibrated support heuristic only; ranked views failed in the authored trial; no learned NBV.",
+      "summary": "The platform asks for the missing angles after a run. On a recorded real burger it went from 92 to 346 degrees around. No learned next view.",
       "levels": [
         "L06-p03-view-choice-trial",
-        "L10-nufood-replica-matching-sweep",
-        "L11-nufood-replica-p03-asift"
+        "L17-adaptive-capture-replay-nutrition5k",
+        "L22-real-burgers-from-outlines"
       ],
       "try": {
         "command": "uv run --locked --no-sync python -m scripts.review_viewer study"
@@ -522,9 +794,11 @@
       "stages": [
         "S31"
       ],
-      "status": "held",
-      "summary": "TripoSR adapter exists; runtime, weights and inputs held pending release.",
-      "levels": [],
+      "status": "unavailable",
+      "summary": "No complete model of a whole dish yet. It will be built from all photos; a generator only completes unseen parts, marked as estimated.",
+      "levels": [
+        "L16-surface-v2-nutrition5k-bread"
+      ],
       "try": null
     },
     {
@@ -534,9 +808,51 @@
         "S33"
       ],
       "status": "unavailable",
-      "summary": "No verified physical AR; historical PRs #140 and #141 are reuse references.",
+      "summary": "Saved models open in AR on an iPhone, but their size on a table has not been measured.",
       "levels": [],
       "try": null
+    }
+  ],
+  "tracks": [
+    {
+      "number": 1,
+      "name": "Organization and operations",
+      "result": "One reference for the state, a protected repository, and work on more than one computer"
+    },
+    {
+      "number": 2,
+      "name": "Real data",
+      "result": "70 to 90 photographed and measured dishes with recorded rights"
+    },
+    {
+      "number": 3,
+      "name": "Capture and food understanding",
+      "result": "A phone page that leads the user photo by photo"
+    },
+    {
+      "number": 4,
+      "name": "Reconstruction and 3D model",
+      "result": "A preview after each photo and a detailed final model"
+    },
+    {
+      "number": 5,
+      "name": "Measurement and confidence",
+      "result": "Length, width, height and volume with an honest error margin"
+    },
+    {
+      "number": 6,
+      "name": "Adaptive decision",
+      "result": "A model that chooses the next photo and knows when to stop"
+    },
+    {
+      "number": 7,
+      "name": "Platforms and AR",
+      "result": "From capture to the table in the browser"
+    },
+    {
+      "number": 8,
+      "name": "Research and delivery",
+      "result": "A locked test, a report, a presentation and a final release"
     }
   ]
 }

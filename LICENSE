@@ -1,0 +1,15 @@
+Copyright (c) 2026 the MenuAR AI contributors. All rights reserved.
+
+This repository is public so that the work can be read and assessed. No licence
+to use, copy, change or distribute it is granted, except for what the law and
+the GitHub Terms of Service allow. Each contributor keeps the rights to their
+own contributions. Ask the repository owner before any other use.
+
+Third-party software and data keep their own licences:
+
+- Software: see uv.lock, frontend/package-lock.json and
+  docs/01-research/stage-11/LICENSE-AND-RIGHTS.md.
+- Data and photos: see docs/05-datasets/DATA-RIGHTS.md.
+
+The team may choose an open licence later. That will be a recorded decision of
+the owner with the agreement of the contributors.

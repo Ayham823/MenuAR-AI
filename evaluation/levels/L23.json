@@ -1,0 +1,71 @@
+{
+  "id": "L23-geometry-score-tool",
+  "title": "One tool measures accuracy, completeness, size, volume and time, and finds errors put into a known model",
+  "stage": "S14",
+  "engines": [
+    "E05"
+  ],
+  "classification": "authored",
+  "outcome": "positive",
+  "commit": "0a49f352f75d5e265085b3ce34be2bd3583b2476",
+  "sources": [
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/GEOMETRY-SCORE.md",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/geometry-score-2026-12-25.json"
+  ],
+  "reproduce": {
+    "module": "scripts.geometry_score",
+    "args": [
+      "check",
+      "{out}"
+    ]
+  },
+  "metrics": {
+    "all_errors_found": {
+      "path": "ok",
+      "value": true,
+      "unit": null
+    },
+    "volume_of_known_dome": {
+      "path": "volume.ml",
+      "value": 209.299,
+      "unit": "ml (formula: 209.44)",
+      "rel_tol": 0.0001
+    },
+    "unchanged_model_largest_distance": {
+      "path": "cases.unchanged.checks.accuracy max mm.measured",
+      "value": 0.0,
+      "unit": "mm"
+    },
+    "five_percent_larger_volume": {
+      "path": "cases.too large.checks.volume percent.measured",
+      "value": 15.76,
+      "unit": "% (true: 15.76)",
+      "rel_tol": 0.001
+    },
+    "ten_percent_taller_height": {
+      "path": "cases.taller.checks.height_mm percent.measured",
+      "value": 10.0,
+      "unit": "% (true: 10)",
+      "rel_tol": 0.001
+    },
+    "moved_3_mm": {
+      "path": "cases.moved.checks.accuracy max mm.measured",
+      "value": 3.012,
+      "unit": "mm (true: 3)",
+      "rel_tol": 0.01
+    },
+    "thicker_by_2_mm": {
+      "path": "cases.swollen.checks.accuracy median mm.measured",
+      "value": 1.999,
+      "unit": "mm (true: 2)",
+      "rel_tol": 0.01
+    },
+    "complete_after_removing_part": {
+      "path": "cases.part missing.checks.complete within 1 mm.measured",
+      "value": 0.7037,
+      "unit": "of the surface within 1 mm (true: 0.69 left)",
+      "rel_tol": 0.01
+    }
+  },
+  "limitations": "Authored dome only. The steak result (1.57 mm, L20) and the published HILO volumes were checked separately with private or public files; see GEOMETRY-SCORE.md. The tool does not align models. Only one real dish has a measured shape, and no measured volume of real food was compared."
+}

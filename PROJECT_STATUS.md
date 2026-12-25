@@ -2,22 +2,26 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-## Closing state, 24 December 2026
+## Current state, 25 December 2026
 
-The owner closed development in one stable version, [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases). The formal research plan is unchanged and stays in Stage 14. To resume, start at [where to resume](NEXT_WORK.md#where-to-resume).
+The owner resumed development on the whole project. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework, [NEXT_WORK](NEXT_WORK.md) the 55 tasks, and [`configs/roadmap.json`](configs/roadmap.json) the state of every stage, gate and engine. Formal acceptance has not moved: S14 is the open stage, and no stage or gate is accepted yet. The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026, which contains:
 
 | Area | State |
 | --- | --- |
-| Code | #247 to #254 and the closing pull request are merged. Six CI jobs ran on main after each merge from #250 on |
-| Levels | L01 to L21, 23 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
+| Code | #247 to #254, the closing pull request and #257 to #259 are merged. Six CI jobs ran on main after each merge from #250 on |
+| Levels | L01 to L23 and L26, 26 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
 | Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there |
-| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. The owner's burger has no camera-based model yet |
+| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). With the selected photos, 52% of the whole food is present within 2 mm ([L23](evaluation/real_food/GEOMETRY-SCORE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. Four public burgers are closed coloured models without real size: the outline overlap is 96% to 97% on photos that gave the model no shape or colour ([record](evaluation/real_food/BURGER-FROM-OUTLINES.md)). The owner's burger has no camera-based model yet |
 | Data | Six private collections versioned with SHA-256 and uploaded to Drive on 24 December 2026, after the release. All 599 store files are there with matching checksums, and one file per collection was downloaded again and matched |
 | Engineering plan | [DEV-00 to DEV-13 and D01 to D24](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
 
 Not verified: a second physical computer, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
 
-Older snapshot: 17 December 2026 (Asia/Jerusalem). The audited main baseline is
+## Older snapshots
+
+The rest of this page is a record of earlier states, kept as written.
+
+Snapshot of 17 December 2026 (Asia/Jerusalem). The audited main baseline is
 `1f0e777` through [#229](https://github.com/Ayham823/MenuAR-AI/pull/229).
 Hosted CI did not run on that baseline: the [main run](https://github.com/Ayham823/MenuAR-AI/actions/runs/49912712534)
 was blocked by GitHub billing before its first step. Ruff and 381 Python tests
@@ -29,6 +33,8 @@ the L14 GLB. Physical phone placement, measured scale and independent
 second-computer acceptance remain open. Run `python -m scripts.resume` for the
 live state and next task. See [START_HERE](docs/handoff/START_HERE.md) and
 [NEXT_WORK](NEXT_WORK.md).
+
+The stage table as it stood before CR-019:
 
 | Stage | Status | Evidence / boundary |
 | --- | --- | --- |
@@ -43,7 +49,7 @@ live state and next task. See [START_HERE](docs/handoff/START_HERE.md) and
 
 Full individual stage order: [Master Backlog](docs/00-project/stage-01/01.06-MASTER-BACKLOG.md), [dependencies](docs/00-project/stage-01/01.07-DEPENDENCIES.md), [unified plan](docs/00-project/CR-007-UNIFIED-EXECUTION-PLAN.md). The old status columns are historical snapshots, not live task state.
 
-## Current integrated result — engineering only
+## Integrated result of 13 December 2026 — engineering only
 
 Organization merge #196: `0c126dc20086738d030541a067d581ab95c96128`. Candidate #199 combines student work from #197 and #198; its exact-head CI [49165845391](https://github.com/Ayham823/MenuAR-AI/actions/runs/49165845391) succeeded, but no independent human review was recorded at this snapshot. It is not included in the accepted baseline. Refresh live GitHub before use. See the [results catalog](docs/handoff/RESULTS_CATALOG.md).
 

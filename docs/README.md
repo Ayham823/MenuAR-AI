@@ -1,6 +1,6 @@
 # MenuAR AI — documentation navigation
 
-Begin at [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision. Development is paused. This is a map of existing material, not another task queue.
+Begin at [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for the live owner decision. Development resumed on 25 December 2026 under [CR-019](00-project/CR-019-PARALLEL-FRAMEWORK.md). This is a map of existing material, not another task queue.
 
 | Need | Existing source |
 | --- | --- |
