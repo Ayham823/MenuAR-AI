@@ -333,5 +333,59 @@
    ],
    "seconds": 140.64
   }
- ]
+ ],
+ "scoring_masks_effect": {
+  "6-85851-57804": {
+   "all_masks": {
+    "iou": 0.9733,
+    "lowest": 0.9213,
+    "food_points": 3867
+   },
+   "without_scoring_masks": {
+    "iou": 0.974,
+    "lowest": 0.9183,
+    "food_points": 3860
+   },
+   "table_turn_degrees": 3.355
+  },
+  "9-26114-747": {
+   "all_masks": {
+    "iou": 0.9733,
+    "lowest": 0.9458,
+    "food_points": 964
+   },
+   "without_scoring_masks": {
+    "iou": 0.9731,
+    "lowest": 0.946,
+    "food_points": 963
+   },
+   "table_turn_degrees": 0.113
+  },
+  "12-66401-14400": {
+   "all_masks": {
+    "iou": 0.97,
+    "lowest": 0.9509,
+    "food_points": 4150
+   },
+   "without_scoring_masks": {
+    "iou": 0.9709,
+    "lowest": 0.951,
+    "food_points": 4124
+   },
+   "table_turn_degrees": 1.204
+  },
+  "20-94670-95291": {
+   "all_masks": {
+    "iou": 0.9562,
+    "lowest": 0.937,
+    "food_points": 3803
+   },
+   "without_scoring_masks": {
+    "iou": 0.9562,
+    "lowest": 0.937,
+    "food_points": 3784
+   },
+   "table_turn_degrees": 0.36
+  }
+ }
 }

@@ -20,7 +20,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q25 | Capture kit: marker sheet around the plate, one-page guide, measurement form and an automatic session check | In progress | — | Done when a person who did not prepare it photographs a dish with it and the check accepts the session. Tools ready for review on `claude/project-thread-vqvs4i`. Open until that trial. |
 | Q37 | One measurement tool: accuracy, completeness, dimensions, volume and processing time | In progress | — | Done when it repeats the 1.57 mm steak result and finds an error put into a known model on purpose. Ready for review on `claude/project-thread-rzbvoe` with level L23. |
 | Q7 | Adaptive capture in the platform: ask for an angle, accept the photo, update the same session | Done | — | Code from #240 fitted to the current pages ([plan](backend/capture_plan.py.md)). Level L17 worked on recorded photos ([record](evaluation/real_food/ADAPTIVE-CAPTURE.md)), and L22 on a real burger: 92° to 346° around. |
-| Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The owner switches the protection on from their account. |
+| Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The owner switches the protection on from their account. CI also refuses a new source file without its `.md`. |
 | Q3 | First burger session and a check of how its photos link | Blocked | Q25 | The report is kept, successful or not, and photo rights are recorded. A second person measures the burger. |
 | Q54 | AR size and stability on a table: a 10 cm cube, then a food model, with resizing locked | Awaiting owner | — | Error of 5% or less with a ruler on an iPhone and an Android phone. |
 | Q59 | Acceptance of stages S01 to S13 with the supervisor | Awaiting owner | Q19 | A written decision for each stage. The owner sets the meeting. |
@@ -52,7 +52,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q48 | Make the stated error margin true | Blocked | Q46, Q47 | A 90% margin holds on about 90% of validation dishes. |
 | Q52 | Next action and stopping | Blocked | Q46, Q51 | Asks for an angle, a retake or a size reference, or stops, and gives the reason. |
 | Q53 | Supporting algorithms: FAAR and adaptive correction | Blocked | Q52 | One small experiment for each, then a written decision to continue or stop. |
-| Q55 | A whole session in the browser that resumes after an interruption | Blocked | Q7, Q33 | From capture to AR without a command line, covered by an automatic test. |
+| Q55 | A whole session in the browser that resumes after an interruption | Blocked | Q7, Q33 | From capture to AR without a command line, covered by an automatic test. A session and its files can be deleted, with a test. |
 | Q56 | Show every new result on both platforms: level, comparison, confidence map and QR | In progress | — | Continues with every task. No accepted result stays outside the platform, and earlier levels stay viewable. |
 | Q66 | Complete the two platforms: a result page for each run, thumbnails, faster loading, tools inside Project Control | Blocked | Q20 | Each item has a browser test and the items deferred on 24 December are closed. |
 | Q57 | Customer page: choose a dish, turn it and place it on the table | Blocked | Q40, Q54 | Works on both phones without accounts, and shows the model in the page when the phone has no AR. |
@@ -63,9 +63,9 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q23 | Pillow security exception, which ends on 22 January 2027 | Blocked | — | Waits for Pillow 13.1.0, planned for 2 January 2027. CI passes without the exception, or the owner extends it in a recorded decision. |
 | Q10 | MVP v1.0: first complete version, a stop on the way | Blocked | Q4, Q6, Q7, Q9 | An accepted real session that also runs on a second computer. |
 | Q60 | Update the literature and the research question | In progress | — | Newer work is added and the difference from ours is written. Written on `claude/project-thread-0ltt2k`, waits for review. |
-| Q61 | Fix the comparison protocol | Blocked | Q27, Q49, Q60 | Measures, photo count, processing time, number of dishes and analysis are fixed before the test dishes are photographed. |
+| Q61 | Fix the comparison protocol | Blocked | Q27, Q49, Q60 | Measures (with LPIPS or a stated alternative), photo count, processing time, number of dishes and analysis are fixed before the test dishes are photographed. |
 | Q31 | Locked test dishes: 26 to 46 | Blocked | Q61 | Sealed by checksum with a person who does not develop the models. |
-| Q62 | The locked test, once | Blocked | Q31, Q48, Q52 | Needs G04 and G05. A result and an error margin for each hypothesis H-01 to H-05. |
+| Q62 | The locked test, once | Blocked | Q31, Q48, Q52 | Needs G04 and G05. A result and an error margin for each hypothesis H-01 to H-05, and a blinded human rating. |
 | Q63 | Independent rerun | Blocked | Q4, Q62 | Another person gets the same numbers. |
 | Q64 | Report, presentation, study guide, final release, and rights and publication package | Blocked | Q63 | The G07 condition is met. The study guide stays outside the public repository. |
 | Q65 | Extensions: live video, multi-task model, restaurants, commercial project | Held | Q64 | A written decision for each after G07. |

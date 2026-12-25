@@ -127,7 +127,13 @@ class Generation:
             raise ValueError("The earlier result is not available.")
         kept = []
         for index, photo in enumerate(receipt["photos"]):
-            raw = (self.directory(run_id) / "original" / f"{index:02d}.jpg").read_bytes()
+            try:
+                raw = (self.directory(run_id) / "original" / f"{index:02d}.jpg").read_bytes()
+            except FileNotFoundError:
+                raise ValueError(
+                    f"Earlier photo {index + 1} is missing on this computer, so photos cannot be "
+                    "added to this result. Start a new one."
+                ) from None
             if sha256(raw).hexdigest() != photo["sha256"]:
                 raise ValueError("An earlier photo no longer matches its record.")
             kept.append(base64.b64encode(raw).decode("ascii"))

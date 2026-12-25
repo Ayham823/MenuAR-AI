@@ -37,9 +37,9 @@ that adds this page is merged.
 
 | Goes to | Issues |
 | --- | --- |
-| Done in main | #3 #5 #7 #12 #17 #18 #20 #21 #38 #47 #48 #67 #68 #69 #70 #71 #72 #74 #75 #76 #85 #89 |
+| Done in main | #3 #5 #7 #12 #17 #18 #20 #21 #38 #47 #48 #67 #68 #69 #70 #72 #74 #75 #76 #85 #89 |
 | Q4 Second computer | #104 #117 |
-| Q21 Protection of main | #6 |
+| Q21 Protection of main | #6 #8 |
 | Q24 Stronger computer and cost | #15 #16 #62 |
 | Q28 Data and licences | #13 #14 |
 | Q30 Development dishes and their split | #37 #39 #40 #51 |
@@ -49,7 +49,7 @@ that adds this page is merged.
 | Q42 Models from one photo, for unseen parts | #22 #23 #24 #26 #27 #28 #29 #30 #36 |
 | Q53 FAAR and its comparison with standard training | #4 #41 #45 #49 #52 #53 #54 #55 #56 #57 #58 #59 #60 #61 #63 #65 #66 #80 #81 #82 #83 #84 |
 | Q54 AR on real phones | #78 #79 #103 |
-| Q55 Whole session and recovery | #86 #122 |
+| Q55 Whole session and recovery | #71 #86 #122 |
 | Q57 Customer page | #77 |
 | Q59 Supervisor | #2 #19 #34 #125 |
 | Q60 Literature | #113 |
@@ -58,7 +58,17 @@ that adds this page is merged.
 | Q63 Independent rerun | #90 #106 #124 |
 | Q64 Report and release | #105 #109 #110 #111 #112 #114 #115 #116 #118 #119 #120 #121 #123 #126 |
 | Q65 Accounts, held by CR-010 | #88 |
-| Not continued: fixed teams, skills lists and a documentation gate | #1 #8 #9 #10 #11 #128 #129 |
+| Not continued: fixed teams, skills lists and a documentation gate | #1 #9 #10 #11 #128 #129 |
+
+Requirements that the number alone does not show:
+
+- **#71 Stored results with access control:** hashes, paths and access are checked in main. No test
+  covers deletion, so Q55 takes it.
+- **#43 and #64 LPIPS, a measure of visual likeness:** Q61 decides on it or on an alternative with a
+  reason, before the test dishes are photographed.
+- **#100 Blinded human rating:** Q62 includes it, in random order and without method names.
+- **#8 Documentation check in CI:** the rule stays in [CONTRIBUTING](../../CONTRIBUTING.md), and
+  reviewers check it. Q21 adds the automatic check for new source files.
 
 The 18 change requests (#146 to #180) and [#189](https://github.com/Ayham823/MenuAR-AI/issues/189) stay
 open: they hold decisions, not tasks.

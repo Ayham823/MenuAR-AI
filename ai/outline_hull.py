@@ -3,7 +3,8 @@
 Plane-sweep depth fails on a smooth bun. The outline does not: a point is food only if it falls
 inside the food outline of the photos that look at it. The result is the outer hull, so real
 hollows are filled in. Colour comes from the photos (``ai.surface.bake``). Photos named in
-``held_out`` shape and colour nothing; they score the result.
+``held_out`` shape and colour nothing; they score the result. Their masks still help to label the
+linked points as food or not.
 """
 
 from __future__ import annotations

@@ -349,8 +349,9 @@ def plan(receipt: dict) -> dict | None:
     gaps = []
     for i, photo in enumerate(ordered):
         after = ordered[(i + 1) % len(ordered)]
-        width = (after["azimuth"] - photo["azimuth"]) % 360.0 or (360.0 if len(ordered) == 1 else 0)
-        gaps.append((width, photo, after))
+        gaps.append(((after["azimuth"] - photo["azimuth"]) % 360.0, photo, after))
+    if not any(width for width, _, _ in gaps):  # every photo stands on one side
+        gaps[-1] = (360.0, ordered[-1], ordered[0])
     largest = max(gaps, key=lambda gap: gap[0])
     elevations = [photo["elevation"] for photo in solid]
     spread = max(elevations) - min(elevations)

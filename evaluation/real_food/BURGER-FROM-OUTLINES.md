@@ -11,7 +11,14 @@ Data: uCO3D, hamburger class (CC BY 4.0), with its own food masks. Values:
 
 ## Results
 
-120 photos per video. 90 built the model and 30 only scored it.
+120 photos per video. 90 give the model its shape and colour. The other 30, every fourth photo, score it.
+The 30 are not fully independent:
+
+- They helped to place the cameras.
+- Their masks helped to decide which linked points are food, and those points set the table plane and
+  the working area. Without these masks, the median overlap changes by at most 0.1 points and the
+  lowest by at most 0.3. The table plane turns by up to 3.4°.
+- They come from the same video, so photos close to them built the model.
 
 | Clip | Linked photos | Outline overlap, median (lowest) | Colour, PSNR | Linked points to surface, median |
 | --- | --- | --- | --- | --- |
@@ -45,5 +52,5 @@ Then only photos at a new height were left to take, and this video has none.
 ## Limits
 
 No measured shape: an outline overlap does not show hollows, and the hull fills them. The underside is
-invented. The scoring photos took part in linking the cameras. The masks came with the dataset, so the
+invented. The masks came with the dataset, so the
 platform needs its own food separation (Q34) before this method runs on new photos.

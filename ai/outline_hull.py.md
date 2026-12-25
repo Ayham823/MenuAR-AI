@@ -7,7 +7,7 @@ underneath. Colour comes from up to 40 photos spread over the directions.
 
 | Part | Meaning |
 | --- | --- |
-| `build` | Mesh, texture and summary. Photos in `held_out` shape and colour nothing |
+| `build` | Mesh, texture and summary. Photos in `held_out` shape and colour nothing, but their masks help to label the linked points |
 | `score` | Outline overlap and colour difference on the held-out photos |
 | `inside_by` | Distance from the linked food points to the surface, as a share of the width |
 

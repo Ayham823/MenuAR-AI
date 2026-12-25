@@ -114,6 +114,9 @@ class GenerationRoutes(unittest.TestCase):
         (store.directory(first) / "original" / "00.jpg").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "no longer matches"):
             store.submit([jpeg(7)], first)
+        (store.directory(first) / "original" / "00.jpg").unlink()
+        with self.assertRaisesRegex(ValueError, "photo 1 is missing"):
+            store.submit([jpeg(7)], first)
         self.assertFalse(store.lock.locked())
 
     def test_history_and_local_photos_survive_restart(self):

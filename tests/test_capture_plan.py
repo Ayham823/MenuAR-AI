@@ -135,6 +135,13 @@ class Plan(unittest.TestCase):
         self.assertEqual(found["shots"][-1]["kind"], "height")  # one height shot is kept
         self.assertGreater(found["more"], 0)
 
+    def test_photos_all_from_one_side_are_not_a_full_circle(self):
+        for azimuths in ([0, 0, 0, 0], [0, 0.04, 0.02, 0.0], [0]):
+            found = plan(receipt(azimuths, [30.0, 60.0, 45.0, 55.0][: len(azimuths)]))
+            self.assertEqual(found["status"], "continue", azimuths)
+            self.assertLess(found["span_degrees"] or 0, 1)
+            self.assertTrue(found["shots"])
+
     def test_without_a_table_plane_up_comes_from_the_camera_ring(self):
         ring = int(360 / STEP)
         found = plan(receipt([i * STEP for i in range(ring)], [55.0] * ring, ground=False))
