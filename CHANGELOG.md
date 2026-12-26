@@ -11,7 +11,7 @@ This records source engineering, not academic or scientific acceptance. See [Pro
 - **Food mask:** `box-cut-v3` needs no white plate and is the default for now, level L25 (#261).
 - **Data:** licences, checksums and a fetch command for the approved public data (#260). It is not stored in Git.
 - **Literature:** 28 recent works and how this project differs (#259).
-- **Rights:** a licence file. Each of the three students keeps their rights and may work on the project.
+- **Rights:** a licence file. Each of the three students keeps their rights and may work on the project. Another student's work is covered once that student agrees to the text.
 - **Not finished:** the comparison of four ways to choose the next photo.
 
 ## v0.1.0 — 24 December 2026
