@@ -19,7 +19,7 @@ Research project: reconstruct real food from multiple images, guide the next cam
 | Original academic plan | [Master](docs/00-project/references/MenuAR_AI_Master.docx) · [WorkStages](docs/00-project/references/MenuAR_AI_WorkStages.docx) |
 | Rules for AI agents | [AGENTS](AGENTS.md) |
 
-The open formal stage is data collection and qualification (Stage 14). The engineering foundation is integrated on main. One public bread dish has a textured surface and one public steak has a measured shape; the owner's own burger photos do not reconstruct yet. Original stages, gates, research hypotheses, decisions, and historical contributions remain intact. Older branch and issue identifiers are references, not active assignments.
+The open formal stage is data collection and qualification (Stage 14). The engineering foundation is integrated on main. One public bread dish has a textured surface, one public steak has a measured shape, and four public burgers have complete models without real size; the owner's own burger photos do not reconstruct yet. Original stages, gates, research hypotheses, decisions, and historical contributions remain intact. Older branch and issue identifiers are references, not active assignments.
 
 ## Development
 

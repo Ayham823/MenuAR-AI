@@ -1,8 +1,8 @@
 # What happens to the old pull requests and issues (Q20)
 
-The owner approved closing them on 25 December 2026 after the useful parts are moved. Closing deletes
-nothing: every branch, comment and file stays and can be reopened. They close when the pull request
-that adds this page is merged.
+The owner approved closing them on 25 December 2026 after the useful parts are moved, and confirmed it
+on 26 December. The issues closed with #260 that day, and the pull requests after #261. Closing
+deletes nothing: every branch, comment and file stays and can be reopened.
 
 ## Pull requests
 
@@ -24,8 +24,8 @@ that adds this page is merged.
 | [#142](https://github.com/Ayham823/MenuAR-AI/pull/142) | Replaced | Gallery and upload in one address exist in main. |
 | [#143](https://github.com/Ayham823/MenuAR-AI/pull/143) | Later | Size from a known reference and the plate outline: Q44. |
 | [#233](https://github.com/Ayham823/MenuAR-AI/pull/233) | Later | A result page for each run and a comparison of two runs: Q66. |
-| [#234](https://github.com/Ayham823/MenuAR-AI/pull/234) | Being moved | Two food separation methods and their comparison: Q34. |
-| [#237](https://github.com/Ayham823/MenuAR-AI/pull/237) | Being moved | The same methods: Q34. The mask view on the result page: Q66. |
+| [#234](https://github.com/Ayham823/MenuAR-AI/pull/234) | Moved | Two food separation methods and their comparison are in main with #261: Q34. |
+| [#237](https://github.com/Ayham823/MenuAR-AI/pull/237) | Moved | The same methods: Q34. The mask view on the result page: Q66. |
 | [#238](https://github.com/Ayham823/MenuAR-AI/pull/238) | Later | Surface v2 is in main. Its shading in the page viewer: Q66. |
 | [#239](https://github.com/Ayham823/MenuAR-AI/pull/239) | In main | Everything, as level L16. |
 | [#240](https://github.com/Ayham823/MenuAR-AI/pull/240) | Moved | Adaptive capture, fitted to the current pages with this page: Q7. |

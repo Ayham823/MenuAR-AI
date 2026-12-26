@@ -2,6 +2,18 @@
 
 This records source engineering, not academic or scientific acceptance. See [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) for live decisions and [results catalog](docs/handoff/RESULTS_CATALOG.md) for evidence.
 
+## Unreleased — main since v0.1.0
+
+- **Framework:** eight parallel tracks, one queue and one roadmap file that the Stages page reads (#260). The 128 issues of November and 22 old pull requests are closed by [recorded decisions](docs/00-project/CR-019-OLD-WORK.md). Every branch is kept.
+- **Capture:** a marker sheet, guide, form and session check for photographing a dish (#257), not yet tried on a real one. After a run, the platform asks for the missing angles and adds the photos to the same session (#260).
+- **Measurement:** one tool for accuracy, completeness, size, volume and time, level L23 (#258).
+- **Real food:** complete coloured models of four public burgers without real size, level L22. Surface v2 failed on one of them, level L26 (#260).
+- **Food mask:** `box-cut-v3` needs no white plate and is the default for now, level L25 (#261).
+- **Data:** licences, checksums and a fetch command for the approved public data (#260). It is not stored in Git.
+- **Literature:** 28 recent works and how this project differs (#259).
+- **Rights:** a licence file. Each of the three students keeps their rights and may work on the project. Another student's work is covered once that student agrees to the text.
+- **Not finished:** the comparison of four ways to choose the next photo.
+
 ## v0.1.0 — 24 December 2026
 
 The stable version that closed development. It is an engineering baseline, not MVP v1.0.
