@@ -40,12 +40,13 @@ that adds this page is merged.
 | Done in main | #3 #5 #7 #12 #17 #18 #20 #21 #38 #47 #48 #67 #68 #69 #70 #72 #74 #75 #76 #85 #89 |
 | Q4 Second computer | #104 #117 |
 | Q21 Protection of main | #6 #8 |
-| Q24 Stronger computer and cost | #15 #16 #62 |
+| Q24 Stronger computer and cost | #15 #16 #62 #102 |
 | Q28 Data and licences | #13 #14 |
 | Q30 Development dishes and their split | #37 #39 #40 #51 |
 | Q34 Food separation | #35 #73 |
-| Q37 Measurement tool | #31 #43 #44 #87 #99 #102 |
+| Q37 Measurement tool | #43 #44 |
 | Q38 Ways to link photos | #25 #32 #33 #42 #64 |
+| Q40 Final model | #31 |
 | Q42 Models from one photo, for unseen parts | #22 #23 #24 #26 #27 #28 #29 #30 #36 |
 | Q53 FAAR and its comparison with standard training | #4 #41 #45 #49 #52 #53 #54 #55 #56 #57 #58 #59 #60 #61 #63 #65 #66 #80 #81 #82 #83 #84 |
 | Q54 AR on real phones | #78 #79 #103 |
@@ -54,10 +55,11 @@ that adds this page is merged.
 | Q59 Supervisor | #2 #19 #34 #125 |
 | Q60 Literature | #113 |
 | Q61 Protocol | #46 #50 |
-| Q62 Locked test | #91 #92 #93 #94 #95 #96 #97 #98 #100 #101 #107 #108 |
+| Q62 Locked test | #91 #92 #93 #94 #95 #96 #97 #98 #99 #100 #101 #107 #108 |
 | Q63 Independent rerun | #90 #106 #124 |
 | Q64 Report and release | #105 #109 #110 #111 #112 #114 #115 #116 #118 #119 #120 #121 #123 #126 |
 | Q65 Accounts, held by CR-010 | #88 |
+| Q66 Complete the two platforms | #87 |
 | Not continued: fixed teams, skills lists and a documentation gate | #1 #9 #10 #11 #128 #129 |
 
 Requirements that the number alone does not show:
@@ -67,6 +69,14 @@ Requirements that the number alone does not show:
 - **#43 and #64 LPIPS, a measure of visual likeness:** Q61 decides on it or on an alternative with a
   reason, before the test dishes are photographed.
 - **#100 Blinded human rating:** Q62 includes it, in random order and without method names.
+- **#31 Mesh and texture quality:** real results open in the viewer (L22), and a failed one is recorded
+  (L26). Q40 checks mesh and texture quality when it compares the final models.
+- **#87 Quality report for a person:** Q66 shows the result, its reference and its failures for each
+  dish. Q62 uses it for the blinded rating.
+- **#99 Shape measures in the final evaluation:** Q62 uses them only where the model is validly aligned
+  with a reference. Q45 brings the measured dishes.
+- **#102 Performance:** the tool records the time of each step. Q24 adds memory, graphics memory, file
+  size, hardware and system version. Q54 adds loading and stability on phones.
 - **#8 Documentation check in CI:** the rule stays in [CONTRIBUTING](../../CONTRIBUTING.md), and
   reviewers check it. Q21 adds the automatic check for new source files.
 

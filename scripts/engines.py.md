@@ -46,3 +46,6 @@ preview models. The versioned workspace uses this preset with `--camera-mode SIN
 summary. With two threads, repeated runs on identical inputs can register
 different views. Use `--threads 1` for paired comparisons that must repeat
 byte-for-byte.
+
+`sfm --mask-dir DIR` ignores what is black in `DIR/<image name>.png` when it looks for features. It
+can lose photos: see [food masks v2](../evaluation/real_food/FOOD-MASK-V2.md).
