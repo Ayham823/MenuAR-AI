@@ -373,7 +373,7 @@ main { inline-size: min(100%, 90rem); align-self: center; padding: clamp(1rem, 3
 .phase h3 { font-size: .85rem; color: var(--muted); margin: 0 0 .4rem; }
 .stage-list, .engine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .stage-list li { display: grid; grid-template-columns: 2.6rem 1fr auto; align-items: center; gap: .5rem; padding: .4rem .55rem; border: 1px solid var(--border); border-radius: .5rem; font-size: .85rem; }
-.stage-list li small { grid-column: 2 / -1; color: var(--muted); }
+.stage-list li small { grid-column: 2 / -1; color: var(--muted); font-weight: 400; }
 .stage-list .gate { border-style: dashed; font-weight: 700; }
 .stage-id { font-family: ui-monospace, monospace; font-size: .78rem; color: var(--muted); }
 .engine-list { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .7rem; }
@@ -796,3 +796,21 @@ details.more[open] > summary { margin-block-end: .4rem; }
   .collection-menu select { flex: 1; min-inline-size: 0; }
   .filter-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
 }
+
+/* Next photos of a run (backend.capture_plan) */
+.capture-plan { display: grid; grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-block: .75rem; }
+.capture-plan > :only-child { grid-column: 1 / -1; }
+.capture-plan .facts { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+#next-photos .field { margin-block-start: 1rem; }
+.capture-plan__shots { display: grid; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.capture-plan__shots li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .6rem; align-items: start; }
+.capture-plan__label { display: grid; place-items: center; inline-size: 1.6rem; block-size: 1.6rem; border: 2px dashed var(--accent); border-radius: 50%; font-size: .8rem; font-weight: 700; }
+.capture-map { display: block; inline-size: 100%; block-size: auto; }
+.capture-map text { font: 700 10px system-ui, sans-serif; text-anchor: middle; fill: var(--ink); }
+.capture-map__orbit { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }
+.capture-map__dish { fill: var(--surface-2); stroke: var(--border); }
+.capture-map__photo circle { fill: var(--accent); }
+.capture-map__photo text { fill: var(--surface); }
+.capture-map__photo--weak circle { fill: var(--bad-text); }
+.capture-map__shot circle { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 2; }
+@media (max-width: 40rem) { .capture-plan { grid-template-columns: minmax(0, 1fr); } .capture-map { max-inline-size: 16rem; margin-inline: auto; } }

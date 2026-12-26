@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 
 from frontend import control, queue
@@ -96,6 +97,15 @@ class ControlPagesTest(unittest.TestCase):
         page = self.render("").split('class="stage-track"', 1)[1].split("</ol>", 1)[0]
         self.assertEqual(page.count('class="track-cell track-cell--'), 35)
         self.assertEqual(page.count('class="track-gate track-gate--'), 7)
+
+    def test_stages_page_shows_tracks_tasks_and_gate_conditions(self):
+        page = self.render("roadmap")
+        for track in control.roadmap()["tracks"]:
+            self.assertIn(escape(track["name"]), page)
+        for gate in control.roadmap()["gates"]:
+            self.assertIn(escape(gate["condition"]), page)
+        self.assertIn('<a href="/control#Q25">Q25</a> in progress', page)
+        self.assertNotIn("not listed", page)
 
     def test_charts_only_draw_saved_ratio_metrics(self):
         page = self.render("experiments")

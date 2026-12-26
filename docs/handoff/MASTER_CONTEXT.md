@@ -2,7 +2,7 @@
 
 [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) is the single live management entry point. The following groups are a readable map, not replacement stage numbers or a new research plan.
 
-> **Development paused — organization only.** First read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey its live owner decision. No new task claims, implementation, capture, model execution, training, releases, merges or stage advancement until explicit owner resumption. Historical instructions below apply only after resumption and applicable approvals. Preserve existing work and report its state; do not discard it.
+> **Development resumed on 25 December 2026** under [CR-019](../00-project/CR-019-PARALLEL-FRAMEWORK.md): eight tracks side by side. The live state of every stage is in [`configs/roadmap.json`](../../configs/roadmap.json) and on the Stages page. Training, new data and each merge need the owner's yes. Preserve existing work.
 
 ## What we are building
 
@@ -13,14 +13,14 @@ Real food photographs → capture and camera understanding → progressive 3D re
 | Plain-language area | Formal stages and purpose | Status |
 | --- | --- | --- |
 | Foundation & platform | S01–S09: scope, environment, early research, contracts, API/storage, training foundations, UI, testing/security, integration | Provisionally registered; integrated authored engineering baseline |
-| Data & references | S10–S16: literature, open source, models, protocol, data, benchmarks, build/reuse selection | S10–S13 registered; S14 current and paused; S15–S16 not authorized |
-| Real-food reconstruction | S17–S23: platform, capture, spatial, multiview, incremental reconstruction, metric intelligence, quality | Future formal stages; bounded early prototype work integrated, real food pending |
-| Adaptive capture | S24, S28–S29: next-view baselines, correction and stopping | Preliminary authored heuristic; registration failures retained |
+| Data & references | S10–S16: literature, open source, models, protocol, data, benchmarks, build/reuse selection | S10–S13 registered; S14 open, in three waves; S15–S16 follow the pilot wave |
+| Real-food reconstruction | S17–S23: platform, capture, spatial, multiview, incremental reconstruction, metric intelligence, quality | Prototypes work on public real food; S22 now goes with S20 |
+| Adaptive capture | S24, S28–S29: next-view baselines, correction and stopping | Fixed rules work on recorded photos (L17); registration failures retained |
 | Training & evaluation | S25–S27, S30: training data, FA-MONBV, scale and FAAR/supporting learning; S34: scientific validation | Future gated work |
-| Final quality & AR | S31–S33: high fidelity, website/control center, physical AR | Future |
+| Final quality & AR | S31–S33: high fidelity, website/control center, physical AR | S32 is continuous work; S31 follows G02 and S22 |
 | Delivery & academic presentation | S35: final report, reproducibility and delivery | Future |
 
-Formal acceptance gates remain exactly as in WorkStages: G01 after S16, G02 after S20, G03 after S23, G04 after S29, G05 after S33, G06 after S34, G07 after S35. Never confuse engineering integration with gate acceptance.
+Formal acceptance gates remain exactly as in WorkStages: G01 after S16, G02 after S20, G03 after S23, G04 after S29, G05 after S33, G06 after S34, G07 after S35. Gates hold back acceptance and claims, not development. Never confuse engineering integration with gate acceptance.
 
 ## Research inventory (preserved, not claims of novelty)
 

@@ -168,8 +168,10 @@ jobs:
         run: >-
           uv run --locked --no-sync python -m unittest -v
           tests.test_surface_realism tests.test_frame_selection
-          tests.test_plate_orbit tests.test_pose_trust tests.test_depth_reference tests.test_capture_kit
-          tests.test_geometry_score
+          tests.test_plate_orbit tests.test_pose_trust tests.test_depth_reference
+          tests.test_capture_kit tests.test_geometry_score
+          tests.test_outline_hull tests.test_orbit_video
+          tests.test_capture_plan tests.test_versioned_generation
 
   container-smoke:
     if: github.event_name != 'push'

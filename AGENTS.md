@@ -6,7 +6,7 @@ Applies to all students, ChatGPT sessions, Codex agents and other contributors. 
 
 ## Stable version
 
-Development was closed on 24 December 2026 in [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases). New work needs the owner's word to resume, and starts from current `origin/main` at [where to resume](NEXT_WORK.md#where-to-resume).
+The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026. The owner resumed development on 25 December 2026 under [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md): eight tracks side by side, and gates hold back acceptance, not development. New work starts from current `origin/main` at [where to resume](NEXT_WORK.md#where-to-resume).
 
 - **Level:** one new file, `evaluation/levels/L<number>.json`, made with [`scripts.levels`](scripts/levels.py.md#add-a-level). Never edit a saved level or reuse a number.
 - **Engine version:** one new file in `configs/engines`, made with [`backend.engine_catalog`](backend/engine_catalog.py.md). Pages read it from there. Never repeat its texts in page code or change a published version.
