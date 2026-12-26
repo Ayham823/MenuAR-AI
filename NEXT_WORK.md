@@ -6,6 +6,7 @@
 
 The owner resumed development on 25 December 2026, on the whole project and without dates. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework: eight tracks work side by side, and a gate holds back acceptance and claims, not development.
 
+- On 26 December 2026 the owner asked for no new development until the merges, the records and the restore check on another computer are finished.
 - Take the first unclaimed task whose dependencies are done. One writer and one pull request per task.
 - Training, new data and each merge need the owner's yes.
 - Earlier evidence of the queue items is kept word for word in the [queue history](docs/handoff/QUEUE_HISTORY.md).
@@ -15,23 +16,23 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | ID | Work | State | Depends on | Done when / evidence |
 | --- | --- | --- | --- | --- |
 | Q19 | One reference for the state: #189, roadmap, README, status and handoff documents | In progress | — | Done when every source gives the same state and the Stages page shows it. |
-| Q20 | Sort the 22 old pull requests and the 128 November issues | Done | — | Done when each has a recorded decision, useful work is in main and every branch is kept. The owner approved closing the rest on 25 December 2026. [Decisions](docs/00-project/CR-019-OLD-WORK.md). |
+| Q20 | Sort the 22 old pull requests and the 128 November issues | Done | — | Done when each has a recorded decision, useful work is in main and every branch is kept. The owner approved closing the rest on 25 December 2026, and they were closed on 26 December. [Decisions](docs/00-project/CR-019-OLD-WORK.md). |
 | Q28 | Bring in the approved public data and record licences | Done | — | uCO3D burgers, Food Portion burgers and one HILO scene, about 1 GB, approved on 25 December 2026. Done when every file has a source, licence and checksum. The 1,130 catalogued files and FoodKit without a recorded licence are marked and not used. |
 | Q25 | Capture kit: marker sheet around the plate, one-page guide, measurement form and an automatic session check | In progress | — | Done when a person who did not prepare it photographs a dish with it and the check accepts the session. The tools are in main ([#257](https://github.com/Ayham823/MenuAR-AI/pull/257)). Open until that trial. |
 | Q37 | One measurement tool: accuracy, completeness, dimensions, volume and processing time | Done | — | Done when it repeats the 1.57 mm steak result and finds an error put into a known model on purpose. Both hold: level L23 ([record](evaluation/real_food/GEOMETRY-SCORE.md)). |
 | Q7 | Adaptive capture in the platform: ask for an angle, accept the photo, update the same session | Done | — | Code from #240 fitted to the current pages ([plan](backend/capture_plan.py.md)). Level L17 worked on recorded photos ([record](evaluation/real_food/ADAPTIVE-CAPTURE.md)), and L22 on a real burger: 92° to 346° around. |
-| Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The owner switches the protection on from their account. CI also refuses a new source file without its `.md`. |
+| Q21 | Protect main, add a rights file and review the Drive folder permissions | Awaiting owner | — | Direct pushes refused, the file visible, permissions approved. The rights file is in main ([LICENSE](LICENSE)). The owner switches the protection on from their account. CI also refuses a new source file without its `.md`. |
 | Q3 | First burger session and a check of how its photos link | Blocked | Q25 | The report is kept, successful or not, and photo rights are recorded. A second person measures the burger. |
 | Q54 | AR size and stability on a table: a 10 cm cube, then a food model, with resizing locked | Awaiting owner | — | Error of 5% or less with a ruler on an iPhone and an Android phone. Loading time and stability are recorded with the phone model and system version. |
 | Q59 | Acceptance of stages S01 to S13 with the supervisor | Awaiting owner | Q19 | A written decision for each stage. The owner sets the meeting. |
 | Q26 | Calibrate the phone camera and check the sheet on an object of known size | In progress | Q25 | Size error of 1% or less on the known object. The tools are in main: 0.28% error on synthetic photos. Open until a real phone measures the known box. |
 | Q38 | Compare ways to link photos: SIFT, ALIKED, LoMa, Depth Anything 3 and the marker sheet | Ready | Q37, Q28 | One table on the same photos with link rate, error and time. The burger session joins it when it exists. |
-| Q49 | Comparison of four view choices: fixed, random, coverage and uncertainty | In progress | Q37 | Every method starts from the same photos with the same budget, and the result repeats. Started on the linked public burgers. |
+| Q49 | Comparison of four view choices: fixed, random, coverage and uncertainty | In progress | Q37 | Every method starts from the same photos with the same budget, and the result repeats. Not finished, and no result is recorded: the run stopped at the second of four public burgers when the computer went offline. The code is on `claude/project-thread-3e9gm4` (`c4f7a23`). |
 | Q6 | Main reconstruction path on an accepted real session | Blocked | Q3 | One connected model in real size, or a report that explains the failure. Four public burgers are complete models without real size ([L22](evaluation/real_food/BURGER-FROM-OUTLINES.md)). Earlier evidence: levels L12 to L21 ([history](docs/handoff/QUEUE_HISTORY.md)). |
 | Q27 | Rest of the pilot wave: four dishes with different surfaces | Blocked | Q3, Q26 | Five dishes photographed, and measured by someone other than the photographer. |
 | Q32 | Move Rawad's camera guidance into main | Awaiting owner | — | In main under his name after review and tests. Decision 6: he pushes it, or it is moved from Drive in his name. |
 | Q33 | Phone capture page: live angle, blur and light warnings, next shot | Blocked | Q25, Q32 | Finishes a whole session in the browser on iPhone and Android. |
-| Q34 | Separate food from plate and background | In progress | — | Accuracy recorded on hand-drawn photos. The best method becomes the default. Started early on public photos. The pilot wave (Q27) still decides the default. |
+| Q34 | Separate food from plate and background | In progress | — | Accuracy recorded on hand-drawn photos. The best method becomes the default. `box-cut-v3` is the default for now: 38 of 60 plate photos and 36 of 36 clip frames are good, on public burgers only ([L25](evaluation/real_food/FOOD-MASK-V3.md)). Hand-drawn masks are missing, and the pilot wave (Q27) still decides the default. |
 | Q35 | Tell the components of a dish apart, the fifth FA-MONBV objective | Blocked | Q34 | Coverage of each component visible on the model. |
 | Q36 | Correct the food outline with a touch | Blocked | Q34 | The correction rebuilds the model and the earlier version is kept. |
 | Q39 | Fast preview after each photo, separate from the final model | Blocked | Q6 | Updates in about 15 seconds on the owner's computer. Median and slowest 5% are recorded. |
@@ -71,7 +72,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q65 | Extensions: live video, multi-task model, restaurants, commercial project | Held | Q64 | A written decision for each after G07. |
 | Q1 | Merge Drive recovery handoff #205 | Done | — | Merged `c3b7d6b`. |
 | Q2 | Unified resume workflow and agent instructions | Done | Q1 | PR #206, `scripts.resume`. |
-| Q5 | Experiment and Evolution Center | Done | Q2 | Levels L01 to L21 in main, one file for each new level in [`evaluation/levels`](evaluation/levels/README.md). |
+| Q5 | Experiment and Evolution Center | Done | Q2 | Levels L01 to L23, L25 and L26 in main, one file for each new level in [`evaluation/levels`](evaluation/levels/README.md). |
 | Q8 | Research & AI and Master Control Center UX on both platforms | Done | Q2 | Eleven slices, the last in #251. New platform work is Q56 and Q66. |
 | Q12 | Pinned processing-engines Docker image | Done | Q13 | Merged #244. See [runtime](scripts/container_bridge.py.md). |
 | Q13 | DEV-01: CI, CPU packaging, engine checks and workspace smoke coverage | Done | Q2 | Merged #243. |

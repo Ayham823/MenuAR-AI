@@ -2,20 +2,22 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
-## Current state, 25 December 2026
+## Current state, 26 December 2026
 
-The owner resumed development on the whole project. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework, [NEXT_WORK](NEXT_WORK.md) the 55 tasks, and [`configs/roadmap.json`](configs/roadmap.json) the state of every stage, gate and engine. Formal acceptance has not moved: S14 is the open stage, and no stage or gate is accepted yet. The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026, which contains:
+The owner resumed development on the whole project. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework, [NEXT_WORK](NEXT_WORK.md) the 55 tasks, and [`configs/roadmap.json`](configs/roadmap.json) the state of every stage, gate and engine. Formal acceptance has not moved: S14 is the open stage, and no stage or gate is accepted yet. The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026. Main has moved on since then and contains:
 
 | Area | State |
 | --- | --- |
-| Code | #247 to #254, the closing pull request and #257 to #259 are merged. Six CI jobs ran on main after each merge from #250 on |
+| Code | #247 to #261 are merged. Six CI jobs ran on main after each merge from #250 on |
 | Levels | L01 to L23, L25 and L26, 27 records with failures included, in one [registry](scripts/registry.py.md). No ID changed |
-| Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there |
-| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). With the selected photos, 52% of the whole food is present within 2 mm ([L23](evaluation/real_food/GEOMETRY-SCORE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. Four public burgers are closed coloured models without real size: the outline overlap is 96% to 97% on photos that gave the model no shape or colour ([record](evaluation/real_food/BURGER-FROM-OUTLINES.md)). The owner's burger has no camera-based model yet |
+| Engines | Six versions in [`configs/engines`](backend/engine_catalog.py.md), each pinned to a commit. The Playground, AI Evolution and Project Control read them from there. Nothing was added since v0.1.0. The newer methods `outline-hull-v1` (L22) and `box-cut-v3` (L25) run from the command line and are not Playground versions |
+| Real food | One dish measured: surface v2 is 1.6 mm off in height (median) with selected photos and 6.1 mm with an earlier choice ([record](evaluation/real_food/DEPTH-REFERENCE.md)). With the selected photos, 52% of the whole food is present within 2 mm ([L23](evaluation/real_food/GEOMETRY-SCORE.md)). One run per photo set; size came from a depth image. The plate engine failed on that dish. Four public burgers are closed coloured models without real size: the outline overlap is 96% to 97% on photos that gave the model no shape or colour ([record](evaluation/real_food/BURGER-FROM-OUTLINES.md)). The food mask that needs no white plate is good on 38 of 60 plate photos and 36 of 36 clip frames ([L25](evaluation/real_food/FOOD-MASK-V3.md)). The owner's burger has no camera-based model yet |
+| Unfinished | The comparison of four ways to choose the next photo (Q49) stopped at the second of four burgers. It has no recorded result. Its code is on `claude/project-thread-3e9gm4` (`c4f7a23`) |
+| Rights | [LICENSE](LICENSE): each of the three students keeps the rights to their own work and may work on the project. [Data rights](docs/05-datasets/DATA-RIGHTS.md) are listed by source |
 | Data | Six private collections versioned with SHA-256 and uploaded to Drive on 24 December 2026, after the release. All 599 store files are there with matching checksums, and one file per collection was downloaded again and matched |
 | Engineering plan | [DEV-00 to DEV-13 and D01 to D24](docs/handoff/DEVOPS_MASTER_PLAN_V1.md) |
 
-Not verified: a second physical computer, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 only.
+Not verified: a second physical computer, and phone placement of the burger previews. Reviews before the merges were AI reviews; the owner waived the independent review for #250 and #256 only.
 
 ## Older snapshots
 

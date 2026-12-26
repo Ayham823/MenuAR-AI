@@ -1,10 +1,10 @@
 # Where everything lives / أين يوجد كل شيء
 
-One map for every computer, agent and teammate. Inventory taken 2026-12-16 at main `f6201bc`, updated 2026-12-25. Nothing was moved or deleted to make it; the rule is **add, never move or overwrite**.
+One map for every computer, agent and teammate. Inventory taken 2026-12-16 at main `f6201bc`, updated 2026-12-26. Nothing was moved or deleted to make it; the rule is **add, never move or overwrite**.
 
 ## الخلاصة بالعربية
 
-- **الكود والسجلات الصغيرة** ← GitHub فقط. كل مستوى/تجربة محفوظ في `evaluation/levels.json` و`evaluation/levels/` (L01–L21) مع ملفات النتائج في `evaluation/`، وكل إصدار محرك ملف واحد في `configs/engines/`.
+- **الكود والسجلات الصغيرة** ← GitHub فقط. كل مستوى/تجربة محفوظ في `evaluation/levels.json` و`evaluation/levels/` (L01–L23 وL25 وL26) مع ملفات النتائج في `evaluation/`، وكل إصدار محرك ملف واحد في `configs/engines/`.
 - **البيانات الثقيلة** (صور، نماذج 3D، أرشيفات) ← Google Drive داخل `My Drive/MenuAR-AI/` فقط، كحزمة مؤرخة لا تُعدَّل، وبصمتها (SHA-256) مسجلة في `configs/drive-deliveries.json`.
 - **على كل حاسوب** ← مجلد بيانات واحد: `MENUAR_DATA` (افتراضيًا `<repo>/.local/menuar-data`). أمر واحد يجلب الحزم ويتحقق منها ويضعها فيه.
 - صور جديدة؟ ضعها في `MENUAR_DATA/captures/<التاريخ-الموضوع>/` ثم تُرفع كحزمة جديدة إلى Drive.
@@ -15,7 +15,7 @@ One map for every computer, agent and teammate. Inventory taken 2026-12-16 at ma
 | What | Where |
 | --- | --- |
 | Engines and platforms | `ai/`, `backend/`, `capture/`, `frontend/`, `training/`, `datasets/` (manifests only) |
-| Every saved level L01–L21, negatives included | `evaluation/levels.json` and one file per new level in `evaluation/levels/`; result files in `evaluation/real_food/`, `evaluation/replica/`; `python -m scripts.levels list` |
+| Every saved level (L01–L23, L25, L26), negatives included | `evaluation/levels.json` and one file per new level in `evaluation/levels/`; result files in `evaluation/real_food/`, `evaluation/replica/`; `python -m scripts.levels list` |
 | Every engine version with its pinned commit, sources and command | [`configs/engines/`](../../backend/engine_catalog.py.md) |
 | Records of the versioned private data | `configs/data-versions.json` |
 | Pins (SHA-256) of every Drive package | `configs/drive-deliveries.json` (append a new entry; never edit one) |
