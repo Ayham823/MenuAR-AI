@@ -452,11 +452,11 @@ h4 { margin: .2rem 0 .35rem; font-size: .8rem; color: var(--muted); font-weight:
 .level-card:target { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-surface); }
 .level-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem 1.5rem; padding: 1rem; }
 .level-limits { margin-block-start: .6rem; font-size: .82rem; }
-.phone-qr svg { inline-size: 132px; block-size: auto; background: #fff; border-radius: 6px; }
+.phone-qr svg { inline-size: 13rem; max-inline-size: 100%; block-size: auto; background: #fff; border-radius: 6px; }
 .qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
 .qr-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .qr-card h3 { margin-block: .35rem; font-size: .9rem; }
-.qr-code svg { inline-size: 8.5rem; block-size: auto; padding: .4rem; background: #fff; border-radius: var(--radius-sm); }
+.qr-code svg { inline-size: 14rem; max-inline-size: 100%; block-size: auto; background: #fff; border-radius: var(--radius-sm); }
 @media (max-width: 47rem) {
   .level-body { grid-template-columns: minmax(0, 1fr); }
   .qr-card { grid-template-columns: minmax(0, 1fr); }
@@ -622,7 +622,7 @@ details.more[open] > summary { margin-block-end: .4rem; }
 .phone-ready { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .phone-ready li { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .45rem 0; border-block-end: 1px solid var(--border); font-size: .88rem; }
 .phone-ready li:last-child { border-block-end: 0; }
-.phone-inline { display: grid; grid-template-columns: 7rem 1fr; gap: .7rem; align-items: center; padding-block-start: .6rem; border-block-start: 1px solid var(--border); }
+.phone-inline { display: grid; grid-template-columns: minmax(0, 13rem) minmax(8rem, 1fr); gap: .7rem; align-items: center; padding-block-start: .6rem; border-block-start: 1px solid var(--border); }
 .phone-inline .qr-code svg { inline-size: 100%; block-size: auto; background: #fff; border-radius: .4rem; }
 
 /* Refinement: phone tab bar */
