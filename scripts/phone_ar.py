@@ -166,6 +166,8 @@ def load_models(directory: Path | None) -> list[Entry]:
         return entries
     for path in sorted(directory.glob("*.json")):
         manifest = json.loads(path.read_text("utf-8"))
+        if not isinstance(manifest, dict):  # other result files may hold a plain list
+            continue
         if manifest.get("schema") != SCHEMA or not IDENT.fullmatch(manifest.get("id", "")):
             continue
         if manifest["class"] not in CLASSES or manifest["scale"]["status"] not in SCALES:
