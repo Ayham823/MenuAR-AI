@@ -6,7 +6,7 @@
 
 The owner resumed development on 25 December 2026, on the whole project and without dates. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework: eight tracks work side by side, and a gate holds back acceptance and claims, not development.
 
-- On 26 December 2026 the owner asked for no new development until the merges, the records and the restore check on another computer are finished.
+- **Paused.** On 27 December 2026 the owner stopped the work for now, after asking for all finished work to be saved and merged. Start no task until the owner resumes it. Then begin with the restore on another computer (Q4).
 - Take the first unclaimed task whose dependencies are done. One writer and one pull request per task.
 - Training, new data and each merge need the owner's yes.
 - Earlier evidence of the queue items is kept word for word in the [queue history](docs/handoff/QUEUE_HISTORY.md).
@@ -27,7 +27,7 @@ The owner resumed development on 25 December 2026, on the whole project and with
 | Q59 | Acceptance of stages S01 to S13 with the supervisor | Awaiting owner | Q19 | A written decision for each stage. The owner sets the meeting. |
 | Q26 | Calibrate the phone camera and check the sheet on an object of known size | In progress | Q25 | Size error of 1% or less on the known object. The tools are in main: 0.28% error on synthetic photos. Open until a real phone measures the known box. |
 | Q38 | Compare ways to link photos: SIFT, ALIKED, LoMa, Depth Anything 3 and the marker sheet | Ready | Q37, Q28 | One table on the same photos with link rate, error and time. The burger session joins it when it exists. |
-| Q49 | Comparison of four view choices: fixed, random, coverage and uncertainty | In progress | Q37 | Every method starts from the same photos with the same budget, and the result repeats. The runs on all four public burgers finished and their raw results are saved. They are not analysed, so there is no conclusion yet. The code is on `claude/project-thread-3e9gm4` (`c4f7a23`). |
+| Q49 | Comparison of four view choices: fixed, random, coverage and uncertainty | In progress | Q37 | Every method starts from the same photos with the same budget, and the result repeats. The runs on all four public burgers finished and their raw results are saved. They are not analysed, so there is no conclusion yet. The tool is in main ([next-photo benchmark](scripts/view_benchmark.py.md)). The runs are in the shared `engine-runs` collection. Next step: check that all of them were made with `c4f7a23` and hold all four burgers and three random seeds, because the files don't record the commit and `report` doesn't warn about gaps. Then run `report` and record the result as a level. |
 | Q6 | Main reconstruction path on an accepted real session | Blocked | Q3 | One connected model in real size, or a report that explains the failure. Four public burgers are complete models without real size ([L22](evaluation/real_food/BURGER-FROM-OUTLINES.md)). Earlier evidence: levels L12 to L21 ([history](docs/handoff/QUEUE_HISTORY.md)). |
 | Q27 | Rest of the pilot wave: four dishes with different surfaces | Blocked | Q3, Q26 | Five dishes photographed, and measured by someone other than the photographer. |
 | Q32 | Move Rawad's camera guidance into main | Awaiting owner | — | In main under his name after review and tests. Decision 6: he pushes it, or it is moved from Drive in his name. |

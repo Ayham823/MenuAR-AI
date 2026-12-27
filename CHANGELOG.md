@@ -12,7 +12,9 @@ This records source engineering, not academic or scientific acceptance. See [Pro
 - **Data:** licences, checksums and a fetch command for the approved public data (#260). It is not stored in Git.
 - **Literature:** 28 recent works and how this project differs (#259).
 - **Rights:** a licence file. Each of the three students keeps their rights and may work on the project. Another student's work is covered once that student agrees to the text.
-- **Not finished:** the comparison of four ways to choose the next photo.
+- **Phone QR:** the codes show whole and larger, so that a phone can scan them (#263). The owner's phone scans them.
+- **Sync:** the results of 25 December are in the shared store, and `start.ps1 -Sync` no longer stops on a new computer (#264).
+- **Next photo:** a benchmark tool for four ways to choose the next photo. Its runs are saved but not analysed, so there is no result yet.
 
 ## v0.1.0 — 24 December 2026
 

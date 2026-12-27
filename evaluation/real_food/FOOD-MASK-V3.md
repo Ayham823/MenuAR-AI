@@ -126,7 +126,9 @@ SAM 2.1 tiny fits best: it takes a box or a point, and this method already finds
 ## Reproduce
 
 Photos, masks and the photo list are in the private data folder under
-`engine-runs/food-mask-v3/2026-12-25`. The second look is in its `second-look` folder.
+`engine-runs/food-mask-v3/2026-12-25`. The second look is in its `second-look` folder. The shared copy of
+this folder leaves out the Food Portion photos with their masks and outlines, so the whole check can be
+repeated only on the computer that ran it.
 
 ```powershell
 python -m scripts.food_mask_tune <folder>/manifest.json FIRST.json
