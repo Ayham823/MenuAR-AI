@@ -181,6 +181,14 @@ class PhoneShareTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_qr_code_scales_whole_instead_of_being_cut(self):
+        # A fixed size without a viewBox made the pages show only part of the code.
+        for length in (20, 90, 150):
+            svg = phone_ar.qr_svg("http://192.168.1.20:8766/" + "a" * length)
+            head = svg.split(">", 1)[0]
+            self.assertRegex(head, r'viewBox="0 0 \d+ \d+"')
+            self.assertNotIn("width=", head)
+
     def test_evolution_page_shows_a_qr_per_level_when_shared(self):
         research = pages(Platform.RESEARCH)
         plain = render_page(Platform.RESEARCH, research["evolution"], "/ai", "c" * 32)
