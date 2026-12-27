@@ -69,7 +69,7 @@ The computer and Windows version, the commit from step 1, the full text of steps
 | Left out | Why, and how to get it |
 | --- | --- |
 | Public data sets | Fetched from their publishers: `python -m scripts.public_data fetch uco3d-hamburger`, `hilo-scene00c1` or `food-portion-burger` |
-| Food Portion photos in the food mask run, with their masks and outlines | CC BY-NC 4.0, and the outlines' licence is not settled |
+| Food Portion photos in the food mask run, with their masks and outlines | CC BY-NC 4.0, and the outlines' licence is not settled. Outlines that are already public on the branch of #261 may also be in the Git history copy |
 | SQLite and COLMAP databases | Each computer has its own; linking builds them again |
 | Files marked `local-only` in [`configs/data-versions.json`](../../configs/data-versions.json) | Private, or licence unknown |
 
