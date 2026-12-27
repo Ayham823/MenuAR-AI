@@ -1,6 +1,6 @@
 # Prompt for a new student ChatGPT conversation
 
-> **First action:** Read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey the live owner decision. Development is paused as of 13 December 2026; do not start or resume implementation, claim new work, run models, acquire data, train or merge until the owner explicitly resumes. Assist only with organization and preserve existing work.
+> **First action:** Read [Project Home](https://github.com/Ayham823/MenuAR-AI/issues/189) and obey the live owner decision. Development resumed on 25 December 2026 under [CR-019](../00-project/CR-019-PARALLEL-FRAMEWORK.md). Take tasks from [NEXT_WORK](../../NEXT_WORK.md), one writer per task. Training, new data and each merge need the owner's yes. Preserve existing work.
 
 Copy the following instructions into a new conversation and connect your authorized GitHub account.
 

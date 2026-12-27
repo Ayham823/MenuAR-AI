@@ -1,0 +1,51 @@
+{
+  "id": "L22-real-burgers-from-outlines",
+  "title": "Four real burgers from all sides: linked video photos and food outlines",
+  "stage": "S14",
+  "engines": [
+    "E02",
+    "E03",
+    "E06"
+  ],
+  "classification": "real_reported",
+  "outcome": "mixed",
+  "commit": "9439150289406341548cfbbbecfe786ef0e571aa",
+  "sources": [
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/BURGER-FROM-OUTLINES.md",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/burger-outlines-2026-12-25.json",
+    "https://github.com/facebookresearch/uco3d"
+  ],
+  "reproduce": null,
+  "reproduce_note": "Fetch the clips with `scripts.public_data fetch uco3d-hamburger`, then `scripts.orbit_video <rgb_video> <mask_video> <folder> --threads 3` and `scripts.outline_hull <folder>/photos <folder>/masks <folder>/sparse <new folder> --id ... --source ... --note ...`. Threads can change the point count slightly. Private copies are in engine-runs/uco3d-burgers/2026-12-25-final.",
+  "metrics": {
+    "burgers_linked": {
+      "value": 4,
+      "unit": "of 5 real burger clips, 120 of 120 photos each"
+    },
+    "held_out_outline_overlap_lowest_burger": {
+      "value": 0.9562,
+      "unit": "IoU, median of 30 photos"
+    },
+    "held_out_outline_overlap_best_burger": {
+      "value": 0.9733,
+      "unit": "IoU, median of 30 photos"
+    },
+    "held_out_colour_lowest_burger": {
+      "value": 13.96,
+      "unit": "dB PSNR, median of 30 photos"
+    },
+    "held_out_colour_best_burger": {
+      "value": 22.83,
+      "unit": "dB PSNR, median of 30 photos"
+    },
+    "adaptive_capture_start": {
+      "value": 92.0,
+      "unit": "degrees around, 10 photos"
+    },
+    "adaptive_capture_after_four_rounds": {
+      "value": 346.3,
+      "unit": "degrees around, 35 of 35 photos linked"
+    }
+  },
+  "limitations": "Outer hull: hollows are filled and the underside is invented. Without photos from above the top ends in a point (clips 6 and 9). Food masks come with the dataset. The held-out photos took part in linking the cameras. No real size, and no measured shape error. The adaptive capture replay took recorded frames, not new photos. Clip 16 did not link (23 of 120 photos)."
+}

@@ -198,9 +198,44 @@ def tasks() -> str:
     )
 
 
+def _task_links(idents: Iterable[str], states: dict[str, str]) -> str:
+    """Links to the queue rows of a stage or gate, each with its state."""
+    return ", ".join(
+        f'<a href="/control#{ident}">{ident}</a> {escape(states.get(ident, "not listed").lower())}'
+        for ident in idents
+    )
+
+
+def _tracks(data: dict, states: dict[str, str]) -> str:
+    """The eight tracks that work side by side, with the tasks each one still has."""
+    rows = []
+    for track in data["tracks"]:
+        members = [stage for stage in data["stages"] if stage["track"] == track["number"]]
+        needed = {ident for stage in members for ident in stage["tasks"]}
+        done = sum(states.get(ident) == "Done" for ident in needed)
+        active = [ident for ident in states if ident in needed and states[ident] == "In progress"]
+        rows.append(
+            (
+                f"{track['number']}. {escape(track['name'])}",
+                " ".join(f'<a href="#{stage["id"]}">{stage["id"]}</a>' for stage in members),
+                escape(track["result"]),
+                f"{done} of {len(needed)} done",
+                ", ".join(f'<a href="/control#{ident}">{ident}</a>' for ident in active) or "—",
+            )
+        )
+    columns = ("Track", "Stages", "Final result", "Tasks", "In progress")
+    return panel(
+        "Eight tracks that work side by side",
+        "<p>A gate holds back acceptance and claims, not development. "
+        f"{document('docs/00-project/CR-019-PARALLEL-FRAMEWORK.md', 'Approved framework')}.</p>"
+        + table("Tracks", columns, rows),
+    )
+
+
 def stages() -> str:
     data = roadmap()
     gates = {gate["after"]: gate for gate in data["gates"]}
+    states = {row["id"]: row["state"] for row in queue.load()}
     phases: dict[str, list[str]] = {}
 
     def item(record: dict, name: str, kind: str, saved: str = "") -> str:
@@ -218,11 +253,17 @@ def stages() -> str:
                 stage,
                 stage["name"],
                 "stage",
-                f"<small>Saved levels: {saved}</small>" if saved else "",
+                f"<small>Tasks: {_task_links(stage['tasks'], states)}</small>"
+                + (f"<small>Saved levels: {saved}</small>" if saved else ""),
             )
         )
         if gate := gates.get(stage["id"]):
-            listed.append(item(gate, f"Gate · {gate['scope']}", "gate"))
+            detail = (
+                f"<small>Passes when: {escape(gate['condition'])}. "
+                f"If not: {escape(gate['fallback'])}.</small>"
+                f"<small>Needs: {_task_links(gate['tasks'], states)}</small>"
+            )
+            listed.append(item(gate, f"Gate · {gate['scope']}", "gate", detail))
     html = "".join(
         f'<section class="phase"><h3>{escape(name)}</h3><ol class="stage-list">{"".join(items)}</ol></section>'
         for name, items in phases.items()
@@ -251,7 +292,9 @@ def stages() -> str:
         f"{document('docs/00-project/stage-01/01.06-MASTER-BACKLOG.md', 'Master backlog')}. The MVP is "
         "a bounded engineering milestone and does not skip gates.</p>"
     )
-    return _progress(data) + panel("35 stages and 7 gates", source + listing)
+    return (
+        _progress(data) + _tracks(data, states) + panel("35 stages and 7 gates", source + listing)
+    )
 
 
 COMPUTE = {

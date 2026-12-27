@@ -1,0 +1,33 @@
+{
+  "id": "L26-surface-v2-real-burger-failed",
+  "title": "Textured surface v2 on a real burger fails on the smooth bun",
+  "stage": "S14",
+  "engines": [
+    "E03"
+  ],
+  "classification": "real_reported",
+  "outcome": "negative",
+  "commit": "9439150289406341548cfbbbecfe786ef0e571aa",
+  "sources": [
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/BURGER-FROM-OUTLINES.md",
+    "https://github.com/Ayham823/MenuAR-AI/blob/main/evaluation/real_food/burger-outlines-2026-12-25.json",
+    "https://github.com/facebookresearch/uco3d"
+  ],
+  "reproduce": null,
+  "reproduce_note": "Cameras of uCO3D clip 12-66401-14400 from an early run of the same linking settings, 48 photos cut to the food mask, food points only, then `scripts.surface build --resume`. The script that prepared the photos and computed depth in parallel was not committed; it is kept with the private run in engine-runs/uco3d-burgers and .local/uco3d-burgers-tools.",
+  "metrics": {
+    "food_with_depth": {
+      "value": 0.329,
+      "unit": "share of the food pixels"
+    },
+    "invented_side_walls": {
+      "value": 25090,
+      "unit": "of 129531 faces"
+    },
+    "holes_closed": {
+      "value": 1562,
+      "unit": "holes"
+    }
+  },
+  "limitations": "One burger and one run. About half of the burger is missing and the model is tilted: with the background removed, the engine took the bun as the table plane. Smooth bread gives too little texture for depth. The first burger was stopped before its result."
+}

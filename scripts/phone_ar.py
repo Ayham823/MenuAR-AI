@@ -166,6 +166,8 @@ def load_models(directory: Path | None) -> list[Entry]:
         return entries
     for path in sorted(directory.glob("*.json")):
         manifest = json.loads(path.read_text("utf-8"))
+        if not isinstance(manifest, dict):  # other result files may hold a plain list
+            continue
         if manifest.get("schema") != SCHEMA or not IDENT.fullmatch(manifest.get("id", "")):
             continue
         if manifest["class"] not in CLASSES or manifest["scale"]["status"] not in SCALES:
@@ -226,7 +228,8 @@ def load_levels(models: list[Entry]) -> list[Entry]:
 
 
 def qr_svg(url: str) -> str:
-    return segno.make(url, error="m").svg_inline(scale=4, dark="#111", light="#fff")
+    # omitsize writes a viewBox, so page styles scale the code instead of cutting its edges off.
+    return segno.make(url, error="m").svg_inline(omitsize=True, dark="#111", light="#fff")
 
 
 def check_host(host: str, lan: bool) -> None:
@@ -271,7 +274,7 @@ main{max-width:960px;margin:auto;padding:16px}h1{font-size:1.4rem}
 .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.85rem;margin:2px 0}
 .good{background:#d9f2e3}.warn{background:#fde8c8}.neutral{background:#e4e6ee}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.qr svg{width:180px;height:180px}.button{display:block;text-align:center;padding:14px;
+.qr svg{width:220px;height:220px}.button{display:block;text-align:center;padding:14px;
 border-radius:10px;background:#1f5f4a;color:#fff;text-decoration:none;margin:10px 0;font-size:1.1rem}
 .button.alt{background:#3a4a7a}canvas{width:100%;height:320px;background:#20232a;border-radius:10px;
 touch-action:none}small{color:#555}.warnbox{border-inline-start:4px solid #c77d00;padding:6px 10px;

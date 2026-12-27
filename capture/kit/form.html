@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>نموذج قياس طبق واحد</title>
+<style>
+@page { size: 210mm 297mm; margin: 0 }
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 210mm; padding: 12mm 14mm; color: #1c2321; background: #fff;
+  font: 11.5pt/1.5 "Segoe UI", Tahoma, sans-serif }
+h1 { font-size: 20pt; line-height: 1.2; margin: 0 0 1mm }
+h2 { font-size: 13pt; margin: 5mm 0 1.5mm; color: #17633f }
+p { margin: 0 0 2mm }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(38mm, 1fr)); gap: 2mm 6mm }
+label { display: block }
+input, textarea { font: inherit; width: 100%; border: 0; border-bottom: .3mm solid #1c2321;
+  border-radius: 0; background: #f3f6f4; padding: 1mm; min-height: 9mm; color: inherit }
+input:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid #17633f }
+input[type=checkbox] { width: 5mm; min-height: 5mm; height: 5mm; vertical-align: middle;
+  margin-inline-end: 2mm }
+table { border-collapse: collapse; width: 100% }
+th, td { border: .3mm solid #b9c2bd; padding: 1mm 2mm; text-align: start; font-weight: 400 }
+thead th { font-weight: 700 }
+td input { border: 0 }
+.check { margin: 0 0 1.5mm }
+.after { display: grid; grid-template-columns: minmax(0, 2fr) minmax(20mm, 1fr); gap: 4mm; align-items: end; margin-top: 3mm }
+button { font: inherit; font-weight: 700; margin-top: 5mm; padding: 3mm 8mm; border: 0;
+  background: #17633f; color: #fff; cursor: pointer }
+#state { margin-top: 2mm }
+@media print { button, #state, .screen { display: none } input, textarea { background: none; resize: none }
+  ::placeholder { color: transparent } }
+</style>
+<h1>نموذج قياس طبق واحد</h1>
+<p>كل الأطوال بالمليمتر. من يقيس شخص غير المصوّر.
+<span class="screen">املأ الخانات ثم احفظ الملف في مجلد الجلسة.</span></p>
+<form id="form">
+<h2>الجلسة</h2>
+<div class="row">
+<label>اسم الجلسة <input name="session" placeholder="burger-01" dir="ltr"></label>
+<label>التاريخ <input name="date" type="text" placeholder="2026-12-26" dir="ltr"></label>
+<label>المصوّر <input name="photographer"></label>
+<label>من يقيس <input name="measurer"></label>
+<label>الهاتف <input name="phone"></label>
+<label>وقت أول صورة <input name="first_photo" dir="ltr"></label>
+<label>وقت القياس <input name="measured_at" dir="ltr"></label>
+<label>أداة القياس <input name="instrument" placeholder="قدمة أو مسطرة"></label>
+</div>
+<h2>ورقة القياس بعد الطباعة</h2>
+<table>
+<thead><tr><th>بين الحافتين الخارجيتين للمربعات السوداء</th><th>العرض (المطلوب 195)</th><th>الارتفاع (المطلوب 282)</th></tr></thead>
+<tr><th>الصفحة اليسرى</th><td><input data-n="print_mm.left_width" inputmode="decimal" aria-label="عرض الصفحة اليسرى"></td><td><input data-n="print_mm.left_height" inputmode="decimal" aria-label="ارتفاع الصفحة اليسرى"></td></tr>
+<tr><th>الصفحة اليمنى</th><td><input data-n="print_mm.right_width" inputmode="decimal" aria-label="عرض الصفحة اليمنى"></td><td><input data-n="print_mm.right_height" inputmode="decimal" aria-label="ارتفاع الصفحة اليمنى"></td></tr>
+</table>
+<h2>الصحن والطعام</h2>
+<div class="row">
+<label>قطر الصحن <input data-n="plate_mm.diameter" inputmode="decimal"></label>
+<label>ارتفاع البرغر قبل الصور <input data-n="food_mm.height_before" inputmode="decimal"></label>
+<label>الوزن بالغرام (اختياري) <input data-n="weight_g" inputmode="decimal"></label>
+</div>
+<p style="margin-top:3mm">بعد الصور، ارفع الأداة وأعد وضعها قبل كل قراءة، ولا تضغط على الخبز.</p>
+<table>
+<thead><tr><th>القياس</th><th>قراءة 1</th><th>قراءة 2</th><th>قراءة 3</th></tr></thead>
+<tr><th>الطول: أكبر امتداد أفقي</th><td><input data-n="food_mm.length.0" inputmode="decimal" aria-label="الطول 1"></td><td><input data-n="food_mm.length.1" inputmode="decimal" aria-label="الطول 2"></td><td><input data-n="food_mm.length.2" inputmode="decimal" aria-label="الطول 3"></td></tr>
+<tr><th>العرض: عموديًا على الطول</th><td><input data-n="food_mm.width.0" inputmode="decimal" aria-label="العرض 1"></td><td><input data-n="food_mm.width.1" inputmode="decimal" aria-label="العرض 2"></td><td><input data-n="food_mm.width.2" inputmode="decimal" aria-label="العرض 3"></td></tr>
+<tr><th>الارتفاع: من سطح الصحن إلى أعلى نقطة</th><td><input data-n="food_mm.height.0" inputmode="decimal" aria-label="الارتفاع 1"></td><td><input data-n="food_mm.height.1" inputmode="decimal" aria-label="الارتفاع 2"></td><td><input data-n="food_mm.height.2" inputmode="decimal" aria-label="الارتفاع 3"></td></tr>
+</table>
+<label class="after">بعد رفع البرغر: الارتفاع من الورقة إلى سطح الصحن الداخلي
+<input data-n="plate_mm.surface_height" inputmode="decimal"></label>
+<h2>الحقوق</h2>
+<label style="max-width:80mm;margin-bottom:2mm">صاحب الصور <input data-t="rights.owner"></label>
+<label class="check"><input type="checkbox" data-b="rights.private_research">أوافق على استعمال الصور داخل المشروع فقط</label>
+<label class="check"><input type="checkbox" data-b="rights.publication">أوافق أيضًا على نشرها (اختياري)</label>
+<label>ملاحظات: ما الذي تحرك أو تغيّر؟ <textarea name="notes" rows="2"></textarea></label>
+<button type="submit">حفظ ملف القياسات</button>
+<p id="state" role="status"></p>
+</form>
+<script>
+const form = document.getElementById("form"), state = document.getElementById("state");
+const digits = s => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,،]/g, ".").trim();
+function put(root, path, value) {
+  const keys = path.split("."), last = keys.pop();
+  let at = root;
+  keys.forEach((k, i) => at = at[k] ??= /^\d+$/.test(keys[i + 1] ?? last) ? [] : {});
+  at[last] = value;
+}
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const data = { schema: "menuar.capture-measurements.v1" }, wrong = [];
+  form.querySelectorAll("[name]").forEach(e => data[e.name] = e.value.trim());
+  form.querySelectorAll("[data-t]").forEach(e => put(data, e.dataset.t, e.value.trim()));
+  form.querySelectorAll("[data-b]").forEach(e => put(data, e.dataset.b, e.checked));
+  form.querySelectorAll("[data-n]").forEach(e => {
+    const text = digits(e.value), value = text === "" ? null : Number(text);
+    if (Number.isNaN(value)) { wrong.push(e); return; }
+    put(data, e.dataset.n, value);
+  });
+  if (wrong.length) {
+    state.textContent = "إحدى الخانات ليست رقمًا. صحّحها ثم احفظ.";
+    wrong[0].focus();
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  link.download = "measurements.json";
+  link.click();
+  state.textContent = "حُفظ الملف measurements.json. انقله إلى مجلد الجلسة.";
+});
+</script>
+</html>

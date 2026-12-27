@@ -792,6 +792,19 @@ def close_to_floor(positions, faces, uvs, min_height: float):
 # ---------------------------------------------------------------- 5. metric scale
 
 
+def marker_detector(dictionary: str = "DICT_4X4_50"):
+    """ArUco detector shared with the measurement sheet (``capture.sheet``)."""
+    import cv2
+
+    parameters = cv2.aruco.DetectorParameters()
+    # sub-pixel corners: on the 14 real bread cameras with a drawn 50 mm sheet this cut the
+    # scale error from 0.33 % to 0.13 % and the side spread from 0.62 % to 0.36 %
+    parameters.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+    return cv2.aruco.ArucoDetector(
+        cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary)), parameters
+    )
+
+
 def scale_from_marker(views: list[View], marker_mm: float, dictionary: str = "DICT_4X4_50"):
     """Metric scale from a printed ArUco marker of known side length seen in >= 2 views.
 
@@ -801,13 +814,7 @@ def scale_from_marker(views: list[View], marker_mm: float, dictionary: str = "DI
     """
     import cv2
 
-    parameters = cv2.aruco.DetectorParameters()
-    # sub-pixel corners: on the 14 real bread cameras with a drawn 50 mm sheet this cut the
-    # scale error from 0.33 % to 0.13 % and the side spread from 0.62 % to 0.36 %
-    parameters.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
-    detector = cv2.aruco.ArucoDetector(
-        cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary)), parameters
-    )
+    detector = marker_detector(dictionary)
     seen: dict[int, list] = {}
     for view in views:
         gray = cv2.cvtColor(view.image, cv2.COLOR_RGB2GRAY)

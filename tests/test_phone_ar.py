@@ -107,6 +107,8 @@ class PhoneShareTest(unittest.TestCase):
                 package(Path(directory))
             with self.assertRaises(ValueError):
                 package(Path(directory), ident="other", data_class="verified_food")
+            # A delivery may hold other JSON files, some of them plain lists.
+            (Path(directory) / "models" / "scores.json").write_text("[1, 2]", "utf-8")
             (entry,) = phone_ar.load_models(Path(directory) / "models")
             self.assertIn("Mock", entry.label)
             (Path(directory) / "models" / "test-cloud.glb").write_bytes(b"changed")
@@ -180,6 +182,14 @@ class PhoneShareTest(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+    def test_qr_code_scales_whole_instead_of_being_cut(self):
+        # A fixed size without a viewBox made the pages show only part of the code.
+        for length in (20, 90, 150):
+            svg = phone_ar.qr_svg("http://192.168.1.20:8766/" + "a" * length)
+            head = svg.split(">", 1)[0]
+            self.assertRegex(head, r'viewBox="0 0 \d+ \d+"')
+            self.assertNotIn("width=", head)
 
     def test_evolution_page_shows_a_qr_per_level_when_shared(self):
         research = pages(Platform.RESEARCH)

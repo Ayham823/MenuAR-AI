@@ -466,6 +466,8 @@ def main() -> None:
     args = parser.parse_args()
     if (args.restore_into or args.delivery) and not args.drive_dir:
         parser.error("--restore-into and --delivery require --drive-dir")
+    if hasattr(sys.stdout, "reconfigure"):  # a Windows console or pipe may not be UTF-8
+        sys.stdout.reconfigure(encoding="utf-8")
     try:
         result = report(args)
     except ValueError as error:

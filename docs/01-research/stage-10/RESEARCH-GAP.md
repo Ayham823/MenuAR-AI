@@ -1,6 +1,6 @@
 # Closest research and proposed contribution
 
-**Version 0.2 · Stage 10 proposal for independent and supervisor review**
+**Version 0.3 · Stage 10 proposal for independent and supervisor review · refreshed 24 December 2026**
 
 Food-specific acquisition guidance, frame selection, metric volume estimation and learned scale have direct precedents. The research question is whether learning separate food-specific gains improves prospective handheld capture and physical scale decisions under matched constraints. The comparison below is bounded by the [reviewed corpus and screening record](SEARCH-METHODOLOGY.md).
 
@@ -30,3 +30,30 @@ Food-specific acquisition guidance, frame selection, metric volume estimation an
 - **Engineering evidence.** Stage 09 verified synthetic integration for capture, evidence, learning and restore. The project objective remains a specialized project-owned food-to-3D model or integrated trained system, including incremental reconstruction and true-scale AR. Physical accuracy and generalization remain scientific work. [Stage 09 verification](../../00-project/stage-09/VERIFICATION.md)
 
 The reviewed sources establish individual components under different protocols. This scoping review did not identify a matched evaluation of the proposed combination across held-out food and devices, with independent gain labels, full capture accounting and calibrated stopping. That is an evidence gap for the project to test. Differences in endpoints, input modalities and references preclude ranking published results as one benchmark. Independent reviewers and the supervisor still need to challenge the comparator set and any final contribution wording. [Search limits](SEARCH-METHODOLOGY.md) · [Hypotheses](../../07-experiments/stage-10/PROTOCOL-PROPOSAL.md)
+
+## Refresh of 24 December 2026
+
+The research question is unchanged. Every separate part of the proposal now has a precedent, so the contribution can only be the combination and its measured effect on real dishes. Results below are the authors' own.
+
+| What exists | Closest work | What it leaves open for this project |
+| --- | --- | --- |
+| Guiding a person during capture | Online quality feedback in [2012](BIBLIOGRAPHY.md#l61). Next-view guidance on a mobile device in [2013](BIBLIOGRAPHY.md#l62) and with a server in [2016](BIBLIOGRAPHY.md#l63), where one view took 166 s to compute. Headset guidance in [2019](BIBLIOGRAPHY.md#l64). Phone guidance in [IntelliCap](BIBLIOGRAPHY.md#l65) and by [uniform sphere coverage](BIBLIOGRAPHY.md#l66). | Targets are coverage or image quality. None measures food or reports the dimensions of a dish. |
+| Choosing views to size food-like objects | Robot arms sizing fruit on plants: [sweet pepper](BIBLIOGRAPHY.md#l67), [shape completion](BIBLIOGRAPHY.md#l68), [apple fruitlets](BIBLIOGRAPHY.md#l69) with 7.24% size error in the field, and [OctoSplat](BIBLIOGRAPHY.md#l70). | Depth or stereo cameras already supply metric scale. The choice of view reduces occlusion, not unknown scale from a phone camera. |
+| Learning the gain of a view | [VIN-NBV](BIBLIOGRAPHY.md#l72) predicts reconstruction improvement from rendered ground truth, with noise-free depth and no real-world test. [SSL-NBV](BIBLIOGRAPHY.md#l71) labels its own data by comparing new and earlier 3D data. [Hestia](BIBLIOGRAPHY.md#l76) learns coverage. | One gain each. No separate, independently referenced scale gain. |
+| Several signals and object focus | [Colour, depth and mask gain](BIBLIOGRAPHY.md#l73), [OUGS](BIBLIOGRAPHY.md#l74) and [AREA3D](BIBLIOGRAPHY.md#l75). | Signals are computed by formula or prior, not learned from measured gains on dishes. |
+| Stopping on evidence | [ObjSplat](BIBLIOGRAPHY.md#l77) on uncertainty, [Matisse](BIBLIOGRAPHY.md#l78) when shape stabilises, [DUO](BIBLIOGRAPHY.md#l79) when objects are complete. | Thresholds are not calibrated against physical error of a dish. |
+| Scale without a reference | [METRIC-GS](BIBLIOGRAPHY.md#l80) uses typical room object sizes and abstains when evidence is thin. [UniMetric](BIBLIOGRAPHY.md#l81) combines size ranges of familiar objects. [DP-SfM](BIBLIOGRAPHY.md#l82) uses dual-pixel images, with 28% average scale error on a phone. | Rooms, streets and general scenes. No test on a plate of food at close range. |
+| Calibrated error margins | [View-level calibration](BIBLIOGRAPHY.md#l83) shows 89.9% coverage per pixel but 61.4% per view at a 90% target. [Conformal 3DGS](BIBLIOGRAPHY.md#l84) calibrates image colours. | Margins on physical dish dimensions, calibrated per dish. |
+| Food volume | [VolE-Complete](BIBLIOGRAPHY.md#l85) states 0.2% error in its abstract, while its tables give 0.72% and 2.69%, and its paired tests against VolE are not significant (p = 0.370 and 0.300). [BenchSeg](BIBLIOGRAPHY.md#l86) adds multi-view food masks. | Fixed or free capture. No next-view choice. |
+| Reconstruction backbones | [SpatialBench](BIBLIOGRAPHY.md#l87) and a [camera pose benchmark](BIBLIOGRAPHY.md#l88). | Refining fast learned poses with classical matching is a candidate for the pose comparison. |
+
+**Claims to avoid.** The first phone guidance, the first learned view gain, the first multi-signal or size-directed view choice, the first evidence-based stop, and the first scale abstention.
+
+**Remaining gap.** The [recorded searches](SEARCH-METHODOLOGY.md#refresh-of-24-december-2026) found no work that chooses the next photo for a person with a phone in order to reduce the physical size error of a dish, with independent measurements. This is a search result, not proof of absence.
+
+**Proposals for the owner, not applied.**
+
+1. Put the size objective (H-02) first, because it is the least covered part.
+2. Ask when size can be trusted without the printed sheet and when the app must request it, instead of whether the sheet can be dropped.
+3. Add uniform sphere guidance and a learned single-gain scorer to the four simple methods. Without the second, a benefit from learning cannot be separated from a benefit of five gains.
+4. Calibrate the error margin per dish, not per pixel or point.

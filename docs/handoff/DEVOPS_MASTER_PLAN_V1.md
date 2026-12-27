@@ -59,7 +59,7 @@ acceptance criteria. "Works" means tested on the owner's computer or in CI.
 | D05 DataOps | DEV-03, DEV-04 | Works | [data catalog](../../scripts/data_catalog.py.md), [data versions](../../scripts/data_versions.py.md) |
 | D06 Shared Storage | DEV-04 | Works. Six collections are on Drive, checked by checksum | [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json), Q9 |
 | D07 Distributed Development | DEV-07, DEV-13 | **Open.** Sync works on one computer; the second is not tested | [sync](../../scripts/workspace.py.md), Q4 |
-| D08 Distributed Computing | DEV-12 | Deferred until one computer is not enough | — |
+| D08 Distributed Computing | DEV-12 | Planned: one package that moves heavy work to a stronger computer | Q24 |
 | D09 MLOps | DEV-05, DEV-08 | Level history and the engine catalogue work. Model promotion and training stay paused | [levels](../../scripts/levels.py.md), [engines](../../backend/engine_catalog.py.md) |
 | D10 Research Platform | DEV-05, DEV-11 | Works for saved results | [Research & AI](../../frontend/README.md) |
 | D11 Experiment Management | DEV-06 | Works | [registry](../../scripts/registry.py.md) |

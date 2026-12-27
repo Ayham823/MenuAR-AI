@@ -1,8 +1,8 @@
 # Next-photo benchmark (`next-photo-v1`)
 
 Compares ways to choose the next photo. Every method starts from the same photos, may pick the same
-photos and stops at the same number. Results and limits:
-[NEXT-PHOTO-BENCHMARK](../evaluation/real_food/NEXT-PHOTO-BENCHMARK.md). Rules and methods:
+photos and stops at the same number. The first runs are saved but not analysed, so there is no result yet:
+[Q49](../NEXT_WORK.md#execution-queue). Rules and methods:
 [`ai/view_benchmark.py`](../ai/view_benchmark.py). Recorded scenes:
 [`ai/view_scenes.py`](../ai/view_scenes.py). Settings:
 [`next-photo-v1.json`](../configs/benchmarks/next-photo-v1.json). Needs the `engines` group.

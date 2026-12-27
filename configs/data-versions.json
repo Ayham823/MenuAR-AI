@@ -18,7 +18,7 @@
     "saved-3d-results": {
       "path": "local-results",
       "scope": "private-team",
-      "rights": "Models built from Nutrition5k (CC BY 4.0) and the project's own marker check.",
+      "rights": "Models built from Nutrition5k and uCO3D (CC BY 4.0) and the project's own marker check.",
       "types": [
         ".glb",
         ".json",
@@ -48,7 +48,7 @@
     "engine-runs": {
       "path": "engine-runs",
       "scope": "private-team",
-      "rights": "Saved runs of the engines on Nutrition5k (CC BY 4.0) and NU FOOD 360x10 (CC BY-SA 4.0), and pose checks on the owner's own burger photos (private; the owner approved the shared Drive folder on 2026-12-24).",
+      "rights": "Saved runs of the engines on Nutrition5k, uCO3D and HILO (CC BY 4.0) and NU FOOD 360x10 (CC BY-SA 4.0), and pose checks on the owner's own burger photos (private; the owner approved the shared Drive folder on 2026-12-24).",
       "types": [
         ".cfg",
         ".glb",
@@ -107,10 +107,15 @@
       "scope": "local-only",
       "rights": "Live working copy with engine databases; playground-trials holds the verified copies."
     },
+    "public-data": {
+      "path": "public",
+      "scope": "local-only",
+      "rights": "Licensed public files (docs/05-datasets/DATA-RIGHTS.md). Not copied: scripts.public_data fetches and checks them again."
+    },
     "private-runs": {
       "path": "private-runs",
       "scope": "local-only",
-      "rights": "Interface screenshots that show private photos, the internal study guide, and COLMAP databases and binary files of a stopped run. Outside the owner's approval of 2026-12-24."
+      "rights": "Interface screenshots that show private photos, the internal study guide, COLMAP databases and binary files, and the complete food-mask-v3 run with the Food Portion photos (CC BY-NC 4.0) and outlines. Outside the owner's approval of 2026-12-24."
     }
   },
   "versions": [
@@ -197,6 +202,54 @@
       "bytes": 13848009,
       "manifest_sha256": "98c29db5af166716a16c072e625c4df4f594a1e114a3a5ee1dfb574bf030b2db",
       "dvc_md5": "be154b0476305d8155f78b1fa449b1d0.dir"
+    },
+    {
+      "collection": "saved-3d-results",
+      "version": "2026-12-27-d7bfda75c43a",
+      "parents": [
+        "2026-12-23-372b39d70ea7"
+      ],
+      "created": "2026-12-27T01:10:50Z",
+      "files": 87,
+      "bytes": 61132103,
+      "manifest_sha256": "d7bfda75c43a4bfb6e935f4b29d5d12a84d24813c0838e03499d4c26535cc637",
+      "dvc_md5": "1340abd99a729cc72bc9be49ed16a016.dir"
+    },
+    {
+      "collection": "git-history",
+      "version": "2026-12-27-f188cdf3f42e",
+      "parents": [
+        "2026-12-24-98c29db5af16"
+      ],
+      "created": "2026-12-27T01:11:02Z",
+      "files": 3,
+      "bytes": 22137144,
+      "manifest_sha256": "f188cdf3f42e607f91f710119ce9bccd45400a454a6632c8be47268f411396d5",
+      "dvc_md5": "d94fa07bee6793068b2fdcce83cf2cda.dir"
+    },
+    {
+      "collection": "engine-runs",
+      "version": "2026-12-27-dd5d17919292",
+      "parents": [
+        "2026-12-24-242613a4eb89"
+      ],
+      "created": "2026-12-27T01:12:46Z",
+      "files": 3360,
+      "bytes": 853753860,
+      "manifest_sha256": "dd5d1791929297eb499b9891ac1e742b34dd95953a40d8b769ff045301a978d1",
+      "dvc_md5": "20923cc3475d89c26f85c57ad29210d1.dir"
+    },
+    {
+      "collection": "engine-runs",
+      "version": "2026-12-27-765ba5bd4f94",
+      "parents": [
+        "2026-12-27-dd5d17919292"
+      ],
+      "created": "2026-12-27T01:30:45Z",
+      "files": 3363,
+      "bytes": 853826300,
+      "manifest_sha256": "765ba5bd4f947c8daae955c80d918a536258f7d7963426193a601cbc29e368ed",
+      "dvc_md5": "33111b5d319f8211ddf8c4556e19a819.dir"
     }
   ]
 }

@@ -26,8 +26,9 @@ uv run --locked --no-sync python -m scripts.geometry_score check <new.json> [--m
   only the height is a result (98th percentile above the sheet), because the food mask limits length
   and width.
 - **Volume:** `mesh` gives the exact volume of a closed model. Open edges are continued straight down
-  to the table (`closed: false`), so a hole in the top counts as empty. `depth` gives the volume above
-  the sheet, plate included, for the covered part only.
+  to the table (`closed: false`), so a hole in the top counts as empty. A separate piece that is
+  subtracted (a hollow space or inverted faces) gives a warning. `depth` gives the volume above the
+  sheet, plate included, for the covered part only.
 - **Processing time:** the steps saved in the run's `summary.json`. A repeated run reuses saved steps
   and gets a warning; pass the first run's file with `--summary`.
 
