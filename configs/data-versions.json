@@ -238,6 +238,18 @@
       "bytes": 853753860,
       "manifest_sha256": "dd5d1791929297eb499b9891ac1e742b34dd95953a40d8b769ff045301a978d1",
       "dvc_md5": "20923cc3475d89c26f85c57ad29210d1.dir"
+    },
+    {
+      "collection": "engine-runs",
+      "version": "2026-12-27-765ba5bd4f94",
+      "parents": [
+        "2026-12-27-dd5d17919292"
+      ],
+      "created": "2026-12-27T01:30:45Z",
+      "files": 3363,
+      "bytes": 853826300,
+      "manifest_sha256": "765ba5bd4f947c8daae955c80d918a536258f7d7963426193a601cbc29e368ed",
+      "dvc_md5": "33111b5d319f8211ddf8c4556e19a819.dir"
     }
   ]
 }
