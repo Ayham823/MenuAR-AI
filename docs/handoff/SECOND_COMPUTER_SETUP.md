@@ -4,7 +4,7 @@ This is the acceptance test of DEV-13 (queue item [Q4](../../NEXT_WORK.md#execut
 
 ## الخلاصة بالعربية
 
-ثبّت Git وPython 3.12، ثم نفّذ الأوامر أدناه بالترتيب في PowerShell. لا تنسخ قاعدة SQLite من حاسوب آخر، ولا تكتب فوق مجلد موجود. في النهاية انشر نتيجة الخطوات 3 إلى 6 في [#177](https://github.com/Ayham823/MenuAR-AI/issues/177).
+ثبّت Git وPython 3.12، ثم نفّذ الأوامر أدناه بالترتيب في PowerShell. لا تنسخ قاعدة SQLite من حاسوب آخر، ولا تكتب فوق مجلد موجود. بعد الإعداد الأول يكفي أمر واحد في كل مرة: `.\start.ps1 -Sync`. في النهاية انشر نتيجة الخطوات 3 إلى 6 في [#177](https://github.com/Ayham823/MenuAR-AI/issues/177).
 
 ## Before you start
 
@@ -14,12 +14,11 @@ This is the acceptance test of DEV-13 (queue item [Q4](../../NEXT_WORK.md#execut
 
 ## Steps in PowerShell
 
-1. Get the stable version:
+1. Get the current version. For the stable release only, add `git switch --detach v0.1.0`; it does not know data saved later:
 
    ```powershell
    git clone https://github.com/Ayham823/MenuAR-AI.git
    cd MenuAR-AI
-   git switch --detach v0.1.0
    git rev-parse HEAD
    ```
 
@@ -35,18 +34,25 @@ This is the acceptance test of DEV-13 (queue item [Q4](../../NEXT_WORK.md#execut
    .\start.ps1 -Doctor
    ```
 
-4. Restore the approved deliveries. Download the folders named in [`configs/drive-deliveries.json`](../../configs/drive-deliveries.json) from Drive, then:
+4. Connect the shared data, once. Install Google Drive for desktop and sign in with an account that can open the folder `MenuAR-AI`. If the folder was shared with you, first add a shortcut to it in My Drive. Wait until `MenuAR-AI/dvc-store` is there, and use its path on this computer ("My Drive" has another name in other languages):
+
+   ```powershell
+   $env:PYTHONUTF8 = '1'
+   .venv\Scripts\python -m scripts.data_versions remote "G:/My Drive/MenuAR-AI/dvc-store"
+   ```
+
+5. Restore everything that is shared, now and every later time, with one command. The result must have no `FAIL`:
 
    ```powershell
    .\start.ps1 -Sync
    ```
 
-5. Restore the versioned data. Install Google Drive for desktop, wait until the folder `MenuAR-AI/dvc-store` is there, and use its path on this computer:
+   It moves a clean `main` forward and restores the Drive deliveries and the newest version of each collection, checked by SHA-256. Collections go to `.local/menuar-data/versions/`. To put them in their working folders, so that the platform shows the saved 3D models and a run can continue:
 
    ```powershell
-   .venv\Scripts\python -m scripts.data_versions remote "G:/My Drive/MenuAR-AI/dvc-store"
-   .venv\Scripts\python -m scripts.data_versions restore playground-trials
-   .venv\Scripts\python -m scripts.data_versions restore engine-runs
+   .venv\Scripts\python -m scripts.data_versions update saved-3d-results
+   .venv\Scripts\python -m scripts.data_versions update engine-runs
+   .venv\Scripts\python -m scripts.data_versions update bread-comparison
    .venv\Scripts\python -m scripts.registry verify --fetch
    ```
 
@@ -57,6 +63,15 @@ To test the exchange in both directions, follow [two computers](../../scripts/da
 ## What to post
 
 The computer and Windows version, the commit from step 1, the full text of steps 3 to 5, the time of the run in step 6, and every error. Leave out user names, e-mail addresses and private photos.
+
+## What sync does not bring
+
+| Left out | Why, and how to get it |
+| --- | --- |
+| Public data sets | Fetched from their publishers: `python -m scripts.public_data fetch uco3d-hamburger`, `hilo-scene00c1` or `food-portion-burger` |
+| Food Portion photos in the food mask run, with their masks and outlines | CC BY-NC 4.0, and the outlines' licence is not settled. Outlines that are already public on the branch of #261 may also be in the Git history copy |
+| SQLite and COLMAP databases | Each computer has its own; linking builds them again |
+| Files marked `local-only` in [`configs/data-versions.json`](../../configs/data-versions.json) | Private, or licence unknown |
 
 ## Other cases
 

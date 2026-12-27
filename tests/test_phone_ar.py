@@ -107,6 +107,8 @@ class PhoneShareTest(unittest.TestCase):
                 package(Path(directory))
             with self.assertRaises(ValueError):
                 package(Path(directory), ident="other", data_class="verified_food")
+            # A delivery may hold other JSON files, some of them plain lists.
+            (Path(directory) / "models" / "scores.json").write_text("[1, 2]", "utf-8")
             (entry,) = phone_ar.load_models(Path(directory) / "models")
             self.assertIn("Mock", entry.label)
             (Path(directory) / "models" / "test-cloud.glb").write_bytes(b"changed")
