@@ -32,6 +32,19 @@ def main(argv: list[str]) -> int:
         model = work / "sparse" / str(best["id"])
         try:
             code = outline_hull.main([str(photos), str(masks), str(model), str(output), *argv[4:]])
+        except IndexError as error:
+            import numpy as np
+
+            if not isinstance(error, np.exceptions.AxisError):
+                raise
+            from ai.outline_hull import load
+
+            _, _, cloud = load(photos, masks, model)
+            if len(cloud["food"]):
+                raise
+            output.mkdir(exist_ok=True)
+            summary = {"status": "failed", "reason": "no_food_points"}
+            code = 2
         except ValueError as error:
             if str(error) != "too few points around the food to find the table":
                 raise

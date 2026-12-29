@@ -192,10 +192,6 @@ def operation(s, method, path, b, query):
         for pos, x in enumerate(c):
             x["position"] = pos
         return Response(status_code=204)
-    if method == "DELETE" and path == f"dishes/{key}":
-        check(not any(x["dishId"] == key for x in s["sessions"]), 409)
-        d.remove(find(d, key))
-        return Response(status_code=204)
     if (method == "POST" and path == "dishes") or (method == "PATCH" and path == f"dishes/{key}"):
         item = (
             find(d, key)
@@ -289,7 +285,13 @@ def dispatch(db, req, res, path, b, root):
             "INSERT INTO sessions VALUES(?,?,?)", (token_hash(raw), email, time.time() + 28800)
         )
         res.set_cookie(
-            "product_session", raw, httponly=True, samesite="strict", path=API, max_age=28800
+            "product_session",
+            raw,
+            httponly=True,
+            secure=req.url.scheme == "https",
+            samesite="strict",
+            path=API,
+            max_age=28800,
         )
         return s["account"]
     if method == "POST" and path == "account/sign-out":
@@ -350,7 +352,7 @@ def error(code):
     return JSONResponse({"error": {"code": str(code), "request_id": uid()}}, status_code=code)
 
 
-def create_app(root=ROOT):
+def create_app(root=ROOT, *, host=None):
     root.mkdir(parents=True, exist_ok=True)
     database = root / "product.sqlite"
     with closing(sqlite3.connect(database)) as db:
@@ -363,7 +365,9 @@ def create_app(root=ROOT):
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install(app, database)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[host] if host else ["127.0.0.1", "localhost"]
+    )
 
     @app.middleware("http")
     async def protect(req: Request, call_next):
@@ -407,9 +411,10 @@ def create_app(root=ROOT):
                 return error(422)
         response = await call_next(req)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Permissions-Policy"] = (
-            "camera=(self), microphone=(), geolocation=()"
+            "camera=(self), xr-spatial-tracking=(self), fullscreen=(self), microphone=(), geolocation=(), payment=(), usb=()"
             if not req.url.path.startswith(API)
             else "camera=(), microphone=(), geolocation=()"
         )
@@ -427,6 +432,10 @@ def create_app(root=ROOT):
                 result = dispatch(
                     db, request, response, path, getattr(request.state, "payload", {}), root
                 )
+            if hasattr(request.state, "purge"):
+                from backend.product_lifecycle import cleanup
+
+                cleanup(database, root)
             if hasattr(request.state, "work"):
                 from starlette.background import BackgroundTask
 
@@ -444,25 +453,47 @@ def create_app(root=ROOT):
     @app.get("/{path:path}")
     def page(path: str):
         ui = (root / "ui").resolve()
+        if path == "capture-upload.js":
+            return error(404)
         target = (ui / path).resolve()
         if not target.is_relative_to(ui):
             return error(404)
         if not target.is_file():
             target = ui / "index.html"
-        if target == ui / "index.html" and target.is_file():
-            from fastapi.responses import HTMLResponse
-
-            return HTMLResponse(
-                target.read_text("utf8").replace(
-                    "</head>", '<script defer src="/capture-upload.js"></script></head>'
-                )
-            )
         return FileResponse(target) if target.is_file() else error(503)
 
     return app
 
 
 if __name__ == "__main__":
+    import argparse
+
     import uvicorn
 
-    uvicorn.run(create_app(), host="127.0.0.1", port=5182, ws="websockets", ws_max_size=4096)
+    from backend.product_lifecycle import recover
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--phone", type=str)
+    args = parser.parse_args()
+    tls = {}
+    if args.phone:
+        from ipaddress import IPv4Address
+
+        addr = IPv4Address(args.phone)
+        if not addr.is_private or addr.is_unspecified or addr.is_loopback:
+            parser.error("Use the private LAN address of this PC")
+        tls = dict(
+            ssl_certfile=str(ROOT / "tls" / (args.phone + ".crt")),
+            ssl_keyfile=str(ROOT / "tls" / (args.phone + ".key")),
+        )
+    app = create_app(host=args.phone)
+    recover(ROOT)
+    uvicorn.run(
+        app,
+        host=args.phone or "127.0.0.1",
+        port=5182,
+        proxy_headers=False,
+        ws="websockets",
+        ws_max_size=4096,
+        **tls,
+    )

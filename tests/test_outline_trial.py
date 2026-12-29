@@ -74,3 +74,27 @@ class OutlineTrialTests(unittest.TestCase):
             summary = json.loads((root / "out/summary.json").read_bytes())
             self.assertEqual(summary["registered"], 6)
             self.assertEqual(summary["sparse_points"], 75)
+
+    def test_empty_food_cloud(self):
+        import numpy as np
+
+        from ai import outline_hull
+        from backend import outline_trial
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = [str(root / name) for name in ("photos", "masks", "work", "out")]
+            best = dict(id=2, registered=12, points=893, mean_reprojection_px=0.3)
+            with (
+                patch.object(
+                    outline_trial.surface, "sparse", return_value=dict(best=2, models=[best])
+                ),
+                patch.object(outline_hull, "load", return_value=([], [], {"food": np.array([])})),
+                patch.object(
+                    outline_trial.outline_hull, "main", side_effect=np.exceptions.AxisError(1, 1)
+                ),
+            ):
+                self.assertEqual(outline_trial.main(paths), 2)
+            self.assertEqual(
+                json.loads((root / "out/summary.json").read_bytes())["reason"], "no_food_points"
+            )

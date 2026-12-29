@@ -160,6 +160,17 @@ class ProductTests(unittest.TestCase):
         self.assertEqual(self.api.post(API + "/jobs", json={"sessionId": sid}).status_code, 409)
         self.api.patch(path, json={"status": "paused"}).raise_for_status()
         self.assertEqual(self.api.post(path + "/frames", files=files).status_code, 409)
+        self.assertEqual(self.api.delete(path).status_code, 204)
+        import sqlite3
+        from contextlib import closing
+
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db:
+            for table in ("product_frames", "product_events", "product_sequence"):
+                self.assertIsNone(
+                    db.execute(f"SELECT 1 FROM {table} WHERE sid=?", (sid,)).fetchone()
+                )
+        self.assertEqual(self.api.delete(API + "/dishes/" + dish).status_code, 204)
+        self.assertEqual(self.api.get(photo["url"]).status_code, 404)
 
     @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
     def test_reconstruction_retry_and_ownership(self):
@@ -194,3 +205,71 @@ class ProductTests(unittest.TestCase):
             self.assertEqual(other.post(jobpath + "/retry").status_code, 404)
             self.assertEqual(self.api.post(jobpath + "/retry").json()["attempt"], 2)
             self.assertEqual(self.api.post(jobpath + "/retry").status_code, 409)
+
+    def test_delete_session_and_dish(self):
+
+        from PIL import Image
+
+        dish = self.dish()
+        for i in range(4):
+            Image.new("RGB", (64, 64), (60 * i, 80, 40)).save(self.root / f"{i}.jpg")
+
+        def failed(folder, level, trial, images):
+            trial.update(status="failed", reason="no_food_points")
+
+        with patch("backend.product_rebuild.run_engine", failed):
+            job = rebuild(self.credentials["email"], dish, self.root, root=self.root)
+        self.assertEqual(job["error"]["reason"], "no_food_points")
+        path = API + "/capture-sessions/" + job["sessionId"]
+        other = self.client()
+        other.post(
+            API + "/account/sign-up", json=dict(self.credentials, email="b@example.test", name="B")
+        ).raise_for_status()
+        self.assertEqual(other.delete(path).status_code, 404)
+        self.assertEqual(self.api.delete(path).status_code, 204)
+        self.assertFalse((self.root / "runs" / job["sessionId"]).exists())
+        self.assertEqual(self.api.get(API + "/jobs").json(), [])
+        sid = self.api.post(API + "/capture-sessions", json={"dishId": dish}).json()["id"]
+        self.assertEqual(self.api.delete(API + "/dishes/" + dish).status_code, 204)
+        self.assertEqual(self.api.get(API + "/capture-sessions/" + sid).status_code, 404)
+
+    def test_cancel_retry_and_restart(self):
+        import sqlite3
+        from contextlib import closing
+
+        from backend.product_lifecycle import recover
+        from backend.product_rebuild import owner, save
+
+        dish = self.dish()
+        sid = self.api.post(API + "/capture-sessions", json={"dishId": dish}).json()["id"]
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+            state = owner(db, self.credentials["email"], dish)
+            state["sessions"][0].update(status="incomplete", acceptedCount=4)
+            save(db, state)
+        with patch("backend.product_capture.execute"):
+            first = self.api.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
+            job = API + "/jobs/" + first["id"]
+            self.api.post(job + "/cancel").raise_for_status()
+            again = self.api.post(job + "/retry").raise_for_status().json()
+            self.assertEqual(again["attempt"], 2)
+            recover(self.root)
+            self.assertEqual(self.api.get(job).json()["status"], "cancelled")
+            self.assertEqual(
+                self.api.get(API + "/jobs/" + again["id"]).json()["error"]["reason"],
+                "server_restarted",
+            )
+
+    def test_stop_engine_process(self):
+        import sys
+        from time import monotonic
+
+        from backend.playground import cancelled, run_measured
+
+        start = monotonic()
+        token = cancelled.set(lambda: monotonic() - start > 0.4)
+        try:
+            result = run_measured([sys.executable, "-c", "import time;time.sleep(30)"], timeout=8)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertLess(monotonic() - start, 6)
+        finally:
+            cancelled.reset(token)

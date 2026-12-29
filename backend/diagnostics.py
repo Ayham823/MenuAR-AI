@@ -114,6 +114,10 @@ CATALOG: dict[str, tuple[str, str]] = {
         "The input photos no longer match the recorded batch.",
         "Start a new comparison from the original photos.",
     ),
+    "no_food_points": (
+        "No 3D points were linked on the food.",
+        "Try diffuse light, closer overlapping views or the plate orbit engine.",
+    ),
     "insufficient_table_points": (
         "Too few nearby background points define the table plane.",
         "Include more textured table surface around the food.",

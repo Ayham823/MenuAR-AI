@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Lock
 
 from fastapi import WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from PIL import Image, ImageOps, ImageStat
 
 from ai.contracts.capture import (
@@ -124,6 +124,13 @@ def process(db, req, s, method, path, b, root):
     parts = path.split("/")
     key = parts[1] if len(parts) > 1 else None
     email = s["account"]["email"]
+    if method == "DELETE" and len(parts) == 2 and parts[0] in ("dishes", "capture-sessions"):
+        from backend.product_lifecycle import remove
+
+        check(not LOCK.locked(), 409)
+        remove(db, s, key, parts[0] == "dishes")
+        req.state.purge = True
+        return Response(status_code=204)
     if parts[0] == "dishes" and len(parts) >= 3 and parts[2] in ("images", "cover"):
         dish = find(s["dishes"], key)
         images = dish["images"]
@@ -189,7 +196,7 @@ def process(db, req, s, method, path, b, root):
         if session["scenario"] == "plate-orbit-v1":
             check(session["acceptedCount"] == 24, 409)
         if prior:
-            check(prior["status"] == "failed" and session["jobId"] == key, 409)
+            check(prior["status"] in ("failed", "cancelled") and session["jobId"] == key, 409)
         else:
             check(not session["jobId"] and session["status"] == "incomplete", 409)
         job = dict(
@@ -238,7 +245,16 @@ def execute(root, email, dish, sid, jid, level):
             if len(data) != find(s["sessions"], sid)["acceptedCount"]:
                 raise ValueError("Missing frame")
             images = prepare(data, folder)
-            finish(db, root, email, dish, sid, jid, uid(), folder, level, images)
+            from backend.playground import cancelled
+
+            def stopped():
+                return find(owner(db, email, dish)["jobs"], jid)["status"] == "cancelled"
+
+            token = cancelled.set(stopped)
+            try:
+                finish(db, root, email, dish, sid, jid, uid(), folder, level, images)
+            finally:
+                cancelled.reset(token)
         except Exception:
             import logging
 
@@ -321,21 +337,19 @@ def snapshot(database, token, sid, previous, command):
 def install(app, database):
     with closing(sqlite3.connect(database)) as db:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS product_cleanup(kind TEXT,id TEXT,PRIMARY KEY(kind,id));
         CREATE TABLE IF NOT EXISTS product_frames(sid TEXT,pos INTEGER,digest TEXT,jpeg BLOB,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_events(sid TEXT,pos INTEGER,digest TEXT,policy TEXT,action TEXT,photo TEXT,stamp TEXT,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_images(id TEXT PRIMARY KEY,email TEXT,jpeg BLOB);
         CREATE TABLE IF NOT EXISTS product_sequence(sid TEXT PRIMARY KEY,seq INTEGER);
         """)
 
-    @app.get("/capture-upload.js")
-    def script():
-        return FileResponse(
-            Path(__file__).with_name("capture-upload.js"), media_type="text/javascript"
-        )
-
     @app.websocket(API + "/capture-sessions/{sid}/guidance")
     async def guidance(ws: WebSocket, sid: str):
-        if ws.headers.get("origin") != "http://" + ws.headers["host"]:
+        if (
+            ws.headers.get("origin")
+            != ("https://" if ws.url.scheme == "wss" else "http://") + ws.headers["host"]
+        ):
             await ws.close(code=1008)
             return
         token = token_hash(ws.cookies.get("product_session", ""))

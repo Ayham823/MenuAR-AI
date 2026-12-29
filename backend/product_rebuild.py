@@ -74,22 +74,22 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images):
     (folder / "receipt.json").write_text(
         json.dumps(dict(photos=images, engine=level, trial=trial)), encoding="utf8"
     )
-    assets = {}
-    if trial["status"] == "succeeded":
-        (root / "assets").mkdir(exist_ok=True)
-        for ext in ("glb", "usdz"):
-            name = mid + "." + ext
-            source = folder / level / "output" / (trial["model"] + "." + ext)
-            with (root / "assets" / name).open("xb") as output:
-                output.write(source.read_bytes())
-            assets[ext + "Url"] = API + "/assets/" + name
-            assets[ext + "Bytes"] = source.stat().st_size
     with db:
         db.execute("BEGIN IMMEDIATE")
         state = owner(db, email, dish)
         job = find(state["jobs"], jid)
         if job["status"] == "cancelled":
             return job
+        assets = {}
+        if trial["status"] == "succeeded":
+            (root / "assets").mkdir(exist_ok=True)
+            for ext in ("glb", "usdz"):
+                name = mid + "." + ext
+                source = folder / level / "output" / (trial["model"] + "." + ext)
+                with (root / "assets" / name).open("xb") as output:
+                    output.write(source.read_bytes())
+                assets[ext + "Url"] = API + "/assets/" + name
+                assets[ext + "Bytes"] = source.stat().st_size
         job.update(finishedAt=now(), status=trial["status"])
         if assets:
             find(state["sessions"], sid).update(status="completed", updatedAt=now())
@@ -120,10 +120,10 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images):
             reason = trial.get("reason")
             code = (
                 "photos_not_linked"
-                if reason in ("insufficient_linked_views", "no_registered_model")
+                if reason in ("insufficient_linked_views", "no_registered_model", "no_food_points")
                 else "engine_unavailable"
             )
-            job["error"] = dict(code=code, retryable=True)
+            job["error"] = dict(code=code, retryable=True, reason=reason)
         save(db, state)
     return job
 

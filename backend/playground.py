@@ -6,6 +6,7 @@ import logging
 import os
 import subprocess
 import sys
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from hashlib import sha256
 from importlib.metadata import version
@@ -130,6 +131,35 @@ def verified_batch(inputs, photos):
         return None
 
 
+cancelled = ContextVar("product_job_cancelled", default=None)
+
+
+def run_measured(args, *, timeout, **kwargs):
+    stopped = cancelled.get()
+    if stopped is None:
+        return subprocess.run(args, timeout=timeout, **kwargs)
+    deadline = monotonic() + timeout
+    if stopped():
+        return subprocess.CompletedProcess(args, -1)
+    with subprocess.Popen(args, **kwargs) as process:
+        try:
+            while process.poll() is None:
+                if stopped():
+                    process.kill()
+                    break
+                if monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                try:
+                    process.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+        return subprocess.CompletedProcess(args, process.returncode)
+
+
 def run_engine(folder, level, trial, photos):
     start = monotonic()
     engine = ENGINES[level]
@@ -184,7 +214,7 @@ def run_engine(folder, level, trial, photos):
                 if masks.returncode:
                     trial["reason"] = "mask_error"
                     return
-            result = subprocess.run(
+            result = run_measured(
                 [sys.executable, "-m", "backend.measured_run", "resources.json", *args],
                 cwd=directory,
                 stdin=subprocess.DEVNULL,
