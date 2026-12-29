@@ -59,6 +59,8 @@ out.mkdir()
 photos = sorted(Path(sys.argv[1]).glob("*.jpg"))
 if photos[0].read_bytes() == b"crash":
     raise SystemExit(3)
+if photos[0].read_bytes() == b"mutate":
+    photos[0].write_bytes(b"changed")
 rows = [f"{x} {y} {x * y % 3} 200 120 40" for x in range(6) for y in range(6)]
 kinds = ["float x", "float y", "float z", "uchar red", "uchar green", "uchar blue"]
 header = ["ply", "format ascii 1.0", f"element vertex {len(rows)}"]
@@ -70,6 +72,20 @@ models = [{"registered": len(photos), "points": len(rows), "ply": "points.ply"}]
 
 
 class PublishedVersionTests(unittest.TestCase):
+    def test_batch_refuses_extra_missing_and_reordered_images(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            photos = []
+            for name in ("00.jpg", "01.jpg"):
+                path = root / name
+                path.write_bytes(name.encode())
+                photos.append({"name": name, "input_sha256": playground.digest(path)})
+            self.assertIsNotNone(playground.verified_batch(root, photos))
+            self.assertIsNone(playground.verified_batch(root, photos[::-1]))
+            self.assertIsNone(playground.verified_batch(root, photos[:1]))
+            path.rename(root / "02.jpg")
+            self.assertIsNone(playground.verified_batch(root, photos))
+
     def test_published_versions_keep_their_commit_sources_and_command(self):
         versions = catalog.load()
         self.assertEqual(list(versions)[:5], list(PUBLISHED))
@@ -199,9 +215,17 @@ class NewVersionTests(unittest.TestCase):
         self.assertIsNone(lab.current)
         return lab, next(lab.history())["trials"]["fresh-v1"]
 
+    def test_changed_input_blocks_publication(self):
+        lab, trial = self.run_trial(b"mutate")
+        self.assertEqual(trial["status"], "failed")
+        self.assertEqual(trial["reason"], "input_changed")
+        self.assertEqual(list(lab.entries()), [])
+
     def test_one_file_makes_a_new_version_run_and_a_failed_backup_keeps_the_result(self):
         lab, trial = self.run_trial()
         self.assertEqual(trial["status"], "succeeded", trial)
+        self.assertEqual(trial["input_count"], 4)
+        self.assertEqual(len(trial["batch_sha256"]), 64)
         self.assertGreater(trial["resources"]["wall_seconds"], 0)
         self.assertEqual(trial["metrics"]["registered"], 4)
         self.assertEqual(trial["options"], {"seed": 1})

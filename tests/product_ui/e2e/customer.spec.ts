@@ -1,0 +1,73 @@
+import { DISH, expect, signIn, test } from "../../../frontend/product/testing/e2e";
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+test("search and filters, kept in the address", async ({ page }) => {
+  await page.goto("/m/copper-fig");
+  const cards = page.locator(".dish");
+  await expect(cards).toHaveCount(11);
+  await page.getByLabel("Search dishes or ingredients").fill("mozzarella");
+  await expect(cards).toHaveCount(2);
+  await page.getByLabel("Search dishes or ingredients").fill("");
+  await page.getByRole("button", { name: "In 3D" }).click();
+  await expect(cards).toHaveCount(6);
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByText("Gluten", { exact: true }).click();
+  await sheet.getByRole("button", { name: "Show 2 dishes" }).click();
+  await expect(cards).toHaveCount(2);
+  await page.reload();
+  await expect(cards).toHaveCount(2);
+  await page.getByLabel("Search dishes or ingredients").fill("zzz");
+  await expect(page.getByText("Nothing matches")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(cards).toHaveCount(11);
+});
+
+test("favorites stay on the phone and need no account", async ({ page }) => {
+  await page.goto("/m/copper-fig");
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.getByText("No favorites yet")).toBeVisible();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await page.getByRole("button", { name: "Add Margherita to favorites" }).tap();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Remove Margherita from favorites" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.locator(".dish")).toHaveCount(1);
+});
+
+test("a dish without a model shows its photo, and one without a photo says so", async ({ page }) => {
+  await page.goto(`/m/copper-fig/${DISH.funghi}`);
+  await expect(page.getByText("No 3D view for this dish yet.")).toBeVisible();
+  await expect(page.locator("model-viewer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View on your table" })).toHaveCount(0);
+  await page.goto(`/m/copper-fig/${DISH.lemonade}`);
+  await expect(page.getByText("Photo coming soon")).toBeVisible();
+});
+
+test("changes in the studio reach guests, and an offline menu closes", async ({ page }) => {
+  await signIn(page, "/studio/publish");
+  await page.getByRole("switch", { name: "Show to guests: Margherita" }).click();
+  await expect(page.getByText("Margherita is hidden from guests")).toBeVisible();
+  await page.goto(`/m/copper-fig/${DISH.margherita}`);
+  await expect(page.getByText("This dish is no longer on the menu")).toBeVisible();
+  await page.goto("/studio/publish");
+  await page.getByRole("button", { name: "Take menu offline" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Take menu offline" }).click();
+  await expect(page.getByText("Your menu is offline")).toBeVisible();
+  await page.goto("/m/copper-fig");
+  await expect(page.getByText("This menu isn't available")).toBeVisible();
+});
+
+test("the menu opens light: no 3D code or model before a dish is opened", async ({ page }) => {
+  const loaded: string[] = [];
+  let bytes = 0;
+  page.on("response", async (response) => { loaded.push(response.url()); if (/\.js$/.test(response.url())) bytes += (await response.body().catch(() => Buffer.alloc(0))).length; });
+  await page.goto("/m/copper-fig");
+  await expect(page.locator(".dish")).toHaveCount(11);
+  await page.waitForLoadState("networkidle");
+  expect(loaded.filter((url) => /\.(glb|usdz)|model-viewer/.test(url))).toEqual([]);
+  expect(bytes, "uncompressed script bytes").toBeLessThan(700_000);
+  const shift = await page.evaluate(() => new Promise<number>((done) => { let total = 0; new PerformanceObserver((list) => { for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!entry.hadRecentInput) total += entry.value; }).observe({ type: "layout-shift", buffered: true }); setTimeout(() => done(total), 300); }));
+  expect(shift, "layout shift").toBeLessThan(0.1);
+});

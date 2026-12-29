@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
-from backend.playground import RUNS, VERSIONS, model_dir
+from backend.playground import ENGINES, RUNS, VERSIONS, model_dir, verified_batch
 from scripts.sync_data import DATA, inventory
 
 BACKUPS = DATA / "backups" / "playground"
@@ -29,6 +29,12 @@ def verify(root):
         for kind, field in (("original", "sha256"), ("input", "input_sha256")):
             if selected.get(f"{kind}/{i:02d}.jpg") != photo[field]:
                 raise ValueError("Input mismatch")
+    photos = record["photos"]
+    batch = None
+    if any("batch_sha256" in t for t in record["trials"].values()):
+        batch = verified_batch(root / "input", photos)
+        if batch is None:
+            raise ValueError("Invalid input batch")
     for level, trial in record["trials"].items():
         if (
             level not in VERSIONS
@@ -36,6 +42,14 @@ def verify(root):
             or trial["status"] not in {"succeeded", "failed"}
         ):
             raise ValueError("Trial incomplete or version unavailable")
+        if "batch_sha256" in trial:
+            count = 1 if "{first_photo}" in ENGINES[level].command else len(photos)
+            if trial["batch_sha256"] != batch or trial.get("input_count") != count:
+                raise ValueError("Batch receipt mismatch")
+        if "profile_sha256" in trial and (
+            selected.get(f"{level}/profile.json") != trial["profile_sha256"]
+        ):
+            raise ValueError("Profile mismatch")
         if trial["status"] == "succeeded":
             model = f"trial-{ident}-{level}"
             directory = model_dir(level)

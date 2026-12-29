@@ -106,6 +106,22 @@ CATALOG: dict[str, tuple[str, str]] = {
         "Keep the run for inspection and create a new run from the original photos.",
     ),
     # Reconstruction outcomes and causes
+    "insufficient_linked_views": (
+        "The outline hull needs at least four linked views.",
+        "Retake the dish from more overlapping angles.",
+    ),
+    "input_changed": (
+        "The input photos no longer match the recorded batch.",
+        "Start a new comparison from the original photos.",
+    ),
+    "insufficient_table_points": (
+        "Too few nearby background points define the table plane.",
+        "Include more textured table surface around the food.",
+    ),
+    "outlines_do_not_agree": (
+        "The linked food masks did not enclose a surface.",
+        "Check the masks and retake inconsistent views.",
+    ),
     "no_registered_model": (
         "The photos did not share enough matching detail to place the cameras.",
         "Take 8 or more photos with small steps between them and a textured background.",

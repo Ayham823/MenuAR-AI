@@ -30,7 +30,8 @@ SURFACE = "textured-surface"
 RESULTS = {SPARSE: "model", SURFACE: "output"}
 FOOD_MASK = "food-mask"
 REVIEWED_PROFILE = "reviewed-profile"
-PREPARATIONS = {None, FOOD_MASK, REVIEWED_PROFILE}
+OUTLINE = "outline-with-box-cut"
+PREPARATIONS = {None, FOOD_MASK, REVIEWED_PROFILE, OUTLINE}
 PLACEHOLDERS = {"{inputs}", "{first_photo}", "{output}", "{id}", "{version}"}
 
 # A model is named trial-<32 characters>-<version> and model names end at 64 characters.
