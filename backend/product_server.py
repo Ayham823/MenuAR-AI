@@ -303,6 +303,22 @@ def dispatch(db, req, res, path, b, root):
     ).fetchone()
     if method == "GET" and path == "account":
         return json.loads(row[0])["account"] if row else None
+    if method == "GET" and path.startswith("images/"):
+        image = db.execute(
+            "SELECT data,jpeg FROM owners JOIN product_images USING(email) WHERE product_images.id=?",
+            (path[7:],),
+        ).fetchone()
+        check(image, 404)
+        if not row or row[0] != image[0]:
+            check(
+                any(
+                    i["id"] == path[7:]
+                    for d in public(json.loads(image[0]))["dishes"]
+                    for i in d["images"]
+                ),
+                404,
+            )
+        return Response(image[1], media_type="image/jpeg")
     if method == "GET" and path.startswith("assets/"):
         name = path.split("/", 1)[1]
         check(len(name.split(".")) == 2 and name.split(".")[1] in ("glb", "usdz"), 404)
@@ -320,7 +336,11 @@ def dispatch(db, req, res, path, b, root):
         )
     check(row, 401)
     s = json.loads(row[0])
-    result = operation(s, method, path, b, req.query_params)
+    from backend.product_capture import process
+
+    result = process(db, req, s, method, path, b, root)
+    if result is None:
+        result = operation(s, method, path, b, req.query_params)
     if method != "GET":
         save(db, s)
     return result
@@ -339,7 +359,10 @@ def create_app(root=ROOT):
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,email TEXT,expires REAL);
         CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY,email TEXT);
         """)
+    from backend.product_capture import install
+
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    install(app, database)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.middleware("http")
@@ -347,13 +370,37 @@ def create_app(root=ROOT):
         if req.method not in ("GET", "HEAD"):
             if req.headers.get("origin") != str(req.base_url).rstrip("/"):
                 return error(403)
+            multipart = req.headers.get("content-type", "").startswith("multipart/form-data")
             body = bytearray()
             async for chunk in req.stream():
                 body.extend(chunk)
-                if len(body) > 65536:
+                if len(body) > (8388608 if multipart else 65536):
                     return error(413)
             try:
-                req.state.payload = json.loads(body or b"{}")
+                if multipart:
+                    from starlette.formparsers import MultiPartException, MultiPartParser
+
+                    async def chunks():
+                        yield bytes(body)
+
+                    try:
+                        form = await MultiPartParser(
+                            req.headers, chunks(), max_files=1, max_fields=2, max_part_size=4096
+                        ).parse()
+                        try:
+                            file = form.get("image")
+                            if not hasattr(file, "read"):
+                                return error(422)
+                            req.state.payload = {
+                                "image": await file.read(),
+                                "alt": form.get("alt", ""),
+                            }
+                        finally:
+                            await form.close()
+                    except MultiPartException:
+                        return error(422)
+                else:
+                    req.state.payload = json.loads(body or b"{}")
             except (ValueError, RecursionError):
                 return error(400)
             if not isinstance(req.state.payload, dict):
@@ -377,9 +424,16 @@ def create_app(root=ROOT):
             with closing(sqlite3.connect(database)) as db, db:
                 if request.method != "GET":
                     db.execute("BEGIN IMMEDIATE")
-                return dispatch(
+                result = dispatch(
                     db, request, response, path, getattr(request.state, "payload", {}), root
                 )
+            if hasattr(request.state, "work"):
+                from starlette.background import BackgroundTask
+
+                from backend.product_capture import execute
+
+                return JSONResponse(result, background=BackgroundTask(execute, *request.state.work))
+            return result
         except HTTPException as exc:
             return error(exc.status_code)
         except sqlite3.IntegrityError:
@@ -395,6 +449,14 @@ def create_app(root=ROOT):
             return error(404)
         if not target.is_file():
             target = ui / "index.html"
+        if target == ui / "index.html" and target.is_file():
+            from fastapi.responses import HTMLResponse
+
+            return HTMLResponse(
+                target.read_text("utf8").replace(
+                    "</head>", '<script defer src="/capture-upload.js"></script></head>'
+                )
+            )
         return FileResponse(target) if target.is_file() else error(503)
 
     return app
@@ -403,4 +465,4 @@ def create_app(root=ROOT):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(create_app(), host="127.0.0.1", port=5182, ws="none")
+    uvicorn.run(create_app(), host="127.0.0.1", port=5182, ws="websockets", ws_max_size=4096)

@@ -65,60 +65,67 @@ def rebuild(email, dish, photos, level="outline-hull-v1", root=ROOT):
             state["sessions"].insert(0, session)
             state["jobs"].insert(0, job)
             save(db, state)
-        trial = dict(commit=VERSIONS[level])
-        run_engine(folder, level, trial, images)
-        (folder / "receipt.json").write_text(
-            json.dumps(dict(photos=images, engine=level, trial=trial)), encoding="utf8"
-        )
-        assets = {}
-        if trial["status"] == "succeeded":
-            (root / "assets").mkdir(exist_ok=True)
-            for ext in ("glb", "usdz"):
-                name = mid + "." + ext
-                source = folder / level / "output" / (trial["model"] + "." + ext)
-                with (root / "assets" / name).open("xb") as output:
-                    output.write(source.read_bytes())
-                assets[ext + "Url"] = API + "/assets/" + name
-                assets[ext + "Bytes"] = source.stat().st_size
-        with db:
-            db.execute("BEGIN IMMEDIATE")
-            state = owner(db, email, dish)
-            job = find(state["jobs"], jid)
-            job.update(finishedAt=now(), status=trial["status"])
-            if assets:
-                db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
-                revision = 1 + sum(m["dishId"] == dish for m in state["models"])
-                model = dict(
-                    id=mid,
-                    dishId=dish,
-                    sessionId=sid,
-                    revision=revision,
-                    engine=level,
-                    review="in_review",
-                    reviewNote=None,
-                    assets=dict(**assets, posterUrl=None, scale="display_only"),
-                    triangles=trial["metrics"]["triangles"],
-                    photoCount=len(images),
-                    measurement=dict(
-                        status="needs_calibration",
-                        dimensionsM=dict(value=None, knowledge="unknown"),
-                        reference=None,
-                    ),
-                    provenance="reconstruction",
-                    createdAt=now(),
-                )
-                state["models"].insert(0, model)
-                job.update(modelId=mid, stage="package", progress=1)
-            else:
-                reason = trial.get("reason")
-                code = (
-                    "photos_not_linked"
-                    if reason in ("insufficient_linked_views", "no_registered_model")
-                    else "engine_unavailable"
-                )
-                job["error"] = dict(code=code, retryable=False)
-            save(db, state)
-        return job
+        return finish(db, root, email, dish, sid, jid, mid, folder, level, images)
+
+
+def finish(db, root, email, dish, sid, jid, mid, folder, level, images):
+    trial = dict(commit=VERSIONS[level])
+    run_engine(folder, level, trial, images)
+    (folder / "receipt.json").write_text(
+        json.dumps(dict(photos=images, engine=level, trial=trial)), encoding="utf8"
+    )
+    assets = {}
+    if trial["status"] == "succeeded":
+        (root / "assets").mkdir(exist_ok=True)
+        for ext in ("glb", "usdz"):
+            name = mid + "." + ext
+            source = folder / level / "output" / (trial["model"] + "." + ext)
+            with (root / "assets" / name).open("xb") as output:
+                output.write(source.read_bytes())
+            assets[ext + "Url"] = API + "/assets/" + name
+            assets[ext + "Bytes"] = source.stat().st_size
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        state = owner(db, email, dish)
+        job = find(state["jobs"], jid)
+        if job["status"] == "cancelled":
+            return job
+        job.update(finishedAt=now(), status=trial["status"])
+        if assets:
+            find(state["sessions"], sid).update(status="completed", updatedAt=now())
+            db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
+            revision = 1 + sum(m["dishId"] == dish for m in state["models"])
+            model = dict(
+                id=mid,
+                dishId=dish,
+                sessionId=sid,
+                revision=revision,
+                engine=level,
+                review="in_review",
+                reviewNote=None,
+                assets=dict(**assets, posterUrl=None, scale="display_only"),
+                triangles=trial["metrics"]["triangles"],
+                photoCount=len(images),
+                measurement=dict(
+                    status="needs_calibration",
+                    dimensionsM=dict(value=None, knowledge="unknown"),
+                    reference=None,
+                ),
+                provenance="reconstruction",
+                createdAt=now(),
+            )
+            state["models"].insert(0, model)
+            job.update(modelId=mid, stage="package", progress=1)
+        else:
+            reason = trial.get("reason")
+            code = (
+                "photos_not_linked"
+                if reason in ("insufficient_linked_views", "no_registered_model")
+                else "engine_unavailable"
+            )
+            job["error"] = dict(code=code, retryable=True)
+        save(db, state)
+    return job
 
 
 if __name__ == "__main__":

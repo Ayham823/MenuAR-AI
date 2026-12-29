@@ -1,4 +1,5 @@
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -117,3 +118,79 @@ class ProductTests(unittest.TestCase):
                 API + "/models/" + model["id"] + "/review", json={"approve": approve}
             ).raise_for_status()
             self.assertEqual(guest.get(path).status_code, status)
+
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_frames(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        dish = self.dish()
+        sid = self.api.post(API + "/capture-sessions", json={"dishId": dish}).json()["id"]
+        path = API + "/capture-sessions/" + sid
+        image = BytesIO()
+        Image.effect_noise((180, 180), 60).save(image, "JPEG")
+        files = {"image": ("a.jpg", image.getvalue(), "image/jpeg")}
+        photo = (
+            self.api.post(API + "/dishes/" + dish + "/images", files=files, data={"alt": "Plate"})
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(self.api.get(photo["url"]).status_code, 200)
+        self.assertEqual(self.client().get(photo["url"]).status_code, 404)
+        with self.api.websocket_connect(
+            "ws://127.0.0.1:5181" + path + "/guidance", headers={"Origin": self.origin}
+        ) as ws:
+            first = ws.receive_json()
+            self.assertIsNone(first["pose"]["value"])
+            self.assertEqual(
+                self.api.post(path + "/frames", files=files)
+                .raise_for_status()
+                .json()["acceptedCount"],
+                1,
+            )
+            self.assertEqual(ws.receive_json()["photo"]["disposition"], "accepted")
+        self.assertEqual(self.api.post(path + "/frames", files=files).json()["rejectedCount"], 1)
+        with self.api.websocket_connect(
+            "ws://127.0.0.1:5181" + path + "/guidance", headers={"Origin": self.origin}
+        ) as ws:
+            next_event = ws.receive_json()
+            self.assertGreater(next_event["sequence"], first["sequence"])
+            self.assertEqual(next_event["action"], "retake")
+        self.assertEqual(self.api.post(API + "/jobs", json={"sessionId": sid}).status_code, 409)
+        self.api.patch(path, json={"status": "paused"}).raise_for_status()
+        self.assertEqual(self.api.post(path + "/frames", files=files).status_code, 409)
+
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_reconstruction_retry_and_ownership(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        sid = self.api.post(API + "/capture-sessions", json={"dishId": self.dish()}).json()["id"]
+        path = API + "/capture-sessions/" + sid
+        other = self.client()
+        other.post(
+            API + "/account/sign-up",
+            json=dict(self.credentials, email="other@example.test", name="Other"),
+        ).raise_for_status()
+        self.assertEqual(other.get(path).status_code, 404)
+        for i in range(4):
+            image = BytesIO()
+            Image.effect_noise((120, 120), 40 + i).save(image, "JPEG")
+            files = {"image": ("a.jpg", image.getvalue(), "image/jpeg")}
+            self.assertEqual(other.post(path + "/frames", files=files).status_code, 404)
+            self.api.post(path + "/frames", files=files).raise_for_status()
+        self.api.patch(path, json={"status": "incomplete"}).raise_for_status()
+
+        def failed(folder, level, trial, images):
+            trial.update(status="failed", reason="insufficient_linked_views")
+
+        with patch("backend.product_rebuild.run_engine", failed):
+            job = self.api.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
+            self.assertEqual(self.api.post(API + "/jobs", json={"sessionId": sid}).status_code, 409)
+            jobpath = API + "/jobs/" + job["id"]
+            self.assertEqual(self.api.get(jobpath).json()["error"]["code"], "photos_not_linked")
+            self.assertEqual(other.post(jobpath + "/retry").status_code, 404)
+            self.assertEqual(self.api.post(jobpath + "/retry").json()["attempt"], 2)
+            self.assertEqual(self.api.post(jobpath + "/retry").status_code, 409)
