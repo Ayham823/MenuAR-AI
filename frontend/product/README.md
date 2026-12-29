@@ -12,6 +12,12 @@ npm --prefix frontend/product start
 
 The first run installs packages into this folder only. Open <http://127.0.0.1:5180/sign-in> and press **Fill in demo details**. The guest menu is at `/m/copper-fig`.
 
+That uses demo data in this browser. For real accounts, photos and builds, start the product server ([scripts/start_product.ps1](../../scripts/start_product.ps1)) and open <http://127.0.0.1:5182>. To develop against it with live reload, leave it running and start:
+
+```powershell
+npm --prefix frontend/product start -- --api
+```
+
 For a phone on the same Wi-Fi, which needs https for the camera:
 
 ```powershell
@@ -28,6 +34,7 @@ Run in this folder. `npm test` does all of it.
 |---|---|
 | `npm run typecheck` | TypeScript, tests included |
 | `npm run test:unit` | Rules, services, scripted guidance, HTTP adapter, demo files |
+| `npm run test:server` | The interface against the real product server, on port 5183 with a new empty database each time. Only the 3D engine is a stand-in |
 | `npm run build` then `npm run test:e2e` | The production build in Chromium at 360, 390, 430, 768 and 1440 px, on port 5181 |
 
 Tests are in [tests/product_ui](../../tests/product_ui). A new computer needs `npx playwright install chromium` once.
@@ -38,7 +45,7 @@ Tests are in [tests/product_ui](../../tests/product_ui). A new computer needs `n
 |---|---|
 | `src/contracts` | Types and service interfaces: the [proposed API](src/contracts/README.md) |
 | `src/services` | `mock` (this browser's storage), `http` (a real server), and the switch between them |
-| `src/features` | `account`, `studio`, `customer`, `viewer`, `capture` |
+| `src/features` | `account`, `studio`, `customer`, `viewer`, `capture`, `device` |
 | `src/design` | Tokens and shared components |
 | `src/i18n` | All wording. Another language is another file with the same keys |
 | `public/demo` | Synthetic sample dishes, made by `npm run assets` |

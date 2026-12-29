@@ -42,8 +42,11 @@ export interface DishService {
 export interface CaptureSessionService {
   list(): Promise<CaptureSession[]>;
   get(id: Id): Promise<CaptureSession>;
-  create(input: { dishId: Id; scenario: string }): Promise<CaptureSession>;
+  /** `engine` is one of `Features.engines`. `scenario` picks a story in the simulator only. */
+  create(input: { dishId: Id; engine?: string; scenario?: string }): Promise<CaptureSession>;
   setStatus(id: Id, status: CaptureSession["status"]): Promise<CaptureSession>;
+  /** Stores one photo on the server and returns the new counts. Absent in the simulator, which never reads a frame. */
+  addFrame?(id: Id, image: Blob): Promise<CaptureSession>;
 }
 /** Commands the interface may send. None of them chooses a viewpoint. */
 export type GuidanceCommand =
@@ -82,8 +85,30 @@ export interface PublishingService {
   publicMenu(slug: string): Promise<PublicMenu>;
 }
 
+/** What the connected server can do today. The interface hides or explains the rest. */
+export interface Features {
+  /** Engines a capture can ask for, the server's default first. Empty when there is no choice. */
+  engines: readonly EngineOption[];
+  /** The server takes photos by itself. */
+  autoCapture: boolean;
+  /** Jobs report real stages and progress while they run. */
+  detailedProgress: boolean;
+  rebuildAfterCancel: boolean;
+  deleteCapturedDish: boolean;
+  restaurantCover: boolean;
+}
+export interface EngineOption {
+  id: string;
+  /** Photos in a full capture, and the fewest it can build from. */
+  photos: number;
+  minimum: number;
+  /** Photos in each round of the plate, when the engine needs a fixed order. */
+  rounds?: readonly number[];
+}
+
 export interface Services {
   kind: "mock" | "http";
+  features: Features;
   account: AccountService;
   restaurant: RestaurantService;
   menu: MenuService;

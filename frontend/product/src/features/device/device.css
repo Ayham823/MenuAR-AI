@@ -1,0 +1,2 @@
+.device-check { max-width: 760px; margin-inline: auto; padding: 28px 16px 64px; } .device-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-block: 10px; border-bottom: 1px solid var(--line); } .device-row p { flex: 1 1 260px; }
+.device-check .facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 0; font-size: var(--t-sm); } .device-check .facts dt { color: var(--ink-2); } .device-check .facts dd { margin: 0; text-align: end; font-weight: 600; }

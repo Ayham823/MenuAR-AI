@@ -10,7 +10,7 @@ import { parsePrice } from "../../lib/format";
 import { IMAGE_TYPES, prepareImage } from "../../lib/image";
 import { publishIssues } from "../../lib/rules";
 import { useRefresh, useServices } from "../../services";
-import { useCategories, useDish, useModels, useRestaurant } from "../../services/hooks";
+import { useCategories, useDish, useModels, useRestaurant, useSessions } from "../../services/hooks";
 import { ModelCard } from "./models";
 import { StartCapture } from "./work";
 
@@ -35,10 +35,10 @@ function PublishDish({ dish }: { dish: Dish }) {
 }
 
 function Details({ dish, categories, restaurant }: { dish: Dish; categories: Category[]; restaurant: Restaurant }) {
-  const services = useServices(), refresh = useRefresh(), toast = useToast(), go = useNavigate(), { busy, run } = useAction(), [asking, setAsking] = useState(false), issues = publishIssues(dish);
+  const services = useServices(), refresh = useRefresh(), toast = useToast(), go = useNavigate(), sessions = useSessions(), { busy, run } = useAction(), [asking, setAsking] = useState(false), kept = !services.features.deleteCapturedDish && Boolean(sessions.data?.some((item) => item.dishId === dish.id)), issues = publishIssues(dish);
   return <DishForm dish={dish} categories={categories} restaurant={restaurant} submitLabel={t("common.save")} save={async (input) => { await services.dishes.update(dish.id, input); await refresh(); toast(t("common.saved")); return () => {}; }} aside={<>
     <Card><h2 style={{ fontSize: "var(--t-lg)" }}>{t(issues.some((issue) => issue.blocking) ? "dish.needs" : "dish.ready")}</h2><ul className="issues small" style={{ marginTop: 10 }}>{(["no_price", "allergens_unconfirmed", "no_image", "no_model"] as const).map((name) => { const found = issues.find((issue) => issue.issue === name); return <li key={name}>{found ? <AlertCircle size={18} color={found.blocking ? "var(--bad)" : "var(--ink-3)"} aria-label={t("common.no")} /> : <CheckCircle2 size={18} color="var(--ok)" aria-label={t("common.yes")} />}{t(`issue.${name}`)}</li>; })}</ul></Card>
-    <Button look="quiet" onClick={() => setAsking(true)} style={{ color: "var(--bad)" }}><Trash2 size={18} aria-hidden />{t("common.delete")}</Button>
+    {kept ? <p className="small muted">{t("dish.kept")}</p> : <Button look="quiet" onClick={() => setAsking(true)} style={{ color: "var(--bad)" }}><Trash2 size={18} aria-hidden />{t("common.delete")}</Button>}
     <Confirm open={asking} busy={busy} title={t("dish.deleteTitle", { name: dish.name })} detail={t("dish.deleteDetail")} confirm={t("common.delete")} onClose={() => setAsking(false)} onConfirm={() => run(() => services.dishes.remove(dish.id), async () => { go("/studio/menu", { replace: true }); toast(t("dish.deleted")); await refresh(); })} /></>} />;
 }
 

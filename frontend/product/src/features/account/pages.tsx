@@ -1,6 +1,7 @@
 import { ArrowRight, Camera, QrCode, Rotate3d } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { ServiceError } from "../../contracts/services";
 import type { CurrencyCode, ThemeId } from "../../contracts/types";
 import { Button, ChipToggle, LinkButton, Loaded, Notice, Progress, Select, TextArea, TextField, useAction, usePageTitle, useToast } from "../../design";
 import { t, type TextKey } from "../../i18n";
@@ -15,17 +16,18 @@ import "./account.css";
 export const Wordmark = () => <span className="wordmark"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={34} height={34} />{t("app.name")}</span>;
 
 export function Landing() {
+  const demo = useServices().kind === "mock";
   usePageTitle(t("landing.title"));
   const steps: [typeof Camera, TextKey, TextKey][] = [[Camera, "landing.step1", "landing.step1Detail"], [Rotate3d, "landing.step2", "landing.step2Detail"], [QrCode, "landing.step3", "landing.step3Detail"]];
   return <div className="landing on-night">
     <header className="landing-top"><Wordmark /><Link className="btn night" to="/sign-in">{t("auth.signIn")}</Link></header>
     <main id="main">
       <section className="landing-hero">
-        <div className="landing-copy"><h1>{t("landing.title")}</h1><p>{t("landing.lead")}</p><div className="row"><LinkButton look="lime" to="/studio">{t("landing.start")}<ArrowRight size={18} aria-hidden /></LinkButton><LinkButton look="night" to="/m/copper-fig">{t("landing.sample")}</LinkButton></div></div>
+        <div className="landing-copy"><h1>{t("landing.title")}</h1><p>{t("landing.lead")}</p><div className="row"><LinkButton look="lime" to="/studio">{t("landing.start")}<ArrowRight size={18} aria-hidden /></LinkButton>{demo && <LinkButton look="night" to="/m/copper-fig">{t("landing.sample")}</LinkButton>}</div></div>
         <div className="landing-dish"><img src={`${import.meta.env.BASE_URL}demo/images/pancakes-poster.webp`} width={800} height={800} alt="" /><i className="corner a" /><i className="corner b" /><i className="corner c" /><i className="corner d" /></div>
       </section>
       <ol className="landing-steps">{steps.map(([Icon, title, detail]) => <li key={title}><Icon size={26} aria-hidden /><h2>{t(title)}</h2><p>{t(detail)}</p></li>)}</ol>
-      <p className="landing-note">{t("landing.note")}</p>
+      <p className="landing-note">{t(demo ? "landing.note" : "landing.noteReal")}</p>
     </main>
   </div>;
 }
@@ -46,7 +48,7 @@ function AccountForm({ mode }: { mode: "signIn" | "signUp" }) {
       await refresh();
       const next = params.get("next");
       go(up ? "/onboarding" : next?.startsWith("/studio") || next?.startsWith("/capture/") ? next : "/studio", { replace: true });
-    });
+    }, up ? { conflict: "auth.taken" } : { unauthorized: "auth.wrong" });
   }
   return <form className="stack" noValidate onSubmit={submit}>
     {services.kind === "mock" && <Notice tone="warn">{t("auth.demo")}</Notice>}
@@ -61,6 +63,7 @@ function AccountForm({ mode }: { mode: "signIn" | "signUp" }) {
 export const SignIn = () => <Entry title={t("auth.signInTitle")} picture="burger"><AccountForm mode="signIn" /></Entry>;
 export const SignUp = () => <Entry title={t("auth.signUpTitle")} picture="bowl"><AccountForm mode="signUp" /></Entry>;
 
+const tail = () => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).slice(0, 5);
 const STARTERS = ["Starters", "Mains", "Burgers", "Pizza", "Salads", "Desserts", "Drinks"];
 
 export function Onboarding() {
@@ -80,7 +83,9 @@ function Steps() {
     await run(async () => {
       const existing = new Set((await services.menu.categories()).map((c) => c.name));
       for (const name of STARTERS) if (picked.includes(name) && !existing.has(name)) await services.menu.createCategory(name);
-      return services.restaurant.save({ ...basics, name: basics.name.trim(), slug: slugify(basics.name), phone: "", hours: "", currency, branding: { theme, monogram: initials(basics.name), tagline, coverImageUrl: null } });
+      // Another restaurant may use the address, and a name without Latin letters gives none.
+      const base = slugify(basics.name) || "menu", save = (slug: string) => services.restaurant.save({ ...basics, name: basics.name.trim(), slug, phone: "", hours: "", currency, branding: { theme, monogram: initials(basics.name), tagline, coverImageUrl: null } });
+      return save(base === "menu" ? `menu-${tail()}` : base).catch((error: unknown) => { if (error instanceof ServiceError && error.code === "conflict") return save(`${base.slice(0, 40)}-${tail()}`); throw error; });
     }, async (saved) => {
       client.setQueryData(keys.restaurant, saved);
       await client.invalidateQueries();

@@ -4,17 +4,18 @@ The app is in [frontend/product](../../frontend/product/README.md). Requirements
 
 ## What is real and what is not
 
-| Part | State |
-|---|---|
-| Pages, forms, search, favorites, QR files, 3D viewer, versions side by side | Implemented, checked in desktop Chromium |
-| Sign-in | **Mock.** Accepts any password, stores none, protects nothing |
-| Restaurant, menu, publishing | **Mock.** Kept in this browser's storage. A menu published here is not visible on another device |
-| Capture guidance | **Scripted.** Five fixed stories. It reads no camera frame and chooses no view |
-| Processing | **Simulated.** Every result is a sample model |
-| Camera | Local preview only. No frame is read, stored or sent. Checked with Chromium's test pattern, not a real camera |
-| HTTP adapter | Unit-tested against stubs. There is no server for it yet |
-| AR | The choice between WebXR, Scene Viewer and Quick Look, the files, the instructions and the recovery are checked in emulated browsers. **Not checked on a real iPhone or Android phone** |
-| Size | Every sample shows "Preview size". No dish was measured |
+The app has two modes. **Demo** keeps everything in this browser. **Server** uses the real product server.
+
+| Part | Demo | Server |
+|---|---|---|
+| Sign-in | Mock. Accepts any password and protects nothing | Real accounts on this computer |
+| Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer. No cover photo yet |
+| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. No directions, no automatic photos |
+| Camera upload | Never | Built and tested, but off until Codex removes the temporary script ([how](INTEGRATION.md#1-switch-on-native-capture)) |
+| Processing | Simulated. Every result is a sample model | Real engines, one build at a time. No progress steps are reported |
+| Size | Always "Preview size" | Always "Preview size": nothing has been measured |
+
+Both modes are checked in desktop Chromium with a test-pattern camera. **No real phone camera and no real AR session has been tried**: see [DEVICE-TESTS.md](DEVICE-TESTS.md).
 
 ## Decisions
 

@@ -5,7 +5,7 @@ import type { Id } from "../contracts/types";
 import { createHttpServices } from "./http";
 import { createMockServices } from "./mock";
 
-/** The only place that picks an adapter. Set VITE_SERVICES=http and VITE_API_BASE_URL for a backend. */
+/** The only place that picks an adapter: demo data by default, or a real server with VITE_SERVICES=http and VITE_API_BASE_URL. */
 export function createServices(): Services {
   if (import.meta.env.VITE_SERVICES !== "http") return createMockServices();
   const base = import.meta.env.VITE_API_BASE_URL as string | undefined;

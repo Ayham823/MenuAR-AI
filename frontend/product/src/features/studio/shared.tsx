@@ -1,11 +1,29 @@
 import { ImageOff } from "lucide-react";
-import type { Dish } from "../../contracts/types";
-import { Badge } from "../../design";
+import { useEffect, useState } from "react";
+import type { Dish, JobErrorCode, ReconstructionJob } from "../../contracts/types";
+import { Badge, Progress } from "../../design";
 import { t, type TextKey } from "../../i18n";
+import { engineText } from "../../lib/engines";
+import { duration } from "../../lib/format";
+import { useServices } from "../../services";
 
-const TONE = { active: "info", paused: "warn", completed: "ok", incomplete: "bad", cancelled: "plain", queued: "info", running: "info", succeeded: "ok", failed: "bad", in_review: "warn", approved: "ok", rejected: "bad" } as const;
+const TONE = { active: "info", paused: "warn", completed: "ok", incomplete: "bad", ready: "ok", cancelled: "plain", queued: "info", running: "info", succeeded: "ok", failed: "bad", in_review: "warn", approved: "ok", rejected: "bad" } as const;
 export const StatusBadge = ({ status }: { status: keyof typeof TONE }) => <Badge tone={TONE[status]}>{t(`status.${status}` as TextKey)}</Badge>;
 export function Thumb({ dish }: { dish: Dish | undefined }) {
   const image = dish?.images[0];
   return image ? <img className="thumb" src={image.url} alt="" loading="lazy" width={64} height={64} /> : <span className="thumb empty"><ImageOff size={20} aria-hidden /></span>;
+}
+
+export const jobFix = (code: JobErrorCode) => t(`jobFix.${code}`);
+
+/** Time since the job was requested, for as long as it is shown. */
+function useElapsed(since: string) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  return duration(Math.max(0, now - Date.parse(since)));
+}
+/** Real stages where the server reports them. Otherwise only that it is working and for how long. */
+export function JobProgress({ job, engine }: { job: ReconstructionJob; engine: string | undefined }) {
+  const { features } = useServices(), elapsed = useElapsed(job.createdAt), minutes = engine && engineText(engine)?.minutes, label = features.detailedProgress ? t(`stage.${job.stage}`) : t(job.status === "queued" ? "jobs.waiting" : "jobs.working");
+  return <div className="stack job-progress" style={{ "--gap": "6px" } as React.CSSProperties}><Progress value={features.detailedProgress ? job.progress : null} label={label} /><p className="small"><span>{label}</span> · <span className="num">{t("jobs.elapsed", { time: elapsed })}</span></p>{!features.detailedProgress && minutes && <p className="small">{t("jobs.noStages", { minutes })}</p>}</div>;
 }

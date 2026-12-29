@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [{
       { path: "settings", ...page(studio, "SettingsPage") },
     ] },
     { path: "capture/:sessionId", ...page(capture, "CapturePage") },
+    { path: "device-check/:slug?", ...page(() => import("../features/device"), "DeviceCheck") },
     { path: "m/:slug", ...page(guest, "GuestMenu") },
     { path: "m/:slug/:dishId", ...page(guest, "GuestDish") },
     { path: "*", Component: NotFound },

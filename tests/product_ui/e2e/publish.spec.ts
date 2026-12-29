@@ -35,6 +35,18 @@ test("a running job can be cancelled", async ({ page }) => {
   await page.evaluate((job) => { const key = "menuar.product.demo.v1", state = JSON.parse(localStorage.getItem(key)!); state.jobs.push({ ...state.jobs[0], id: job, status: "queued", modelId: null, error: null, progress: 0, finishedAt: null, createdAt: new Date().toISOString() }); localStorage.setItem(key, JSON.stringify(state)); localStorage.setItem("menuar.product.demo.options", JSON.stringify({ speed: 1, latencyMs: 0 })); }, id(9001));
   await page.reload();
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Cancel build" }).click();
   await expect(page.getByText("Processing cancelled")).toBeVisible();
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+});
+
+test("a started capture can be discarded and then only started over", async ({ page }) => {
+  await signIn(page, "/studio/capture");
+  const row = page.getByRole("listitem").filter({ hasText: "Double Stack Burger" }).filter({ has: page.getByRole("link", { name: "Resume" }) });
+  await row.getByRole("button", { name: /Discard capture/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByText("Capture discarded")).toBeVisible();
+  await page.goto(`/capture/${id(773)}`);
+  await expect(page.getByRole("heading", { name: "This capture was discarded" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
 });

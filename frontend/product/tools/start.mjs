@@ -1,10 +1,12 @@
-// One command from a fresh checkout: npm --prefix frontend/product start   (add -- --phone for a phone on the same Wi-Fi)
+// One command from a fresh checkout: npm --prefix frontend/product start   (add -- --phone for a phone on the same Wi-Fi, or -- --api for the real local server)
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), ".."), phone = process.argv.includes("--phone");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), ".."), phone = process.argv.includes("--phone"), api = process.argv.includes("--api");
+if (phone && api) { console.error("The product server only answers this computer, so --phone works with demo data only."); process.exit(1); }
+if (api) Object.assign(process.env, { VITE_SERVICES: "http", VITE_API_BASE_URL: "/product/v1" });
 const [major, minor] = process.versions.node.split(".").map(Number);
 if (major < 22 || (major === 22 && minor < 12)) { console.error(`Node 22.12 or newer is needed. This is ${process.version}.`); process.exit(1); }
 if (!existsSync(resolve(root, "node_modules/vite"))) {
@@ -21,4 +23,4 @@ try {
   process.exit(1);
 }
 server.printUrls();
-console.log("\n  Restaurant workspace  /sign-in  (press “Fill in demo details”)\n  Guest menu            /m/copper-fig\n");
+console.log(api ? "\n  Real data from the product server on port 5182. Start that first: scripts/start_product.ps1\n  Restaurant workspace  /sign-up\n" : "\n  Restaurant workspace  /sign-in  (press “Fill in demo details”)\n  Guest menu            /m/copper-fig\n");

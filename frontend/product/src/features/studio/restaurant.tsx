@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { CurrencyCode, Dish, Restaurant, ThemeId } from "../../contracts/types";
-import { Button, Card, Confirm, Loaded, Notice, PageHead, Segmented, Select, TextArea, TextField, useAction, useToast } from "../../design";
+import { Button, Card, Confirm, LinkButton, Loaded, Notice, PageHead, Segmented, Select, TextArea, TextField, useAction, useToast } from "../../design";
 import { ThemePicker } from "../../design/brand";
 import { t } from "../../i18n";
 import { atMost, required, useTextForm } from "../../lib/form";
@@ -23,18 +23,18 @@ function BrandForm({ place, dishes }: { place: Restaurant; dishes: Dish[] }) {
     event.preventDefault();
     if (!form.submit(event.currentTarget)) return;
     const { monogram, tagline, ...profile } = form.values;
-    await run(() => services.restaurant.save({ ...profile, currency, branding: { theme, monogram: monogram.toUpperCase(), tagline, coverImageUrl: cover } }), async () => { await refresh(); toast(t("common.saved")); });
+    await run(() => services.restaurant.save({ ...profile, currency, branding: { theme, monogram: monogram.toUpperCase(), tagline, coverImageUrl: cover } }), async () => { await refresh(); toast(t("common.saved")); }, { conflict: "brand.slugTaken" });
   }
   return <form noValidate onSubmit={submit} className="stack" style={{ "--gap": "24px", maxWidth: 820 } as React.CSSProperties}>
     <Card className="stack"><h2>{t("brand.profile")}</h2><div className="pair"><TextField label={t("brand.name")} {...form.bind("name")} /><TextField label={t("brand.cuisine")} optional {...form.bind("cuisine")} /></div><TextArea label={t("brand.description")} optional {...form.bind("description")} /><TextField label={t("brand.address")} optional {...form.bind("address")} /><div className="pair"><TextField label={t("brand.phone")} type="tel" optional {...form.bind("phone")} /><TextField label={t("brand.hours")} optional {...form.bind("hours")} /></div><div className="pair"><Select label={t("brand.currency")} value={currency} onChange={(event) => setCurrency(event.target.value as CurrencyCode)}>{["USD", "EUR", "GBP", "ILS"].map((code) => <option key={code}>{code}</option>)}</Select><TextField label={t("brand.slug")} hint={t("brand.slugHint")} {...form.bind("slug")} /></div></Card>
-    <Card className="stack"><h2>{t("brand.look")}</h2><ThemePicker value={theme} onChange={setTheme} /><div className="pair"><TextField label={t("brand.monogram")} hint={t("brand.monogramHint")} {...form.bind("monogram")} /><TextField label={t("brand.tagline")} optional {...form.bind("tagline")} /></div><fieldset><legend className="label">{t("brand.cover")}</legend><p className="muted small" style={{ marginBottom: 10 }}>{t("brand.coverHint")}</p><div className="covers"><label className="cover"><input type="radio" name="cover" checked={!cover} onChange={() => setCover(null)} />{t("brand.noCover")}</label>{covers.map((url, index) => <label key={url} className="cover"><input type="radio" name="cover" aria-label={`${t("brand.cover")} ${index + 1}`} checked={cover === url} onChange={() => setCover(url)} /><img src={url} alt="" /></label>)}</div></fieldset></Card>
+    <Card className="stack"><h2>{t("brand.look")}</h2><ThemePicker value={theme} onChange={setTheme} /><div className="pair"><TextField label={t("brand.monogram")} hint={t("brand.monogramHint")} {...form.bind("monogram")} /><TextField label={t("brand.tagline")} optional {...form.bind("tagline")} /></div>{services.features.restaurantCover && <fieldset><legend className="label">{t("brand.cover")}</legend><p className="muted small" style={{ marginBottom: 10 }}>{t("brand.coverHint")}</p><div className="covers"><label className="cover"><input type="radio" name="cover" checked={!cover} onChange={() => setCover(null)} />{t("brand.noCover")}</label>{covers.map((url, index) => <label key={url} className="cover"><input type="radio" name="cover" aria-label={`${t("brand.cover")} ${index + 1}`} checked={cover === url} onChange={() => setCover(url)} /><img src={url} alt="" /></label>)}</div></fieldset>}</Card>
     {dirty && <div className="save-bar on-night"><span className="small">{t("dish.unsaved")}</span><Button look="lime" type="submit" busy={busy}>{t("common.save")}</Button></div>}
   </form>;
 }
 
 export function SettingsPage() {
-  const services = useServices(), account = useAccount(), store = "store" in services ? (services.store as MockStore) : null;
-  return <><PageHead title={t("settings.title")} /><div className="stack" style={{ "--gap": "24px", maxWidth: 720 } as React.CSSProperties}><Card className="stack"><h2>{t("settings.account")}</h2><dl className="facts"><dt>{t("auth.name")}</dt><dd>{account.data?.name}</dd><dt>{t("auth.email")}</dt><dd>{account.data?.email}</dd><dt>{t("settings.connection")}</dt><dd>{t(`settings.${services.kind}`)}</dd></dl>{store && <Notice tone="warn">{t("app.demoDetail")}</Notice>}</Card>{store && <DemoControls store={store} />}</div></>;
+  const services = useServices(), account = useAccount(), restaurant = useRestaurant(), store = "store" in services ? (services.store as MockStore) : null;
+  return <><PageHead title={t("settings.title")} /><div className="stack" style={{ "--gap": "24px", maxWidth: 720 } as React.CSSProperties}><Card className="stack"><h2>{t("settings.account")}</h2><dl className="facts"><dt>{t("auth.name")}</dt><dd>{account.data?.name}</dd><dt>{t("auth.email")}</dt><dd>{account.data?.email}</dd><dt>{t("settings.connection")}</dt><dd>{t(`settings.${services.kind}`)}</dd></dl>{store && <Notice tone="warn">{t("app.demoDetail")}</Notice>}</Card><Card className="stack"><h2>{t("device.title")}</h2><p className="muted">{t("device.lead")}</p><div><LinkButton look="secondary" to={`/device-check/${restaurant.data?.slug ?? ""}`}>{t("device.open")}</LinkButton></div></Card>{store && <DemoControls store={store} />}</div></>;
 }
 function DemoControls({ store }: { store: MockStore }) {
   const refresh = useRefresh(), toast = useToast(), [speed, setSpeed] = useState(store.options.speed > 1 ? "fast" : "normal"), [asking, setAsking] = useState(false);

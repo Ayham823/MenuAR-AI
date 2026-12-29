@@ -4,12 +4,15 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import type { CaptureSession, Dish, GuidanceCode, GuidanceEvent, Level } from "../../contracts/types";
 import { Button, Confirm, IconButton, LinkButton, Loaded, Notice, Progress, Segmented, useAction, usePageTitle } from "../../design";
 import { t, type TextKey } from "../../i18n";
+import { canBuild, engineOf, engineText, engineTitle } from "../../lib/engines";
+import { jobFix, JobProgress } from "../studio/shared";
 import { useRefresh, useServices } from "../../services";
 import { useAccount, useDish, useJob, useSession } from "../../services/hooks";
 import { StartCapture } from "../studio/work";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
-import { useCamera, type CameraState } from "./camera";
+import { PROBLEM, useCamera } from "./camera";
 import { useGuidance } from "./guidance";
+import { Consent, PhotoCapture } from "./PhotoCapture";
 import { Ring } from "./Ring";
 import "./capture.css";
 
@@ -24,23 +27,23 @@ function WithDish({ session }: { session: CaptureSession }) {
 }
 
 function Flow({ session, dish }: { session: CaptureSession; dish: Dish }) {
-  const services = useServices(), refresh = useRefresh(), go = useNavigate(), { busy, run } = useAction(), over = session.status === "completed" || session.status === "incomplete";
+  const services = useServices(), refresh = useRefresh(), go = useNavigate(), { busy, run } = useAction(), over = session.status === "completed" || session.status === "incomplete" || session.status === "cancelled", real = Boolean(services.captureSessions.addFrame);
   const [stage, setStage] = useState<"intro" | "live" | "done">(over ? "done" : "intro"), [last, setLast] = useState<GuidanceEvent | null>(null), [leaving, setLeaving] = useState(false);
   usePageTitle(t("capture.title", { dish: dish.name }));
   const finish = useCallback((event: GuidanceEvent) => { setLast(event); setStage("done"); void refresh(); }, [refresh]);
+  const finishPhotos = useCallback(() => { void refresh().then(() => setStage("done")); }, [refresh]);
   const start = () => run(() => services.captureSessions.setStatus(session.id, "active"), () => setStage("live"));
   const leave = () => run(async () => { if (stage === "live") await services.captureSessions.setStatus(session.id, "paused"); }, async () => { await refresh(); go("/studio/capture"); });
   return <>
     <header className="capture-top"><IconButton look="night" label={t("capture.exit")} icon={X} onClick={() => (stage === "live" ? setLeaving(true) : void leave())} /><h1 className="truncate">{dish.name}</h1><span style={{ width: 44 }} /></header>
-    {stage === "intro" && <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><ol className="intro"><li><ScanLine size={24} aria-hidden />{t("capture.intro1")}</li><li><Lightbulb size={24} aria-hidden />{t("capture.intro2")}</li><li><QrCode size={24} aria-hidden />{t("capture.intro3")}</li></ol>{services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}{session.acceptedCount > 0 && <p>{t("sessions.photos", { done: session.acceptedCount, total: session.plannedCount })}</p>}<Button look="lime" busy={busy} onClick={start}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button></section>}
-    {stage === "live" && <Live session={session} dish={dish} held={leaving} onDone={finish} />}
+    {stage === "intro" && <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><ol className="intro"><li><ScanLine size={24} aria-hidden />{t("capture.intro1")}</li><li><Lightbulb size={24} aria-hidden />{t("capture.intro2")}</li>{!real && <li><QrCode size={24} aria-hidden />{t("capture.intro3")}</li>}</ol>{real && <div className="engine-note"><strong>{engineTitle(session.scenario)}</strong><p className="small">{engineText(session.scenario)?.limits}</p></div>}{services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}{session.acceptedCount > 0 && <p>{t("sessions.photos", { done: session.acceptedCount, total: session.plannedCount })}</p>}{real ? <Consent session={session}>{(ready, agree) => <Button look="lime" busy={busy} disabled={!ready} onClick={() => { agree(); void start(); }}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</Consent> : <Button look="lime" busy={busy} onClick={start}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</section>}
+    {stage === "live" && (real ? <PhotoCapture session={session} dish={dish} held={leaving} onDone={finishPhotos} /> : <Live session={session} dish={dish} held={leaving} onDone={finish} />)}
     {stage === "done" && <Result session={session} dish={dish} complete={last ? last.action === "stop_complete" : session.status === "completed"} />}
     <Confirm open={leaving} danger={false} busy={busy} title={t("capture.exitTitle")} detail={t("capture.exitDetail")} confirm={t("capture.exitConfirm")} onClose={() => setLeaving(false)} onConfirm={leave} />
   </>;
 }
 
 const ARROWS: Partial<Record<GuidanceCode, [LucideIcon, string]>> = { move_left: [ArrowLeft, "left"], move_right: [ArrowRight, "right"], capture_back: [ArrowRight, "right"], extra_view: [ArrowRight, "right"], raise: [ArrowUp, "up"], lower: [ArrowDown, "down"], closer: [ZoomIn, "mid"], farther: [ZoomOut, "mid"], improve_light: [Lightbulb, "mid"], too_blurry: [CircleAlert, "mid"], hold_still: [Hand, "none"] };
-const PROBLEM: Partial<Record<CameraState, [TextKey, TextKey]>> = { denied: ["capture.denied", "capture.deniedDetail"], none: ["capture.noCamera", "capture.noCameraDetail"], busy: ["capture.busy", "capture.busyDetail"], insecure: ["capture.insecure", "capture.insecureDetail"] };
 
 function Live({ session, dish, held, onDone }: { session: CaptureSession; dish: Dish; held: boolean; onDone(event: GuidanceEvent): void }) {
   const { simulator } = useServices(), { event, connection, send } = useGuidance(session.id, true), [source, setSource] = useState<"simulated" | "camera">(simulator ? "simulated" : "camera"), [automatic, setAutomatic] = useState(true), [paused, setPaused] = useState(false);
@@ -100,17 +103,20 @@ function SimulatedView({ dish, event }: { dish: Dish; event: GuidanceEvent }) {
 
 function Result({ session, dish, complete }: { session: CaptureSession; dish: Dish; complete: boolean }) {
   const services = useServices(), refresh = useRefresh(), { busy, run } = useAction(), [started, setStarted] = useState<string | null>(null), jobId = started ?? session.jobId, job = useJob(jobId), [again, setAgain] = useState(false), current = job.data, title = useRef<HTMLHeadingElement>(null);
-  const phase = !jobId ? (complete ? "complete" : "incomplete") : (current?.status ?? "queued");
+  const { features } = services, engine = engineOf(features, session), enough = canBuild(features, session);
+  const phase = session.status === "cancelled" && !jobId ? "discarded" : !jobId ? (complete ? "complete" : engine && enough ? "ready" : "incomplete") : (current?.status ?? "queued");
   useEffect(() => { title.current?.focus(); }, [phase]);
   const build = () => run(() => services.reconstruction.start(session.id), (next) => { setStarted(next.id); void refresh(); });
   const repeat = <Button look="night" onClick={() => setAgain(true)}>{t("result.again")}</Button>, h = (key: TextKey) => <h2 ref={title} tabIndex={-1}>{t(key)}</h2>;
   return <section className="capture-panel result">
     {phase === "complete" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("guide.complete")}<p>{t("result.completeDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button></>}
-    {phase === "incomplete" && <><CircleAlert size={64} className="poor" aria-hidden />{h("guide.not_enough_views")}<p>{t("result.incompleteDetail", { count: session.acceptedCount })}</p><Button look="lime" onClick={() => setAgain(true)}>{t("result.again")}</Button><Button look="night" busy={busy} disabled={!session.acceptedCount} onClick={build}>{t("result.buildAnyway")}</Button></>}
-    {(phase === "queued" || phase === "running") && <>{h("result.building")}<p>{t(`stage.${current?.stage ?? "prepare"}`)}</p><Progress value={current?.progress ?? 0} label={t("result.building")} /><p className="small">{t("result.leave")}</p>{services.kind === "mock" && <p className="small">{t("jobs.simulated")}</p>}<LinkButton look="night" to="/studio/jobs">{t("nav.jobs")}</LinkButton></>}
+    {phase === "discarded" && <>{h("result.discarded")}<p>{t("result.discardedDetail")}</p>{repeat}</>}
+    {phase === "ready" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.enough")}<p>{t("result.enoughDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button>{repeat}</>}
+    {phase === "incomplete" && <><CircleAlert size={64} className="poor" aria-hidden />{h("guide.not_enough_views")}<p>{engine ? t("result.tooFew", { count: session.acceptedCount, minimum: engine.minimum }) : t("result.incompleteDetail", { count: session.acceptedCount })}</p><Button look="lime" onClick={() => setAgain(true)}>{t("result.again")}</Button><Button look="night" busy={busy} disabled={!session.acceptedCount || !enough} onClick={build}>{t("result.buildAnyway")}</Button></>}
+    {(phase === "queued" || phase === "running") && <>{h("result.building")}{current ? <JobProgress job={current} engine={engine?.id} /> : <Progress value={null} label={t("result.building")} />}<p className="small">{t("result.leave")}</p>{services.kind === "mock" && <p className="small">{t("jobs.simulated")}</p>}<LinkButton look="night" to="/studio/jobs">{t("nav.jobs")}</LinkButton></>}
     {phase === "succeeded" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.ready")}<p>{t("result.readyDetail")}</p><LinkButton look="lime" to={`/studio/models/${current!.modelId}`}>{t("result.review")}</LinkButton></>}
-    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{t(`jobError.${current!.error!.code}`)}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={() => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); })}>{t("common.retry")}</Button> : null}{repeat}</>}
-    {phase === "cancelled" && <>{h("result.cancelled")}<Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button>{repeat}</>}
+    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{t(`jobError.${current!.error!.code}`)} {jobFix(current!.error!.code)}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={() => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); })}>{t("common.retry")}</Button> : null}{repeat}</>}
+    {phase === "cancelled" && <>{h("result.cancelled")}{features.rebuildAfterCancel ? <Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button> : <p>{t("jobs.cancelledFinal")}</p>}{repeat}</>}
     <StartCapture open={again} dishId={dish.id} onClose={() => setAgain(false)} />
   </section>;
 }

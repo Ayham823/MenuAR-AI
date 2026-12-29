@@ -19,3 +19,8 @@ export const dateTime = (iso: string) => new Intl.DateTimeFormat(LOCALE, { month
 export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join("");
 }
+/** "45 s", "3 min 20 s" or "1 h 5 min". */
+export function duration(ms: number): string {
+  const seconds = Math.round(ms / 1000), minutes = Math.floor(seconds / 60);
+  return minutes < 1 ? `${seconds} s` : minutes < 60 ? `${minutes} min ${seconds % 60} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}

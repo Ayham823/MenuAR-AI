@@ -2,7 +2,7 @@
 import { AlertTriangle, Check, CircleAlert, Info, LoaderCircle, SearchX, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
 import { createContext, use, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Link, type LinkProps } from "react-router";
-import { ServiceError } from "../contracts/services";
+import { ServiceError, type ServiceErrorCode } from "../contracts/services";
 import { t, type TextKey } from "../i18n";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "plain";
@@ -52,7 +52,8 @@ export function Notice({ tone = "info", children, role }: { tone?: Tone; childre
   const Icon = NOTICE[tone];
   return <div className={`notice ${tone}`} role={role}><Icon size={18} aria-hidden /><div>{children}</div></div>;
 }
-export const Progress = ({ value, label }: { value: number; label: string }) => <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}><i style={{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }} /></div>;
+/** Without a value it only shows that work is going on. */
+export const Progress = ({ value, label }: { value: number | null; label: string }) => value === null ? <div className="progress waiting" role="progressbar" aria-label={label}><i /></div> : <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}><i style={{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }} /></div>;
 
 export function EmptyState({ title, detail, icon: Icon = UtensilsCrossed, action, tone = "plain", level: Heading = "h2" }: { title: string; detail?: string; icon?: LucideIcon; action?: ReactNode; tone?: Tone; level?: "h1" | "h2" | "h3" }) {
   return <div className={`state ${tone}`} role={tone === "bad" ? "alert" : undefined}><span className="glyph"><Icon size={26} aria-hidden /></span><Heading style={{ fontSize: "var(--t-xl)" }}>{title}</Heading>{detail && <p>{detail}</p>}{action}</div>;
@@ -119,14 +120,16 @@ export function PageHead({ title, detail, actions }: { title: string; detail?: R
 /** Run a service call with busy state and an error toast. */
 export function useAction() {
   const [busy, setBusy] = useState(false), toast = useToast();
-  const run = useCallback(async <T,>(work: () => Promise<T>, after?: (result: T) => void) => {
+  /** `words` replaces the general message of an error code where the page knows better. */
+  const run = useCallback(async <T,>(work: () => Promise<T>, after?: (result: T) => void, words: Partial<Record<ServiceErrorCode, TextKey>> = {}) => {
     setBusy(true);
     try {
       const result = await work();
       after?.(result);
       return result;
     } catch (error) {
-      toast(errorText(error), "bad");
+      const better = error instanceof ServiceError && words[error.code];
+      toast(better ? t(better) : errorText(error), "bad");
       return undefined;
     } finally {
       setBusy(false);

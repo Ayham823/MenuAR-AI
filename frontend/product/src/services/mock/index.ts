@@ -66,6 +66,7 @@ export function createMockServices(store = new MockStore()): Services & { store:
 
   return {
     kind: "mock",
+    features: { engines: [], autoCapture: true, detailedProgress: true, rebuildAfterCancel: true, deleteCapturedDish: true, restaurantCover: true },
     store,
     account: {
       current: () => call("account.current", () => store.data.account),
@@ -146,7 +147,7 @@ export function createMockServices(store = new MockStore()): Services & { store:
     captureSessions: {
       list: () => call("captureSessions.list", () => [...store.data.sessions].sort((a, b) => b.createdAt.localeCompare(a.createdAt))),
       get: (id) => call("captureSessions.get", () => find(store.data.sessions, id)),
-      create: ({ dishId, scenario }) => call("captureSessions.create", () => store.change((draft) => {
+      create: ({ dishId, scenario = "smooth" }) => call("captureSessions.create", () => store.change((draft) => {
         find(draft.dishes, dishId);
         const session: CaptureSession = { id: newId(), dishId, status: "active", acceptedCount: 0, rejectedCount: 0, plannedCount: PLAN.length, scenario, createdAt: now(), updatedAt: now(), jobId: null };
         draft.sessions.push(session);

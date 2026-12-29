@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "../../../frontend/product/testing/unit";
-import { createHttpServices } from "../../../frontend/product/src/services/http";
+import { createHttpServices, SIGNED_OUT } from "../../../frontend/product/src/services/http";
 import type { GuidanceEvent } from "../../../frontend/product/src/contracts/types";
 
 const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -26,6 +26,23 @@ describe("requests", () => {
     await services.dishes.addImage("d1", { blob: new Blob(["x"]), alt: "Soup" });
     expect((calls[0]!.body as FormData).get("alt")).toBe("Soup");
   });
+  it("starts a capture with an engine and sends each photo as `image`", async () => {
+    const { services, calls } = api(() => reply(200, {}));
+    await services.captureSessions.create({ dishId: "d1", engine: "plate-orbit-v1", scenario: "smooth" });
+    await services.captureSessions.addFrame!("s1", new Blob(["x"], { type: "image/jpeg" }));
+    expect(calls[0]!.body).toBe('{"dishId":"d1","engine":"plate-orbit-v1"}');
+    expect(calls[1]!.url).toBe("https://api.example/product/capture-sessions/s1/frames");
+    expect((calls[1]!.body as FormData).get("image")).toBeInstanceOf(Blob);
+  });
+  it("announces an ended sign-in, but not a wrong password", async () => {
+    const heard = vi.fn(), { services } = api(() => reply(401));
+    window.addEventListener(SIGNED_OUT, heard);
+    await services.account.signIn({ email: "a", password: "b" }).catch(() => {});
+    expect(heard).not.toHaveBeenCalled();
+    await services.dishes.list().catch(() => {});
+    expect(heard).toHaveBeenCalledOnce();
+    window.removeEventListener(SIGNED_OUT, heard);
+  });
   it.each([[404, "not_found"], [409, "conflict"], [401, "unauthorized"], [403, "unauthorized"], [413, "too_large"], [422, "invalid"], [500, "unavailable"]])("turns HTTP %i into %s and keeps the request id", async (status, code) => {
     const { services } = api(() => reply(status, { error: { code: "x", request_id: "r-1" } }));
     await expect(services.dishes.list()).rejects.toMatchObject({ code, requestId: "r-1" });
@@ -49,7 +66,7 @@ describe("guidance socket", () => {
     close() { this.onclose?.(); }
   }
   afterEach(() => { vi.useRealTimers(); FakeSocket.all = []; });
-  it("drops late events, reconnects after a break and stays closed when closed", () => {
+  it("drops late events, reconnects after a break and stays closed when closed", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("WebSocket", FakeSocket);
     const seen: number[] = [], links: string[] = [];
@@ -61,7 +78,7 @@ describe("guidance socket", () => {
     channel.send({ type: "shutter" });
     expect(first!.sent).toEqual(['{"type":"shutter"}']);
     first!.onclose!();
-    vi.advanceTimersByTime(600);
+    await vi.advanceTimersByTimeAsync(600);
     expect(FakeSocket.all.length).toBe(2);
     FakeSocket.all[1]!.onopen!();
     push(FakeSocket.all[1]!, 5);
@@ -70,5 +87,29 @@ describe("guidance socket", () => {
     expect(FakeSocket.all.length).toBe(2);
     expect(seen).toEqual([1, 3, 5]);
     expect(links).toEqual(["connecting", "live", "interrupted", "live", "closed"]);
+  });
+  it.each([[() => reply(404), "gone"], [() => reply(200, { status: "cancelled" }), "cancelled"]])("stops asking when the capture is %s", async (response) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const links: string[] = [];
+    api(response).services.guidance.connect("s1", { event: () => {}, connection: (state) => links.push(state) });
+    FakeSocket.all[0]!.onclose!();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(FakeSocket.all.length).toBe(1);
+    expect(links).toEqual(["connecting", "interrupted", "closed"]);
+  });
+  it("goes on trying while the server is unreachable, and at once when the network returns", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    let up = false;
+    const channel = api(() => (up ? reply(200, { status: "active" }) : Promise.reject(new TypeError("offline")))).services.guidance.connect("s1", { event: () => {}, connection: () => {} });
+    window.dispatchEvent(new Event("offline"));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(FakeSocket.all.length).toBe(1);
+    up = true;
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeSocket.all.length).toBe(2);
+    channel.close();
   });
 });

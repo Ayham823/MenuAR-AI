@@ -1,6 +1,11 @@
+import { ServiceError } from "../../contracts/services";
+import type { TextKey } from "../../i18n";
+import { encode, FRAME } from "../../lib/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type CameraState = "off" | "asking" | "live" | "denied" | "none" | "busy" | "insecure";
+
+export const PROBLEM: Partial<Record<CameraState, [TextKey, TextKey]>> = { denied: ["capture.denied", "capture.deniedDetail"], none: ["capture.noCamera", "capture.noCameraDetail"], busy: ["capture.busy", "capture.busyDetail"], insecure: ["capture.insecure", "capture.insecureDetail"] };
 
 export function cameraFailure(error: unknown): CameraState {
   const name = error instanceof DOMException || error instanceof Error ? error.name : "";
@@ -10,8 +15,8 @@ export function cameraFailure(error: unknown): CameraState {
 }
 
 /**
- * A local preview of this device's camera. The stream goes to one <video> element and nowhere else:
- * no frame is read, stored or sent. Real capture belongs to the camera and quality engines.
+ * This device's camera in one <video> element. A frame is read only when `shoot` is called, which the
+ * photo screen does after the person agreed and pressed the shutter. The simulator never calls it.
  */
 export function useCamera(enabled: boolean) {
   const video = useRef<HTMLVideoElement>(null), [state, setState] = useState<CameraState>("off"), [devices, setDevices] = useState<string[]>([]), [device, setDevice] = useState<string>(), [front, setFront] = useState(false), [attempt, setAttempt] = useState(0);
@@ -34,5 +39,10 @@ export function useCamera(enabled: boolean) {
     return () => { live = false; stream?.getTracks().forEach((track) => track.stop()); if (video.current) video.current.srcObject = null; };
   }, [enabled, device, attempt]);
   const next = useCallback(() => setDevice((now) => { const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0], index = devices.indexOf(now ?? track?.getSettings().deviceId ?? ""); return devices[(index + 1) % devices.length]; }), [devices]);
-  return { video, state, front, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
+  const shoot = useCallback(async () => {
+    const element = video.current;
+    if (!element?.videoWidth || !element.srcObject) throw new ServiceError("invalid", "camera");
+    return encode(element, element.videoWidth, element.videoHeight, FRAME.side, FRAME.type, FRAME.quality);
+  }, []);
+  return { video, state, front, shoot, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
 }

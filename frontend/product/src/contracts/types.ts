@@ -107,6 +107,7 @@ export interface CaptureSession {
   acceptedCount: number;
   rejectedCount: number;
   plannedCount: number;
+  /** The chosen engine on a real server, or the story in the simulator. */
   scenario: string;
   createdAt: IsoTime;
   updatedAt: IsoTime;

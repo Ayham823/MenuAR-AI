@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e",
+    "test:server": "playwright test --config playwright.server.config.ts",
+    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e && npm run test:server",
     "assets": "node tools/build-assets.mjs"
   },
   "dependencies": {

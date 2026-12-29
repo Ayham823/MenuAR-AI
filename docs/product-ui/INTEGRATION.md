@@ -1,39 +1,54 @@
-# Product UI: what the shared code must provide
+# Product UI: what the product server still needs
 
-For Codex and anyone who connects `frontend/product` to the backend, E06 and reconstruction. Everything here is a **proposal**; nothing outside `frontend/product`, `tests/product_ui` and `docs/product-ui` was changed. The endpoint table and message format are in [contracts/README.md](../../frontend/product/src/contracts/README.md).
+For Codex. Checked on 2026-12-30 against `backend/product_server.py`, `product_capture.py` and `product_rebuild.py` of `69925b4`. The request table is in [contracts/README.md](../../frontend/product/src/contracts/README.md). What the server cannot do is listed once in the app, as `FEATURES` in [services/http](../../frontend/product/src/services/http/index.ts): when one of these is added, change the flag there.
 
-## Switching the app to a real server
+## 1. Switch on native capture
 
-Build with `VITE_SERVICES=http` and `VITE_API_BASE_URL=/product/v1` (or another base). [createServices](../../frontend/product/src/services/index.tsx) is the only place that picks the adapter. With `http`, the simulator, the demo notices and the demo controls disappear. `VITE_PUBLIC_MENU_ORIGIN` is the public https address printed in QR codes.
+The app now takes camera photos itself and sends them to `POST /capture-sessions/{id}/frames`. It stays off while `/capture-upload.js` is on the page, so no photo is sent twice.
 
-## Needed changes, most important first
+**To switch it on, stop adding that script to `index.html`** in `product_server.py`. Nothing else is needed: the app checks for the tag. Then `backend/capture-upload.js` and its route can go. Tests cover both states.
 
-1. **Page headers.** `backend/security.py` sends `camera=()`, `X-Frame-Options: DENY` and `default-src 'none'`. Those block the capture camera, the studio's menu preview and the app itself. The product pages need these (checked by `tests/product_ui/e2e/headers.spec.ts`, which reads them from this file):
+## 2. Problems that stop a person
 
-   ```text
-Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'
+| Problem | Today | Needed |
+|---|---|---|
+| A cancelled build is a dead end | `retry` needs `failed`, and `POST /jobs` needs a session without a job, so the photos can't be used again | Allow a retry of `cancelled` |
+| A cancelled build keeps running | The engine is not stopped and holds the lock, so later builds wait up to 20 minutes | Stop the process |
+| A build is lost when the server restarts | The job stays `queued` or `running` for ever | Mark such jobs `failed` at start |
+| Photos can't be deleted | No endpoint for frames, sessions or a dish with captures. The app says so before it asks for consent | Delete for a session with its frames, and for a dish with everything it owns |
+| Phones can't connect | Only `127.0.0.1` and `localhost` are answered, over http | A public https address with its host in the list, and `Secure` cookies |
+
+**Engine crash found on 2026-12-30.** One real run of `outline-hull-v1` through the app, with 12 rendered pictures of a sample burger on a patterned table, failed after 97 seconds. All 12 photos were linked (893 points) and the first food mask looked right, but no linked point fell on the smooth food. `table_up` in `ai/outline_hull.py` then stops with an `AxisError` on the empty list, and `outline_trial.py` only catches the "too few points around the food" message. The person sees "The 3D engine stopped". Needed: a clean failure with its own code. Smooth real food may meet the same crash.
+
+## 3. Information that is missing or misleading
+
+| Field | Today | Needed |
+|---|---|---|
+| `distance`, `height`, `sharpness` | Always `warn`, though nothing is measured. The app hides them | Leave out, or add `unknown`, until something measures them |
+| `viewpoints[].azimuthDeg` | Even steps by photo count, not where the camera was. The app shows a count instead | Real positions with `pose`, or none |
+| Session status | A full capture ends as `incomplete`, with the code `not_enough_views`. The app shows "Ready to build" when the engine's minimum is met | A status for "enough to build", without judging coverage |
+| Job `stage` and `progress` | `align` and 0.1 for the whole run. The app shows elapsed time only | Real steps, then set `detailedProgress` |
+| Job `error.code` | A timeout and an engine crash are both `engine_unavailable`; `photos_not_linked` says `retryable: true` though the same photos usually fail again | `timeout` as its own code |
+| Guidance | No direction, blur check or automatic photo | E06 with a pose. The app then needs a `target` and `code`, and never works them out itself |
+| `coverImageUrl` | Anything but `null` is refused, so the cover picker is hidden | Accept one of the restaurant's own `/images/{id}` |
+| Engines | The app repeats their ids and photo counts | `GET /engines` with id, minimum and count |
+
+## 4. Headers
+
+The app works under the server's current policy. This stricter one is tested too (`tests/product_ui/e2e/headers.spec.ts` reads it from here):
+
+```text
+Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'
 Permissions-Policy: camera=(self), xr-spatial-tracking=(self), fullscreen=(self), microphone=(), geolocation=(), payment=(), usb=()
 X-Frame-Options: SAMEORIGIN
-   ```
+```
 
-2. **Static hosting.** Serve `frontend/product/dist` with a fallback to `index.html` for unknown paths. Send `.usdz` as `model/vnd.usdz+zip` and `.glb` as `model/gltf-binary`. If it is not hosted at `/`, build with `vite build --base=/product/`.
-3. **Restaurant, menu, dish and publishing storage.** The backend has no such records yet. The rules the mock enforces must move to the server: a dish needs a price and a confirmed allergen list before it is published, and `GET /public/menus/{slug}` returns only published dishes and approved models.
-4. **Real sign-in and authorization.** The interface sends credentials to the server and trusts its answer. It never decides access. The mock accepts any password and must not be deployed.
-5. **Capture guidance (E06).** One socket per session that sends `GuidanceEvent`. Mapping from `ai/contracts/decision.py`:
+`Cache-Control: no-store` also covers the app's own files and the 3D models, so a guest downloads them again on every visit. Files under `/assets/` have unique names and can be cached for a year; models and photos can use `private` with a short time.
 
-   | `DecisionOutput` | `GuidanceEvent` |
-   |---|---|
-   | `selected.action` | `action` (same six values) |
-   | `selected.view_id` and that candidate's `pose` | `target` |
-   | `capture.disposition`, `capture.reason` | `photo.disposition`, `photo.code` |
-   | not in the contract | `code`, `pose`, the four levels, `countdown`, `viewpoints` |
+## 5. Size and files
 
-   The last row needs a small live-guidance adapter beside E06. The interface maps `code` to wording and never works out a direction, a score or a next view itself. If no pose is known, send `pose.value: null` with `knowledge: "unknown"`.
-6. **Photos.** The app only previews the camera: it does not read, store or send a frame. Uploading needs the owner's capture authorization, then an endpoint and a frame format from the camera engine. The `shutter` command is where it connects.
-7. **Processing and models.** Jobs report the stages `prepare, align, shape, texture, package`, progress from 0 to 1, and an error code with `retryable`. `backend/engine_catalog.py` can supply `ModelVersion.engine`.
-8. **Size.** Send `scale: "metric"`, `status: "verified"`, the named reference and `knowledge: "measured"` together, or the app shows "Preview size". GLB and USDZ must then hold the same measured size, since AR locks resizing.
-9. **Model files.** No Draco or KTX2 compression: the viewer fetches those decoders from `gstatic.com`, which the policy above blocks. Aim for under 6 MB for GLB and under 15 MB for USDZ.
+Send `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together, or the app shows "Preview size". Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.
 
-## Continuous integration
+## 6. Continuous integration
 
-To run these checks on GitHub, a job needs Node 22.12 or newer, then `npm ci`, `npx playwright install --with-deps chromium` and `npm test`, all in `frontend/product`. `.github/` is outside this work package, so the job is not added.
+`npm test` in `frontend/product` runs everything. The server tests also need the repository's `.venv` and the packages in `requirements/product-http.txt` under `.local/product/deps`.
