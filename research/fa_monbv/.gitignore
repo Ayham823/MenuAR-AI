@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local configuration
+.env
+.env.*
+.local/
+
+# Private research data
+workspace/
+datasets/
+artifacts/
+checkpoints/
+results/
+runs/
+logs/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# IDE
+.vscode/
