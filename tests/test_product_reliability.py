@@ -1,0 +1,546 @@
+"""Builds, deletion, isolation and the geometry gate of the product server."""
+
+import json
+import sqlite3
+import sys
+import threading
+import unittest
+from contextlib import closing
+from importlib.util import find_spec
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic, sleep
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from backend import product_records as records
+from backend import product_store
+from backend.product_engines import ENGINES, unverified, verification
+from backend.product_lifecycle import SingleServer, cleanup
+from backend.product_server import API, Throttle, create_app
+
+ORIGIN = "http://127.0.0.1:5181"
+PASSED = unverified("x") | dict(status="passed", reason=None, reasons=[])
+FAILED = unverified("no_food_geometry") | dict(status="failed")
+
+
+def built(folder, level, trial, images):
+    output = folder / level / "output"
+    output.mkdir(parents=True)
+    for ext in ("glb", "usdz"):
+        (output / ("test." + ext)).write_bytes(b"fixture " + ext.encode())
+    trial.update(status="succeeded", model="test", metrics={"triangles": 44, "registered": 4})
+
+
+def picture(seed, **options):
+    from PIL import Image
+
+    image, out = Image.effect_noise((120, 120), 40 + seed), BytesIO()
+    image.save(out, "JPEG", **options)
+    return {"image": ("a.jpg", out.getvalue(), "image/jpeg")}
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.app = create_app(self.root)
+        self.guest = self.browser()
+        self.a, self.dish_a = self.restaurant("a")
+
+    def browser(self):
+        return self.enterContext(TestClient(self.app, base_url=ORIGIN, headers={"Origin": ORIGIN}))
+
+    def database(self):
+        return closing(sqlite3.connect(self.root / "product.sqlite"))
+
+    def restaurant(self, name):
+        api = self.browser()
+        api.post(
+            API + "/account/sign-up",
+            json=dict(email=f"{name}@example.test", password="local-test-password", name=name),
+        ).raise_for_status()
+        form = api.get(API + "/restaurant").json()
+        del form["id"], form["onboarded"]
+        api.put(API + "/restaurant", json=form | dict(name=name, slug=name)).raise_for_status()
+        category = api.post(API + "/categories", json={"name": "Lunch"}).json()["id"]
+        fields = dict(categoryId=category, name="Pie", description="", priceMinor=800)
+        lists = dict(ingredients=[], allergens=[], allergensConfirmed=True, diets=[])
+        answer = api.post(API + "/dishes", json=fields | lists | dict(available=True))
+        return api, answer.raise_for_status().json()["id"]
+
+    def ready(self, api, dish):
+        """A capture that can be built, without sending photos."""
+        sid = api.post(API + "/capture-sessions", json={"dishId": dish}).json()["id"]
+        with self.database() as db, db:
+            from backend.product_server import save
+
+            for (data,) in db.execute("SELECT data FROM owners").fetchall():
+                state = json.loads(data)
+                for row in state["sessions"]:
+                    if row["id"] == sid:
+                        row.update(status="incomplete", acceptedCount=4)
+                        for i in range(4):
+                            jpeg = picture(i)["image"][1]
+                            from hashlib import sha256
+
+                            db.execute(
+                                "INSERT INTO product_frames VALUES(?,?,?,?)",
+                                (sid, i, sha256(jpeg).hexdigest(), jpeg),
+                            )
+                        save(db, state)
+        return sid
+
+    def until(self, test, seconds=20):
+        deadline = monotonic() + seconds
+        while monotonic() < deadline:
+            value = test()
+            if value:
+                return value
+            sleep(0.02)
+        self.fail("Nothing changed in time")
+
+    def ended(self, api, job):
+        def look():
+            now = api.get(API + "/jobs/" + job["id"]).json()
+            return now["status"] not in ("queued", "running") and now
+
+        return self.until(look)
+
+    def build(self, api, dish, check=PASSED, engine=built):
+        with (
+            patch("backend.product_rebuild.run_engine", engine),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(check)),
+        ):
+            sid = self.ready(api, dish)
+            job = api.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
+            return self.ended(api, job)
+
+
+class BuildTests(Case):
+    def test_another_restaurant_can_delete_during_a_build(self):
+        b, dish_b = self.restaurant("b")
+        running, go = threading.Event(), threading.Event()
+
+        def slow(*args):
+            running.set()
+            go.wait(20)
+            built(*args)
+
+        with (
+            patch("backend.product_rebuild.run_engine", slow),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
+            sid = self.ready(self.a, self.dish_a)
+            job = self.a.post(API + "/jobs", json={"sessionId": sid}).json()
+            self.assertTrue(running.wait(10))
+            other = b.post(API + "/capture-sessions", json={"dishId": dish_b}).json()["id"]
+            try:
+                self.assertEqual(b.delete(f"{API}/capture-sessions/{other}").status_code, 204)
+                refused = self.a.delete(f"{API}/capture-sessions/{sid}")
+                self.assertEqual(refused.status_code, 409)
+                self.assertEqual(refused.json()["error"]["reason"], "build_running")
+            finally:
+                go.set()
+            self.assertEqual(self.ended(self.a, job)["status"], "succeeded")
+
+    def test_delete_succeeds_while_a_model_is_being_downloaded(self):
+        job = self.build(self.a, self.dish_a)
+        file = self.root / "assets" / (job["modelId"] + ".glb")
+        path = f"{API}/capture-sessions/{job['sessionId']}"
+        with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+            self.assertEqual(self.a.delete(path).status_code, 204)
+            self.assertEqual(cleanup(self.root / "product.sqlite", self.root), 1)
+        self.assertTrue(file.exists())
+        self.assertEqual(self.a.delete(path).status_code, 404)
+        self.assertEqual(self.a.get(f"{API}/assets/{file.name}").status_code, 404)
+        self.assertEqual(cleanup(self.root / "product.sqlite", self.root), 0)
+        self.assertFalse(file.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "Only Windows refuses to delete an open file")
+    def test_delete_with_a_really_open_file(self):
+        job = self.build(self.a, self.dish_a)
+        with (self.root / "assets" / (job["modelId"] + ".glb")).open("rb"):
+            path = f"{API}/capture-sessions/{job['sessionId']}"
+            self.assertEqual(self.a.delete(path).status_code, 204)
+
+    def test_deleting_a_cancelled_build_leaves_no_files(self):
+        running, go = threading.Event(), threading.Event()
+
+        def slow(*args):
+            running.set()
+            go.wait(20)
+            built(*args)
+
+        with patch("backend.product_rebuild.run_engine", slow):
+            sid = self.ready(self.a, self.dish_a)
+            job = self.a.post(API + "/jobs", json={"sessionId": sid}).json()
+            self.assertTrue(running.wait(10))
+            self.a.post(f"{API}/jobs/{job['id']}/cancel").raise_for_status()
+            self.assertEqual(self.a.delete(f"{API}/capture-sessions/{sid}").status_code, 204)
+            go.set()
+            self.until(lambda: not (self.root / "runs" / job["id"]).exists())
+        self.assertEqual(self.a.get(API + "/models").json(), [])
+        self.assertEqual(list(self.root.glob("assets/*")), [])
+
+    def test_waiting_builds_run_in_order_and_a_cancelled_one_never_starts(self):
+        started, go = [], threading.Event()
+
+        def engine(folder, *args):
+            started.append(folder.name)
+            go.wait(20)
+            built(folder, *args)
+
+        with (
+            patch("backend.product_rebuild.run_engine", engine),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
+            jobs = [
+                self.a.post(
+                    API + "/jobs", json={"sessionId": self.ready(self.a, self.dish_a)}
+                ).json()
+                for _ in range(3)
+            ]
+            full = self.a.post(API + "/jobs", json={"sessionId": self.ready(self.a, self.dish_a)})
+            self.assertEqual(full.json()["error"]["reason"], "too_many_builds")
+            self.a.post(f"{API}/jobs/{jobs[1]['id']}/cancel").raise_for_status()
+            go.set()
+            self.ended(self.a, jobs[2])
+        self.assertEqual(started, [jobs[0]["id"], jobs[2]["id"]])
+
+    def test_stopping_the_server_reports_an_interrupted_build(self):
+        running = threading.Event()
+
+        def engine(folder, level, trial, images):
+            from backend.playground import cancelled
+
+            running.set()
+            while not cancelled.get()():
+                sleep(0.01)
+            trial.update(status="failed", reason="engine_error")
+
+        with patch("backend.product_rebuild.run_engine", engine):
+            sid = self.ready(self.a, self.dish_a)
+            job = self.a.post(API + "/jobs", json={"sessionId": sid}).json()
+            self.assertTrue(running.wait(10))
+            self.app.state.worker.stop()
+        after = self.a.get(f"{API}/jobs/{job['id']}").json()
+        self.assertEqual(after["error"]["reason"], "server_restarted")
+        self.assertEqual(self.a.get(API + "/health").status_code, 503)
+
+    def test_stages_come_only_from_the_engine(self):
+        seen = []
+
+        def engine(folder, level, trial, images):
+            from backend.playground import cancelled
+
+            (folder / level).mkdir()
+            stopped = cancelled.get()
+            stopped()
+            seen.append(self.a.get(API + "/jobs").json()[0])
+            for word in ("shape", "align", "nonsense"):
+                (folder / level / "stage.txt").write_text(word)
+                stopped()
+                seen.append(self.a.get(API + "/jobs").json()[0])
+            built(folder, level, trial, images)
+
+        def check(*_):
+            seen.append(self.a.get(API + "/jobs").json()[0])
+            return dict(PASSED)
+
+        with (
+            patch("backend.product_rebuild.run_engine", engine),
+            patch("backend.product_rebuild.verify_geometry", check),
+        ):
+            sid = self.ready(self.a, self.dish_a)
+            job = self.a.post(API + "/jobs", json={"sessionId": sid}).json()
+            job = self.ended(self.a, job)
+        self.assertEqual(
+            [x["stage"] for x in seen], ["prepare", "shape", "shape", "shape", "verify"]
+        )
+        self.assertEqual({x["progress"] for x in [*seen, job]}, {None})
+        self.assertEqual(job["diagnostics"]["registeredPhotos"], 4)
+        self.assertIsNone(job["diagnostics"]["reprojectionErrorPx"])
+        self.assertIsNotNone(job["diagnostics"]["waitSeconds"])
+        self.assertTrue((self.root / "runs" / job["id"] / "record.json").is_file())
+
+    def test_a_stopped_engine_leaves_no_process(self):
+        from backend.playground import cancelled, run_measured
+
+        beat = self.root / "beat"
+        code = (
+            "import sys,time,pathlib\n"
+            "while True: pathlib.Path(sys.argv[1]).write_text(str(time.time())); time.sleep(.05)"
+        )
+        token = cancelled.set(beat.exists)
+        try:
+            run_measured([sys.executable, "-c", code, str(beat)], timeout=20)
+        finally:
+            cancelled.reset(token)
+        sleep(0.3)
+        last = beat.read_text()
+        sleep(0.5)
+        self.assertEqual(beat.read_text(), last)
+
+    def test_only_one_server_uses_a_data_folder(self):
+        with SingleServer(self.root), self.assertRaises(SystemExit), SingleServer(self.root):
+            pass
+        with SingleServer(self.root):
+            pass
+
+
+class GeometryGateTests(Case):
+    def publish(self):
+        self.a.put(f"{API}/dishes/{self.dish_a}/publication", json={"published": True})
+        self.a.put(API + "/publication", json={"published": True}).raise_for_status()
+
+    def shown(self):
+        return self.guest.get(API + "/public/menus/a").json()["dishes"][0]["model"]
+
+    def test_failed_geometry_is_a_failed_build_without_a_model(self):
+        job = self.build(self.a, self.dish_a, FAILED)
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(
+            job["error"],
+            dict(code="geometry_rejected", retryable=True, reason="no_food_geometry"),
+        )
+        self.assertEqual(self.a.get(API + "/models").json(), [])
+        self.assertEqual(list(self.root.glob("assets/*")), [])
+
+    def test_an_unverified_model_can_be_seen_but_not_approved(self):
+        job = self.build(self.a, self.dish_a, unverified("cameras_unavailable"))
+        model = self.a.get(f"{API}/models/{job['modelId']}").json()
+        self.assertEqual(model["verification"]["reason"], "cameras_unavailable")
+        self.assertEqual(self.a.get(model["assets"]["glbUrl"]).status_code, 200)
+        answer = self.a.post(f"{API}/models/{model['id']}/review", json={"approve": True})
+        self.assertEqual(answer.status_code, 409)
+        self.assertEqual(answer.json()["error"]["reason"], "geometry_not_verified")
+        rejected = self.a.post(
+            f"{API}/models/{model['id']}/review",
+            json=dict(approve=False, note="Table only", defects=["missing_food"]),
+        ).json()
+        self.assertEqual((rejected["review"], rejected["defects"]), ("rejected", ["missing_food"]))
+
+    def test_a_model_approved_before_the_check_is_no_longer_public(self):
+        job = self.build(self.a, self.dish_a)
+        self.publish()
+        self.a.post(
+            f"{API}/models/{job['modelId']}/review", json=dict(approve=True, note="Private note")
+        ).raise_for_status()
+        shown = self.shown()
+        self.assertEqual(shown["id"], job["modelId"])
+        self.assertEqual((shown["reviewNote"], shown["sessionId"]), (None, None))
+        self.assertNotIn("defects", shown)
+        with self.database() as db, db:
+            data = db.execute("SELECT data FROM owners WHERE slug='a'").fetchone()[0]
+            state = json.loads(data)
+            del state["models"][0]["verification"]
+            db.execute("UPDATE owners SET data=? WHERE slug='a'", (json.dumps(state),))
+        self.assertIsNone(self.shown())
+        self.assertEqual(self.guest.get(shown["assets"]["glbUrl"]).status_code, 404)
+        reason = self.a.get(API + "/models").json()[0]["verification"]["reason"]
+        self.assertEqual(reason, "not_checked")
+
+    def test_unexpected_check_results_never_pass(self):
+        good = dict(format="menuar.geometry-check.v1", status="passed", reason=None, reasons=[])
+        good |= dict(glb_sha256="a", warnings=["low_texture"], metrics={"components": 1, "x": "y"})
+        result = verification(good, 0, "a")
+        self.assertEqual((result["status"], result["warnings"]), ("passed", ["low_texture"]))
+        self.assertEqual(result["metrics"], {"components": 1, "x": None})
+        for report, code, digest in (
+            (good, 1, "a"),
+            (good, 2, "a"),
+            (good, 0, "b"),
+            (good | dict(reasons=["background_only"]), 0, "a"),
+            (good | dict(checks=[dict(id="food", status="failed")]), 0, "a"),
+            (good | dict(format="other"), 0, "a"),
+            (None, 0, "a"),
+        ):
+            with self.subTest(report=report, code=code):
+                self.assertEqual(verification(report, code, digest), unverified("check_error"))
+
+    def test_old_model_versions_can_be_removed(self):
+        first, second = (self.build(self.a, self.dish_a)["modelId"] for _ in range(2))
+        self.a.post(f"{API}/models/{second}/review", json={"approve": True}).raise_for_status()
+        self.assertEqual(self.a.delete(f"{API}/models/{second}").status_code, 409)
+        self.assertEqual(self.a.delete(f"{API}/models/{first}").status_code, 204)
+        self.assertEqual(
+            sorted(p.name for p in self.root.glob("assets/*")), [second + ".glb", second + ".usdz"]
+        )
+        self.assertEqual(self.build(self.a, self.dish_a)["status"], "succeeded")
+        self.assertEqual(self.a.get(API + "/models").json()[0]["revision"], 3)
+
+
+class PlatformTests(Case):
+    def test_engines_describe_what_the_product_offers(self):
+        self.assertEqual(self.guest.get(API + "/engines").status_code, 401)
+        found = self.a.get(API + "/engines").raise_for_status().json()
+        self.assertEqual([e["id"] for e in found], list(ENGINES))
+        orbit = next(e for e in found if e["id"] == "plate-orbit-v1")
+        self.assertEqual((orbit["minimumPhotos"], orbit["rounds"]), (24, [12, 12]))
+        for engine in found:
+            self.assertTrue(engine["limitations"])
+            self.assertEqual(
+                engine["availability"]["available"], not engine["availability"]["reasons"]
+            )
+
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_cover_images_belong_to_one_restaurant(self):
+        b, _ = self.restaurant("b")
+        done = self.a.post(API + "/restaurant/cover", files=picture(1)).raise_for_status().json()
+        url = done["branding"]["coverImageUrl"]
+        self.assertEqual(self.a.get(url).status_code, 200)
+        self.assertEqual(b.get(url).status_code, 404)
+        form = b.get(API + "/restaurant").json()
+        del form["id"], form["onboarded"]
+        form["branding"]["coverImageUrl"] = url
+        stolen = b.put(API + "/restaurant", json=form)
+        self.assertEqual(stolen.status_code, 422)
+        self.assertEqual(stolen.json()["error"]["reason"], "not_your_image")
+        self.assertIsNone(b.get(API + "/restaurant").json()["branding"]["coverImageUrl"])
+        form["branding"]["coverImageUrl"] = "https://elsewhere.test/a.jpg"
+        self.assertEqual(b.put(API + "/restaurant", json=form).status_code, 422)
+        self.assertEqual(self.guest.get(url).status_code, 404)
+        self.a.put(f"{API}/dishes/{self.dish_a}/publication", json={"published": True})
+        self.a.put(API + "/publication", json={"published": True}).raise_for_status()
+        self.assertEqual(self.guest.get(url).status_code, 200)
+        second = self.a.post(API + "/restaurant/cover", files=picture(2)).json()
+        self.assertNotEqual(second["branding"]["coverImageUrl"], url)
+        self.assertEqual(self.a.get(url).status_code, 404)
+        self.a.delete(API + "/restaurant/cover").raise_for_status()
+        self.assertIsNone(self.a.get(API + "/restaurant").json()["branding"]["coverImageUrl"])
+
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_capture_photos_are_private_and_a_repeated_request_counts_once(self):
+        b, _ = self.restaurant("b")
+        sid = self.a.post(API + "/capture-sessions", json={"dishId": self.dish_a}).json()["id"]
+        path = f"{API}/capture-sessions/{sid}/frames"
+        key = {"Idempotency-Key": "photo-0001"}
+        photo = picture(1)
+        first = self.a.post(path, files=photo, headers=key).raise_for_status().json()
+        again = self.a.post(path, files=photo, headers=key).raise_for_status().json()
+        self.assertEqual((again["acceptedCount"], again["rejectedCount"]), (1, 0))
+        self.assertEqual(first, again)
+        other = self.a.post(path, files=picture(2), headers=key)
+        self.assertEqual(other.status_code, 422)
+        photos = self.a.get(path).json()
+        self.assertEqual([p["position"] for p in photos], [0])
+        self.assertEqual(photos[0]["quality"]["original"]["state"], "kept")
+        self.assertIn("distance", photos[0]["quality"]["unknown"])
+        self.assertEqual(self.a.get(photos[0]["url"]).headers["content-type"], "image/jpeg")
+        for client, status in ((b, 404), (self.guest, 401)):
+            self.assertEqual(client.get(path).status_code, status)
+            self.assertEqual(client.get(photos[0]["url"]).status_code, status)
+        self.assertGreater(self.a.get(API + "/storage").json()["captureBytes"], 0)
+        with patch.object(product_store, "RESTAURANT_BYTES", 10):
+            full = self.a.post(path, files=picture(3))
+        self.assertEqual((full.status_code, full.json()["error"]["reason"]), (413, "storage_full"))
+
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_a_photo_with_a_location_is_not_kept_as_sent(self):
+        from PIL import Image
+
+        exif = Image.Exif()
+        exif.get_ifd(0x8825)[1] = "N"
+        sid = self.a.post(API + "/capture-sessions", json={"dishId": self.dish_a}).json()["id"]
+        path = f"{API}/capture-sessions/{sid}/frames"
+        self.a.post(path, files=picture(1, exif=exif)).raise_for_status()
+        photo = self.a.get(path).json()[0]
+        self.assertEqual(photo["quality"]["original"]["state"], "not_kept_location")
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT * FROM product_originals").fetchall(), [])
+        with Image.open(BytesIO(self.a.get(photo["url"]).content)) as saved:
+            self.assertFalse(saved.getexif())
+
+    @unittest.skipUnless(
+        find_spec("python_multipart") and find_spec("cv2"), "requires product HTTP extras"
+    )
+    def test_a_blurred_photo_is_refused_with_its_measurement(self):
+        from PIL import Image, ImageFilter
+
+        out = BytesIO()
+        image = Image.new("L", (1280, 960), 60)
+        image.paste(200, (400, 300, 900, 700))
+        image.filter(ImageFilter.GaussianBlur(16)).save(out, "JPEG", quality=95)
+        sid = self.a.post(API + "/capture-sessions", json={"dishId": self.dish_a}).json()["id"]
+        answer = self.a.post(
+            f"{API}/capture-sessions/{sid}/frames",
+            files={"image": ("a.jpg", out.getvalue(), "image/jpeg")},
+        ).json()
+        self.assertEqual((answer["acceptedCount"], answer["rejectedCount"]), (0, 1))
+        with self.database() as db:
+            record = json.loads(db.execute("SELECT record FROM product_decisions").fetchone()[0])
+        self.assertEqual(record["quality"]["focus"], "bad")
+        self.assertEqual(record["output"]["selected"]["action"], "retake")
+        self.assertEqual(record["output"]["selected"]["reason"], "too_blurry")
+
+    def test_nutrition_is_only_what_the_restaurant_states(self):
+        path = f"{API}/dishes/{self.dish_a}"
+        self.assertIsNone(self.a.get(path).json()["nutrition"])
+        stated = {"energyKcal": 640, "proteinG": 21.5}
+        self.a.patch(path, json={"nutrition": stated}).raise_for_status()
+        expected = stated | {"carbohydrateG": None, "fatG": None}
+        self.assertEqual(self.a.get(path).json()["nutrition"], expected)
+        self.a.patch(path, json={"name": "Large pie"}).raise_for_status()
+        self.assertEqual(self.a.get(path).json()["nutrition"], expected)
+        for wrong in ({"energyKcal": -1}, {"fatG": "2"}, {"salt": 1}):
+            answer = self.a.patch(path, json={"nutrition": wrong})
+            self.assertEqual(answer.status_code, 422)
+
+    def test_password_guessing_is_slowed_down(self):
+        self.app.state.throttle = Throttle(limit=3)
+        guess = dict(email="a@example.test", password="wrong-password")
+        codes = [
+            self.guest.post(API + "/account/sign-in", json=guess).status_code for _ in range(4)
+        ]
+        self.assertEqual(codes, [401, 401, 401, 429])
+        self.assertEqual(self.a.get(API + "/dishes").status_code, 200)
+
+    def test_a_new_password_ends_the_other_sign_ins(self):
+        second = self.browser()
+        login = dict(email="a@example.test", password="local-test-password")
+        second.post(API + "/account/sign-in", json=login).raise_for_status()
+        change = dict(current="wrong-password", password="another-password")
+        self.assertEqual(self.a.post(API + "/account/password", json=change).status_code, 409)
+        change["current"] = login["password"]
+        self.assertEqual(self.a.post(API + "/account/password", json=change).status_code, 204)
+        self.assertEqual(second.get(API + "/dishes").status_code, 401)
+        self.assertEqual(self.a.get(API + "/dishes").status_code, 200)
+        self.assertEqual(second.post(API + "/account/sign-in", json=login).status_code, 401)
+
+    def test_built_files_are_cached_and_have_the_right_type(self):
+        for name in ("index.html", "assets/app-1a2b.js", "demo/models/pie.usdz"):
+            file = self.root / "ui" / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"x")
+        script = self.guest.get("/assets/app-1a2b.js")
+        self.assertIn("immutable", script.headers["cache-control"])
+        demo = self.guest.get("/demo/models/pie.usdz")
+        self.assertEqual(demo.headers["content-type"], "model/vnd.usdz+zip")
+        self.assertEqual(self.guest.get("/menu/any").headers["cache-control"], "no-cache")
+        self.assertEqual(self.a.get(API + "/dishes").headers["cache-control"], "no-store")
+
+
+class RecordTests(unittest.TestCase):
+    def test_private_data_never_becomes_training_data(self):
+        private = dict(dataClass=records.PRIVATE, group="dish")
+        for purpose in records.PURPOSES:
+            with self.subTest(purpose=purpose), self.assertRaises(ValueError):
+                records.assign(private, purpose)
+
+    def test_purposes_need_a_licence_and_stay_apart(self):
+        terms = dict(name="CC BY 4.0", permits=["training", "testing"])
+        clip = dict(dataClass=records.LICENSED, group="clip-1", license=terms)
+        train = records.assign(clip, "training")
+        with self.assertRaises(ValueError):
+            records.assign(train, "testing")
+        with self.assertRaises(ValueError):
+            records.assign(clip, "validation")
+        with self.assertRaises(ValueError):
+            records.assign(dict(dataClass=records.SYNTHETIC, group="r"), "testing")
+        self.assertEqual(records.leaks([train, clip | dict(purpose="testing")]), ["clip-1"])
+
+
+if __name__ == "__main__":
+    unittest.main()

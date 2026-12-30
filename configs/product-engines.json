@@ -1,0 +1,30 @@
+{
+  "format": "menuar.product-engines.v1",
+  "default": "outline-hull-v1",
+  "engines": {
+    "outline-hull-v1": {
+      "minimumPhotos": 4,
+      "recommendedPhotos": 12,
+      "rounds": null,
+      "capabilities": ["textured_surface", "closed_surface"],
+      "captureRequirements": ["patterned_table", "overlapping_views", "whole_dish_in_view", "textured_food"],
+      "hardware": {"gpu": "not_used", "cpuThreads": 2, "peakMemoryBytes": null}
+    },
+    "colmap-surface-v2": {
+      "minimumPhotos": 4,
+      "recommendedPhotos": 12,
+      "rounds": null,
+      "capabilities": ["textured_surface"],
+      "captureRequirements": ["textured_food", "overlapping_views", "whole_dish_in_view"],
+      "hardware": {"gpu": "not_used", "cpuThreads": 1, "peakMemoryBytes": null}
+    },
+    "plate-orbit-v1": {
+      "minimumPhotos": 24,
+      "recommendedPhotos": 24,
+      "rounds": [12, 12],
+      "capabilities": ["textured_surface", "closed_surface"],
+      "captureRequirements": ["round_light_plate", "dark_table", "equal_turns", "two_heights", "fixed_order"],
+      "hardware": {"gpu": "not_used", "cpuThreads": 1, "peakMemoryBytes": null}
+    }
+  }
+}

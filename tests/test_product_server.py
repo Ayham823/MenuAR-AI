@@ -9,6 +9,17 @@ from fastapi.testclient import TestClient
 from backend.product_rebuild import rebuild
 from backend.product_server import API, create_app
 
+PASSED = dict(
+    status="passed",
+    reason=None,
+    reasons=[],
+    warnings=[],
+    checks=[],
+    metrics={},
+    checker="test",
+    seconds=0.0,
+)
+
 
 class ProductTests(unittest.TestCase):
     def setUp(self):
@@ -24,6 +35,18 @@ class ProductTests(unittest.TestCase):
         return self.enterContext(
             TestClient(create_app(self.root), base_url=self.origin, headers={"Origin": self.origin})
         )
+
+    def settled(self, ident, api=None):
+        """Wait for the build worker, which runs beside the requests."""
+        from time import monotonic, sleep
+
+        deadline = monotonic() + 20
+        while monotonic() < deadline:
+            job = (api or self.api).get(API + "/jobs/" + ident).json()
+            if job["status"] not in ("queued", "running"):
+                return job
+            sleep(0.02)
+        self.fail("The build did not end")
 
     def dish(self):
         r = self.api.get(API + "/restaurant").json()
@@ -102,7 +125,10 @@ class ProductTests(unittest.TestCase):
                 (output / ("test." + ext)).write_bytes(b"fixture")
             trial.update(status="succeeded", model="test", metrics={"triangles": 44})
 
-        with patch("backend.product_rebuild.run_engine", engine):
+        with (
+            patch("backend.product_rebuild.run_engine", engine),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
             job = rebuild(self.credentials["email"], dish, self.root, root=self.root)
         model = self.api.get(API + "/models/" + job["modelId"]).json()
         path = model["assets"]["glbUrl"]
@@ -201,10 +227,12 @@ class ProductTests(unittest.TestCase):
             job = self.api.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
             self.assertEqual(self.api.post(API + "/jobs", json={"sessionId": sid}).status_code, 409)
             jobpath = API + "/jobs/" + job["id"]
-            self.assertEqual(self.api.get(jobpath).json()["error"]["code"], "photos_not_linked")
+            self.assertEqual(self.settled(job["id"])["error"]["code"], "photos_not_linked")
             self.assertEqual(other.post(jobpath + "/retry").status_code, 404)
-            self.assertEqual(self.api.post(jobpath + "/retry").json()["attempt"], 2)
+            again = self.api.post(jobpath + "/retry").json()
+            self.assertEqual(again["attempt"], 2)
             self.assertEqual(self.api.post(jobpath + "/retry").status_code, 409)
+            self.settled(again["id"])
 
     def test_delete_session_and_dish(self):
 
@@ -246,14 +274,22 @@ class ProductTests(unittest.TestCase):
             state = owner(db, self.credentials["email"], dish)
             state["sessions"][0].update(status="incomplete", acceptedCount=4)
             save(db, state)
-        with patch("backend.product_capture.execute"):
+        with patch("backend.product_queue.claim", lambda _: None):
             first = self.api.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
             job = API + "/jobs/" + first["id"]
             self.api.post(job + "/cancel").raise_for_status()
             again = self.api.post(job + "/retry").raise_for_status().json()
             self.assertEqual(again["attempt"], 2)
+            # A waiting build survives a restart, a running one is reported as interrupted.
             recover(self.root)
             self.assertEqual(self.api.get(job).json()["status"], "cancelled")
+            self.assertEqual(self.api.get(API + "/jobs/" + again["id"]).json()["status"], "queued")
+            with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+                db.execute("UPDATE product_queue SET started=1")
+                state = owner(db, self.credentials["email"], dish)
+                state["jobs"][0]["status"] = "running"
+                save(db, state)
+            recover(self.root)
             self.assertEqual(
                 self.api.get(API + "/jobs/" + again["id"]).json()["error"]["reason"],
                 "server_restarted",

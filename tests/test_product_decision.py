@@ -1,5 +1,6 @@
 """Synthetic E06 product boundary regressions."""
 
+import time
 import unittest
 from dataclasses import replace
 
@@ -12,6 +13,7 @@ from ai.contracts.decision import Action, DecisionInput, ViewCandidate
 from ai.contracts.reconstruction import ConfidenceDimensions, QualityReport
 from ai.engine import AdapterFault
 from backend.capture_decision import MockDecision, decide
+from backend.product_decision import automatic_capture, run
 
 
 class ProductDecisionTests(unittest.TestCase):
@@ -69,3 +71,59 @@ class ProductDecisionTests(unittest.TestCase):
         with self.assertRaises(AdapterFault) as failed:
             decide(self.request, offline)
         self.assertTrue(failed.exception.retryable)
+
+
+class ProviderTests(ProductDecisionTests):
+    """A future research provider can fail in any way without stopping a capture."""
+
+    def setUp(self):
+        super().setUp()
+        self.mock.__class__.name = "mock"
+
+    def provider(self, answer):
+        def call(request):
+            return answer(request)
+
+        call.name = "research-test"
+        return call
+
+    def test_working_provider_is_used_and_recorded(self):
+        capture = replace(self.mock, action=Action.CAPTURE, view_id="next")
+        result, record = run(self.request, self.mock, self.provider(capture))
+        self.assertEqual(result.selected.view_id, "next")
+        self.assertEqual((record["provider"], record["failure"]), ("research-test", None))
+        self.assertEqual(record["output"]["selected"]["action"], "capture")
+
+    def test_failures_fall_back_to_the_screening(self):
+        def late(_):
+            time.sleep(0.5)
+
+        def offline(_):
+            raise ConnectionError
+
+        def broken(_):
+            raise KeyError("x")
+
+        stale = replace(self.mock(self.request), capture=update().assessment)
+        for answer, failure in (
+            (late, "timeout"),
+            (offline, "unavailable"),
+            (broken, "provider_error"),
+            (lambda _: stale, "invalid_decision"),
+        ):
+            with self.subTest(failure=failure):
+                result, record = run(self.request, self.mock, self.provider(answer), 0.1)
+                self.assertEqual(record["failure"], failure)
+                self.assertEqual(record["requestedProvider"], "research-test")
+                self.assertEqual(record["provider"], "mock")
+                self.assertEqual(result, self.mock(self.request))
+
+    def test_automatic_capture_needs_a_measured_position(self):
+        target = {"viewpointId": "1"}
+        unknown = dict(value=None, knowledge="unknown")
+        estimated = dict(value={}, knowledge="estimated")
+        for pose in (unknown, estimated):
+            self.assertFalse(automatic_capture(pose, "capture", target)["allowed"])
+        measured = dict(value={}, knowledge="measured")
+        self.assertFalse(automatic_capture(measured, "capture", None)["allowed"])
+        self.assertTrue(automatic_capture(measured, "capture", target)["allowed"])

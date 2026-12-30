@@ -3,14 +3,12 @@
 import asyncio
 import base64
 import json
-import sqlite3
+import re
 import time
 from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
-from threading import Lock
 
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
@@ -23,16 +21,36 @@ from ai.contracts.capture import (
     CaptureGate,
     ImageGrid,
 )
-from ai.contracts.core import ArtifactRef, Observation
-from ai.contracts.decision import Action, ActionOption, DecisionInput, DecisionOutput
-from backend.capture_decision import decide
+from ai.contracts.core import ArtifactRef
+from ai.contracts.decision import DecisionInput
+from backend import product_quality as quality
+from backend import product_store as store
+from backend.product_decision import Screening, automatic_capture, run
+from backend.product_engines import DEFAULT, ENGINES, PRODUCT
 from backend.product_server import API, check, find, now, save, token_hash, uid
 
-LOCK = Lock()
-ENGINES = ("outline-hull-v1", "colmap-surface-v2", "plate-orbit-v1")
+SESSION_BYTES = 40 * 1024**2
+ORIGINAL_BYTES = 96 * 1024**2
+IMAGE_URL = re.compile(re.escape(API) + "/images/([0-9a-f]{32})")
+
+
+def session_view(session):
+    """Say when the engine's minimum is met. This makes no claim about the coverage."""
+    engine = PRODUCT.get(session["scenario"])
+    low = engine["minimumPhotos"] if engine else None
+    return session | dict(
+        minimumPhotos=low,
+        readyToBuild=bool(
+            engine
+            and session["acceptedCount"] >= low
+            and session["status"] == "incomplete"
+            and not session["jobId"]
+        ),
+    )
 
 
 def normalize(body):
+    """An oriented JPEG without metadata, at most 1600 px wide or high."""
     check(isinstance(body.get("image"), bytes))
     try:
         with Image.open(BytesIO(body["image"]), formats=["JPEG", "PNG", "WEBP"]) as raw:
@@ -47,28 +65,39 @@ def normalize(body):
         raise ValueError("Invalid image") from error
 
 
-def screen(db, session, body):
-    check(session["status"] == "active", 409)
-    jpeg, image = normalize(body)
+def screen(db, session, body, provider=None):
+    check(session["status"] == "active", 409, "capture_not_active")
+    # The request handler has already decoded the photo, before it took the write lock.
+    jpeg, size, measured = body["prepared"]
     sid = session["id"]
     digest = sha256(jpeg).hexdigest()
     rows = db.execute(
-        "SELECT digest,length(jpeg) FROM product_frames WHERE sid=?", (sid,)
+        "SELECT digest,length(jpeg) FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
     ).fetchall()
-    check(sum(r[1] for r in rows) + len(jpeg) <= 40 * 1024**2, 413)
-    stat = ImageStat.Stat(image.convert("L"))
+    check(sum(r[1] for r in rows) + len(jpeg) <= SESSION_BYTES, 413, "capture_too_large")
     code = None
-    if not 20 <= stat.mean[0] <= 240:
+    if measured["light"] == "bad":
         code = "improve_light"
-    elif min(image.size) < 96 or stat.stddev[0] < 5:
+    elif min(size) < 96 or measured["contrast"] < 5:
         code = "tracking_lost"
     elif any(r[0] == digest for r in rows):
         code = "extra_view"
+    elif measured["focus"] == "bad":
+        code = "too_blurry"
+    elif rows:
+        before = db.execute(
+            "SELECT jpeg FROM product_frames WHERE sid=? ORDER BY pos DESC LIMIT 1", (sid,)
+        ).fetchone()[0]
+        moved, overlap, repeat = quality.compare(before, jpeg)
+        measured.update(movement=moved, overlap=overlap)
+        if repeat:
+            code = "extra_view"
     accepted = not code
     iid = uid()
-    ref = ArtifactRef(iid, digest)
     index = session["acceptedCount"] + session["rejectedCount"] + 1
-    event = CaptureEvent(sid, iid, index, datetime.now(UTC), ref, ImageGrid(*image.size))
+    event = CaptureEvent(
+        sid, iid, index, datetime.now(UTC), ArtifactRef(iid, digest), ImageGrid(*size)
+    )
     assessment = CaptureAssessment(
         event,
         CaptureGate.SCREENING,
@@ -76,26 +105,10 @@ def screen(db, session, body):
         code or "screened",
     )
     last = accepted and len(rows) + 1 == session["plannedCount"]
-
-    def policy(request):
-        action = Action.RETAKE if code else Action.STOP_INCOMPLETE if last else Action.CORRECT
-        option = ActionOption(
-            action,
-            code or ("Await reconstruction" if last else "Change viewpoint"),
-            Observation.unknown("No calibrated utility"),
-            (ref,),
-        )
-        return DecisionOutput(
-            request.capture,
-            ArtifactRef("screening-v1", sha256(Path(__file__).read_bytes()).hexdigest()),
-            option,
-            (),
-            (),
-        )
-
-    result = decide(DecisionInput(assessment, None, None, ()), policy)
+    result, record = run(DecisionInput(assessment, None, None, ()), Screening(code, last), provider)
     if accepted:
         db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", (sid, len(rows), digest, jpeg))
+        keep_original(db, sid, len(rows), body, measured)
         session["acceptedCount"] += 1
     else:
         session["rejectedCount"] += 1
@@ -103,7 +116,11 @@ def screen(db, session, body):
         session["status"] = "incomplete"
     session["updatedAt"] = now()
     photo = dict(
-        id=iid, viewpointId=str(len(rows)), disposition=assessment.disposition.value, code=code
+        id=iid,
+        viewpointId=str(len(rows)),
+        disposition=assessment.disposition.value,
+        code=code,
+        quality=measured,
     )
     db.execute(
         "INSERT INTO product_events VALUES(?,?,?,?,?,?,?)",
@@ -117,7 +134,106 @@ def screen(db, session, body):
             session["updatedAt"],
         ),
     )
-    return session
+    db.execute(
+        "INSERT INTO product_decisions VALUES(?,?,?)",
+        (sid, index, json.dumps(record | dict(quality=measured, imageId=iid))),
+    )
+    return session_view(session)
+
+
+def keep_original(db, sid, pos, body, measured):
+    """Keep the uploaded file as sent, unless it carries a location or the capture is full."""
+    raw = body["image"]
+    media, data = quality.original(raw)
+    used = db.execute(
+        "SELECT COALESCE(SUM(length(data)),0) FROM product_originals WHERE sid=?", (sid,)
+    ).fetchone()[0]
+    kept = "kept"
+    if data is None:
+        kept = "not_kept_location"
+    elif used + len(raw) > ORIGINAL_BYTES:
+        kept, data = "not_kept_size", None
+    measured["original"] = dict(
+        state=kept, media=media, bytes=len(raw), sha256=sha256(raw).hexdigest()
+    )
+    if data is not None:
+        db.execute(
+            "INSERT INTO product_originals VALUES(?,?,?,?,?)",
+            (sid, pos, measured["original"]["sha256"], media, data),
+        )
+
+
+def prepare_photo(body):
+    """Decode and measure an upload. This takes time, so it runs outside any transaction."""
+    jpeg, image = normalize(body)
+    stat = ImageStat.Stat(image.convert("L"))
+    body["prepared"] = (
+        jpeg,
+        image.size,
+        quality.measure(jpeg, stat.mean[0], stat.stddev[0]),
+    )
+
+
+def add_image(db, s, body):
+    jpeg = body["prepared"][0]
+    alt = body.get("alt", "")
+    check(isinstance(alt, str) and len(alt) <= 500)
+    check(store.room(db, s, len(jpeg)), 413, "storage_full")
+    iid = uid()
+    db.execute("INSERT INTO product_images VALUES(?,?,?)", (iid, s["account"]["email"], jpeg))
+    return dict(id=iid, url=API + "/images/" + iid, alt=alt, source="restaurant_upload")
+
+
+def set_cover(db, s, url):
+    """Show one of the restaurant's own images, and drop an old one that nothing else uses."""
+    from backend.product_lifecycle import forget_image
+
+    email = s["account"]["email"]
+    branding = s["restaurant"]["branding"]
+    if url is not None:
+        match = IMAGE_URL.fullmatch(url)
+        check(match, 422, "not_your_image")
+        own = db.execute(
+            "SELECT 1 FROM product_images WHERE id=? AND email=?", (match[1], email)
+        ).fetchone()
+        check(own, 422, "not_your_image")
+    old = branding["coverImageUrl"]
+    branding["coverImageUrl"] = url
+    if old and old != url:
+        ident = old.rpartition("/")[2]
+        if not any(i["id"] == ident for d in s["dishes"] for i in d["images"]):
+            forget_image(db, s, ident)
+
+
+def frames(db, session, rest):
+    """The accepted photos of a capture, for the restaurant that took them."""
+    sid = session["id"]
+    if rest == ["frames"]:
+        names = {}
+        for (photo,) in db.execute(
+            "SELECT photo FROM product_events WHERE sid=? ORDER BY pos", (sid,)
+        ):
+            photo = json.loads(photo)
+            if photo["disposition"] == "accepted":
+                names[int(photo["viewpointId"])] = photo
+        rows = db.execute("SELECT pos FROM product_frames WHERE sid=? ORDER BY pos", (sid,))
+        return [
+            dict(
+                id=names[pos]["id"] if pos in names else f"{sid}-{pos}",
+                url=f"{API}/capture-sessions/{sid}/frames/{pos}",
+                position=pos,
+                quality=names.get(pos, {}).get("quality"),
+            )
+            for (pos,) in rows
+        ]
+    check(len(rest) == 2 and rest[0] == "frames" and rest[1].isascii() and rest[1].isdigit(), 404)
+    row = db.execute(
+        "SELECT jpeg FROM product_frames WHERE sid=? AND pos=?", (sid, int(rest[1][:3]))
+    ).fetchone()
+    check(row, 404)
+    return Response(
+        row[0], media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"}
+    )
 
 
 def process(db, req, s, method, path, b, root):
@@ -127,27 +243,38 @@ def process(db, req, s, method, path, b, root):
     if method == "DELETE" and len(parts) == 2 and parts[0] in ("dishes", "capture-sessions"):
         from backend.product_lifecycle import remove
 
-        check(not LOCK.locked(), 409)
         remove(db, s, key, parts[0] == "dishes")
         req.state.purge = True
         return Response(status_code=204)
+    if method == "DELETE" and path == f"models/{key}":
+        from backend.product_lifecycle import drop_model
+
+        model = find(s["models"], key)
+        check(all(d["approvedModelId"] != key for d in s["dishes"]), 409, "model_in_use")
+        drop_model(db, s, model)
+        req.state.purge = True
+        return Response(status_code=204)
+    if method == "GET" and path == "storage":
+        return store.usage(db, s)
+    if method == "PUT" and path == "restaurant" and isinstance(b.get("branding"), dict):
+        set_cover(db, s, b["branding"].get("coverImageUrl"))
+        return None
+    if path == "restaurant/cover" and method in ("POST", "DELETE"):
+        set_cover(db, s, add_image(db, s, b)["url"] if method == "POST" else None)
+        return s["restaurant"]
     if parts[0] == "dishes" and len(parts) >= 3 and parts[2] in ("images", "cover"):
         dish = find(s["dishes"], key)
         images = dish["images"]
         if method == "POST" and path == f"dishes/{key}/images":
-            check(len(images) < 24, 409)
-            jpeg, _ = normalize(b)
-            iid = uid()
-            check(isinstance(b["alt"], str) and len(b["alt"]) <= 500)
-            db.execute("INSERT INTO product_images VALUES(?,?,?)", (iid, email, jpeg))
-            item = dict(
-                id=iid, url=API + "/images/" + iid, alt=b["alt"], source="restaurant_upload"
-            )
+            check(len(images) < 24, 409, "too_many_images")
+            item = add_image(db, s, b)
             images.append(item)
             return item
         if method == "DELETE" and len(parts) == 4 and parts[2] == "images":
             images.remove(find(images, parts[3]))
-            db.execute("DELETE FROM product_images WHERE id=? AND email=?", (parts[3], email))
+            from backend.product_lifecycle import forget_image
+
+            forget_image(db, s, parts[3])
             return Response(status_code=204)
         if method == "PUT" and path == f"dishes/{key}/cover":
             item = find(images, b["imageId"])
@@ -157,14 +284,15 @@ def process(db, req, s, method, path, b, root):
     if method == "POST" and path == "capture-sessions":
         dish = find(s["dishes"], b["dishId"])
         stamp = now()
-        level = b.get("engine", ENGINES[0])
+        level = b.get("engine", DEFAULT)
         check(level in ENGINES)
+        check(len(s["sessions"]) < store.MAX_SESSIONS, 409, "too_many_captures")
         session = dict(
             id=uid(),
             dishId=dish["id"],
             status="active",
             scenario=level,
-            plannedCount=24 if level == ENGINES[2] else 12,
+            plannedCount=PRODUCT[level]["recommendedPhotos"],
             acceptedCount=0,
             rejectedCount=0,
             createdAt=stamp,
@@ -172,9 +300,13 @@ def process(db, req, s, method, path, b, root):
             jobId=None,
         )
         s["sessions"].insert(0, session)
-        return session
+        return session_view(session)
     if method == "POST" and path == f"capture-sessions/{key}/frames":
-        return screen(db, find(s["sessions"], key), b)
+        session = find(s["sessions"], key)
+        check(store.room(db, s, len(b["prepared"][0])), 413, "storage_full")
+        return screen(db, session, b, req.app.state.decision_provider)
+    if method == "GET" and len(parts) in (3, 4) and parts[0] == "capture-sessions":
+        return frames(db, find(s["sessions"], key), parts[2:])
     if method == "PATCH" and path == f"capture-sessions/{key}":
         session = find(s["sessions"], key)
         check(
@@ -183,22 +315,27 @@ def process(db, req, s, method, path, b, root):
             409,
         )
         session.update(status=b["status"], updatedAt=now())
-        return session
+        return session_view(session)
     if method == "POST" and path == f"jobs/{key}/cancel":
         job = find(s["jobs"], key)
         check(job["status"] in ("queued", "running"), 409)
         job.update(status="cancelled", finishedAt=now())
+        # A waiting job never starts. A running one is stopped by the worker.
+        db.execute("DELETE FROM product_queue WHERE jid=? AND started IS NULL", (key,))
         return job
     if method == "POST" and (path == "jobs" or path == f"jobs/{key}/retry"):
         prior = find(s["jobs"], key) if key else None
         session = find(s["sessions"], prior["sessionId"] if prior else b["sessionId"])
-        check(session["scenario"] in ENGINES and session["acceptedCount"] >= 4, 409)
-        if session["scenario"] == "plate-orbit-v1":
-            check(session["acceptedCount"] == 24, 409)
+        engine = PRODUCT.get(session["scenario"])
+        check(engine and session["acceptedCount"] >= engine["minimumPhotos"], 409, "too_few_photos")
         if prior:
             check(prior["status"] in ("failed", "cancelled") and session["jobId"] == key, 409)
         else:
             check(not session["jobId"] and session["status"] == "incomplete", 409)
+        from backend import product_queue as queue
+
+        check(queue.active(s) < store.MAX_ACTIVE_JOBS, 409, "too_many_builds")
+        check(store.disk_ready(root), 503, "disk_full")
         job = dict(
             id=uid(),
             dishId=session["dishId"],
@@ -206,97 +343,104 @@ def process(db, req, s, method, path, b, root):
             attempt=prior["attempt"] + 1 if prior else 1,
             status="queued",
             stage="prepare",
-            progress=0,
+            progress=None,
             error=None,
             modelId=None,
             createdAt=now(),
+            startedAt=None,
             finishedAt=None,
+            diagnostics=None,
         )
         session["jobId"] = job["id"]
         s["jobs"].insert(0, job)
-        req.state.work = (root, email, job["dishId"], session["id"], job["id"], session["scenario"])
+        queue.add(db, job, email, session["scenario"])
+        req.state.work = True
         return job
     return None
 
 
-def execute(root, email, dish, sid, jid, level):
-    from backend.product_rebuild import finish, owner, prepare
+def execute(root, email, dish, sid, jid, level, waited=None, stopping=lambda: False):
+    """Run one claimed job. The worker calls this for one job at a time."""
+    import logging
 
-    with LOCK, closing(sqlite3.connect(root / "product.sqlite")) as db:
+    from backend.playground import cancelled, prepare
+    from backend.product_rebuild import Interrupted, Progress, finish
+
+    log = logging.getLogger(__name__)
+    with closing(store.connect(root / "product.sqlite")) as db:
+        progress = Progress(db, email, jid, stopping)
         try:
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                s = owner(db, email, dish)
-                job = find(s["jobs"], jid)
-                if job["status"] != "queued":
-                    return
-                job.update(status="running", stage="align", progress=0.1)
-                save(db, s)
+            if not progress.begin():
+                return
             folder = root / "runs" / jid
             folder.mkdir(parents=True)
-            frames = db.execute(
-                "SELECT jpeg,digest FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
-            )
             data = []
-            for jpeg, digest in frames:
+            for jpeg, digest in db.execute(
+                "SELECT jpeg,digest FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
+            ):
                 if sha256(jpeg).hexdigest() != digest:
                     raise ValueError("Changed frame")
                 data.append(base64.b64encode(jpeg).decode())
-            if len(data) != find(s["sessions"], sid)["acceptedCount"]:
+            state = progress.state()
+            if state is None or len(data) != find(state["sessions"], sid)["acceptedCount"]:
                 raise ValueError("Missing frame")
             images = prepare(data, folder)
-            from backend.playground import cancelled
-
-            def stopped():
-                return find(owner(db, email, dish)["jobs"], jid)["status"] == "cancelled"
-
-            token = cancelled.set(stopped)
+            token = cancelled.set(progress.stopped)
             try:
-                finish(db, root, email, dish, sid, jid, uid(), folder, level, images)
+                finish(
+                    db, root, email, dish, sid, jid, uid(), folder, level, images, progress, waited
+                )
             finally:
                 cancelled.reset(token)
+        except Interrupted:
+            progress.fail("server_restarted")
         except Exception:
-            import logging
-
-            logging.getLogger(__name__).exception("Product job failed %s", jid)
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                s = owner(db, email, dish)
-                job = find(s["jobs"], jid)
-                if job["status"] != "cancelled":
-                    job.update(
-                        status="failed",
-                        finishedAt=now(),
-                        error=dict(code="engine_unavailable", retryable=True),
-                    )
-                    save(db, s)
+            log.exception("Product job failed %s", jid)
+            progress.fail(None)
+        finally:
+            if progress.state() is None or not progress.known():
+                # The capture was deleted while the engine was stopping.
+                with db:
+                    db.execute("INSERT OR IGNORE INTO product_cleanup VALUES('run',?)", (jid,))
 
 
 def snapshot(database, token, sid, previous, command):
-    with closing(sqlite3.connect(database)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+    """The next guidance event, None when nothing changed, or False when access ended."""
+
+    def current(db):
         row = db.execute(
             "SELECT data FROM owners JOIN sessions USING(email) WHERE token=? AND expires>?",
             (token, time.time()),
         ).fetchone()
-        if not row:
+        s = json.loads(row[0]) if row else None
+        session = s and next((x for x in s["sessions"] if x["id"] == sid), None)
+        return (s, session) if session and session["status"] != "cancelled" else (None, None)
+
+    def state(session):
+        return session["acceptedCount"] + session["rejectedCount"], session["status"]
+
+    with closing(store.connect(database)) as db, db:
+        # Most checks find nothing new, and reading does not hold up a photo that is being saved.
+        s, session = current(db)
+        if session is None:
             return False
-        s = json.loads(row[0])
-        session = next((x for x in s["sessions"] if x["id"] == sid), None)
-        if not session or session["status"] == "cancelled":
+        if previous == state(session) and not command:
+            return None
+        db.commit()
+        db.execute("BEGIN IMMEDIATE")
+        s, session = current(db)
+        if session is None:
             return False
         if command in ("pause", "resume") and session["status"] in ("active", "paused"):
             session["status"] = "paused" if command == "pause" else "active"
             save(db, s)
         n = session["acceptedCount"]
-        count = n + session["rejectedCount"]
-        marker = (count, session["status"])
-        if previous == marker and not command:
-            return None
+        marker = count, _ = state(session)
         row = db.execute(
             "SELECT action,photo FROM product_events WHERE sid=? ORDER BY pos DESC LIMIT 1", (sid,)
         ).fetchone()
-        photo = json.loads(row[1]) if row and previous and previous[0] != count else None
+        last = json.loads(row[1]) if row else None
+        photo = last if previous and previous[0] != count else None
         action = row[0] if row else "correct"
         if session["status"] == "incomplete":
             action = "stop_incomplete"
@@ -309,41 +453,36 @@ def snapshot(database, token, sid, previous, command):
             "INSERT INTO product_sequence VALUES(?,1) ON CONFLICT(sid) DO UPDATE SET seq=seq+1 RETURNING seq",
             (sid,),
         ).fetchone()[0]
+        measured = (last or {}).get("quality") or {}
+        pose = dict(value=None, knowledge="unknown", reason="No calibrated camera position")
         return marker, dict(
             sessionId=sid,
             sequence=seq,
             action=action,
             code=code,
             photo=photo,
-            pose=dict(value=None, knowledge="unknown"),
+            pose=pose,
             target=None,
+            # Photos in order. Where the phone was is not measured, so no angle is given.
             viewpoints=[
                 dict(
                     id=str(i),
-                    azimuthDeg=i * 360 / session["plannedCount"],
-                    elevationDeg=0,
+                    azimuthDeg=None,
+                    elevationDeg=None,
                     state="accepted" if i < n else "missing",
                 )
                 for i in range(session["plannedCount"])
             ],
-            distance="warn",
-            height="warn",
-            sharpness="warn",
-            light="bad" if code == "improve_light" else "warn",
+            distance="unknown",
+            height="unknown",
+            sharpness=measured.get("focus", "unknown"),
+            light=measured.get("light", "unknown"),
             countdown=None,
+            automaticCapture=automatic_capture(pose, action, None),
         )
 
 
 def install(app, database):
-    with closing(sqlite3.connect(database)) as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS product_cleanup(kind TEXT,id TEXT,PRIMARY KEY(kind,id));
-        CREATE TABLE IF NOT EXISTS product_frames(sid TEXT,pos INTEGER,digest TEXT,jpeg BLOB,PRIMARY KEY(sid,pos));
-        CREATE TABLE IF NOT EXISTS product_events(sid TEXT,pos INTEGER,digest TEXT,policy TEXT,action TEXT,photo TEXT,stamp TEXT,PRIMARY KEY(sid,pos));
-        CREATE TABLE IF NOT EXISTS product_images(id TEXT PRIMARY KEY,email TEXT,jpeg BLOB);
-        CREATE TABLE IF NOT EXISTS product_sequence(sid TEXT PRIMARY KEY,seq INTEGER);
-        """)
-
     @app.websocket(API + "/capture-sessions/{sid}/guidance")
     async def guidance(ws: WebSocket, sid: str):
         if (

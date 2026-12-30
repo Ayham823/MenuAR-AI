@@ -3,12 +3,92 @@
 import argparse
 import base64
 import json
-import sqlite3
+import os
+import shutil
+import subprocess
+import sys
 from contextlib import closing
+from hashlib import sha256
 from pathlib import Path
 
-from backend.playground import VERSIONS, prepare, run_engine
+from backend import product_records
+from backend.atomic import read_json, write_json
+from backend.playground import VERSIONS, cancelled, prepare, run_engine, run_measured
+from backend.product_engines import DEFAULT, ENGINES, PRODUCT, diagnostics, unverified, verification
 from backend.product_server import API, ROOT, find, now, save, uid
+from backend.product_store import connect
+
+REPO = Path(__file__).resolve().parents[1]
+CHECK_SECONDS = 300
+STAGES = ("prepare", "align", "shape", "texture", "verify", "package")
+LINKING = {
+    "insufficient_linked_views",
+    "no_registered_model",
+    "no_food_points",
+    "insufficient_table_points",
+    "insufficient_camera_registration",
+}
+
+
+class Interrupted(Exception):
+    """The server is stopping. The job can be started again."""
+
+
+class Progress:
+    """The job record while a build runs. Stages come from the engine and are never guessed."""
+
+    def __init__(self, db, email, jid, stopping=lambda: False):
+        self.db, self.email, self.jid, self.stopping = db, email, jid, stopping
+        self.marker = None
+        self.stage = "prepare"
+
+    def state(self):
+        row = self.db.execute("SELECT data FROM owners WHERE email=?", (self.email,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def job(self, state):
+        return state and next((j for j in state["jobs"] if j["id"] == self.jid), None)
+
+    def known(self):
+        return self.job(self.state()) is not None
+
+    def change(self, allowed, **values):
+        """Update the job in one transaction, only from an allowed state."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            state = self.state()
+            job = self.job(state)
+            if job is None or job["status"] not in allowed:
+                return False
+            job.update(values)
+            save(self.db, state)
+            return True
+
+    def begin(self):
+        return self.change(("queued",), status="running", stage="prepare", startedAt=now())
+
+    def fail(self, reason):
+        error = dict(code="engine_unavailable", retryable=True, reason=reason)
+        self.change(("queued", "running"), status="failed", finishedAt=now(), error=error)
+
+    def enter(self, stage):
+        if stage in STAGES and STAGES.index(stage) > STAGES.index(self.stage):
+            if self.change(("running",), stage=stage):
+                self.stage = stage
+
+    def stopped(self):
+        """Asked several times a second while the engine runs."""
+        if self.stopping():
+            return True
+        job = self.job(self.state())
+        if job is None or job["status"] != "running":
+            return True
+        if self.marker is not None:
+            try:
+                self.enter(self.marker.read_text("ascii").strip())
+            except (OSError, UnicodeError):
+                pass
+        return False
 
 
 def owner(db, email, dish):
@@ -20,15 +100,16 @@ def owner(db, email, dish):
     return state
 
 
-def rebuild(email, dish, photos, level="outline-hull-v1", root=ROOT):
+def rebuild(email, dish, photos, level=DEFAULT, root=ROOT):
     email = email.lower()
-    if level not in ("outline-hull-v1", "colmap-surface-v2", "plate-orbit-v1"):
+    if level not in ENGINES:
         raise ValueError("Unsupported engine")
-    with closing(sqlite3.connect(root / "product.sqlite")) as db:
+    low = PRODUCT[level]["minimumPhotos"]
+    with closing(connect(root / "product.sqlite")) as db:
         owner(db, email, dish)
         files = sorted(p for p in photos.iterdir() if p.suffix.lower() in {".jpeg", ".jpg"})
-        if not 4 <= len(files) <= 24 or sum(p.stat().st_size for p in files) > 48 * 1024**2:
-            raise ValueError("Choose 4-24 JPEG views within 48 MiB")
+        if not low <= len(files) <= 24 or sum(p.stat().st_size for p in files) > 48 * 1024**2:
+            raise ValueError(f"Choose {low}-24 JPEG views within 48 MiB")
         sid, jid, mid = uid(), uid(), uid()
         folder = root / "runs" / sid
         folder.mkdir(parents=True)
@@ -52,12 +133,14 @@ def rebuild(email, dish, photos, level="outline-hull-v1", root=ROOT):
             sessionId=sid,
             attempt=1,
             status="running",
-            stage="align",
-            progress=0,
+            stage="prepare",
+            progress=None,
             error=None,
             modelId=None,
             createdAt=stamp,
+            startedAt=stamp,
             finishedAt=None,
+            diagnostics=None,
         )
         with db:
             db.execute("BEGIN IMMEDIATE")
@@ -65,67 +148,151 @@ def rebuild(email, dish, photos, level="outline-hull-v1", root=ROOT):
             state["sessions"].insert(0, session)
             state["jobs"].insert(0, job)
             save(db, state)
-        return finish(db, root, email, dish, sid, jid, mid, folder, level, images)
+        progress = Progress(db, email, jid)
+        token = cancelled.set(progress.stopped)
+        try:
+            return finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress)
+        except BaseException:
+            progress.fail(None)
+            raise
+        finally:
+            cancelled.reset(token)
 
 
-def finish(db, root, email, dish, sid, jid, mid, folder, level, images):
-    trial = dict(commit=VERSIONS[level])
+def verify_geometry(folder, level, trial):
+    """Ask the engine side whether the model shows the food. A person still has to approve it."""
+    target = folder / level / "geometry-check.json"
+    model = folder / level / "output" / (trial["model"] + ".glb")
+    try:
+        with (folder / level / "geometry-check.log").open("wb") as log:
+            code = run_measured(
+                [sys.executable, "-m", "ai.geometry_check", str(folder), level],
+                cwd=REPO,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=CHECK_SECONDS,
+                env={**os.environ, "PYTHONPATH": "", "OMP_NUM_THREADS": "2"},
+            ).returncode
+        return verification(read_json(target), code, sha256(model.read_bytes()).hexdigest())
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return unverified("check_error")
+
+
+def ran_out_of_memory(folder, level):
+    try:
+        with (folder / level / "log.txt").open("rb") as log:
+            log.seek(max(0, log.seek(0, 2) - 8192))
+            tail = log.read()
+    except OSError:
+        return False
+    return any(sign in tail for sign in (b"MemoryError", b"bad_alloc", b"bad allocation"))
+
+
+def failure(trial, check, folder, level):
+    if check is not None and check["status"] == "failed":
+        reason = check["reason"] or "check_failed"
+        code = "photos_not_linked" if reason in LINKING else "geometry_rejected"
+        return dict(code=code, retryable=True, reason=reason)
+    reason = trial.get("reason")
+    if reason == "engine_error" and ran_out_of_memory(folder, level):
+        return dict(code="out_of_memory", retryable=True, reason="out_of_memory")
+    code = "photos_not_linked" if reason in LINKING else "engine_unavailable"
+    return dict(code=code, retryable=True, reason=reason)
+
+
+def publish_files(root, folder, level, trial, mid):
+    """Copy the model beside its final names, then rename, so a guest never gets half a file."""
+    target = root / "assets"
+    target.mkdir(exist_ok=True)
+    assets, sums = {}, {}
+    for ext in ("glb", "usdz"):
+        source = folder / level / "output" / (trial["model"] + "." + ext)
+        final, part = target / f"{mid}.{ext}", target / f"{mid}.{ext}.part"
+        shutil.copyfile(source, part)
+        sums[ext] = sha256(part.read_bytes()).hexdigest()
+        os.replace(part, final)
+        assets[ext + "Url"] = f"{API}/assets/{mid}.{ext}"
+        assets[ext + "Bytes"] = final.stat().st_size
+    return assets, sums
+
+
+def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress=None, waited=None):
+    progress = progress or Progress(db, email, jid)
+    progress.marker = folder / level / "stage.txt"
+    trial, check = dict(commit=VERSIONS[level]), None
     run_engine(folder, level, trial, images)
-    (folder / "receipt.json").write_text(
-        json.dumps(dict(photos=images, engine=level, trial=trial)), encoding="utf8"
+    if progress.stopping():
+        raise Interrupted
+    built = trial["status"] == "succeeded"
+    if built and not progress.stopped():
+        progress.enter("verify")
+        check = verify_geometry(folder, level, trial)
+        if progress.stopping():
+            raise Interrupted
+    measured = diagnostics(trial, check, len(images), waited)
+    write_json(
+        folder / "receipt.json",
+        dict(photos=images, engine=level, trial=trial, verification=check, diagnostics=measured),
     )
-    with db:
-        db.execute("BEGIN IMMEDIATE")
-        state = owner(db, email, dish)
-        job = find(state["jobs"], jid)
-        if job["status"] == "cancelled":
-            return job
-        assets = {}
-        if trial["status"] == "succeeded":
-            (root / "assets").mkdir(exist_ok=True)
-            for ext in ("glb", "usdz"):
-                name = mid + "." + ext
-                source = folder / level / "output" / (trial["model"] + "." + ext)
-                with (root / "assets" / name).open("xb") as output:
-                    output.write(source.read_bytes())
-                assets[ext + "Url"] = API + "/assets/" + name
-                assets[ext + "Bytes"] = source.stat().st_size
-        job.update(finishedAt=now(), status=trial["status"])
-        if assets:
-            find(state["sessions"], sid).update(status="completed", updatedAt=now())
-            db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
-            revision = 1 + sum(m["dishId"] == dish for m in state["models"])
-            model = dict(
-                id=mid,
-                dishId=dish,
-                sessionId=sid,
-                revision=revision,
-                engine=level,
-                review="in_review",
-                reviewNote=None,
-                assets=dict(**assets, posterUrl=None, scale="display_only"),
-                triangles=trial["metrics"]["triangles"],
-                photoCount=len(images),
-                measurement=dict(
-                    status="needs_calibration",
-                    dimensionsM=dict(value=None, knowledge="unknown"),
-                    reference=None,
-                ),
-                provenance="reconstruction",
-                createdAt=now(),
-            )
-            state["models"].insert(0, model)
-            job.update(modelId=mid, stage="package", progress=1)
-        else:
-            reason = trial.get("reason")
-            code = (
-                "photos_not_linked"
-                if reason in ("insufficient_linked_views", "no_registered_model", "no_food_points")
-                else "engine_unavailable"
-            )
-            job["error"] = dict(code=code, retryable=True, reason=reason)
-        save(db, state)
+    assets = {}
+    try:
+        # A model that failed the check stays in the build folder as evidence and goes no further.
+        if built and check is not None and check["status"] != "failed":
+            progress.enter("package")
+            assets, sums = publish_files(root, folder, level, trial, mid)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            state = progress.state()
+            job = progress.job(state)
+            if job is None or job["status"] != "running":
+                discard(root, mid)
+                return job
+            job.update(finishedAt=now(), diagnostics=measured)
+            if assets:
+                session = find(state["sessions"], sid)
+                session.update(status="completed", updatedAt=now())
+                db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
+                model = dict(
+                    id=mid,
+                    dishId=dish,
+                    sessionId=sid,
+                    revision=1
+                    + max(
+                        (m["revision"] for m in state["models"] if m["dishId"] == dish), default=0
+                    ),
+                    engine=level,
+                    review="in_review",
+                    reviewNote=None,
+                    defects=[],
+                    verification=check,
+                    glbSha256=sums["glb"],
+                    assets=dict(**assets, posterUrl=None, scale="display_only"),
+                    triangles=trial["metrics"]["triangles"],
+                    photoCount=len(images),
+                    measurement=dict(
+                        status="needs_calibration",
+                        dimensionsM=dict(value=None, knowledge="unknown"),
+                        reference=None,
+                    ),
+                    provenance="reconstruction",
+                    createdAt=now(),
+                )
+                state["models"].insert(0, model)
+                job.update(status="succeeded", modelId=mid, stage="package", error=None)
+            else:
+                job.update(status="failed", error=failure(trial, check, folder, level))
+            save(db, state)
+    except BaseException:
+        discard(root, mid)
+        raise
+    product_records.write(db, folder, level, state, sid, job, images, trial, check, measured)
     return job
+
+
+def discard(root, mid):
+    for name in (f"{mid}.glb", f"{mid}.usdz", f"{mid}.glb.part", f"{mid}.usdz.part"):
+        (root / "assets" / name).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
@@ -133,7 +300,7 @@ if __name__ == "__main__":
     parser.add_argument("email")
     parser.add_argument("dish")
     parser.add_argument("photos", type=Path)
-    parser.add_argument("--level", default="outline-hull-v1")
+    parser.add_argument("--level", default=DEFAULT, choices=ENGINES)
     result = rebuild(**vars(parser.parse_args()))
     print(json.dumps(result))
-    raise SystemExit(0 if result["status"] == "succeeded" else 2)
+    raise SystemExit(0 if result and result["status"] == "succeeded" else 2)
