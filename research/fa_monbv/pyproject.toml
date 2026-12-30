@@ -1,0 +1,18 @@
+[project]
+name = "fa-monbv"
+version = "0.1.0"
+description = "Food-Aware Multi-Objective Next-Best-View Research Lab"
+requires-python = ">=3.12,<3.13"
+
+dependencies = [
+    "numpy"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest"
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

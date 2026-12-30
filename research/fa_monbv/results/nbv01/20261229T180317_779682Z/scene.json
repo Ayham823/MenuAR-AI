@@ -1,0 +1,92 @@
+{
+  "stage": "NBV-01",
+  "run": "20261229T180317_779682Z",
+  "type": "synthetic_geometry_only",
+  "source": "https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/main/packs/kenney-food-kit/models/burger_cheese/burger_cheese.glb",
+  "license": "Kenney Food Kit CC0-1.0",
+  "family": "kenney-food-kit/burger_cheese",
+  "sha256": "d35653dac1b85c132870452bd44c30e53fcfa085d73523095d04fd75e4eb3bc3",
+  "seed": 42,
+  "samples": 4096,
+  "parts": {
+    "bun-bottom": [
+      0,
+      56
+    ],
+    "bun-top": [
+      56,
+      116
+    ],
+    "cheese": [
+      116,
+      126
+    ],
+    "patty": [
+      126,
+      226
+    ]
+  },
+  "vertices": 404,
+  "triangles": 226,
+  "frame": "food_z_up_ccw",
+  "rotation": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ]
+  ],
+  "center": [
+    0.0,
+    0.0,
+    0.1100000023841858
+  ],
+  "scale": 0.3779999911785126,
+  "units": "relative",
+  "cameras": [
+    {
+      "name": "A",
+      "position": [
+        0.8660254037844386,
+        0.0,
+        0.5
+      ],
+      "forward": [
+        -0.8660254037844386,
+        0.0,
+        -0.5
+      ]
+    },
+    {
+      "name": "B",
+      "position": [
+        0.0,
+        0.8660254037844386,
+        0.5
+      ],
+      "forward": [
+        0.0,
+        -0.8660254037844386,
+        -0.5
+      ]
+    }
+  ],
+  "python": "3.12.15",
+  "numpy": "2.6.0",
+  "trimesh": "5.2.6",
+  "plotly": "7.3.0",
+  "code": {
+    "reference_scene.py": "048e029df2312cfce3319b9dbc4cf0bae9c22bd9a3120959b84dacfdd0e4ebd2",
+    "nbv01_scene.py": "bf61482901281926223760e8f4e7a328a36cc8a72e1273b5dba905e16003cf5c"
+  }
+}
