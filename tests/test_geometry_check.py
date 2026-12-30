@@ -99,6 +99,23 @@ class GeometryCheckTest(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("insufficient_food_coverage", result["reasons"])
 
+    def test_a_missing_piece_is_refused_even_if_some_outlines_miss_it_too(self):
+        """Real case: a bun without its top passed, as the cutter had lost it in some photos."""
+        side = np.cross(self.up, [0, 0, 1.0])
+        side /= np.linalg.norm(side)
+        bitten = ball(keep=lambda v: v @ (self.up + side) < 0.75, count=60)
+        result = self.judge(bitten)
+        self.assertEqual(
+            (result["status"], result["reason"]), ("failed", "insufficient_food_coverage")
+        )
+        masks = [m.copy() for m in self.outlines]
+        for k in (2, 7):
+            rows = np.nonzero(masks[k].any(axis=1))[0]
+            masks[k][: int(rows[0] + 0.3 * len(rows))] = False
+        self.assertEqual(self.judge(bitten, masks)["status"], "failed")
+        whole = self.judge(ball(), masks)
+        self.assertEqual(whole["status"], "passed", whole["checks"])
+
     def test_a_model_beside_the_food_is_refused(self):
         self.assertEqual(self.judge(ball(centre=2.6 * self.up))["status"], "failed")
 

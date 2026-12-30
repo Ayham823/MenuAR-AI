@@ -1,4 +1,4 @@
-"""Does a finished model hold the food that the photos show? (``geometry-check-v1``)
+"""Does a finished model hold the food that the photos show? (``geometry-check-v2``)
 
     python -m ai.geometry_check <run folder> <engine>
 
@@ -26,7 +26,7 @@ from time import monotonic
 import numpy as np
 
 FORMAT = "menuar.geometry-check.v1"
-VERSION = "geometry-check-v1"
+VERSION = "geometry-check-v2"
 CODES = {"passed": 0, "failed": 2, "unverified": 3}
 # the first reason that applies is the main one
 ORDER = (
@@ -65,6 +65,7 @@ class Limits:
     absent: float = 0.15  # covering less of the food than this counts as no food
     min_outline_cover: float = 0.75
     min_surface_cover: float = 0.6
+    min_low_cover: float = 0.9  # the same share in the quarter of photos that show the worst side
     near: float = 0.12  # "at the food surface", as a share of the food's width
     only_background: float = 0.8
     max_background: float = 0.45
@@ -275,6 +276,20 @@ def reference(cameras, masks, limits: Limits) -> tuple[list[int], dict | None]:
         use = [i for i in use if i != worst]
 
 
+def repaired(cameras, masks) -> list[np.ndarray]:
+    """The outlines after a second look, or as they were if the photos do not agree enough.
+
+    Without it, a part that the cutter misses in a few photos is missing in the engine's model and
+    in the outlines that judge it, and nobody notices.
+    """
+    from ai.outline_hull_v2 import Failed, Options, second_look
+
+    try:
+        return second_look(cameras, masks, Options())[0]
+    except Failed:
+        return masks
+
+
 def mesh_facts(verts, faces, limits: Limits) -> dict:
     if (
         not len(faces)
@@ -358,6 +373,7 @@ def compare(
         "outlines_agreement": None,
         "side_gap_degrees": None,
         "food_coverage": None,
+        "food_coverage_low": None,
         "food_surface_coverage": None,
         "background_share": None,
         "silhouette_iou_median": None,
@@ -434,6 +450,8 @@ def compare(
     kept, food, masks, best = [], None, [], 0.0
     for number, cutter in enumerate(segment):
         cut = cutter(images)
+        if not number:
+            cut = repaired(cameras, cut)
         use, volume = reference(cameras, cut, limits)
         if volume is None:
             continue
@@ -482,8 +500,10 @@ def compare(
     gap = cKDTree(dense).query(food["skin"])[0]
     surface = float((gap <= limits.near * food["width"]).mean())
     coverage, background = float(np.median(cover)), float(np.median(outside))
+    low_cover = float(np.percentile(cover, 25))
     metrics.update(
         food_coverage=round(coverage, 4),
+        food_coverage_low=round(low_cover, 4),
         food_surface_coverage=round(surface, 4),
         background_share=round(background, 4),
         silhouette_iou_median=round(float(np.median(overlap)), 4),
@@ -506,6 +526,13 @@ def compare(
         enough,
         [metrics["food_coverage"], metrics["food_surface_coverage"]],
         [limits.min_outline_cover, limits.min_surface_cover],
+        None if absent else "insufficient_food_coverage",
+    )
+    check(
+        "whole_food",
+        low_cover >= limits.min_low_cover,
+        metrics["food_coverage_low"],
+        limits.min_low_cover,
         None if absent else "insufficient_food_coverage",
     )
     check(
