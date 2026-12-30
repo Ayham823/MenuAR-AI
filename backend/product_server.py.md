@@ -23,6 +23,8 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Pictures.** `GET /images/{id}?w=400` or `w=800` gives a narrower copy under the same access rules. `POST /models/{id}/poster` stores a still picture of a model; guests get it only while that model is shown. `PATCH /dishes` with `ids` and `available`, `published` or `categoryId` changes all named dishes or none.
 
+**Compression.** Interface files are sent as their `.br` copy and models as `.glb.gz` when that copy exists and the client accepts it. USDZ files are always sent as they are.
+
 **Build record.** `record.json` is written before the job shows as ended, so an ended build that reached the engine has one unless writing it failed, which is logged.
 
 **Walk captures.** An engine with `walk` in `configs/product-engines.json` takes up to 100 photos in order from one slow walk; every other engine takes at most 24. The order is the order of arrival, so a client sends one photo at a time.

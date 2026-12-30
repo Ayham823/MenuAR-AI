@@ -25,6 +25,15 @@
       "capabilities": ["textured_surface", "closed_surface"],
       "captureRequirements": ["round_light_plate", "dark_table", "equal_turns", "two_heights", "fixed_order"],
       "hardware": {"gpu": "not_used", "cpuThreads": 1, "peakMemoryBytes": null}
+    },
+    "outline-hull-v2": {
+      "minimumPhotos": 90,
+      "recommendedPhotos": 90,
+      "rounds": null,
+      "walk": {"secondsBetweenPhotos": 0.5, "longestSide": 1280},
+      "capabilities": ["textured_surface", "closed_surface"],
+      "captureRequirements": ["patterned_table", "overlapping_views", "whole_dish_in_view"],
+      "hardware": {"gpu": "not_used", "cpuThreads": 4, "peakMemoryBytes": 2210000000}
     }
   }
 }

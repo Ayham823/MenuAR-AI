@@ -4,6 +4,7 @@ import logging
 import re
 import shutil
 from contextlib import closing
+from hashlib import sha256
 from threading import Lock
 
 from backend.product_server import check, find, now, save
@@ -92,7 +93,7 @@ def cleanup(database, root):
         left = 0
         for kind, key in rows:
             folder = "runs" if kind == "run" else "assets"
-            names = [key] if kind == "run" else [key + ".glb", key + ".usdz"]
+            names = [key] if kind == "run" else [key + ".glb", key + ".usdz", key + ".glb.gz"]
             try:
                 if not IDENT.fullmatch(key) or kind not in ("run", "model"):
                     raise ValueError("Invalid stored id")
@@ -103,6 +104,11 @@ def cleanup(database, root):
                         shutil.rmtree(path)
                     elif kind == "model":
                         path.unlink(missing_ok=True)
+                if kind == "run":
+                    # Notes of the optional E06 observer about a deleted capture.
+                    note = sha256(key.encode()).hexdigest() + ".json"
+                    for place in ("live", "sessions"):
+                        (root / "e06" / place / note).unlink(missing_ok=True)
             except (OSError, ValueError) as error:
                 left += 1
                 logger.warning("Kept %s %s for a later cleanup: %s", kind, key, error)

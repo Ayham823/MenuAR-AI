@@ -150,7 +150,14 @@ class BuildTests(Case):
         job = self.build(self.a, self.dish_a)
         file = self.root / "assets" / (job["modelId"] + ".glb")
         path = f"{API}/capture-sessions/{job['sessionId']}"
-        with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+        unlink = Path.unlink
+
+        def busy(target, missing_ok=False):
+            if target == file:
+                raise PermissionError("in use")
+            unlink(target, missing_ok)
+
+        with patch.object(Path, "unlink", busy):
             self.assertEqual(self.a.delete(path).status_code, 204)
             self.assertEqual(cleanup(self.root / "product.sqlite", self.root), 1)
         self.assertTrue(file.exists())
@@ -510,6 +517,70 @@ class PlatformTests(Case):
         self.a.post(review, json={"approve": False}).raise_for_status()
         self.a.delete(f"{API}/models/{mid}").raise_for_status()
         self.assertEqual(self.a.get(poster).status_code, 404)
+
+    def test_compressed_copies_are_sent_only_to_clients_that_read_them(self):
+        ui = self.root / "ui" / "assets"
+        ui.mkdir(parents=True)
+        (ui / "app.js").write_bytes(b"original")
+        (ui / "app.js.br").write_bytes(b"packed")
+        for wanted, coding in (
+            ("gzip, br", "br"),
+            ("br;q=0", None),
+            ("identity", None),
+        ):
+            with self.guest.stream(
+                "GET", "/assets/app.js", headers={"Accept-Encoding": wanted}
+            ) as answer:
+                self.assertEqual(answer.headers.get("content-encoding"), coding)
+                self.assertEqual(answer.headers["vary"], "Accept-Encoding")
+                self.assertIn("javascript", answer.headers["content-type"])
+                self.assertIn("immutable", answer.headers["cache-control"])
+                self.assertEqual(b"".join(answer.iter_raw()), b"packed" if coding else b"original")
+        self.assertEqual(self.guest.get("/assets/app.js.br").status_code, 404)
+
+    def test_notes_of_the_research_observer_go_with_the_capture(self):
+        from hashlib import sha256
+
+        kept, gone = "b" * 32, "a" * 32
+        notes = [
+            self.root / "e06" / place / (sha256(sid.encode()).hexdigest() + ".json")
+            for sid in (gone, kept)
+            for place in ("live", "sessions")
+        ]
+        for note in notes:
+            note.parent.mkdir(parents=True, exist_ok=True)
+            note.write_text("{}")
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO product_cleanup VALUES('run',?)", (gone,))
+        cleanup(self.root / "product.sqlite", self.root)
+        self.assertEqual([note.exists() for note in notes], [False, False, True, True])
+
+    def test_a_model_travels_compressed_and_leaves_nothing_behind(self):
+        from backend.product_rebuild import publish_files
+
+        mid, output = "a" * 32, self.root / "run" / "level" / "output"
+        output.mkdir(parents=True)
+        for ext in ("glb", "usdz"):
+            (output / ("m." + ext)).write_bytes(b"geometry" * 1000)
+        assets, _ = publish_files(self.root, self.root / "run", "level", {"model": "m"}, mid)
+        self.assertEqual(assets["glbBytes"], 8000)
+        email = "a@example.test"
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
+        url = f"{API}/assets/{mid}."
+        packed = self.a.get(url + "glb", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(packed.headers["content-encoding"], "gzip")
+        self.assertLess(int(packed.headers["content-length"]), 1000)
+        self.assertEqual(packed.content, b"geometry" * 1000)
+        for ext, headers in (("glb", {"Accept-Encoding": "identity"}), ("usdz", {})):
+            answer = self.a.get(url + ext, headers=headers)
+            self.assertNotIn("content-encoding", answer.headers)
+            self.assertEqual(answer.content, b"geometry" * 1000)
+        self.assertEqual(self.guest.get(url + "glb").status_code, 404)
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO product_cleanup VALUES('model',?)", (mid,))
+        cleanup(self.root / "product.sqlite", self.root)
+        self.assertEqual(list((self.root / "assets").iterdir()), [])
 
     def test_several_dishes_change_together_or_not_at_all(self):
         dish = self.a.get(f"{API}/dishes/{self.dish_a}").json()

@@ -17,8 +17,8 @@ its results stay as they are. Results: [BENCHMARK](../evaluation/product/BENCHMA
 | Colour | From up to 40 photos, without their background |
 
 **Photos.** At least 6 linked photos and no gap wider than 120° around the food. Best is one slow walk
-around the food, saved as about 90 frames in order: four of five real burgers were built this way, and
-none from 12 or 24 separate frames. Part of the walk should be at a low angle, under 35° above the
+around the food, saved as about 90 frames in order: four of five real burgers were built this way,
+each twice, and none passed the check from 12 or 24 frames. 60 frames were enough for two of four. Part of the walk should be at a low angle, under 35° above the
 table. Without it the top becomes too pointed. A printed or patterned mat helps the linking most.
 
 **Estimated, never measured.** `estimated` in the summary lists it: the height of the base, the up

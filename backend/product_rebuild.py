@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import gzip
 import json
 import os
 import shutil
@@ -223,6 +224,13 @@ def publish_files(root, folder, level, trial, mid):
         os.replace(part, final)
         assets[ext + "Url"] = f"{API}/assets/{mid}.{ext}"
         assets[ext + "Bytes"] = final.stat().st_size
+    # A smaller copy for the way to the phone. Quick Look needs the USDZ file as it is.
+    raw = (target / f"{mid}.glb").read_bytes()
+    packed = gzip.compress(raw, 6, mtime=0)
+    if len(packed) < 0.95 * len(raw):
+        part = target / f"{mid}.glb.gz.part"
+        part.write_bytes(packed)
+        os.replace(part, target / f"{mid}.glb.gz")
     return assets, sums
 
 
@@ -304,8 +312,9 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
 
 
 def discard(root, mid):
-    for name in (f"{mid}.glb", f"{mid}.usdz", f"{mid}.glb.part", f"{mid}.usdz.part"):
-        (root / "assets" / name).unlink(missing_ok=True)
+    for name in ("glb", "usdz", "glb.gz"):
+        for end in ("", ".part"):
+            (root / "assets" / f"{mid}.{name}{end}").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
