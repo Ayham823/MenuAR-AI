@@ -18,14 +18,20 @@ export const test = base.extend<Fixtures>({
   speed: [12, { option: true }],
   expectedErrors: [null, { option: true }],
   page: async ({ page, speed, expectedErrors }, run) => {
-    const problems: string[] = [];
+    const problems: string[] = [], reading: Promise<void>[] = [];
     page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
-    page.on("console", (message) => { if (message.type() === "error" && !expectedErrors?.test(message.text())) problems.push(message.text()); });
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      if (message.text().includes("status=2152398850")) return; // Firefox: a font was still loading when the test left the page.
+      // Firefox names an error object without its message, so the message is read from the object.
+      reading.push(Promise.all(message.args().map((part) => part.evaluate((value: unknown) => (value instanceof Error ? value.message : "")).catch(() => ""))).then((parts) => { const text = [message.text(), ...parts].filter(Boolean).join(" "); if (!expectedErrors?.test(text)) problems.push(text); }));
+    });
     await page.addInitScript((pace) => {
       const key = "menuar.product.demo.options";
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ speed: pace, latencyMs: 0 }));
     }, speed);
     await run(page);
+    await Promise.all(reading);
     expect(problems, "console and page errors").toEqual([]);
   },
 });

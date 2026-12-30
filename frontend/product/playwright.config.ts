@@ -15,9 +15,13 @@ export default defineConfig({
   forbidOnly: true,
   use: {
     baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1440, height: 900 }, trace: "off",
-    // A test pattern stands in for the camera. No real camera is opened.
-    launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...(process.platform === "win32" && !process.env.CI ? ["--use-angle=d3d11", "--ignore-gpu-blocklist"] : [])] },
   },
+  // A test pattern stands in for the camera. No real camera is opened. WebKit has no such pattern, so tests that need a picture skip it.
+  projects: [
+    { name: "chromium", use: { browserName: "chromium", launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", ...(process.platform === "win32" && !process.env.CI ? ["--use-angle=d3d11", "--ignore-gpu-blocklist"] : [])] } } },
+    { name: "firefox", use: { browserName: "firefox", launchOptions: { firefoxUserPrefs: { "media.navigator.streams.fake": true, "media.navigator.permission.disabled": true } } } },
+    { name: "webkit", use: { browserName: "webkit" } },
+  ],
   // The production build, not the development server.
   webServer: { command: `npx vite preview --port ${PORT}`, url: `http://127.0.0.1:${PORT}`, reuseExistingServer: false },
 });

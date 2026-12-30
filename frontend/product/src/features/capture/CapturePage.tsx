@@ -1,46 +1,54 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Check, CircleAlert, CircleCheckBig, Footprints, Hand, Lightbulb, Pause, Play, QrCode, ScanLine, SwitchCamera, VideoOff, WifiOff, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, Check, CircleAlert, CircleCheckBig, Hand, Lightbulb, Pause, Play, SwitchCamera, VideoOff, WifiOff, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import type { CaptureSession, Dish, GuidanceCode, GuidanceEvent, Level } from "../../contracts/types";
 import { Button, Confirm, IconButton, LinkButton, Loaded, Notice, Progress, Segmented, useAction, usePageTitle } from "../../design";
 import { t, type TextKey } from "../../i18n";
-import { canBuild, engineOf, engineText, engineTitle, walkSeconds } from "../../lib/engines";
-import { count } from "../../lib/format";
+import { canBuild, engineOf, engineText, engineTitle } from "../../lib/engines";
 import { jobProblem, JobProgress } from "../studio/shared";
 import { useRefresh, useServices } from "../../services";
 import { useAccount, useDish, useEngines, useFeatures, useJob, useSession } from "../../services/hooks";
 import { StartCapture } from "../studio/work";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
 import { PROBLEM, useCamera } from "./camera";
+import { AllCaptures, Another, DirectModel } from "./direct";
 import { useGuidance } from "./guidance";
+import { AgreeStart, consentText, Intro } from "./intro";
 import { Consent, PhotoCapture } from "./PhotoCapture";
+import { giveConsent, hasConsent } from "./photos";
 import { Ring } from "./Ring";
 import { WalkCapture } from "./WalkCapture";
 import "./capture.css";
 
-export function CapturePage() {
+const DIRECT = import.meta.env.VITE_DIRECT_CAPTURE === "1"; // Written here and not imported: only then does the build leave the page away.
+
+export const CapturePage = () => <Capture direct={false} />;
+/** The same capture without the restaurant around it: see lib/direct.ts. */
+export const DirectCapturePage = () => <Capture direct />;
+function Capture({ direct }: { direct: boolean }) {
   const { sessionId = "" } = useParams(), account = useAccount(), session = useSession(sessionId);
-  if (account.data === null) return <Navigate to={`/sign-in?next=${encodeURIComponent(`/capture/${sessionId}`)}`} replace />;
-  return <div className="capture on-night"><main id="main"><Loaded of={[account, session]}>{(_, item) => <WithDish key={item.id} session={item} />}</Loaded></main></div>;
+  if (account.data === null) return <Navigate to={direct ? "/start" : `/sign-in?next=${encodeURIComponent(`/capture/${sessionId}`)}`} replace />;
+  return <div className="capture on-night"><main id="main"><Loaded of={[account, session]}>{(_, item) => <WithDish key={item.id} session={item} direct={direct} />}</Loaded></main></div>;
 }
-function WithDish({ session }: { session: CaptureSession }) {
+function WithDish({ session, direct }: { session: CaptureSession; direct: boolean }) {
   const dish = useDish(session.dishId), engines = useEngines(); // The engine decides how the photos are taken.
-  return <Loaded of={[dish, engines]}>{(item) => <Flow session={session} dish={item} />}</Loaded>;
+  return <Loaded of={[dish, engines]}>{(item) => <Flow session={session} dish={item} direct={direct} />}</Loaded>;
 }
 
-function Flow({ session, dish }: { session: CaptureSession; dish: Dish }) {
+function Flow({ session, dish, direct }: { session: CaptureSession; dish: Dish; direct: boolean }) {
+  const agreed = (useLocation().state as { agreed?: boolean } | null)?.agreed === true && session.status === "active"; // On the start page, a moment ago.
   const services = useServices(), refresh = useRefresh(), go = useNavigate(), { busy, run } = useAction(), over = session.status === "completed" || session.status === "incomplete" || session.status === "cancelled", real = Boolean(services.captureSessions.addFrame), walk = engineOf(useFeatures(), session)?.walk;
-  const [stage, setStage] = useState<"intro" | "live" | "done">(over ? "done" : "intro"), [last, setLast] = useState<GuidanceEvent | null>(null), [leaving, setLeaving] = useState(false);
-  usePageTitle(t("capture.title", { dish: dish.name }));
+  const [stage, setStage] = useState<"intro" | "live" | "done">(over ? "done" : direct && agreed ? "live" : "intro"), [last, setLast] = useState<GuidanceEvent | null>(null), [leaving, setLeaving] = useState(false), [fresh] = useState(!over); // Finished here, and not opened again later.
+  usePageTitle(direct ? t("direct.title") : t("capture.title", { dish: dish.name }));
   const finish = useCallback((event: GuidanceEvent) => { setLast(event); setStage("done"); void refresh(); }, [refresh]);
   const finishPhotos = useCallback(() => { void refresh().then(() => setStage("done")); }, [refresh]);
   const start = () => run(() => services.captureSessions.setStatus(session.id, "active"), () => setStage("live"));
-  const leave = () => run(async () => { if (stage === "live") await services.captureSessions.setStatus(session.id, "paused"); }, async () => { await refresh(); go("/studio/capture"); });
+  const leave = () => run(async () => { if (stage === "live") await services.captureSessions.setStatus(session.id, "paused"); }, async () => { await refresh(); go(direct ? "/start" : "/studio/capture"); });
   return <>
-    <header className="capture-top"><IconButton look="night" label={t("capture.exit")} icon={X} onClick={() => (stage === "live" ? setLeaving(true) : void leave())} /><h1 className="truncate">{dish.name}</h1><span style={{ width: 44 }} /></header>
-    {stage === "intro" && <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><ol className="intro"><li><ScanLine size={24} aria-hidden />{t("capture.intro1")}</li><li><Lightbulb size={24} aria-hidden />{t("capture.intro2")}</li>{walk && <li><Footprints size={24} aria-hidden />{t("walk.intro", { seconds: walkSeconds(walk, session.plannedCount) })}</li>}{!real && <li><QrCode size={24} aria-hidden />{t("capture.intro3")}</li>}</ol>{real && <div className="engine-note"><strong>{engineTitle(session.scenario)}</strong><p className="small">{engineText(session.scenario)?.limits}</p></div>}{services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}{session.acceptedCount > 0 && <p>{t("sessions.photos", { done: session.acceptedCount, total: session.plannedCount })}</p>}{real ? <Consent session={session} detail={walk ? t("walk.consent", { rate: count(Math.round(1 / walk.secondsBetweenPhotos)) }) : t("consent.detail")}>{(ready, agree) => <Button look="lime" busy={busy} disabled={!ready} onClick={() => { agree(); void start(); }}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</Consent> : <Button look="lime" busy={busy} onClick={start}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</section>}
+    <header className="capture-top"><IconButton look="night" label={t("capture.exit")} icon={X} onClick={() => (stage === "live" ? setLeaving(true) : void leave())} /><h1 className="truncate">{direct ? t("direct.title") : dish.name}</h1><span style={{ width: 44 }} /></header>
+    {stage === "intro" && <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><Intro walk={walk} photos={session.plannedCount} card={Boolean(session.sizeCardMm)} real={real} />{real && !direct && <div className="engine-note"><strong>{engineTitle(session.scenario)}</strong><p className="small">{engineText(session.scenario)?.limits}</p></div>}{services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}{session.acceptedCount > 0 && <p>{t("sessions.photos", { done: session.acceptedCount, total: session.plannedCount })}</p>}{direct && !hasConsent(session.id) ? <AgreeStart walk={walk} busy={busy} onStart={() => { giveConsent(session.id); void start(); }} /> : real && !direct ? <Consent session={session} detail={consentText(walk)}>{(ready, agree) => <Button look="lime" busy={busy} disabled={!ready} onClick={() => { agree(); void start(); }}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</Consent> : <Button look="lime" busy={busy} onClick={start}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</section>}
     {stage === "live" && (real && walk ? <WalkCapture session={session} dish={dish} plan={walk} held={leaving} onDone={finishPhotos} /> : real ? <PhotoCapture session={session} dish={dish} held={leaving} onDone={finishPhotos} /> : <Live session={session} dish={dish} held={leaving} onDone={finish} />)}
-    {stage === "done" && <Result session={session} dish={dish} complete={last ? last.action === "stop_complete" : session.status === "completed"} />}
+    {stage === "done" && <Result session={session} dish={dish} direct={direct} fresh={fresh} complete={last ? last.action === "stop_complete" : session.status === "completed"} />}
     <Confirm open={leaving} danger={false} busy={busy} title={t("capture.exitTitle")} detail={t("capture.exitDetail")} confirm={t("capture.exitConfirm")} onClose={() => setLeaving(false)} onConfirm={leave} />
   </>;
 }
@@ -103,22 +111,25 @@ function SimulatedView({ dish, event }: { dish: Dish; event: GuidanceEvent }) {
   return <div className="simulated" inert><ModelViewer ref={viewer} model={model} name={dish.name} /></div>;
 }
 
-function Result({ session, dish, complete }: { session: CaptureSession; dish: Dish; complete: boolean }) {
+function Result({ session, dish, direct, fresh, complete }: { session: CaptureSession; dish: Dish; direct: boolean; fresh: boolean; complete: boolean }) {
   const services = useServices(), refresh = useRefresh(), { busy, run } = useAction(), [started, setStarted] = useState<string | null>(null), jobId = started ?? session.jobId, job = useJob(jobId), [again, setAgain] = useState(false), current = job.data, title = useRef<HTMLHeadingElement>(null);
   const features = useFeatures(), engine = engineOf(features, session), enough = canBuild(features, session);
   const phase = session.status === "cancelled" && !jobId ? "discarded" : !jobId ? (complete ? "complete" : engine && enough ? "ready" : "incomplete") : (current?.status ?? "queued");
   useEffect(() => { title.current?.focus(); }, [phase]);
   const build = () => run(() => services.reconstruction.start(session.id), (next) => { setStarted(next.id); void refresh(); });
   const retry = () => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); }), problem = current?.error && jobProblem(current.error);
-  const repeat = <Button look="night" onClick={() => setAgain(true)}>{t("result.again")}</Button>, h = (key: TextKey) => <h2 ref={title} tabIndex={-1}>{t(key)}</h2>;
+  const begun = useRef(false), beginBuild = useEffectEvent(() => { if (direct && fresh && !begun.current) { begun.current = true; void build(); } });
+  useEffect(() => { if (phase === "ready" || phase === "complete") beginBuild(); }, [phase]); // Without the restaurant around it, a capture has only one next step.
+  const repeat = DIRECT && direct ? <Another /> : <Button look="night" onClick={() => setAgain(true)}>{t("result.again")}</Button>, h = (key: TextKey) => <h2 ref={title} tabIndex={-1}>{t(key)}</h2>;
   return <section className="capture-panel result">
     {phase === "complete" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("guide.complete")}<p>{t("result.completeDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button></>}
     {phase === "discarded" && <>{h("result.discarded")}<p>{t("result.discardedDetail")}</p>{repeat}</>}
     {phase === "ready" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.enough")}<p>{t("result.enoughDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button>{repeat}</>}
-    {phase === "incomplete" && <><CircleAlert size={64} className="poor" aria-hidden />{h("guide.not_enough_views")}<p>{engine ? t("result.tooFew", { count: session.acceptedCount, minimum: engine.minimum }) : t("result.incompleteDetail", { count: session.acceptedCount })}</p><Button look="lime" onClick={() => setAgain(true)}>{t("result.again")}</Button><Button look="night" busy={busy} disabled={!session.acceptedCount || !enough} onClick={build}>{t("result.buildAnyway")}</Button></>}
-    {(phase === "queued" || phase === "running") && <>{h("result.building")}{current ? <JobProgress job={current} engine={engine?.id} /> : <Progress value={null} label={t("result.building")} />}<p className="small">{t("result.leave")}</p>{services.kind === "mock" && <p className="small">{t("jobs.simulated")}</p>}<LinkButton look="night" to="/studio/jobs">{t("nav.jobs")}</LinkButton></>}
-    {phase === "succeeded" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.ready")}<p>{t("result.readyDetail")}</p><LinkButton look="lime" to={`/studio/models/${current!.modelId}`}>{t("result.review")}</LinkButton></>}
-    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{problem!.what} {problem!.fix}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={retry}>{t("common.retry")}</Button> : null}{repeat}</>}
+    {phase === "incomplete" && <><CircleAlert size={64} className="poor" aria-hidden />{h("guide.not_enough_views")}<p>{engine ? t(direct ? "direct.tooFew" : "result.tooFew", { count: session.acceptedCount, minimum: engine.minimum }) : t("result.incompleteDetail", { count: session.acceptedCount })}</p>{DIRECT && direct ? <Another look="lime" /> : <Button look="lime" onClick={() => setAgain(true)}>{t("result.again")}</Button>}{!(direct && !enough) && <Button look="night" busy={busy} disabled={!session.acceptedCount || !enough} onClick={build}>{t("result.buildAnyway")}</Button>}</>}
+    {(phase === "queued" || phase === "running") && <>{h("result.building")}{current ? <JobProgress job={current} engine={engine?.id} /> : <Progress value={null} label={t("result.building")} />}<p className="small">{t("result.leave")}</p>{services.kind === "mock" && <p className="small">{t("jobs.simulated")}</p>}{DIRECT && direct ? <AllCaptures /> : <LinkButton look="night" to="/studio/jobs">{t("nav.jobs")}</LinkButton>}</>}
+    {DIRECT && direct && phase === "succeeded" && <>{h("direct.readyTitle")}<DirectModel modelId={current!.modelId!} />{repeat}<AllCaptures /></>}
+    {phase === "succeeded" && !direct && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.ready")}<p>{t("result.readyDetail")}</p><LinkButton look="lime" to={`/studio/models/${current!.modelId}`}>{t("result.review")}</LinkButton></>}
+    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{problem!.what} {direct ? t("direct.failed") : problem!.fix}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={retry}>{t("common.retry")}</Button> : null}{repeat}</>}
     {phase === "cancelled" && <>{h("result.cancelled")}<Button look="lime" busy={busy} onClick={retry}>{t("result.build")}</Button>{repeat}</>}
     {again && <StartCapture open dishId={dish.id} onClose={() => setAgain(false)} />}
   </section>;

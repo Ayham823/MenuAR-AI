@@ -3,14 +3,14 @@ import { ServiceError } from "../contracts/services";
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 12_000_000;
 
-/** Check a chosen picture and shrink it in the browser before it is saved. */
+/** Check a chosen picture and shrink it in the browser before it is saved. Some systems don't name a file's type. Then reading it decides. */
 export const prepareImage = (file: File) => shrink(file, 1200, "image/webp", 0.82);
 /** A capture photo. 1600 pixels is the most the server keeps. Drawing it again also drops location data. */
 export const FRAME = { side: 1600, type: "image/jpeg", quality: 0.93 } as const;
 export const prepareFrame = (file: File) => shrink(file, FRAME.side, FRAME.type, FRAME.quality);
 
 async function shrink(file: File, side: number, type: string, quality: number): Promise<Blob> {
-  if (!IMAGE_TYPES.includes(file.type)) throw new ServiceError("invalid", "image");
+  if (file.type && !IMAGE_TYPES.includes(file.type)) throw new ServiceError("invalid", "image");
   if (file.size > MAX_BYTES) throw new ServiceError("too_large", "image");
   let bitmap: ImageBitmap;
   try {

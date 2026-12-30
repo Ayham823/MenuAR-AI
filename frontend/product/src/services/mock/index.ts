@@ -66,7 +66,7 @@ export function createMockServices(store = new MockStore()): Services & { store:
 
   return {
     kind: "mock",
-    features: { engines: [], autoCapture: true, detailedProgress: true, restaurantCover: true },
+    features: { engines: [], autoCapture: true, restaurantCover: true },
     store,
     account: {
       current: () => call("account.current", () => store.data.account),

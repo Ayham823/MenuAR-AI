@@ -30,7 +30,7 @@ function facts(model: ModelVersion): Fact[] {
   const { assets } = model;
   return [
     [t("models.source"), t(model.provenance === "synthetic_demo" ? "models.synthetic" : "models.reconstruction")], [t("models.engine"), engineTitle(model.engine)], [t("models.photosUsed"), count(model.photoCount)], [t("models.triangles"), count(model.triangles)],
-    [t("models.glb"), megabytes(assets.glbBytes)], [t("facts.download"), seconds(assets.glbBytes * 8 / 10e6)], [t("models.usdz"), assets.usdzUrl ? megabytes(assets.usdzBytes ?? 0) : t("models.missing")], [t("models.size"), t(trustedSize(model) ? "size.verified" : "models.unmeasured")], [t("models.created"), dateTime(model.createdAt)],
+    [t("models.glb"), megabytes(assets.glbBytes)], [t("facts.download"), seconds(assets.glbBytes * 8 / 10e6)], [t("models.usdz"), assets.usdzUrl ? megabytes(assets.usdzBytes ?? 0) : t("models.missing")], [t("models.size"), t(trustedSize(model) ? "size.verified" : model.measurement.status === "estimated" ? "size.estimated" : "models.unmeasured")], ...(model.measurement.spread != null ? [[t("size.spread"), `${(model.measurement.spread * 100).toFixed(1)}%`] as Fact] : []), [t("models.created"), dateTime(model.createdAt)],
   ];
 }
 export const Facts = ({ model, more = [] }: { model: ModelVersion; more?: Fact[] }) => <dl className="facts">{[...facts(model), ...more].map(([name, value]) => <div key={name} style={{ display: "contents" }}><dt>{name}</dt><dd className="num">{value}</dd></div>)}</dl>;

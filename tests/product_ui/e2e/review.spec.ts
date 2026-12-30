@@ -62,9 +62,11 @@ test("the reviewer learns why a check could not decide, and what to look at", as
   await page.goto(`/studio/models/${PENDING}`);
   await expect(page.getByText(/The photos connect only weakly/).first()).toBeVisible();
   await checked(page, PENDING, { status: "failed", reason: "insufficient_view_coverage", reasons: ["insufficient_view_coverage"] });
+  await viewerReady(page); // WebKit reports a model that is cut off by leaving the page.
   await page.reload();
   await expect(page.getByText(/A large side of the food is missing from the photos/).first()).toBeVisible();
   await checked(page, PENDING, { status: "passed", warnings: ["hollows_filled", "a_code_from_a_later_version"] });
+  await viewerReady(page);
   await page.reload();
   await expect(page.getByText("Look at this before you decide:").first()).toBeVisible();
   await expect(page.getByText("A bite or a bowl may be filled in.").first()).toBeVisible();

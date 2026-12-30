@@ -4,7 +4,7 @@ For the server's owner. Checked on 2026-12-30 against the working copy of `backe
 
 ## 1. In use now
 
-Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines` (the list, the photo counts and `walk` come from there, the texts from `configs/engines` at build time, so a new engine needs a new build of the app and no code), cover upload, nutrition, storage, password change, `Idempotency-Key` for photos, small pictures (`?w=400` and `?w=800`), a stored poster for each model, and one request for several dishes.
+Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines` (the list, the photo counts, `walk` and `sizeCard` come from there, the texts from `configs/engines` at build time, so a new engine needs a new build of the app and no code), cover upload, nutrition, storage, password change, `Idempotency-Key` for photos, small pictures (`?w=400` and `?w=800`), a stored poster for each model, one request for several dishes, the build's real step, the size card with its ruler check, and `.br` files beside the built ones.
 
 The studio draws the poster when someone opens a model that has none, and paints a backdrop behind the food because JPEG has no transparency. A guest's phone never uploads one.
 
@@ -17,8 +17,7 @@ The app never decides that a model is good. It shows the server's check, refuses
 | What | Today | Needed |
 |---|---|---|
 | Capture positions | Not measured, so the app draws only a plan | Positions with `pose`, then `target` and `code` for guidance |
-| Job steps | `prepare` until the engine reports a step, and no share of the work | Real steps, then set `detailedProgress` |
-| Real size | No model has one | `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together. Without all four the app shows "Preview size" |
+| Real size | Built, but no printed card has been photographed | `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together. Without all four the app shows "Preview size" |
 
 Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.
 

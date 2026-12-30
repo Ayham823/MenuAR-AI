@@ -1,0 +1,7 @@
+.research-pick { align-items: end; gap: 12px 20px; } .research-pick .field { min-width: 180px; }
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; } .panel { padding: 14px 14px 8px; height: 100%; display: flex; flex-direction: column; gap: 4px; } .panel h3 { font-size: var(--t-md); } .panel strong { font-size: var(--t-lg); } .panel .lines { margin-top: auto; }
+.lines { width: 100%; display: block; touch-action: pan-y; } .lines text { font-size: 10px; fill: var(--ink-2); font-variant-numeric: tabular-nums; } .lines path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.lines .grid { stroke: var(--sunken); } .lines .cross { stroke: var(--line-strong); } .lines .other { stroke: #c9bfc8; stroke-width: 1.25; } .lines .most { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.lines path.own { stroke: var(--brand); stroke-width: 2; } .lines circle.own { fill: var(--brand); stroke: var(--surface); stroke-width: 2; }
+.research-table th:first-child { min-width: 8.5rem; overflow-wrap: normal; } .research-note { padding: 0 16px 14px; }
+@media (forced-colors: active) { .lines path.own { stroke: Highlight; stroke-width: 3; } .lines circle.own { fill: Highlight; } }

@@ -1,6 +1,6 @@
 import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Dish, Id, ReconstructionJob } from "../../contracts/types";
+import { JOB_STAGES, type Dish, type Id, type ReconstructionJob } from "../../contracts/types";
 import { Badge, Progress } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { engineText } from "../../lib/engines";
@@ -39,8 +39,8 @@ function useElapsed(since: string) {
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   return duration(Math.max(0, now - Date.parse(since)));
 }
-/** Real stages where the server reports them. Otherwise only that it is working and for how long. */
+/** The step the engine is really in. Steps differ a lot in length, so they are counted and never turned into a percentage. */
 export function JobProgress({ job, engine }: { job: ReconstructionJob; engine: string | undefined }) {
-  const { features } = useServices(), elapsed = useElapsed(job.createdAt), minutes = engine && engineText(engine)?.minutes, label = features.detailedProgress ? t(`stage.${job.stage}`) : t(job.status === "queued" ? "jobs.waiting" : "jobs.working");
-  return <div className="stack job-progress" style={{ "--gap": "6px" } as React.CSSProperties}><Progress value={features.detailedProgress ? job.progress : null} label={label} /><p className="small"><span>{label}</span> · <span className="num">{t("jobs.elapsed", { time: elapsed })}</span></p>{!features.detailedProgress && minutes && <p className="small">{t("jobs.noStages", { minutes })}</p>}</div>;
+  const elapsed = useElapsed(job.createdAt), minutes = engine && engineText(engine)?.minutes, waiting = job.status === "queued", step = JOB_STAGES.indexOf(job.stage) + 1, total = JOB_STAGES.length, label = waiting ? t("jobs.waiting") : t("jobs.step", { step, total, name: t(`stage.${job.stage}`) });
+  return <div className="stack job-progress" style={{ "--gap": "6px" } as React.CSSProperties}>{waiting ? <Progress value={null} label={label} /> : <div className="stages" role="progressbar" aria-label={t("jobs.progress")} aria-valuemin={0} aria-valuemax={total} aria-valuenow={step - 1} aria-valuetext={label}>{JOB_STAGES.map((name, index) => <i key={name} className={index < step - 1 ? "done" : index === step - 1 ? "now" : ""} />)}</div>}<p className="small"><span>{label}</span> · <span className="num">{t("jobs.elapsed", { time: elapsed })}</span></p>{minutes && <p className="small">{t("jobs.limit", { minutes })}</p>}</div>;
 }

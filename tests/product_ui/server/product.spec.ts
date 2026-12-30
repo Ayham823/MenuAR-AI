@@ -1,4 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
+import { resolve } from "node:path";
 import { accessibilityIssues, approve, expect, overflow, test, viewerReady, VIEWPORTS, type Page } from "../../../frontend/product/testing/e2e";
 
 /** The interface against Codex's real server. Every test makes its own account in a throwaway database. */
@@ -60,8 +63,8 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await page.getByRole("link", { name: "3D model", exact: true }).click();
   await page.getByRole("button", { name: "Start capture" }).click();
   const dialog = page.getByRole("dialog", { name: "New capture" });
-  await expect(dialog.getByRole("radio")).toHaveCount(4);
-  await expect(dialog.getByRole("radio", { name: /Food outline hull/ })).toBeChecked();
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
+  await expect(dialog.getByRole("radio", { name: /Food outline hull 4 to 12/ })).toBeChecked();
   expect(await accessibilityIssues(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Start capture" }).click();
   await expect(page.getByRole("heading", { name: "Get the dish ready" })).toBeVisible();
@@ -80,7 +83,8 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await page.getByRole("dialog").getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("heading", { name: "Ready to build" })).toBeVisible();
   await page.getByRole("button", { name: "Build 3D model" }).click();
-  await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", /.*/); // The server reports no real progress.
+  await expect(page.getByRole("progressbar", { name: "Build steps" })).toHaveAttribute("aria-valuetext", /^Step [234] of 6: (Finding camera positions|Building the shape|Adding colour and texture)$/);
+  await expect(page.locator("body")).not.toContainText("%"); // Steps are counted. No engine measures a share of the work.
   await page.getByRole("link", { name: "Review model" }).click({ timeout: 40_000 });
   await viewerReady(page);
   await expect(page.getByText("Reconstructed from photos")).toBeVisible();
@@ -448,7 +452,7 @@ async function walkUp(page: Page) {
   await scene(page);
   const { dish } = await restaurant(page), { id } = await session(page, dish, "colmap-surface-v1");
   await page.goto(`/capture/${id}`);
-  await expect(page.getByText("Walk around the dish once, slowly, in about 5 seconds.")).toBeVisible();
+  await expect(page.getByText("Walk all the way around the dish once, slowly and evenly, in about 5 seconds.")).toBeVisible();
   await expect(page.getByText("the camera takes about 2 photos a second until you pause or finish")).toBeVisible();
   await page.getByLabel("I agree to save my photos of this dish").check();
   await page.getByRole("button", { name: "Start capture" }).click();
@@ -456,6 +460,76 @@ async function walkUp(page: Page) {
   return id;
 }
 const taken = async (page: Page) => parseInt(await page.getByTestId("walk-count").innerText(), 10);
+
+test.describe("direct capture", () => {
+  /** The test server's short walk of ten photos stands in for the real one of ninety. */
+  const shortWalk = (page: Page) => page.route("**/product/v1/engines", async (route) => { const answer = await route.fetch(), list = (await answer.json()) as { id: string; availability: { available: boolean } }[]; for (const item of list) if (item.id === "outline-hull-v2") item.availability.available = false; await route.fulfill({ response: answer, json: list }); });
+
+  test("one address, one tap, and the walk leads to the model", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    const made: string[] = [];
+    page.on("request", (request) => { if (request.method() !== "GET") made.push(new URL(request.url()).pathname); });
+    await scene(page);
+    await shortWalk(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/start$/);
+    const agree = page.getByRole("button", { name: "Agree and start" });
+    await expect(agree).toBeVisible();
+    await expect(page.getByText("the camera takes about 2 photos a second until you pause or finish")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/engine|outline hull|password|sign in|restaurant|price/i);
+    expect(made, "nothing is made before the person agrees").toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    expect(await accessibilityIssues(page)).toEqual([]);
+    await agree.click();
+    await expect(page).toHaveURL(/\/start\/\w+$/);
+    await cameraLive(page);
+    const address = page.url();
+    expect(made.filter((path) => path.endsWith("/frames"))).toEqual([]);
+    await page.getByRole("button", { name: "Start walking" }).click();
+    await expect.poll(() => taken(page)).toBeGreaterThanOrEqual(3);
+    await page.getByRole("button", { name: "Pause" }).click();
+
+    // The sign-in ended and the page was closed: the same browser finds its capture again.
+    await context.clearCookies();
+    await page.goto("/start");
+    await page.getByRole("link", { name: /Continue this capture/ }).click();
+    await expect(page).toHaveURL(address);
+    await page.getByRole("button", { name: /Agree and start|Resume/ }).click();
+    await page.getByRole("button", { name: "Go on" }).click();
+    await expect(page.getByRole("heading", { name: "Your 3D model" })).toBeVisible({ timeout: 40_000 }); // Built without another tap.
+    await viewerReady(page);
+    await expect(page.locator("body")).not.toContainText(/outline hull|password|sign in|restaurant|price/i);
+    await expect(page.locator('a[href*="/studio"]')).toHaveCount(0);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    expect(await accessibilityIssues(page)).toEqual([]);
+    expect(made.filter((path) => path.endsWith("/account/sign-up"))).toHaveLength(1);
+
+    await page.getByRole("button", { name: "New capture" }).click();
+    await expect(page.getByRole("button", { name: "Agree and start" })).toBeVisible(); // Asked again for new photos.
+    await page.getByRole("button", { name: "Exit capture" }).click();
+    await page.getByRole("button", { name: /^Delete the capture of/ }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Earlier captures" })).toHaveCount(0);
+  });
+  test("a person who is signed in keeps their account", async ({ page }) => {
+    await scene(page);
+    await shortWalk(page);
+    const { email } = await restaurant(page);
+    await page.goto("/start");
+    await page.getByRole("button", { name: "Agree and start" }).click();
+    await cameraLive(page);
+    expect((await call<{ email: string }>(page, "GET", "/account")).email).toBe(email);
+    expect(await page.evaluate(() => localStorage.getItem("menuar.direct"))).toBeNull();
+  });
+  test("without the right engine it says so and starts nothing else", async ({ page }) => {
+    await page.route("**/product/v1/engines", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: ((await answer.json()) as { availability: object }[]).map((item) => ({ ...item, availability: { available: false } })) }); });
+    await page.goto("/start");
+    await page.getByRole("button", { name: "Agree and start" }).click();
+    await expect(page.getByText("Capture isn't available on this server right now.")).toBeVisible();
+    expect(await call<unknown[]>(page, "GET", "/capture-sessions")).toEqual([]);
+  });
+});
 
 test.describe("a slow walk around the dish", () => {
   test("photos start with a press, stop with a press, and the capture closes by itself", async ({ page }) => {
@@ -534,5 +608,124 @@ test.describe("a slow walk around the dish", () => {
     const start = (await page.getByRole("button", { name: "Start walking" }).boundingBox())!;
     expect(start.y + start.height).toBeLessThanOrEqual(height);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("real size", () => {
+  const WALK = "colmap-surface-v1";
+  test("the printed card has the right marker and the right size on paper", async ({ page }, info) => {
+    await restaurant(page);
+    await page.goto(`/studio/size-card?engine=${WALK}`);
+    await expect(page.getByRole("img", { name: "Print preview of four size cards" })).toBeVisible();
+    expect(await accessibilityIssues(page)).toEqual([]);
+    const file = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    const path = info.outputPath("card.pdf"), repo = resolve(process.cwd(), "../.."), python = [".venv/Scripts/python.exe", ".venv/bin/python"].map((name) => resolve(repo, name)).find(existsSync)!;
+    await (await file).saveAs(path);
+    const { paper, markers } = JSON.parse(execFileSync(python, ["-I", resolve(repo, "tests/product_ui/server/read_card.py"), path], { encoding: "utf8" })) as { paper: number; markers: { id: number; mm: number }[] };
+    expect(paper).toBeCloseTo(210, 0);
+    expect(markers.map((marker) => marker.id)).toEqual([0, 0, 0, 0]);
+    for (const { mm } of markers) expect(Math.abs(mm - 50)).toBeLessThan(0.2);
+  });
+  test("a size stays an estimate until a ruler confirms it, and only then guests see it", async ({ page, browser, baseURL }) => {
+    test.setTimeout(90_000);
+    const { dish, slug } = await restaurant(page);
+    await page.goto("/studio/capture");
+    await page.getByRole("button", { name: "New capture" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "House Pie" }).check();
+    await expect(dialog.getByText("A printed size card lies beside the plate"), "only for engines that read one").toHaveCount(0);
+    await dialog.getByRole("radio", { name: /One slow walk, about 10 photos/ }).check();
+    await dialog.getByLabel("A printed size card lies beside the plate").check();
+    await expect(dialog.getByRole("button", { name: "Start capture" })).toBeDisabled();
+    await dialog.getByLabel("Side of the black square, in mm").fill("5");
+    await expect(dialog.getByText("It must be between 40 and 60 mm.")).toBeVisible();
+    await dialog.getByLabel("Side of the black square, in mm").fill("49,5");
+    expect(await accessibilityIssues(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Start capture" }).click();
+    await expect(page.getByText("Lay the size card flat beside the plate, in full view, and don't move it.")).toBeVisible();
+    const id = page.url().split("/").at(-1)!;
+    expect(await call(page, "GET", `/capture-sessions/${id}`)).toMatchObject({ sizeCardMm: 49.5 });
+
+    for (const picture of await pictures(page, [40, 41, 42, 43, 44, 45, 46])) expect((await page.request.post(`${API}/capture-sessions/${id}/frames`, { headers: { origin: baseURL! }, multipart: { image: picture } })).ok()).toBe(true);
+    await call(page, "PATCH", `/capture-sessions/${id}`, { status: "incomplete" });
+    await call(page, "POST", "/jobs", { sessionId: id });
+    let model = "";
+    await expect.poll(async () => { model = (await call<{ id: string }[]>(page, "GET", "/models"))[0]?.id ?? ""; return model; }, { timeout: 40_000 }).not.toBe("");
+    await page.goto(`/studio/models/${model}`);
+    await expect(page.getByText("About 24.8 × 22.8 × 5.0 cm, read from the size card in the photos.")).toBeVisible();
+    await viewerReady(page);
+    await approve(page);
+    await call(page, "PUT", `/dishes/${dish}/publication`, { published: true });
+    await call(page, "PUT", "/publication", { published: true });
+    const guest = await (await browser.newContext({ baseURL: baseURL! })).newPage();
+    await guest.goto(`/m/${slug}/${dish}`);
+    await expect(guest.getByText("This dish hasn't been measured."), "an estimate is not shown to guests").toBeVisible();
+    await expect(guest.locator("body")).not.toContainText("24.8");
+
+    const ruler = page.getByLabel("Longest side of the food, in cm");
+    await ruler.fill("tall");
+    await page.getByRole("button", { name: "Check the size" }).click();
+    await expect(page.getByText("Enter a length from 1 to 100 cm, like 24.5")).toBeVisible();
+    await ruler.fill("30");
+    await page.getByRole("button", { name: "Check the size" }).click();
+    await expect(page.getByRole("alert")).toContainText("the ruler says 30.0 cm and the size card says 24.8 cm");
+    expect(await accessibilityIssues(page)).toEqual([]);
+    await ruler.fill("24.5");
+    await page.getByRole("button", { name: "Check the size" }).click();
+    await expect(page.getByText("The ruler and the size card agree. The size is verified")).toBeVisible();
+    await expect(page.getByText(/24\.8 × 22\.8 × 5\.0 cm\. Printed 49\.5 mm card, length checked with a ruler\./)).toBeVisible();
+    await expect(ruler).toHaveCount(0);
+    await guest.reload();
+    await expect(guest.getByText(/True size/)).toBeVisible();
+    await viewerReady(guest);
+    expect(await guest.locator("model-viewer").evaluate((viewer: HTMLElement & { src: string }) => viewer.src.split("/").at(-1))).toBe(`${model}-m.glb`);
+    await guest.context().close();
+  });
+});
+
+test.describe("research", () => {
+  const FILE = resolve("node_modules/.cache/e06/dashboard.json");
+  /** Authored values in the file's format. They are no results. */
+  const table = (low: number) => ({ mean: [low, low + .1, low + .2], clips: { "clip-a": [low - .05, low + .05, low + .15], "clip-b": [low + .05, low + .15, low + .25] } });
+  const results = { format: "menuar.e06-dashboard.v1", pin: "0123456789abcdef", created: "2026-12-30T12:00:00+00:00", captures: [{ id: "abc123def456", photos: [{ id: "0", knowledge: "measured" }, { id: "1", knowledge: "unknown" }], nextPhotoApartDegMedian: { support: 41.6 } }], experiment: { name: "Authored test comparison", dataClass: "authored values", counts: [4, 6, 8], clips: 2, starts: 3, scores: { unseen: "Overlap in unseen frames", volume: "Overlap with a reference" }, ceiling: { "clip-a": .91, "clip-b": .93 }, methods: { even: { label: "Even walk", unseen: table(.5), volume: table(.4) }, chance: { label: "Random", unseen: table(.3), volume: table(.2) } }, limits: ["Only 2 clips."] } };
+
+  test.describe("without a file", () => {
+    test.use({ expectedErrors: /404/ });
+    test("the page says so", async ({ page }) => {
+      rmSync(FILE, { force: true });
+      await restaurant(page);
+      await page.goto("/studio/research");
+      await expect(page.getByText("there is no results file yet")).toBeVisible();
+      mkdirSync(resolve(FILE, ".."), { recursive: true });
+      writeFileSync(FILE, JSON.stringify(results));
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Authored test comparison" })).toBeVisible();
+      await expect(page.getByText("Only 2 clips.")).toBeVisible();
+      const chart = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Even walk" }) });
+      await expect(chart).toContainText("0.700 with 8 photos");
+      await page.getByRole("group", { name: "Photos" }).getByText("4", { exact: true }).click();
+      await expect(chart).toContainText("0.500 with 4 photos");
+      await page.getByRole("group", { name: "Score" }).getByText("Volume").click();
+      await page.getByLabel("Clip").selectOption("clip-b");
+      await expect(chart).toContainText("0.450 with 4 photos");
+      await expect(page.getByRole("row", { name: /abc123def456 2 1 42/ })).toBeVisible();
+      expect(await accessibilityIssues(page)).toEqual([]);
+      for (const [width, height] of VIEWPORTS) { await page.setViewportSize({ width, height }); expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0); }
+    });
+  });
+  test("experimental advice is only a line of text", async ({ page }) => {
+    const { dish } = await restaurant(page), { id } = await session(page, dish), sent = uploads(page), advice = (state: string, move: object | null) => ({ format: "menuar.e06-live.v1", experimental: true, state, reason: null, move });
+    let next = advice("no_pose", null);
+    await page.routeWebSocket(/guidance$/, (socket) => { const server = socket.connectToServer(); server.onMessage((message) => socket.send(JSON.stringify({ ...JSON.parse(String(message)), experimental: next }))); });
+    await begin(page, id);
+    await cameraLive(page);
+    await expect(page.getByText("the measurement sheet couldn't be read")).toBeVisible();
+    next = advice("advice", { side: "right", turnDeg: 43.2, height: "lower", riseDeg: 11.9, apartDeg: 44 });
+    await page.getByRole("button", { name: "Take photo" }).click();
+    await expect(page.getByText("For the next photo: about 45 degrees to your right, 10 degrees lower.")).toBeVisible();
+    await page.waitForTimeout(1_200);
+    expect(sent, "advice takes no photo").toHaveLength(1);
+    expect(await accessibilityIssues(page)).toEqual([]);
   });
 });

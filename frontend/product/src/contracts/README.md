@@ -13,10 +13,11 @@ JSON over HTTPS, camelCase fields, 32-character hex ids, prices in whole cents, 
 | CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH`, `DELETE /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts; the same `Idempotency-Key` never stores a photo twice) · `GET /capture-sessions/{id}/frames` (owner only) |
 | CaptureGuidanceService | WebSocket `/capture-sessions/{id}/guidance` |
 | ReconstructionService | `GET`, `POST /jobs` · `GET /jobs/{id}` · `POST /jobs/{id}/retry`, `/cancel` · `GET /engines` |
-| ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` with `approve`, `note` and `defects` (409 unless the check passed) · `POST /models/{id}/poster` (multipart `image`) |
+| ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` with `approve`, `note` and `defects` (409 unless the check passed) · `POST /models/{id}/poster` (multipart `image`) · `PUT /models/{id}/measurement` with `lengthM` (422 `length_range`, 409 `no_size_card`), returns the model with new file addresses |
 | PublishingService | `GET`, `PUT /publication` · `PUT /dishes/{id}/publication` (409 when blocked) · `GET /public/menus/{slug}` (no sign-in) |
+| Research results | `GET /research/e06` (404 unless the server was started for it, 404 `no_data` without a file) |
 
-`POST /capture-sessions` takes `dishId` and an optional `engine`. The answer gives the engine back in `scenario`.
+`POST /capture-sessions` takes `dishId`, an optional `engine` and an optional `sizeCardMm` (422 `size_card_range` or `size_card_not_supported`). The answer gives the engine back in `scenario`.
 
 ## Guidance socket
 

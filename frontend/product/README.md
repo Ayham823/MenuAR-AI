@@ -36,8 +36,9 @@ Run in this folder. `npm test` does all of it.
 | `npm run test:unit` | Rules, search, print sheets, services, scripted guidance, HTTP adapter, demo files |
 | `npm run test:server` | The interface against the real product server, on port 5183 with a new empty database each time. Only the 3D engine is a stand-in |
 | `npm run build` then `npm run test:e2e` | The production build in Chromium at 360, 390, 430, 768 and 1440 px, on port 5181 |
+| `npm run build` then `npm run test:browsers` | The same in Firefox and WebKit. Not part of `npm test` |
 
-Tests are in [tests/product_ui](../../tests/product_ui). A new computer needs `npx playwright install chromium` once.
+Tests are in [tests/product_ui](../../tests/product_ui). A new computer needs `npx playwright install chromium` once (add `firefox webkit` for the other two).
 
 ## Where things are
 

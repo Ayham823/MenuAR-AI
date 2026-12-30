@@ -1,6 +1,7 @@
 import { describe, expect, it } from "../../../frontend/product/testing/unit";
 import { drawPages, perPage, TEMPLATES, wrap, type PrintLook } from "../../../frontend/product/src/lib/print";
 import { MIN_CONTRAST, qrContrast } from "../../../frontend/product/src/lib/qr";
+import { canDraw, readSide } from "../../../frontend/product/src/lib/sizeCard";
 
 const look: PrintLook = { dark: "#23101f", light: "#ffffff", border: "line", heading: 'Tom & "Jerry" <Grill>', hint: "Scan me", monogram: "TJ", address: true };
 const codes = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `https://menu.example/m/x/${i}`, title: `Dish ${i}` }));
@@ -26,4 +27,9 @@ describe("contrast", () => {
     expect(qrContrast("#d9a066", "#ffffff")).toBeLessThan(MIN_CONTRAST);
     expect(qrContrast("#ffffff", "#000000")).toBeLessThan(0);
   });
+});
+
+describe("size card", () => {
+  it.each([["50", 50], [" 49,5 ", 49.5], ["40", 40], ["60", 60], ["39.9", null], ["61", null], ["5", null], ["", null], ["five", null]])("reads a measured side of %j as %j", (text, side) => expect(readSide(text)).toBe(side));
+  it("draws only the marker it knows", () => { expect([canDraw(0), canDraw(1)]).toEqual([true, false]); });
 });

@@ -10,21 +10,25 @@ The app has two modes. **Demo** keeps everything in this browser. **Server** use
 |---|---|---|
 | Sign-in | Mock. Accepts any password and protects nothing | Real accounts on this computer |
 | Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer |
-| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. For an engine whose `walk` is set: a photo every half second on a timer after Start walking, until Pause, Finish or the full count. The app does not know where the phone is. No engine of the server sets it yet, and no real phone has tried it |
+| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. For an engine whose `walk` is set: a photo every half second on a timer after Start walking, until Pause, Finish or the full count. The app does not know where the phone is. `outline-hull-v2` uses it with 90 photos. No real phone has tried it |
 | Deleting | This browser's storage | A capture with its photos, builds and models, or a whole dish. Not while its own model is being built |
-| Processing | Simulated. Every result is a sample model | Real engines, one build at a time. No progress steps are reported |
+| Processing | Simulated. Every result is a sample model | Real engines, one build at a time. The engine's own step is shown (3 of 6, for example), never a percentage |
 | Model review | The nine questions are real, the automatic check is labelled "Simulated" | A person answers the same questions. Approval also needs the server's own check |
 | QR and print | Real files with this computer's address | Real files with the configured public address |
 | Diagnostics | From the simulated builds | From the builds the server lists. Nothing is estimated |
-| Size | Always "Preview size" | Always "Preview size": nothing has been measured |
+| Size | Always "Preview size" | An estimate from a printed size card, for the restaurant only. "True size" only after a ruler agrees with it and the server says `verified`. No printed card has been photographed yet |
+| Research results | Not offered | `/studio/research`, without a menu link: the E06 results file, unchanged, with its limits. Only when the server was started with `MENUAR_E06=1` |
+| Direct capture | In a build with the switch | `/start`, only in a build made with `VITE_DIRECT_CAPTURE=1`: one tap agrees to save the photos and opens the walk, with no account, restaurant, dish or engine to fill in. The browser gets a hidden workspace of its own through the ordinary API (`src/lib/direct.ts`), builds by itself and shows the model. For phone tests, not for guests. |
 
-Both modes are checked in desktop Chromium with a test-pattern camera. **No real phone camera and no real AR session has been tried**: see [DEVICE-TESTS.md](DEVICE-TESTS.md).
+Both modes are checked in desktop Chromium with a test-pattern camera, and the demo also in Playwright's Firefox and WebKit builds (WebKit is not Safari on an iPhone). **No real phone camera and no real AR session has been tried**: see [DEVICE-TESTS.md](DEVICE-TESTS.md).
 
 ## Decisions
 
 - **React, TypeScript and Vite**: a static build that any server can host.
 - **[`<model-viewer>`](https://modelviewer.dev/docs/)** instead of Three.js or React Three Fiber: it already covers orbit, touch, lighting, shadows and all three AR paths. It uses WebGL. WebGPU adds nothing for one dish at a time. It loads only when a dish with a model is opened.
 - **AR path**: Quick Look on iPhone and iPad (USDZ), WebXR on Android when the browser offers it, otherwise Scene Viewer. `ar-scale` is `fixed` only for a verified size.
+- **Speed of the guest menu**: its script is requested by the page itself and the menu while the script still loads, and every built file has a Brotli copy (`.br`) that the server prefers. Median of three runs with an emulated 10 Mbit/s connection on a busy computer: menu shown after 1.20 s instead of 1.66 s, 573 kB instead of 898 kB.
+- **Size card**: four cards on an A4 page, each with a 50 mm marker (OpenCV `DICT_4X4_50`, number 0). A test reads the saved PDF back with OpenCV and checks the number and the size on paper.
 - **Print sheets** are drawn as SVG in millimetres and saved as SVG, PNG or PDF (300 dots per inch, exact A4). Before a file is saved, every code in the finished picture is read back with [jsQR](https://github.com/cozmo/jsQR), which shares no code with the generator. That proves the file, not the paper or a certain phone.
 - **3D on a weak connection**: when the browser reports data saving, slower than 4G, less than 2 Mbit/s or 2 GB of memory, a dish opens with its photo and a button that names the size of the model. Safari and Firefox report nothing, so there the model loads at once.
 - **Nothing is filled in for the restaurant**: missing nutrition, photos or measurements are left out or named as missing.
@@ -34,6 +38,20 @@ Both modes are checked in desktop Chromium with a test-pattern camera. **No real
 
 All models and pictures are generated by [tools/assets](../../frontend/product/tools/assets/foods.js) in this repository. They are not photographs, scans or reconstructions, use no third-party files, and are labelled `synthetic_demo` in [manifest.json](../../frontend/product/public/demo/manifest.json) with their hashes. They say nothing about reconstruction quality.
 
+## What is left
+
+State of 2026-12-30.
+
+| Work | State | Waits for |
+|---|---|---|
+| Direct capture (`/start`) | Written and tested with a drawn camera. Off in every ordinary build | The owner, who asked to wait |
+| Capture on a real phone | Page, walk and upload are ready. Never tried on a phone | A phone test by the owner |
+| AR on a real iPhone and Android phone | All three paths are built. Never tried on a phone | A phone test, for Scene Viewer from an address the phone trusts |
+| Real size | The card is drawn, its PDF was read back, and a ruler check exists | A printed card beside a real dish, and a ruler |
+| Guidance during a walk | A timer only. The page says that it does not know where the camera is | A camera position from the research work |
+| Safari | Playwright's WebKit passes, but its camera cannot be tested | A Mac or an iPhone |
+| Public address | QR codes work, and warn while the address is local | A decision on hosting |
+
 ## Before a release
 
-Try AR on a real iPhone (Safari) and a real Android phone (Chrome) from a public https address; try the camera screen on both; check with a screen reader; test Safari and Firefox on a computer.
+Try AR on a real iPhone (Safari) and a real Android phone (Chrome) from a public https address; try the camera screen on both; check with a screen reader; test Safari on a computer.

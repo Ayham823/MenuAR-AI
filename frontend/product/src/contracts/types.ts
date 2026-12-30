@@ -116,6 +116,8 @@ export interface CaptureSession {
   createdAt: IsoTime;
   updatedAt: IsoTime;
   jobId: Id | null;
+  /** The black square of a printed size card beside the plate, as a person measured it. Null or absent when there is no card. */
+  sizeCardMm?: number | null;
 }
 
 /** Same values as E06 `Action`. */
@@ -157,6 +159,37 @@ export interface GuidanceEvent {
   countdown: number | null;
   /** Outcome of the photo that was just judged. */
   photo: { id: string; viewpointId: string; disposition: "accepted" | "rejected"; code: GuidanceCode | null } | null;
+  /** Advice of the E06 research method. Null or absent unless the server was started for it. It decides nothing. */
+  experimental?: ExperimentalAdvice | null;
+}
+/** Written by integration/e06/observer.py. Right and left are meant for a person who faces the food. */
+export interface ExperimentalAdvice {
+  state: "advice" | "no_pose" | "no_advice" | "after_build";
+  reason: string | null;
+  move: { side: "right" | "left" | "none"; turnDeg: number; height: "higher" | "lower" | "same"; riseDeg: number; apartDeg: number } | null;
+}
+export type ResearchScore = "unseen" | "volume";
+type ScoreTable = { mean: number[]; clips: Record<string, number[]> };
+/** The controlled comparison. Every list of values has one entry for each of `counts`. */
+export interface ResearchExperiment {
+  name: string;
+  dataClass: string;
+  counts: number[];
+  clips: number;
+  starts: number;
+  scores: Record<ResearchScore, string>;
+  /** The `unseen` score of each clip with all of its photos. */
+  ceiling: Record<string, number>;
+  methods: Record<string, { label: string } & Record<ResearchScore, ScoreTable>>;
+  limits: string[];
+}
+/** The file of integration/e06/dashboard.py, unchanged. Captures and the experiment say different things and stay apart. */
+export interface ResearchResults {
+  format: "menuar.e06-dashboard.v1";
+  pin: string;
+  created: IsoTime;
+  captures: { id: string; photos: { id: string; knowledge: string }[]; nextPhotoApartDegMedian: Record<string, number> }[];
+  experiment: ResearchExperiment | null;
 }
 export type GuidanceConnection = "connecting" | "live" | "interrupted" | "closed";
 
@@ -206,6 +239,10 @@ export interface ModelMeasurement {
   dimensionsM: Observation<[number, number, number]>;
   /** The physical reference that verified the scale, for example a marker sheet. */
   reference: string | null;
+  /** How much the sides of the size card differ from each other in the photos, as a share. It says nothing about the food. */
+  spread?: number | null;
+  /** The length a person measured with a ruler, and how far the card's value is from it, as a share. */
+  ruler?: { lengthM: number; difference: number } | null;
 }
 /**
  * "passed" means that none of the known defects was found. It is no claim about accuracy, and a person still decides.

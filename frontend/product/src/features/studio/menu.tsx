@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ServiceError } from "../../contracts/services";
 import type { Category, Dish, Id, ModelVersion } from "../../contracts/types";
 import { Badge, Button, Checkbox, Dialog, EmptyState, IconButton, LinkButton, Loaded, NoMatch, Notice, PageHead, Switch, TextField, useAction, useToast } from "../../design";
 import { t } from "../../i18n";
+import { useAddress } from "../../lib/address";
 import { money } from "../../lib/format";
 import { copyOf, gaps, publishIssues } from "../../lib/rules";
 import { useRefresh, useServices } from "../../services";
@@ -13,8 +14,8 @@ import { Thumb } from "./shared";
 
 export function MenuPage() {
   const categories = useCategories(), dishes = useDishes(), models = useModels(), restaurant = useRestaurant(), services = useServices(), refresh = useRefresh(), toast = useToast(), { busy, run } = useAction();
-  const [params, setParams] = useSearchParams(), [manage, setManage] = useState(false), query = params.get("q") ?? "", status = params.get("status") ?? "", section = params.get("category") ?? "", go = useNavigate(), [chosen, setChosen] = useState<ReadonlySet<Id>>(new Set());
-  const filter = (key: string, value: string) => setParams((now) => { if (value) now.set(key, value); else now.delete(key); return now; }, { replace: true });
+  const { params, edit, clear } = useAddress(), [manage, setManage] = useState(false), query = params.get("q") ?? "", status = params.get("status") ?? "", section = params.get("category") ?? "", go = useNavigate(), [chosen, setChosen] = useState<ReadonlySet<Id>>(new Set());
+  const filter = (key: string, value: string) => edit((now) => { if (value) now.set(key, value); else now.delete(key); });
   const badge = (dish: Dish, versions: ModelVersion[]) => dish.approvedModelId ? <Badge tone="ok">{t("menu.has3d")}</Badge> : versions.some((m) => m.dishId === dish.id && m.review === "in_review") ? <Badge tone="warn">{t("menu.review3d")}</Badge> : <Badge>{t("menu.no3d")}</Badge>;
   const change = (list: Dish[], to: { available?: boolean; published?: boolean; categoryId?: Id }, done: string) => run(async () => { try { await services.dishes.updateMany(list.map((dish) => dish.id), to); } finally { await refresh(); } }, () => { setChosen(new Set()); toast(done); });
   const duplicate = (dish: Dish) => run(() => services.dishes.create(copyOf(dish, t("menu.copyName", { name: dish.name }))), async (copy) => { await refresh(); toast(t("menu.copied")); go(`/studio/dishes/${copy.id}`); });
@@ -32,7 +33,7 @@ export function MenuPage() {
           <Button look="secondary" disabled={busy} onClick={() => change(marked, { available: false }, t("bulk.changed", { count: marked.length }))}>{t("menu.soldOut")}</Button>
           <Button look="secondary" disabled={busy} onClick={() => change(marked, { available: true }, t("bulk.changed", { count: marked.length }))}>{t("menu.available")}</Button>
           <select className="input" aria-label={t("bulk.move")} disabled={busy} value="" onChange={(event) => { void change(marked, { categoryId: event.target.value }, t("bulk.changed", { count: marked.length })); }}><option value="" disabled>{t("bulk.move")}</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></div>}</div>}
-        {!shown.length ? <NoMatch title={t("menu.noMatch")} detail={t("menu.noMatchDetail")} action={<Button look="secondary" onClick={() => setParams({}, { replace: true })}>{t("menu.clear")}</Button>} /> : <div className="stack">{groups.map((group) => {
+        {!shown.length ? <NoMatch title={t("menu.noMatch")} detail={t("menu.noMatchDetail")} action={<Button look="secondary" onClick={clear}>{t("menu.clear")}</Button>} /> : <div className="stack">{groups.map((group) => {
           const rows = shown.filter((dish) => dish.categoryId === group.id);
           return rows.length ? <section key={group.id} className="card no-pad" aria-labelledby={`c-${group.id}`}><div className="cat-title"><h2 id={`c-${group.id}`}>{group.name}</h2><span className="muted small">{t("menu.dishCount", { count: rows.length })}</span></div>
             <table className="table"><thead><tr><th>{t("dish.name")}</th><th>{t("dish.price")}</th><th>{t("dish.model")}</th><th>{t("menu.filterStatus")}</th><th>{t("menu.available")}</th></tr></thead><tbody>{rows.map((dish) => <tr key={dish.id}>

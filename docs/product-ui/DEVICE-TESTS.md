@@ -13,7 +13,7 @@
 Two ways to reach a phone on the same Wi-Fi, both with a self-signed certificate the phone will warn about:
 
 - **Demo dishes:** `npm --prefix frontend/product start -- --phone`
-- **Real captures and models:** `scripts/start_product.ps1 -PhoneIP <this computer's private address>` (Codex's; not tried with a phone yet), then open `https://<address>:5182/device-check`
+- **Real captures and models:** `scripts/start_product.ps1 -PhoneIP <this computer's private address>` (not tried with a phone yet), then open `https://<address>:5182/device-check`
 
 That may be enough for the camera and WebXR. Quick Look and Scene Viewer may refuse the certificate; they need a public https address.
 
@@ -37,7 +37,13 @@ That may be enough for the camera and WebXR. Quick Look and Scene Viewer may ref
 6. Press **Download report** and send the file to the team. It holds no pictures and no location.
 7. Repeat on one more dish, and once on mobile data.
 
-Size cannot be judged yet: no model has a verified measurement.
+Size cannot be judged yet: no model has a verified measurement. To get one: print **Size card** in the studio, measure its black square, lay it beside the plate, start a capture with "Food outline hull v2", and afterwards enter the food's longest side in the model's page.
+
+## A real capture
+
+1. Sign up, add a dish, press **New capture** and choose "Food outline hull v2".
+2. Press **Start walking** and go once around the dish in about 45 seconds, part of the way with the phone held low.
+3. Note: did the screen stay on, did the photos keep counting, were any refused, and did the walk pause when you left the page?
 
 ## Results
 
