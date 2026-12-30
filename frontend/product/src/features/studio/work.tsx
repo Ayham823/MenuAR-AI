@@ -1,5 +1,4 @@
 import { Activity, Aperture, Camera, CircleAlert, Clock, Plus, RotateCcw, Trash2, Workflow } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { CaptureSession, Id, ReconstructionJob } from "../../contracts/types";
@@ -8,26 +7,26 @@ import { t, type TextKey } from "../../i18n";
 import { canBuild, engineOf, engineText, engineTitle, sessionState } from "../../lib/engines";
 import { dateTime, duration } from "../../lib/format";
 import { useRefresh, useServices } from "../../services";
-import { useDishes, useJobs, useModels, useSessions } from "../../services/hooks";
+import { useDishes, useEngines, useFeatures, useJobs, useModels, useSessions } from "../../services/hooks";
 import { jobProblem, JobProgress, StatusBadge, Thumb } from "./shared";
 
 const SCENARIOS = ["smooth", "retakes", "extra", "offline", "sparse"];
 const tight = { "--gap": "6px" } as React.CSSProperties;
 
 export function StartCapture({ open, dishId, engine, onClose }: { open: boolean; dishId?: Id; engine?: string; onClose(): void }) {
-  const services = useServices(), { engines } = services.features, refresh = useRefresh(), go = useNavigate(), dishes = useDishes(), { busy, run } = useAction(), [picked, setPicked] = useState(dishId ?? ""), [scenario, setScenario] = useState("smooth"), [level, setLevel] = useState(engines.find((item) => item.id === engine)?.id ?? engines[0]?.id);
+  const services = useServices(), { engines } = useFeatures(), { data: states } = useEngines(true), refresh = useRefresh(), go = useNavigate(), dishes = useDishes(), { busy, run } = useAction(), [picked, setPicked] = useState(dishId ?? ""), [scenario, setScenario] = useState("smooth"), [choice, setChoice] = useState(engine), level = engines.find((item) => item.id === choice)?.id ?? engines[0]?.id;
   const start = () => run(() => services.captureSessions.create({ dishId: picked, ...(level ? { engine: level } : { scenario }) }), async (session) => { await refresh(); go(`/capture/${session.id}`); });
-  const { data: states } = useQuery({ queryKey: ["engines"], enabled: Boolean(services.reconstruction.engines), queryFn: () => services.reconstruction.engines!() }), off = (id: string | undefined) => states?.find((item) => item.id === id)?.availability.available === false;
+  const off = (id: string | undefined) => states?.find((item) => item.id === id)?.available === false;
   return <Dialog open={open} title={t("sessions.new")} onClose={onClose}>
     {!dishId && <Loaded of={[dishes]}>{(all) => <fieldset><legend className="label" style={{ marginBottom: 8 }}>{t("sessions.choose")}</legend><div className="pick-list">{all.map((dish) => <label key={dish.id} className="pick"><input type="radio" name="dish" checked={picked === dish.id} onChange={() => setPicked(dish.id)} /><Thumb dish={dish} /><strong>{dish.name}</strong></label>)}</div>{!all.length && <Notice tone="warn">{t("menu.emptyDetail")}</Notice>}</fieldset>}</Loaded>}
-    {engines.length > 0 && <fieldset><legend className="label" style={{ marginBottom: 8 }}>{t("engine.choose")}</legend><div className="pick-list engines">{engines.map((item) => { const text = engineText(item.id); return <label key={item.id} className="pick"><input type="radio" name="engine" disabled={off(item.id)} checked={level === item.id} onChange={() => setLevel(item.id)} /><span className="stack" style={tight}><span className="row between"><strong>{engineTitle(item.id)}</strong><Badge tone={off(item.id) ? "bad" : "plain"}>{off(item.id) ? t("engine.off") : item.minimum === item.photos ? t("engine.exact", { count: item.photos }) : t("engine.range", { minimum: item.minimum, count: item.photos })}</Badge></span><span className="small">{text?.summary}</span><span className="small muted">{text?.limits}</span></span></label>; })}</div></fieldset>}
+    {engines.length > 0 && <fieldset><legend className="label" style={{ marginBottom: 8 }}>{t("engine.choose")}</legend><div className="pick-list engines">{engines.map((item) => { const text = engineText(item.id); return <label key={item.id} className="pick"><input type="radio" name="engine" disabled={off(item.id)} checked={level === item.id} onChange={() => setChoice(item.id)} /><span className="stack" style={tight}><span className="row between"><strong>{engineTitle(item.id)}</strong><Badge tone={off(item.id) ? "bad" : "plain"}>{off(item.id) ? t("engine.off") : item.walk ? t("engine.walk", { count: item.photos }) : item.minimum === item.photos ? t("engine.exact", { count: item.photos }) : t("engine.range", { minimum: item.minimum, count: item.photos })}</Badge></span><span className="small">{text?.summary}</span><span className="small muted">{text?.limits}</span></span></label>; })}</div></fieldset>}
     {services.kind === "mock" && <Select label={t("sessions.scenario")} hint={t("sessions.scenarioHint")} value={scenario} onChange={(event) => setScenario(event.target.value)}>{SCENARIOS.map((name) => <option key={name} value={name}>{t(`scenario.${name}` as TextKey)}</option>)}</Select>}
     <div className="modal-foot"><Button look="secondary" onClick={onClose}>{t("common.cancel")}</Button><Button busy={busy} disabled={!picked || off(level)} onClick={start}><Camera size={18} aria-hidden />{t("capture.start")}</Button></div>
   </Dialog>;
 }
 
 export function SessionsPage() {
-  const sessions = useSessions(), dishes = useDishes(), models = useModels(), services = useServices(), { features } = services, refresh = useRefresh(), toast = useToast(), { busy, run } = useAction(), [starting, setStarting] = useState(false), [dropping, setDropping] = useState<Id | null>(null);
+  const sessions = useSessions(), dishes = useDishes(), models = useModels(), services = useServices(), features = useFeatures(), refresh = useRefresh(), toast = useToast(), { busy, run } = useAction(), [starting, setStarting] = useState(false), [dropping, setDropping] = useState<Id | null>(null);
   const live = models.data?.some((model) => model.sessionId === dropping && dishes.data?.some((dish) => dish.approvedModelId === model.id));
   const open = (session: CaptureSession) => session.status === "active" || session.status === "paused";
   const action = (session: CaptureSession) => open(session) ? <LinkButton to={`/capture/${session.id}`}>{t("sessions.resume")}</LinkButton> : session.status === "cancelled" ? null : session.jobId ? <LinkButton look="secondary" to="/studio/jobs">{t("sessions.view")}</LinkButton> : canBuild(features, session) && session.acceptedCount > 0 ? <LinkButton look={sessionState(features, session) === "ready" ? "primary" : "secondary"} to={`/capture/${session.id}`}>{t("sessions.build")}</LinkButton> : null;
@@ -41,7 +40,7 @@ const moving = (job: ReconstructionJob) => job.status === "queued" || job.status
 const FILTERS = { all: () => true, active: moving, problems: (job: ReconstructionJob) => job.status === "failed", done: (job: ReconstructionJob) => job.status === "succeeded" } as const;
 
 export function JobsPage() {
-  const jobs = useJobs(), dishes = useDishes(), sessions = useSessions(), services = useServices(), { features } = services, refresh = useRefresh(), toast = useToast(), { busy, run } = useAction(), [again, setAgain] = useState<{ dishId: Id; engine?: string }>(), [stopping, setStopping] = useState<Id | null>(null), [filter, setFilter] = useState<keyof typeof FILTERS>("all");
+  const jobs = useJobs(), dishes = useDishes(), sessions = useSessions(), services = useServices(), features = useFeatures(), refresh = useRefresh(), toast = useToast(), { busy, run } = useAction(), [again, setAgain] = useState<{ dishId: Id; engine?: string }>(), [stopping, setStopping] = useState<Id | null>(null), [filter, setFilter] = useState<keyof typeof FILTERS>("all");
   return <><PageHead title={t("jobs.title")} detail={features.detailedProgress ? undefined : t("jobs.oneByOne")} actions={jobs.data?.length ? <LinkButton look="secondary" to="/studio/jobs/diagnostics"><Activity size={18} aria-hidden />{t("diag.title")}</LinkButton> : undefined} />{services.kind === "mock" && <div style={{ marginBottom: 16 }}><Notice>{t("jobs.simulated")}</Notice></div>}
     <Loaded of={[jobs, dishes, sessions]}>{(all, menu, captures) => {
       if (!all.length) return <EmptyState icon={Workflow} title={t("jobs.empty")} detail={t("jobs.emptyDetail")} action={<LinkButton to="/studio/capture">{t("nav.capture")}</LinkButton>} />;

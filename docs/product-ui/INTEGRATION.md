@@ -4,7 +4,7 @@ For the server's owner. Checked on 2026-12-30 against the working copy of `backe
 
 ## 1. In use now
 
-Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines`, cover upload, nutrition, storage, password change, `Idempotency-Key` for photos, small pictures (`?w=400` and `?w=800`), a stored poster for each model, and one request for several dishes.
+Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines` (the list, the photo counts and `walk` come from there, the texts from `configs/engines` at build time, so a new engine needs a new build of the app and no code), cover upload, nutrition, storage, password change, `Idempotency-Key` for photos, small pictures (`?w=400` and `?w=800`), a stored poster for each model, and one request for several dishes.
 
 The studio draws the poster when someone opens a model that has none, and paints a backdrop behind the food because JPEG has no transparency. A guest's phone never uploads one.
 

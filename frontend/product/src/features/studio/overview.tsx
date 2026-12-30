@@ -5,12 +5,11 @@ import { Button, Card, LinkButton, Loaded, PageHead } from "../../design";
 import { t } from "../../i18n";
 import { sessionState } from "../../lib/engines";
 import { dateTime } from "../../lib/format";
-import { useServices } from "../../services";
-import { useDishes, useJobs, useModels, usePublication, useRestaurant, useSessions } from "../../services/hooks";
+import { useDishes, useFeatures, useJobs, useModels, usePublication, useRestaurant, useSessions } from "../../services/hooks";
 import { jobProblem, StatusBadge, Thumb } from "./shared";
 
 export function Overview() {
-  const restaurant = useRestaurant(), dishes = useDishes(), jobs = useJobs(), models = useModels(), sessions = useSessions(), publication = usePublication(), { features } = useServices(), [every, setEvery] = useState(false), soldOut = dishes.data?.filter((dish) => dish.published && !dish.available).length ?? 0;
+  const restaurant = useRestaurant(), dishes = useDishes(), jobs = useJobs(), models = useModels(), sessions = useSessions(), publication = usePublication(), features = useFeatures(), [every, setEvery] = useState(false), soldOut = dishes.data?.filter((dish) => dish.published && !dish.available).length ?? 0;
   return <><PageHead title={t("overview.title")} detail={restaurant.data?.branding.tagline} />
     <Loaded of={[restaurant, dishes, jobs, models, sessions, publication]}>{(place, all, work, versions, captures, live) => {
       const dishOf = (id: string) => all.find((dish) => dish.id === id), name = (id: string) => dishOf(id)?.name ?? "";

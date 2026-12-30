@@ -60,7 +60,7 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await page.getByRole("link", { name: "3D model", exact: true }).click();
   await page.getByRole("button", { name: "Start capture" }).click();
   const dialog = page.getByRole("dialog", { name: "New capture" });
-  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByRole("radio")).toHaveCount(4);
   await expect(dialog.getByRole("radio", { name: /Food outline hull/ })).toBeChecked();
   expect(await accessibilityIssues(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Start capture" }).click();
@@ -431,4 +431,108 @@ test("the menu loads small pictures, and several dishes change in one request", 
   const full = (await page.request.get((await call<{ images: { url: string }[] }>(page, "GET", `/dishes/${dish}`)).images[0]!.url)).headers()["content-length"];
   expect(Math.max(...loaded.map(({ bytes }) => bytes))).toBeLessThan(Number(full) / 4);
   console.log(`card picture ${loaded[0]!.bytes} bytes, full picture ${full} bytes`);
+});
+
+/** A camera that pans over a table while the person walks, and shows one still picture while they stand. */
+const scene = (page: Page) => page.addInitScript(() => {
+  const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!, table = document.createElement("canvas"), draw = table.getContext("2d")!, state = { moving: true };
+  Object.assign(canvas, { width: 1600, height: 1200 }); Object.assign(table, { width: 6400, height: 1200 });
+  for (let i = 0; i < 5000; i++) { draw.fillStyle = `hsl(${(i * 47) % 360} 70% ${(i * 13) % 80 + 10}%)`; draw.fillRect((i * 1973) % 6400, (i * 587) % 1200, 20 + (i * 7) % 60, 20 + (i * 11) % 60); }
+  let x = 0;
+  setInterval(() => { if (state.moving) x = (x + 16) % 4800; pen.drawImage(table, -x, 0); }, 100);
+  Object.assign(window, { scene: state });
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+});
+const stand = (page: Page, moving: boolean) => page.evaluate((next) => { (window as unknown as { scene: { moving: boolean } }).scene.moving = next; }, moving);
+async function walkUp(page: Page) {
+  await scene(page);
+  const { dish } = await restaurant(page), { id } = await session(page, dish, "colmap-surface-v1");
+  await page.goto(`/capture/${id}`);
+  await expect(page.getByText("Walk around the dish once, slowly, in about 5 seconds.")).toBeVisible();
+  await expect(page.getByText("the camera takes about 2 photos a second until you pause or finish")).toBeVisible();
+  await page.getByLabel("I agree to save my photos of this dish").check();
+  await page.getByRole("button", { name: "Start capture" }).click();
+  await cameraLive(page);
+  return id;
+}
+const taken = async (page: Page) => parseInt(await page.getByTestId("walk-count").innerText(), 10);
+
+test.describe("a slow walk around the dish", () => {
+  test("photos start with a press, stop with a press, and the capture closes by itself", async ({ page }) => {
+    const sent = uploads(page), id = await walkUp(page), say = page.locator(".say");
+    await page.waitForTimeout(1500);
+    expect(sent, "nothing is taken before the press").toEqual([]);
+    expect(await accessibilityIssues(page)).toEqual([]);
+    await page.getByRole("button", { name: "Start walking" }).click();
+    await expect.poll(() => taken(page)).toBeGreaterThanOrEqual(2);
+    await stand(page, false);
+    await expect(say).toHaveText("Keep walking");
+    await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(say).toHaveText("Paused. No photos are taken");
+    await page.waitForTimeout(600); // One photo may still have been on its way.
+    const before = sent.length;
+    await page.waitForTimeout(1500);
+    expect(sent.length, "nothing is taken while paused").toBe(before);
+    expect(await accessibilityIssues(page)).toEqual([]);
+    await stand(page, true);
+    await page.getByRole("button", { name: "Go on" }).click();
+    await expect(page.getByRole("heading", { name: "Ready to build" })).toBeVisible({ timeout: 15_000 });
+    const now = await call<{ acceptedCount: number; status: string; readyToBuild: boolean }>(page, "GET", `/capture-sessions/${id}`);
+    expect(now).toMatchObject({ acceptedCount: 10, status: "incomplete", readyToBuild: true });
+    const photos = await call<{ url: string }[]>(page, "GET", `/capture-sessions/${id}/frames`);
+    expect(photos).toHaveLength(10);
+    expect(await page.evaluate(async (url) => { const picture = await createImageBitmap(await (await fetch(url)).blob()); return [picture.width, picture.height]; }, photos[0]!.url)).toEqual([1280, 960]); // The camera gives 1600.
+  });
+  test("a slow connection means fewer photos, one at a time", async ({ page }) => {
+    await walkUp(page);
+    let open = 0, most = 0, total = 0;
+    await page.route("**/frames", async (route) => { total++; most = Math.max(most, ++open); await new Promise((done) => setTimeout(done, 1700)); await route.continue(); open--; });
+    await page.getByRole("button", { name: "Start walking" }).click();
+    await expect(page.locator(".say")).toHaveText("Saving takes long. Walk more slowly");
+    await page.waitForTimeout(5000);
+    expect(most).toBe(1);
+    expect(total, "skipped, not queued").toBeLessThanOrEqual(5);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(2500);
+    expect(total, "nothing was waiting in line").toBeLessThanOrEqual(5);
+  });
+  test.describe("when an answer is lost", () => {
+    test.use({ expectedErrors: /ERR_FAILED|ERR_INTERNET_DISCONNECTED|WebSocket/ });
+    test("a lost answer stops the walk, and the photo is saved once", async ({ page }) => {
+      const id = await walkUp(page);
+      let lose = true;
+      await page.route("**/frames", async (route) => { if (!lose) return route.continue(); lose = false; await route.fetch(); await route.abort(); });
+      await page.getByRole("button", { name: "Start walking" }).click();
+      await expect(page.getByRole("alert").getByText("The photo wasn't saved")).toBeVisible();
+      await page.waitForTimeout(1200);
+      await page.getByRole("button", { name: "Send again" }).click();
+      await expect(page.getByTestId("walk-count")).toHaveText("1 photo");
+      expect(await call(page, "GET", `/capture-sessions/${id}`)).toMatchObject({ acceptedCount: 1, rejectedCount: 0 });
+      await page.getByRole("button", { name: "Go on" }).click();
+      await expect.poll(() => taken(page)).toBeGreaterThan(1);
+    });
+    test("losing the network pauses the walk, and it never goes on by itself", async ({ page, context }) => {
+      await walkUp(page);
+      await page.getByRole("button", { name: "Start walking" }).click();
+      await expect.poll(() => taken(page)).toBeGreaterThan(0);
+      await context.setOffline(true);
+      await expect(page.getByRole("alert").getByText("Connection interrupted")).toBeVisible();
+      await context.setOffline(false);
+      await expect(page.getByText("Connection interrupted")).toHaveCount(0);
+      const drop = page.getByRole("button", { name: "Drop this photo" }); // Only if a photo was on its way.
+      if (await drop.isVisible()) await drop.click();
+      await expect(page.locator(".say")).toHaveText("Paused. No photos are taken");
+      const sent = uploads(page);
+      await page.waitForTimeout(1500);
+      expect(sent).toEqual([]);
+    });
+  });
+  for (const [width, height] of [[360, 740], [390, 844], [430, 932]] as const) test(`start and finish are on the first screen at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await walkUp(page);
+    const start = (await page.getByRole("button", { name: "Start walking" }).boundingBox())!;
+    expect(start.y + start.height).toBeLessThanOrEqual(height);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
 });

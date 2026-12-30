@@ -11,6 +11,10 @@ it("offers the three engines the server accepts, each with its catalog text", ()
   expect(features.engines.map((engine) => engine.id)).toEqual(["outline-hull-v1", "colmap-surface-v2", "plate-orbit-v1"]);
   for (const { id } of features.engines) expect(engineText(id)?.limits.length, id).toBeGreaterThan(20);
 });
+it("has a text for every engine in the catalog, so a new one needs no change here", () => {
+  for (const id of ["colmap-surface-v1", "burger-profile-v1"]) expect(engineText(id), id).toMatchObject({ title: expect.any(String), minutes: expect.any(Number) });
+  expect(engineText("not-an-engine")).toBeUndefined();
+});
 it("knows when a capture can be built", () => {
   expect(canBuild(features, session("outline-hull-v1", 3))).toBe(false);
   expect(sessionState(features, session("outline-hull-v1", 4))).toBe("ready");

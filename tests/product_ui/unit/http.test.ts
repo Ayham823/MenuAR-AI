@@ -21,6 +21,11 @@ describe("requests", () => {
       { url: "https://api.example/product/public/menus/copper-fig", method: "GET", body: undefined },
     ]);
   });
+  it("reads the engines from the server, its default first, with a walk only where one is set", async () => {
+    const engine = { minimumPhotos: 4, recommendedPhotos: 12, rounds: null, walk: null, availability: { available: true, reasons: [] }, default: false }, walk = { secondsBetweenPhotos: 0.5, longestSide: 1280 };
+    const { services } = api(() => reply(200, [{ ...engine, id: "a" }, { ...engine, id: "b", default: true, minimumPhotos: 60, recommendedPhotos: 90, walk, availability: { available: false, reasons: ["x"] } }]));
+    expect(await services.reconstruction.engines!()).toEqual([{ id: "b", photos: 90, minimum: 60, walk, available: false }, { id: "a", photos: 12, minimum: 4, available: true }]);
+  });
   it("sends pictures as a form", async () => {
     const { services, calls } = api(() => reply(201, {}));
     await services.dishes.addImage("d1", { blob: new Blob(["x"]), alt: "Soup" });

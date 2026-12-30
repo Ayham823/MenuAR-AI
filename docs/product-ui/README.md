@@ -10,7 +10,7 @@ The app has two modes. **Demo** keeps everything in this browser. **Server** use
 |---|---|---|
 | Sign-in | Mock. Accepts any password and protects nothing | Real accounts on this computer |
 | Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer |
-| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. No automatic photos |
+| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. For an engine whose `walk` is set: a photo every half second on a timer after Start walking, until Pause, Finish or the full count. The app does not know where the phone is. No engine of the server sets it yet, and no real phone has tried it |
 | Deleting | This browser's storage | A capture with its photos, builds and models, or a whole dish. Not while its own model is being built |
 | Processing | Simulated. Every result is a sample model | Real engines, one build at a time. No progress steps are reported |
 | Model review | The nine questions are real, the automatic check is labelled "Simulated" | A person answers the same questions. Approval also needs the server's own check |

@@ -16,7 +16,7 @@ export function cameraFailure(error: unknown): CameraState {
 
 /**
  * This device's camera in one <video> element. A frame is read only when `shoot` is called, which the
- * photo screen does after the person agreed and pressed the shutter. The simulator never calls it.
+ * photo screens do after the person agreed and pressed the shutter or started a walk. The simulator never calls it.
  */
 export function useCamera(enabled: boolean) {
   const video = useRef<HTMLVideoElement>(null), [state, setState] = useState<CameraState>("off"), [devices, setDevices] = useState<string[]>([]), [device, setDevice] = useState<string>(), [front, setFront] = useState(false), [attempt, setAttempt] = useState(0);
@@ -39,10 +39,30 @@ export function useCamera(enabled: boolean) {
     return () => { live = false; stream?.getTracks().forEach((track) => track.stop()); if (video.current) video.current.srcObject = null; };
   }, [enabled, device, attempt]);
   const next = useCallback(() => setDevice((now) => { const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0], index = devices.indexOf(now ?? track?.getSettings().deviceId ?? ""); return devices[(index + 1) % devices.length]; }), [devices]);
-  const shoot = useCallback(async () => {
+  const shoot = useCallback(async (side: number = FRAME.side) => {
     const element = video.current;
     if (!element?.videoWidth || !element.srcObject) throw new ServiceError("invalid", "camera");
-    return encode(element, element.videoWidth, element.videoHeight, FRAME.side, FRAME.type, FRAME.quality);
+    return encode(element, element.videoWidth, element.videoHeight, side, FRAME.type, FRAME.quality);
   }, []);
   return { video, state, front, shoot, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** Another app is in front, or the connection is gone. */
+export function usePresence() {
+  const [asleep, setAsleep] = useState(document.hidden), [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {
+    const seen = () => setAsleep(document.hidden), net = () => setOffline(!navigator.onLine);
+    document.addEventListener("visibilitychange", seen); window.addEventListener("online", net); window.addEventListener("offline", net);
+    return () => { document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", net); window.removeEventListener("offline", net); };
+  }, []);
+  return { asleep, offline };
+}
+/** The screen must not go dark between two photos. Not every browser can promise that. */
+export function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let lock: WakeLockSentinel | undefined, live = true;
+    navigator.wakeLock?.request("screen").then((got) => { if (live) lock = got; else void got.release(); }, () => {});
+    return () => { live = false; void lock?.release().catch(() => {}); };
+  }, [on]);
 }

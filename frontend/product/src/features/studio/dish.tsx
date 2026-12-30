@@ -94,5 +94,5 @@ function DishModels({ dish }: { dish: Dish }) {
   const models = useModels(), [starting, setStarting] = useState(false);
   return <Loaded of={[models]}>{(all) => { const own = all.filter((model) => model.dishId === dish.id); return <div className="stack">
     {!own.length ? <EmptyState icon={Camera} title={t("dishModel.none")} detail={t("dishModel.noneDetail")} action={<Button onClick={() => setStarting(true)}>{t("dishModel.start")}</Button>} /> : <><div className="row between"><h2>{t("dishModel.history")}</h2><div className="row">{own.length > 1 && <Link className="btn secondary" to={`/studio/models/compare/${dish.id}`}>{t("models.compare")}</Link>}<Button onClick={() => setStarting(true)}><Camera size={18} aria-hidden />{t("models.recapture")}</Button></div></div><div className="model-grid">{own.map((model) => <ModelCard key={model.id} model={model} dish={dish} />)}</div></>}
-    <StartCapture open={starting} dishId={dish.id} onClose={() => setStarting(false)} /></div>; }}</Loaded>;
+    {starting && <StartCapture open dishId={dish.id} onClose={() => setStarting(false)} />}</div>; }}</Loaded>;
 }

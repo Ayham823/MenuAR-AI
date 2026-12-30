@@ -9,7 +9,7 @@ import { engineText } from "../../lib/engines";
 import { count, dateTime } from "../../lib/format";
 import { approvable, NOTE_LIMIT, problems, reviewWarnings, unanswered, verification, type Checks } from "../../lib/review";
 import { keys, useRefresh, useServices } from "../../services";
-import { useDishes, useModel, useModels } from "../../services/hooks";
+import { useDishes, useFeatures, useModel, useModels } from "../../services/hooks";
 import { SizeStatement } from "../viewer/ArLauncher";
 import { SURFACES, type Inspection, type Surface } from "../viewer/inspect";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
@@ -91,7 +91,7 @@ export function ReviewPage() {
   return <Loaded of={[model, models, dishes]}>{(item, all, menu) => <Review key={item.id} model={item} all={all} dishes={menu} />}</Loaded>;
 }
 function Review({ model, all, dishes }: { model: ModelVersion; all: ModelVersion[]; dishes: Dish[] }) {
-  const { features } = useServices(), savePoster = useSavePoster(), dish = dishes.find((entry) => entry.id === model.dishId), pictures = usePictures(model, dish), { busy, approve, reject, dialog } = useDecision(dishes, all), { checks } = useChecks(model.id);
+  const features = useFeatures(), savePoster = useSavePoster(), dish = dishes.find((entry) => entry.id === model.dishId), pictures = usePictures(model, dish), { busy, approve, reject, dialog } = useDecision(dishes, all), { checks } = useChecks(model.id);
   const [again, setAgain] = useState(false), [surface, setSurface] = useState<Surface>("colour"), [found, setFound] = useState<Inspection>(), viewer = useRef<ViewerHandle>(null);
   const versions = all.filter((other) => other.dishId === model.dishId).sort((a, b) => b.revision - a.revision), current = dish?.approvedModelId === model.id, next = all.find((other) => other.review === "in_review" && other.id !== model.id);
   const planned = features.engines.find((engine) => engine.id === model.engine)?.photos, warnings = reviewWarnings(model, dish, planned).filter((name) => !name.endsWith("_check") && name !== "not_checked"), rejected = model.defects ?? [], left = unanswered(checks).length, bad = problems(checks);

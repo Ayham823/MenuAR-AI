@@ -90,8 +90,8 @@ export interface ReconstructionService {
   start(sessionId: Id): Promise<ReconstructionJob>;
   retry(id: Id): Promise<ReconstructionJob>;
   cancel(id: Id): Promise<ReconstructionJob>;
-  /** Which engines the server can run right now. Absent in the simulator. */
-  engines?(): Promise<{ id: string; availability: { available: boolean; reasons: string[] } }[]>;
+  /** The engines the server knows, its default first, and which of them it can run right now. Absent in the simulator. */
+  engines?(): Promise<(EngineOption & { available: boolean })[]>;
 }
 export interface ModelService {
   list(dishId?: Id): Promise<ModelVersion[]>;
@@ -125,7 +125,11 @@ export interface EngineOption {
   minimum: number;
   /** Photos in each round of the plate, when the engine needs a fixed order. */
   rounds?: readonly number[];
+  /** Set when the engine wants one ordered series from a slow walk around the dish. */
+  walk?: WalkPlan;
 }
+/** A timer, not guidance: it says nothing about where the camera is. */
+export interface WalkPlan { secondsBetweenPhotos: number; longestSide: number }
 
 export interface Services {
   kind: "mock" | "http";

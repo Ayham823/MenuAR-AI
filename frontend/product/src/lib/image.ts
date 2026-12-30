@@ -24,10 +24,11 @@ async function shrink(file: File, side: number, type: string, quality: number): 
     bitmap.close();
   }
 }
+/** The canvas is emptied at once: a phone browser runs out of canvas memory long before it collects ninety of them. */
 export function encode(source: CanvasImageSource, width: number, height: number, side: number, type: string, quality: number): Promise<Blob> {
   const scale = Math.min(1, side / Math.max(width, height)), canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.getContext("2d")!.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new ServiceError("invalid", "image"))), type, quality));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => { canvas.width = canvas.height = 0; return blob ? resolve(blob) : reject(new ServiceError("invalid", "image")); }, type, quality));
 }

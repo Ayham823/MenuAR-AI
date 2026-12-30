@@ -2,7 +2,8 @@
 
 Accounts, storage, photo checks, sockets and jobs are the real code. Only the 3D engine is a
 stand-in, because a real build takes minutes: it returns a sample model that says nothing about
-reconstruction, and its geometry check passes without looking at anything. Usage: python run.py FOLDER PORT
+reconstruction, and its geometry check passes without looking at anything. A fourth engine takes
+its photos from a slow walk, because no engine of the server does yet. Usage: python run.py FOLDER PORT
 """
 
 import shutil
@@ -29,6 +30,13 @@ def stand_in(folder, level, trial, images):
 
 if __name__ == "__main__":
     import uvicorn
+
+    import backend.product_engines as engines
+
+    engines.PRODUCT["colmap-surface-v1"] = engines.PRODUCT["colmap-surface-v2"] | dict(
+        minimumPhotos=6, recommendedPhotos=10, walk=dict(secondsBetweenPhotos=0.5, longestSide=1280)
+    )
+    engines.ENGINES = tuple(engines.PRODUCT)  # before the other modules read it
 
     import backend.product_rebuild
     from backend.product_engines import unverified

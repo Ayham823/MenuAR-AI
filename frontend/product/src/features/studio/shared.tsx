@@ -17,7 +17,7 @@ export function Thumb({ dish }: { dish: Dish | undefined }) {
 
 /** Why the server's check could not decide, and what it asks a reviewer to look at. From evaluation/product/GEOMETRY-CHECK.md. */
 export const UNSURE = ["food_masks_unavailable", "cameras_weakly_linked", "cameras_unavailable", "check_error"] as const;
-export const LOOK_AT = ["one_side_barely_photographed", "loose_silhouettes", "floating_fragments", "texture_differs_from_photos", "invented_side_walls", "hollows_filled", "cameras_assumed", "silhouettes_not_independent"] as const;
+export const LOOK_AT = ["one_side_barely_photographed", "loose_silhouettes", "floating_fragments", "texture_differs_from_photos", "invented_side_walls", "hollows_filled", "top_shape_estimated", "cameras_assumed", "silhouettes_not_independent"] as const;
 
 /** Saves the picture of a model where the server can keep one. Nothing depends on it, so a failure needs no message. */
 export function useSavePoster() {

@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Features } from "../contracts/services";
 import type { Id, ReconstructionJob } from "../contracts/types";
 import { keys, useServices } from ".";
 
 const moving = (job?: ReconstructionJob) => job?.status === "queued" || job?.status === "running";
 
+/** The server's engines, so a new one appears without a change here. The simulator has none to ask for. `fresh` asks again even when the list was just read. */
+export const useEngines = (fresh = false) => { const s = useServices(); return useQuery({ queryKey: ["engines"], refetchOnMount: fresh ? "always" : true, queryFn: async () => (await s.reconstruction.engines?.()) ?? [] }); };
+export const useFeatures = (): Features => { const { features } = useServices(), { data } = useEngines(); return data?.length ? { ...features, engines: data } : features; };
 export const useAccount = () => { const s = useServices(); return useQuery({ queryKey: keys.account, queryFn: () => s.account.current() }); };
 export const useRestaurant = () => { const s = useServices(); return useQuery({ queryKey: keys.restaurant, queryFn: () => s.restaurant.get() }); };
 export const useCategories = () => { const s = useServices(); return useQuery({ queryKey: keys.categories, queryFn: () => s.menu.categories() }); };

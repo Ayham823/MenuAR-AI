@@ -5,44 +5,45 @@ import { Button, Checkbox, Confirm, Dialog, IconButton, Notice, Progress, errorT
 import { t, type TextKey } from "../../i18n";
 import { engineOf, engineText, nextInRound } from "../../lib/engines";
 import { IMAGE_TYPES, prepareFrame } from "../../lib/image";
-import { ServiceError } from "../../contracts/services";
+import { ServiceError, type ServiceErrorCode } from "../../contracts/services";
 import { useServices } from "../../services";
-import { PROBLEM, useCamera } from "./camera";
+import { useFeatures } from "../../services/hooks";
+import { PROBLEM, useCamera, usePresence, useWakeLock } from "./camera";
 import { useGuidance } from "./guidance";
 import { giveConsent, hasConsent, usePhotos, type Shot } from "./photos";
 import { Plan } from "./Plan";
 
 /** Asked once for each capture, before any photo leaves this device. */
-export function Consent({ session, children }: { session: CaptureSession; children(ready: boolean, agree: () => void): React.ReactNode }) {
+export function Consent({ session, detail, children }: { session: CaptureSession; detail: string; children(ready: boolean, agree: () => void): React.ReactNode }) {
   const [ticked, setTicked] = useState(() => hasConsent(session.id));
-  return <><div className="consent"><Checkbox label={t("consent.label")} hint={t("consent.detail")} checked={ticked} onChange={(event) => setTicked(event.target.checked)} /></div>{children(ticked, () => giveConsent(session.id))}</>;
+  return <><div className="consent"><Checkbox label={t("consent.label")} hint={detail} checked={ticked} onChange={(event) => setTicked(event.target.checked)} /></div>{children(ticked, () => giveConsent(session.id))}</>;
 }
 
 /** What a refused photo needs. The server checks brightness, detail and exact repeats, nothing else. */
 const REASON: Partial<Record<GuidanceCode, TextKey>> = { improve_light: "refused.light", tracking_lost: "refused.detail", extra_view: "refused.repeat", too_blurry: "guide.too_blurry" };
 export const refusedText = (code: GuidanceCode | null) => t((code && REASON[code]) || "refused.other");
 
+/** Why there is no picture from the camera. `files` says that picture files can be chosen instead. */
+export function CameraCover({ camera, offline, paused = false, files }: { camera: ReturnType<typeof useCamera>; offline: boolean; paused?: boolean; files: boolean }) {
+  const problem = PROBLEM[camera.state];
+  return <>{camera.state === "asking" && <div className="cover"><p>{t("capture.asking")}</p></div>}
+    {problem && !paused && <div className="cover" role="alert"><VideoOff size={28} aria-hidden /><strong>{t(problem[0])}</strong><p className="small">{t(camera.state === "none" ? (files ? "photos.noCameraDetail" : "walk.noCameraDetail") : camera.state === "insecure" ? (files ? "photos.insecureDetail" : "walk.insecureDetail") : problem[1])}</p><Button look="lime" onClick={camera.retry}>{t("common.retry")}</Button></div>}
+    {offline && <div className="cover" role="alert"><WifiOff size={28} aria-hidden /><strong>{t("capture.lost")}</strong><p className="small">{t("photos.offline")}</p></div>}</>;
+}
+/** A photo that did not arrive waits here. */
+export const NotSent = ({ code, onAgain, onDiscard }: { code: ServiceErrorCode; onAgain(): void; onDiscard(): void }) => <div className="cover" role="alert"><CircleAlert size={28} aria-hidden /><strong>{t("photos.notSent")}</strong><p className="small">{t(code === "too_large" ? "photos.full" : code === "conflict" ? "photos.closed" : code === "invalid" ? "photos.unreadable" : "photos.notSentDetail")}</p>{code === "unavailable" && <Button look="lime" onClick={onAgain}>{t("photos.again")}</Button>}<Button look="night" onClick={onDiscard}>{t("photos.discard")}</Button></div>;
+
 /** Real photos: this device's camera or picture files, sent to the server one at a time. Nothing is taken automatically. */
 export function PhotoCapture({ session, dish, held, onDone }: { session: CaptureSession; dish: Dish; held: boolean; onDone(): void }) {
-  const services = useServices(), { features } = services, { event, connection } = useGuidance(session.id, true), photos = usePhotos(session, event), { busy, run } = useAction();
-  const [paused, setPaused] = useState(false), [asleep, setAsleep] = useState(document.hidden), [offline, setOffline] = useState(!navigator.onLine), [ending, setEnding] = useState(false), [queue, setQueue] = useState<{ done: number; of: number } | null>(null), [fileError, setFileError] = useState<string | null>(null);
+  const services = useServices(), features = useFeatures(), { event, connection } = useGuidance(session.id, true), photos = usePhotos(session, event), { busy, run } = useAction(), { asleep, offline } = usePresence();
+  const [paused, setPaused] = useState(false), [ending, setEnding] = useState(false), [queue, setQueue] = useState<{ done: number; of: number } | null>(null), [fileError, setFileError] = useState<string | null>(null);
   const camera = useCamera(!paused && !asleep && !held), files = useRef<HTMLInputElement>(null), alive = useRef(true);
   const engine = engineOf(features, session), taken = Math.max(photos.counts.acceptedCount, event?.viewpoints.filter((point) => point.state === "accepted").length ?? 0), total = session.plannedCount, minimum = engine?.minimum ?? 1, place = nextInRound(engine, taken);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { // The camera is released while another app is in front, and comes back by itself.
-    const seen = () => setAsleep(document.hidden), net = () => setOffline(!navigator.onLine);
-    document.addEventListener("visibilitychange", seen); window.addEventListener("online", net); window.addEventListener("offline", net);
-    return () => { document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", net); window.removeEventListener("offline", net); };
-  }, []);
   const over = photos.counts.status === "incomplete" || event?.action === "stop_incomplete" || event?.action === "stop_complete";
   useEffect(() => { if (!over) return; const timer = setTimeout(onDone, 900); return () => clearTimeout(timer); }, [over, onDone]); // Long enough to see the last answer.
   const last = photos.shots.at(-1), before = photos.shots.findLast((shot) => shot.accepted), [ghost, setGhost] = useState(false), [open, setOpen] = useState<Shot | null>(null);
-  useEffect(() => { // A phone on a stand must not go dark between two photos. Not every browser can promise that.
-    if (camera.state !== "live") return;
-    let lock: WakeLockSentinel | undefined, live = true;
-    navigator.wakeLock?.request("screen").then((got) => { if (live) lock = got; else void got.release(); }, () => {});
-    return () => { live = false; void lock?.release().catch(() => {}); };
-  }, [camera.state]);
+  useWakeLock(camera.state === "live");
   useEffect(() => { if (last) navigator.vibrate?.(last.accepted ? 40 : [60, 60, 60]); }, [last]);
 
   const shoot = useCallback(async () => { try { await photos.send(await camera.shoot()); } catch (error) { setFileError(errorText(error)); } }, [photos.send, camera.shoot]);
@@ -62,7 +63,7 @@ export function PhotoCapture({ session, dish, held, onDone }: { session: Capture
     }
     setQueue(null);
   }
-  const problem = PROBLEM[camera.state], blocked = photos.sending || Boolean(photos.failed) || over || offline || Boolean(queue), ready = camera.state === "live" && !blocked;
+  const blocked = photos.sending || Boolean(photos.failed) || over || offline || Boolean(queue), ready = camera.state === "live" && !blocked;
   const say = photos.failed ? t("photos.notSent") : photos.sending ? t(queue ? "photos.sendingMany" : "photos.sending", { done: (queue?.done ?? 0) + 1, total: queue?.of ?? 1 }) : last ? (last.accepted ? t("capture.accepted") : refusedText(last.code)) : t("photos.first");
   const tone = photos.failed ? "rejected" : photos.sending || !last ? "" : last.accepted ? "accepted" : "rejected";
   return <div className="live photos">
@@ -70,11 +71,9 @@ export function PhotoCapture({ session, dish, held, onDone }: { session: Capture
     <div className="finder">
       <video ref={camera.video} muted playsInline aria-label={t("capture.camera")} />
       {camera.state === "live" && !camera.front && <i className="frame-guide" aria-hidden />}{ghost && before && camera.state === "live" && <img className="ghost" src={before.url} alt="" />}
-      {camera.state === "asking" && <div className="cover"><p>{t("capture.asking")}</p></div>}
-      {problem && !paused && <div className="cover" role="alert"><VideoOff size={28} aria-hidden /><strong>{t(problem[0])}</strong><p className="small">{t(camera.state === "none" ? "photos.noCameraDetail" : camera.state === "insecure" ? "photos.insecureDetail" : problem[1])}</p><Button look="lime" onClick={camera.retry}>{t("common.retry")}</Button></div>}
-      {offline && <div className="cover" role="alert"><WifiOff size={28} aria-hidden /><strong>{t("capture.lost")}</strong><p className="small">{t("photos.offline")}</p></div>}
+      <CameraCover camera={camera} offline={offline} paused={paused} files />
       {!offline && paused && <div className="cover"><strong>{t("capture.paused")}</strong><p className="small">{t("photos.pausedDetail")}</p><Button look="lime" onClick={() => setPaused(false)}><Play size={18} aria-hidden />{t("capture.resume")}</Button></div>}
-      {photos.failed && <div className="cover" role="alert"><CircleAlert size={28} aria-hidden /><strong>{t("photos.notSent")}</strong><p className="small">{t(photos.failed.code === "too_large" ? "photos.full" : photos.failed.code === "conflict" ? "photos.closed" : photos.failed.code === "invalid" ? "photos.unreadable" : "photos.notSentDetail")}</p>{photos.failed.code === "unavailable" && <Button look="lime" onClick={() => void photos.send(photos.failed!.blob)}>{t("photos.again")}</Button>}<Button look="night" onClick={photos.discard}>{t("photos.discard")}</Button></div>}
+      {photos.failed && <NotSent code={photos.failed.code} onAgain={() => void photos.send(photos.failed!.blob)} onDiscard={photos.discard} />}
     </div>
     <div className="plan-row"><Plan taken={taken} total={total} round={place} />
     <div className="tally wide"><div className="row between"><strong className="num">{t("photos.count", { done: taken, total })}</strong>{photos.counts.rejectedCount > 0 && <span className="small num">{t("photos.refused", { count: photos.counts.rejectedCount })}</span>}</div><Progress value={taken / total} label={t("photos.count", { done: taken, total })} />
