@@ -282,11 +282,15 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
                 job.update(status="succeeded", modelId=mid, stage="package", error=None)
             else:
                 job.update(status="failed", error=failure(trial, check, folder, level))
+            # Before the commit: once the job shows as ended, its record exists.
+            product_records.write(
+                db, folder, level, state, sid, job, images, trial, check, measured
+            )
             save(db, state)
     except BaseException:
         discard(root, mid)
+        (folder / "record.json").unlink(missing_ok=True)
         raise
-    product_records.write(db, folder, level, state, sid, job, images, trial, check, measured)
     return job
 
 

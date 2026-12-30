@@ -123,7 +123,7 @@ def verification(report, exit_code, glb_sha256):
             checks.append(
                 dict(
                     id=item["id"],
-                    status=state if state in ("passed", "failed") else "unknown",
+                    status=state if state in ("passed", "failed", "warning") else "unknown",
                     value=number(item.get("value")),
                     limit=number(item.get("limit")),
                 )

@@ -5,10 +5,12 @@ import base64
 import json
 import re
 import time
+from collections import OrderedDict
 from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
+from threading import Lock
 
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
@@ -27,7 +29,7 @@ from backend import product_quality as quality
 from backend import product_store as store
 from backend.product_decision import Screening, automatic_capture, run
 from backend.product_engines import DEFAULT, ENGINES, PRODUCT
-from backend.product_server import API, check, find, now, save, token_hash, uid
+from backend.product_server import API, check, find, now, owner_model, save, token_hash, uid
 
 SESSION_BYTES = 40 * 1024**2
 ORIGINAL_BYTES = 96 * 1024**2
@@ -184,6 +186,29 @@ def add_image(db, s, body):
     return dict(id=iid, url=API + "/images/" + iid, alt=alt, source="restaurant_upload")
 
 
+SMALL, SMALL_LOCK = OrderedDict(), Lock()
+
+
+def smaller(ident, width, jpeg):
+    """A narrow copy for menus. An image never changes under its id, so recent ones are kept."""
+    key = ident, width
+    with SMALL_LOCK:
+        if key in SMALL:
+            SMALL.move_to_end(key)
+            return SMALL[key]
+    with Image.open(BytesIO(jpeg)) as image:
+        if image.width <= width:
+            return jpeg
+        image.thumbnail((width, 4 * width))
+        out = BytesIO()
+        image.save(out, "JPEG", quality=82, optimize=True)
+    with SMALL_LOCK:
+        SMALL[key] = out.getvalue()
+        while len(SMALL) > 300:
+            SMALL.popitem(last=False)
+        return SMALL[key]
+
+
 def set_cover(db, s, url):
     """Show one of the restaurant's own images, and drop an old one that nothing else uses."""
     from backend.product_lifecycle import forget_image
@@ -201,7 +226,10 @@ def set_cover(db, s, url):
     branding["coverImageUrl"] = url
     if old and old != url:
         ident = old.rpartition("/")[2]
-        if not any(i["id"] == ident for d in s["dishes"] for i in d["images"]):
+        posters = [m["assets"].get("posterUrl") for m in s["models"]]
+        if old not in posters and not any(
+            i["id"] == ident for d in s["dishes"] for i in d["images"]
+        ):
             forget_image(db, s, ident)
 
 
@@ -254,6 +282,14 @@ def process(db, req, s, method, path, b, root):
         drop_model(db, s, model)
         req.state.purge = True
         return Response(status_code=204)
+    if method == "POST" and path == f"models/{key}/poster":
+        from backend.product_lifecycle import forget_poster
+
+        model = find(s["models"], key)
+        url = add_image(db, s, b)["url"]
+        forget_poster(db, s, model)
+        model["assets"]["posterUrl"] = url
+        return owner_model(model)
     if method == "GET" and path == "storage":
         return store.usage(db, s)
     if method == "PUT" and path == "restaurant" and isinstance(b.get("branding"), dict):

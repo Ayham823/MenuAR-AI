@@ -55,7 +55,14 @@ def drop_model(db, s, model):
             job["modelId"] = None
     db.execute("DELETE FROM assets WHERE id=? AND email=?", (mid, s["account"]["email"]))
     db.execute("INSERT OR IGNORE INTO product_cleanup VALUES('model',?)", (mid,))
+    forget_poster(db, s, model)
     s["models"].remove(model)
+
+
+def forget_poster(db, s, model):
+    if model["assets"].get("posterUrl"):
+        forget_image(db, s, model["assets"]["posterUrl"].rpartition("/")[2])
+        model["assets"]["posterUrl"] = None
 
 
 def forget_image(db, s, ident):

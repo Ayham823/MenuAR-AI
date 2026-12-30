@@ -36,6 +36,10 @@ VERIFIED_SECONDS = 300
 logger = logging.getLogger(__name__)
 PROFILES = DATA / "reference" / "profiles"
 
+# Runs an engine unchanged and keeps its cameras and its current step for the geometry check.
+TRACE = "ai/engine_trace.py"
+TRACED = {"ai/surface.py", "ai/textured_ar.py"}
+
 MASK_SCRIPT = """
 from pathlib import Path
 import sys
@@ -200,6 +204,10 @@ def run_engine(folder, level, trial, photos):
             trial["preprocessing"] = "box-cut-v3"
             args[0] = "backend.outline_trial"
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
+        if not sparse and TRACED <= set(engine.sources):
+            (directory / TRACE).write_bytes((ROOT / TRACE).read_bytes())
+            trial["measured_by"][TRACE] = digest(directory / TRACE)
+            args = ["ai.engine_trace", *args]
         with (directory / "log.txt").open("xb") as log:
             if engine.prepare == engine_catalog.FOOD_MASK:
                 masks = subprocess.run(

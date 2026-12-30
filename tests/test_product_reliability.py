@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import subprocess
 import sys
 import threading
 import unittest
@@ -249,7 +250,13 @@ class BuildTests(Case):
             seen.append(self.a.get(API + "/jobs").json()[0])
             return dict(PASSED)
 
+        def record(*args):
+            at_record.append(self.a.get(API + "/jobs").json()[0]["status"])
+            write(*args)
+
+        at_record, write = [], records.write
         with (
+            patch("backend.product_records.write", record),
             patch("backend.product_rebuild.run_engine", engine),
             patch("backend.product_rebuild.verify_geometry", check),
         ):
@@ -263,6 +270,7 @@ class BuildTests(Case):
         self.assertEqual(job["diagnostics"]["registeredPhotos"], 4)
         self.assertIsNone(job["diagnostics"]["reprojectionErrorPx"])
         self.assertIsNotNone(job["diagnostics"]["waitSeconds"])
+        self.assertEqual(at_record, ["running"])
         self.assertTrue((self.root / "runs" / job["id"] / "record.json").is_file())
 
     def test_a_stopped_engine_leaves_no_process(self):
@@ -348,6 +356,9 @@ class GeometryGateTests(Case):
         result = verification(good, 0, "a")
         self.assertEqual((result["status"], result["warnings"]), ("passed", ["low_texture"]))
         self.assertEqual(result["metrics"], {"components": 1, "x": None})
+        hint = good | dict(checks=[dict(id="texture", status="warning", value=0.4)])
+        result = verification(hint, 0, "a")
+        self.assertEqual((result["status"], result["checks"][0]["status"]), ("passed", "warning"))
         for report, code, digest in (
             (good, 1, "a"),
             (good, 2, "a"),
@@ -475,6 +486,48 @@ class PlatformTests(Case):
         self.assertEqual(record["output"]["selected"]["action"], "retake")
         self.assertEqual(record["output"]["selected"]["reason"], "too_blurry")
 
+    @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+    def test_small_pictures_and_posters_follow_the_same_access_rules(self):
+        from PIL import Image
+
+        out = BytesIO()
+        Image.effect_noise((1600, 1200), 60).save(out, "JPEG")
+        files = {"image": ("a.jpg", out.getvalue(), "image/jpeg")}
+        url = self.a.post(f"{API}/dishes/{self.dish_a}/images", files=files).json()["url"]
+        small = self.a.get(url + "?w=400")
+        with Image.open(BytesIO(small.content)) as image:
+            self.assertEqual(image.size, (400, 300))
+        self.assertEqual(self.a.get(url + "?w=401").status_code, 422)
+        self.assertEqual(self.guest.get(url + "?w=400").status_code, 404)
+        mid = self.build(self.a, self.dish_a)["modelId"]
+        model = self.a.post(f"{API}/models/{mid}/poster", files=picture(1)).json()
+        poster = model["assets"]["posterUrl"]
+        self.a.patch(API + "/dishes", json=dict(ids=[self.dish_a], published=True))
+        self.a.put(API + "/publication", json={"published": True}).raise_for_status()
+        self.assertEqual(self.guest.get(url + "?w=400").status_code, 200)
+        self.assertEqual(self.guest.get(poster).status_code, 404)
+        review = f"{API}/models/{mid}/review"
+        self.a.post(review, json={"approve": True}).raise_for_status()
+        self.assertEqual(self.guest.get(poster).status_code, 200)
+        self.a.post(review, json={"approve": False}).raise_for_status()
+        self.a.delete(f"{API}/models/{mid}").raise_for_status()
+        self.assertEqual(self.a.get(poster).status_code, 404)
+
+    def test_several_dishes_change_together_or_not_at_all(self):
+        dish = self.a.get(f"{API}/dishes/{self.dish_a}").json()
+        fields = {k: dish[k] for k in ("categoryId", "description", "ingredients", "allergens")}
+        fields |= dict(name="Tea", priceMinor=0, allergensConfirmed=True, diets=[], available=True)
+        free = self.a.post(API + "/dishes", json=fields).raise_for_status().json()["id"]
+        both = [self.dish_a, free]
+        answer = self.a.patch(API + "/dishes", json=dict(ids=both, published=True))
+        self.assertEqual(answer.status_code, 409)
+        self.assertFalse(any(d["published"] for d in self.a.get(API + "/dishes").json()))
+        done = self.a.patch(API + "/dishes", json=dict(ids=both, available=False)).json()
+        self.assertEqual([d["available"] for d in done], [False, False])
+        b, _ = self.restaurant("b")
+        stolen = b.patch(API + "/dishes", json=dict(ids=[self.dish_a], available=True))
+        self.assertEqual(stolen.status_code, 404)
+
     def test_nutrition_is_only_what_the_restaurant_states(self):
         path = f"{API}/dishes/{self.dish_a}"
         self.assertIsNone(self.a.get(path).json()["nutrition"])
@@ -520,6 +573,40 @@ class PlatformTests(Case):
         self.assertEqual(demo.headers["content-type"], "model/vnd.usdz+zip")
         self.assertEqual(self.guest.get("/menu/any").headers["cache-control"], "no-cache")
         self.assertEqual(self.a.get(API + "/dishes").headers["cache-control"], "no-store")
+
+
+class TraceTests(unittest.TestCase):
+    def test_only_surface_engines_are_traced_and_their_command_stays_recorded(self):
+        from backend import playground
+
+        seen = {}
+        for level in ("colmap-surface-v2", "outline-hull-v1", "burger-profile-v1"):
+            folder = Path(self.enterContext(TemporaryDirectory()))
+            (folder / "input").mkdir()
+            (folder / "input" / "00.jpg").write_bytes(b"x")
+            photo = dict(name="00.jpg", input_sha256=playground.digest(folder / "input/00.jpg"))
+            trial = dict(commit=playground.VERSIONS[level])
+
+            def checkout(level, directory):
+                (directory / "ai").mkdir()
+                return {}
+
+            def measured(args, **_):
+                seen[level] = args[4:6]
+                return subprocess.CompletedProcess(args, 1)
+
+            with (
+                patch.object(playground, "checkout", checkout),
+                patch.object(playground, "run_measured", measured),
+                patch.object(playground, "PROFILES", folder),
+            ):
+                (folder / (photo["input_sha256"] + ".json")).write_text("{}")
+                playground.run_engine(folder, level, trial, [photo])
+            self.assertNotIn("ai.engine_trace", trial["command"])
+            self.assertEqual(playground.TRACE in trial["measured_by"], level != "burger-profile-v1")
+        self.assertEqual(seen["colmap-surface-v2"], ["ai.engine_trace", "scripts.surface"])
+        self.assertEqual(seen["outline-hull-v1"], ["ai.engine_trace", "backend.outline_trial"])
+        self.assertEqual(seen["burger-profile-v1"][0], "ai.burger_profile")
 
 
 class RecordTests(unittest.TestCase):

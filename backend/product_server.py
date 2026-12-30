@@ -159,6 +159,12 @@ class Dish(Input):
     nutrition: Nutrition | None = None
 
 
+class DishBatch(Input):
+    ids: list[str] = Field(min_length=1, max_length=store.MAX_DISHES)
+    available: bool | None = None
+    published: bool | None = None
+
+
 def blank(name, email):
     return dict(
         account=dict(id=uid(), email=email, name=name, restaurantId=None),
@@ -306,6 +312,16 @@ def operation(s, method, path, b, query):
             check(len(d) < store.MAX_DISHES, 409, "too_many_dishes")
             d.append(item)
         return item
+    if method == "PATCH" and path == "dishes":
+        # All dishes change or none: the caller saves only after the last one succeeded.
+        change = DishBatch.model_validate(b)
+        for ident in dict.fromkeys(change.ids):
+            if change.available is not None:
+                operation(s, method, f"dishes/{ident}", dict(available=change.available), query)
+            if change.published is not None:
+                body = dict(published=change.published)
+                operation(s, "PUT", f"dishes/{ident}/publication", body, query)
+        return [dict(nutrition=None) | find(d, ident) for ident in dict.fromkeys(change.ids)]
     if method == "PUT" and path == f"dishes/{key}/publication":
         item = find(d, key)
         check(type(b["published"]) is bool)
@@ -426,7 +442,12 @@ def dispatch(db, req, res, path, b, root):
                 path[7:] in shown_images(public(json.loads(image[0]))),
                 404,
             )
-        return Response(image[1], media_type="image/jpeg", headers={"Cache-Control": CACHE_SHORT})
+        from backend.product_capture import smaller
+
+        width = req.query_params.get("w")
+        check(width in (None, "400", "800"))
+        jpeg = smaller(path[7:], int(width), image[1]) if width else image[1]
+        return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": CACHE_SHORT})
     if method == "GET" and path.startswith("assets/"):
         name = path.split("/", 1)[1]
         check(len(name.split(".")) == 2 and name.split(".")[1] in ("glb", "usdz"), 404)
@@ -469,7 +490,9 @@ def dispatch(db, req, res, path, b, root):
 def shown_images(menu):
     """Image ids that guests of a published menu may load."""
     cover = menu["restaurant"]["branding"]["coverImageUrl"] or ""
-    return {i["id"] for d in menu["dishes"] for i in d["images"]} | {cover.rpartition("/")[2]}
+    posters = [(d["model"] or {}).get("assets", {}).get("posterUrl") for d in menu["dishes"]]
+    urls = {url.rpartition("/")[2] for url in (cover, *posters) if url}
+    return urls | {i["id"] for d in menu["dishes"] for i in d["images"]}
 
 
 def protect_account(db, req, s, path, b, token):
