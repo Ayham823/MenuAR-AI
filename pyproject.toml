@@ -43,6 +43,8 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.ruff]
+# The research lab has its own project file and is read-only for product work.
+extend-exclude = ["research"]
 target-version = "py312"
 line-length = 100
 

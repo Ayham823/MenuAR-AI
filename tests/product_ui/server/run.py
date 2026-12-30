@@ -47,4 +47,11 @@ if __name__ == "__main__":
         unverified("x") | {"status": "passed", "reason": None, "reasons": []}
     )
     root, port = Path(sys.argv[1]), int(sys.argv[2])
-    uvicorn.run(create_app(root), host="127.0.0.1", port=port, ws="websockets", ws_max_size=4096, log_level="warning")
+    uvicorn.run(
+        create_app(root),
+        host="127.0.0.1",
+        port=port,
+        ws="websockets",
+        ws_max_size=4096,
+        log_level="warning",
+    )
