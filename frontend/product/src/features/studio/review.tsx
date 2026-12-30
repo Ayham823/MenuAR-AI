@@ -14,7 +14,7 @@ import { SizeStatement } from "../viewer/ArLauncher";
 import { SURFACES, type Inspection, type Surface } from "../viewer/inspect";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
 import { Facts, Sides } from "./models";
-import { REASONS, StatusBadge } from "./shared";
+import { LOOK_AT, REASONS, StatusBadge, UNSURE, useSavePoster } from "./shared";
 import { StartCapture } from "./work";
 
 /** Answers stay while the reviewer looks at other pages, for example at the comparison. They end with the visit. */
@@ -35,8 +35,8 @@ const Advice = ({ defects }: { defects: readonly Defect[] }) => <ul className="a
 
 /** What the server's check said. It never replaces the reviewer. */
 export function VerificationNotice({ model }: { model: ModelVersion }) {
-  const state = verification(model), reasons = [...new Set([model.verification?.reason, ...(model.verification?.reasons ?? [])])].filter((name): name is keyof typeof REASONS => Boolean(name && name in REASONS)), simulated = model.verification?.reason === "simulated";
-  return <Notice tone={state === "failed" ? "bad" : state === "passed" ? "info" : "warn"}><strong>{t(simulated ? "verify.simulated" : `verify.${state}`)}.</strong> {t(simulated ? "verify.simulatedDetail" : `verify.${state}Detail`)}{reasons.map((name) => ` ${t(`jobError.${name}`)}`)}</Notice>;
+  const state = verification(model), all = new Set([model.verification?.reason, ...(model.verification?.reasons ?? [])]), reasons = (Object.keys(REASONS) as (keyof typeof REASONS)[]).filter((name) => all.has(name)), unsure = UNSURE.filter((name) => all.has(name)), look = LOOK_AT.filter((name) => model.verification?.warnings.includes(name)), simulated = model.verification?.reason === "simulated";
+  return <Notice tone={state === "failed" ? "bad" : state === "passed" ? "info" : "warn"}><strong>{t(simulated ? "verify.simulated" : `verify.${state}`)}.</strong> {t(simulated ? "verify.simulatedDetail" : `verify.${state}Detail`)}{reasons.map((name) => ` ${t(`jobError.${name}`)}`)}{unsure.map((name) => ` ${t(`verify.${name}`)}`)}{look.length > 0 && <><p className="look">{t("verify.look")}</p><ul className="advice">{look.map((name) => <li key={name}>{t(`look.${name}`)}</li>)}</ul></>}</Notice>;
 }
 
 /** Approve or reject one version. Both ask first. Used by the review page and by the comparison. */
@@ -91,13 +91,13 @@ export function ReviewPage() {
   return <Loaded of={[model, models, dishes]}>{(item, all, menu) => <Review key={item.id} model={item} all={all} dishes={menu} />}</Loaded>;
 }
 function Review({ model, all, dishes }: { model: ModelVersion; all: ModelVersion[]; dishes: Dish[] }) {
-  const { features } = useServices(), dish = dishes.find((entry) => entry.id === model.dishId), pictures = usePictures(model, dish), { busy, approve, reject, dialog } = useDecision(dishes, all), { checks } = useChecks(model.id);
+  const { features } = useServices(), savePoster = useSavePoster(), dish = dishes.find((entry) => entry.id === model.dishId), pictures = usePictures(model, dish), { busy, approve, reject, dialog } = useDecision(dishes, all), { checks } = useChecks(model.id);
   const [again, setAgain] = useState(false), [surface, setSurface] = useState<Surface>("colour"), [found, setFound] = useState<Inspection>(), viewer = useRef<ViewerHandle>(null);
   const versions = all.filter((other) => other.dishId === model.dishId).sort((a, b) => b.revision - a.revision), current = dish?.approvedModelId === model.id, next = all.find((other) => other.review === "in_review" && other.id !== model.id);
   const planned = features.engines.find((engine) => engine.id === model.engine)?.photos, warnings = reviewWarnings(model, dish, planned).filter((name) => !name.endsWith("_check") && name !== "not_checked"), rejected = model.defects ?? [], left = unanswered(checks).length, bad = problems(checks);
   return <>
     <PageHead title={dish?.name ?? t("models.review")} detail={<span className="row">{t("models.version", { revision: model.revision })}{current ? <Badge tone="ok">{t("models.current")}</Badge> : <StatusBadge status={model.review} />}</span>} actions={<>{versions.length > 1 && <LinkButton look="secondary" to={`/studio/models/compare/${model.dishId}?right=${model.id}`}><GitCompareArrows size={18} aria-hidden />{t("models.compare")}</LinkButton>}{model.review !== "in_review" && next && <LinkButton to={`/studio/models/${next.id}`}>{t("models.next")}<ArrowRight size={18} aria-hidden /></LinkButton>}</>} />
-    <section className="bench" aria-label={t("review.bench")}><div><h2>{t("compare.photo")}</h2><Reference pictures={pictures} dish={dish} viewer={viewer} /></div><div><h2>{t("review.model")}</h2><ModelViewer ref={viewer} model={model} name={dish?.name ?? ""} tools surface={surface} onInspect={setFound} /></div></section>
+    <section className="bench" aria-label={t("review.bench")}><div><h2>{t("compare.photo")}</h2><Reference pictures={pictures} dish={dish} viewer={viewer} /></div><div><h2>{t("review.model")}</h2><ModelViewer ref={viewer} model={model} name={dish?.name ?? ""} tools surface={surface} onInspect={setFound} onPoster={savePoster(model.id)} /></div></section>
     <div className="row between bench-tools"><Sides views={[viewer]} /><SurfacePicker value={surface} onChange={setSurface} /></div>{pictures.length > 0 && <p className="small muted">{t("review.match")}</p>}
     <div className="review"><div className="stack">
       {(model.reviewNote || rejected.length > 0) && <Notice tone="warn"><strong>{t("models.note")}:</strong> <Rejection model={model} /></Notice>}

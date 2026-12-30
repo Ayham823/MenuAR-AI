@@ -4,9 +4,11 @@ For the server's owner. Checked on 2026-12-30 against the working copy of `backe
 
 ## 1. In use now
 
-Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines`, cover upload, nutrition, storage, password change, and `Idempotency-Key` for photos.
+Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines`, cover upload, nutrition, storage, password change, `Idempotency-Key` for photos, small pictures (`?w=400` and `?w=800`), a stored poster for each model, and one request for several dishes.
 
-The app never decides that a model is good. It shows the server's check, refuses to offer approval unless the check passed, and asks a person nine questions.
+The studio draws the poster when someone opens a model that has none, and paints a backdrop behind the food because JPEG has no transparency. A guest's phone never uploads one.
+
+The app never decides that a model is good. It shows the server's check, refuses to offer approval unless the check passed, and asks a person nine questions. Every reason in [GEOMETRY-CHECK.md](../../evaluation/product/GEOMETRY-CHECK.md) has its own text, and warnings of a passed model are listed as things to look at. A code the app does not know is left out, so a new one needs a text in `src/i18n/en.ts` and a place in `features/studio/shared.tsx`.
 
 **Deleting while a model is being downloaded.** The old server had already deleted the record when Windows refused to remove the open file, and answered 500. The server now answers 204 and removes the file later. The app also asks for the record after such an error, and never repeats the delete. `tests/product_ui/server` holds a download open to prove it.
 
@@ -14,11 +16,9 @@ The app never decides that a model is good. It shows the server's check, refuses
 
 | What | Today | Needed |
 |---|---|---|
-| Picture sizes | One size, up to 1600 px. The guest menu downloads it for a card 170 px wide | A small version of each picture, for example `/images/{id}?w=400` |
-| Poster of a built model | `posterUrl` is `null`. The app draws one after the first load and forgets it | Store one picture for each model |
 | Capture positions | Not measured, so the app draws only a plan | Positions with `pose`, then `target` and `code` for guidance |
 | Job steps | `prepare` until the engine reports a step, and no share of the work | Real steps, then set `detailedProgress` |
-| Several dishes at once | One request for each dish | One request, so that a lost connection can't leave half of them changed |
+| Moving several dishes | `PATCH /dishes` changes `available` and `published`. A move to another category still takes one request for each dish | `categoryId` in the same request |
 | Real size | No model has one | `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together. Without all four the app shows "Preview size" |
 
 Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.

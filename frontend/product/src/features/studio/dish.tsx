@@ -11,6 +11,7 @@ import { IMAGE_TYPES, prepareImage } from "../../lib/image";
 import { publishIssues } from "../../lib/rules";
 import { useRefresh, useServices } from "../../services";
 import { useCategories, useDish, useModels, useRestaurant } from "../../services/hooks";
+import { sized } from "../../lib/picture";
 import { ModelCard } from "./models";
 import { StartCapture } from "./work";
 
@@ -85,7 +86,7 @@ function Photos({ dish }: { dish: Dish }) {
   }
   const picker = <><input ref={input} type="file" hidden data-testid="photo-input" accept={IMAGE_TYPES.join(",")} onChange={(event) => add(event.target.files)} /><Button busy={busy} onClick={() => input.current?.click()}><ImagePlus size={18} aria-hidden />{t("photo.add")}</Button></>;
   return <div className="stack">{error && <Notice tone="bad" role="alert">{error}</Notice>}
-    {!dish.images.length ? <EmptyState icon={ImagePlus} title={t("photo.empty")} detail={t("photo.emptyDetail")} action={picker} /> : <><div className="row between"><p className="muted small">{t("photo.hint")}</p>{picker}</div><ul className="photo-grid">{dish.images.map((image, index) => <li key={image.id} className="photo"><img src={image.url} alt={image.alt} />{index === 0 && <Badge tone="ok">{t("photo.cover")}</Badge>}<div className="row between"><span className="small muted">{image.source === "synthetic_demo" && t("photo.synthetic")}</span><span className="row" style={{ gap: 0 }}>{index > 0 && <Button look="quiet" disabled={busy} onClick={() => run(() => services.dishes.setCover(dish.id, image.id), refresh)}>{t("photo.makeCover")}</Button>}<IconButton label={t("photo.remove")} icon={Trash2} disabled={busy} onClick={() => run(() => services.dishes.removeImage(dish.id, image.id), async () => { await refresh(); toast(t("photo.removed")); })} /></span></div></li>)}</ul></>}
+    {!dish.images.length ? <EmptyState icon={ImagePlus} title={t("photo.empty")} detail={t("photo.emptyDetail")} action={picker} /> : <><div className="row between"><p className="muted small">{t("photo.hint")}</p>{picker}</div><ul className="photo-grid">{dish.images.map((image, index) => <li key={image.id} className="photo"><img {...sized(image.url, "(max-width: 700px) 90vw, 320px")} alt={image.alt} />{index === 0 && <Badge tone="ok">{t("photo.cover")}</Badge>}<div className="row between"><span className="small muted">{image.source === "synthetic_demo" && t("photo.synthetic")}</span><span className="row" style={{ gap: 0 }}>{index > 0 && <Button look="quiet" disabled={busy} onClick={() => run(() => services.dishes.setCover(dish.id, image.id), refresh)}>{t("photo.makeCover")}</Button>}<IconButton label={t("photo.remove")} icon={Trash2} disabled={busy} onClick={() => run(() => services.dishes.removeImage(dish.id, image.id), async () => { await refresh(); toast(t("photo.removed")); })} /></span></div></li>)}</ul></>}
   </div>;
 }
 

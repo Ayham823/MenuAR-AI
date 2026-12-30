@@ -1,12 +1,13 @@
 import { Camera, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { ModelViewerElement } from "@google/model-viewer";
-import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { ModelVersion } from "../../contracts/types";
 import { Button, IconButton, Progress, Segmented, Switch } from "../../design";
 import { t } from "../../i18n";
 import type { ArPath } from "../../lib/ar";
 import { saveFile } from "../../lib/file";
 import { megabytes, slugify } from "../../lib/format";
+import { isServed } from "../../lib/picture";
 import { trustedSize } from "../../lib/rules";
 import { inspect, paint, remember, type Inspection, type Surface } from "./inspect";
 import { drawPoster, posterOf } from "./posters";
@@ -74,10 +75,12 @@ interface Props {
   /** The person moved the camera. `fov` is the zoom. */
   onOrbit?: (orbit: string, fov: string) => void;
   onArStatus?: (status: string) => void;
+  /** A picture of a model that has none yet. Only for people who may change the model. */
+  onPoster?: (picture: Blob) => void;
   style?: CSSProperties;
 }
 
-export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, surface = "colour", backdrop: first = "dark", ref, onInspect, onOrbit, onArStatus, style }: Props) {
+export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, surface = "colour", backdrop: first = "dark", ref, onInspect, onOrbit, onArStatus, onPoster, style }: Props) {
   const box = useRef<HTMLDivElement>(null), viewer = useRef<ModelViewerElement>(null);
   const [attempt, setAttempt] = useState(0), [ready, setReady] = useState(false), [phase, setPhase] = useState<Phase>({ kind: "loading", progress: 0 });
   const [full, setFull] = useState(false), [turning, setTurning] = useState(spin && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -118,11 +121,12 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
     paint(element, surface);
   }, [surface, phase.kind, onInspect]);
 
+  const savePoster = useEffectEvent((picture: Blob) => onPoster?.(picture));
   useEffect(() => { // The first drawn picture stands in where the server has none.
-    if (phase.kind !== "ready") return;
-    const timer = setTimeout(() => { if (viewer.current) void drawPoster(model, viewer.current); }, 600);
+    if (phase.kind !== "ready" || surface !== "colour") return;
+    const timer = setTimeout(() => { if (viewer.current) void drawPoster(model, viewer.current, savePoster); }, 600);
     return () => clearTimeout(timer);
-  }, [phase.kind, model]);
+  }, [phase.kind, model, surface]);
 
   const again = () => { setReady(false); setAttempt((n) => n + 1); }, offline = phase.kind === "failed" && phase.fault === "offline";
   useEffect(() => { // The network is back: go on without being asked.
@@ -160,7 +164,7 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
   const loaded = phase.kind === "ready";
   return (
     <div ref={box} className={`viewer on-night ${full ? "is-full" : ""}`} style={style} data-phase={phase.kind} data-surface={surface} data-backdrop={backdrop} onKeyDown={(event) => { if (event.key === "Escape" && full && !document.fullscreenElement) setFull(false); }}>
-      {posterUrl && !loaded && <img className="viewer-poster" src={posterUrl} alt="" />}
+      {posterUrl && !loaded && <img className={`viewer-poster ${isServed(posterUrl) ? "solid" : ""}`} src={posterUrl} alt="" />}
       {ready && phase.kind !== "failed" && (
         <model-viewer
           key={attempt} ref={viewer} src={attempt ? `${glbUrl}#${attempt}` : glbUrl /* The library remembers a failed address, so another try needs another key. */} alt={t("viewer.label", { name })}

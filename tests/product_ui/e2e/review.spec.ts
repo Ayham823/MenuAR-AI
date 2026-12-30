@@ -56,6 +56,22 @@ for (const [status, words, reason] of [["failed", "Automatic check failed", "bac
   await expect(dialog.getByRole("button", { name: "Yes, approve it" })).toBeDisabled();
 });
 
+test("the reviewer learns why a check could not decide, and what to look at", async ({ page }) => {
+  await signIn(page, "/studio/models");
+  await checked(page, PENDING, { status: "unverified", reason: "cameras_weakly_linked", reasons: ["cameras_weakly_linked"], warnings: ["photos_weakly_linked"] });
+  await page.goto(`/studio/models/${PENDING}`);
+  await expect(page.getByText(/The photos connect only weakly/).first()).toBeVisible();
+  await checked(page, PENDING, { status: "failed", reason: "insufficient_view_coverage", reasons: ["insufficient_view_coverage"] });
+  await page.reload();
+  await expect(page.getByText(/A large side of the food is missing from the photos/).first()).toBeVisible();
+  await checked(page, PENDING, { status: "passed", warnings: ["hollows_filled", "a_code_from_a_later_version"] });
+  await page.reload();
+  await expect(page.getByText("Look at this before you decide:").first()).toBeVisible();
+  await expect(page.getByText("A bite or a bowl may be filled in.").first()).toBeVisible();
+  await expect(page.getByText("a_code_from_a_later_version")).toHaveCount(0);
+  expect(await accessibilityIssues(page)).toEqual([]);
+});
+
 test("mesh, shape and texture can be inspected, and the colours come back", async ({ page }) => {
   await signIn(page, `/studio/models/${id(1026)}`);
   await viewerReady(page);

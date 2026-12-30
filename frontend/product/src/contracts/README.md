@@ -9,11 +9,11 @@ JSON over HTTPS, camelCase fields, 32-character hex ids, prices in whole cents, 
 | AccountService | `GET /account` (200 with `null` when signed out) · `POST /account/sign-in`, `/sign-up`, `/sign-out`, `/password` (409 when the current one is wrong), `/sign-out-everywhere` |
 | RestaurantService | `GET`, `PUT /restaurant` · `POST /restaurant/cover` (multipart `image`) · `GET /storage` |
 | MenuService | `GET`, `POST /categories` · `PATCH`, `DELETE /categories/{id}` (409 while in use) · `PUT /categories/order` |
-| DishService | `GET`, `POST /dishes` · `GET`, `PATCH`, `DELETE /dishes/{id}` · `POST /dishes/{id}/images` (multipart `image`, `alt`) · `DELETE /dishes/{id}/images/{imageId}` · `PUT /dishes/{id}/cover` |
+| DishService | `GET`, `POST /dishes` · `PATCH /dishes` with `ids` and `available` or `published` (all change, or none) · `GET`, `PATCH`, `DELETE /dishes/{id}` · `POST /dishes/{id}/images` (multipart `image`, `alt`) · `DELETE /dishes/{id}/images/{imageId}` · `PUT /dishes/{id}/cover` |
 | CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH`, `DELETE /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts; the same `Idempotency-Key` never stores a photo twice) · `GET /capture-sessions/{id}/frames` (owner only) |
 | CaptureGuidanceService | WebSocket `/capture-sessions/{id}/guidance` |
 | ReconstructionService | `GET`, `POST /jobs` · `GET /jobs/{id}` · `POST /jobs/{id}/retry`, `/cancel` · `GET /engines` |
-| ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` with `approve`, `note` and `defects` (409 unless the check passed) |
+| ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` with `approve`, `note` and `defects` (409 unless the check passed) · `POST /models/{id}/poster` (multipart `image`) |
 | PublishingService | `GET`, `PUT /publication` · `PUT /dishes/{id}/publication` (409 when blocked) · `GET /public/menus/{slug}` (no sign-in) |
 
 `POST /capture-sessions` takes `dishId` and an optional `engine`. The answer gives the engine back in `scenario`.

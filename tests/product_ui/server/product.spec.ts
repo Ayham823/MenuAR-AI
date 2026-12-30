@@ -280,9 +280,18 @@ test("a cancelled build starts again from the same photos, and deleting a captur
   const [waiting] = await call<{ assets: { glbUrl: string } }[]>(page, "GET", "/models"), guestStatus = async () => (await fetch(new URL(waiting!.assets.glbUrl, page.url()))).status;
   expect((await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model).toBeNull();
   expect([401, 404]).toContain(await guestStatus());
+  // Opening the review saves a picture of the model, on a painted backdrop. Guests get it with the model, not before.
+  type Drawn = { assets: { posterUrl: string | null } };
+  await expect.poll(async () => (await call<Drawn[]>(page, "GET", "/models"))[0]!.assets.posterUrl).toMatch(/\/images\/[0-9a-f]{32}$/);
+  const poster = new URL((await call<Drawn[]>(page, "GET", "/models"))[0]!.assets.posterUrl!, page.url()).href, posterStatus = async () => (await fetch(poster)).status;
+  expect(await posterStatus()).toBe(404);
+  const corner = await page.evaluate(async (url) => { const image = await createImageBitmap(await (await fetch(url)).blob()), canvas = new OffscreenCanvas(image.width, image.height), pen = canvas.getContext("2d")!; pen.drawImage(image, 0, 0); return { size: [image.width, image.height], pixel: [...pen.getImageData(4, 4, 1, 1).data.slice(0, 3)] }; }, poster);
+  expect(corner.size).toEqual([800, 800]);
+  expect(Math.max(...corner.pixel), "the backdrop is painted, not black").toBeGreaterThan(24);
   await approve(page);
   await expect(page.getByText("On the menu").first()).toBeVisible();
   expect(await guestStatus()).toBe(200);
+  expect(await posterStatus()).toBe(200);
   const file = (await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model!.assets.glbUrl;
   expect((await page.request.get(file)).status()).toBe(200);
 
@@ -390,4 +399,29 @@ test("cover, nutrition, storage and password on the real server", async ({ page,
   expect((await signIn(tablet, "another-local-password")).ok()).toBe(true);
   await second.close();
 });
+});
+
+test("the menu loads small pictures, and several dishes change in one request", async ({ page }) => {
+  const { dish, slug } = await restaurant(page), [first] = await call<{ categoryId: string }[]>(page, "GET", "/dishes");
+  const [photo] = await page.evaluate(() => { const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!; canvas.width = 1600; canvas.height = 1200; for (let i = 0; i < 900; i++) { pen.fillStyle = `hsl(${(i * 47) % 360} 70% ${(i * 13) % 80 + 10}%)`; pen.fillRect((i * 197) % 1600, (i * 161) % 1200, 90, 80); } return [canvas.toDataURL("image/jpeg", 0.9).split(",")[1]!]; });
+  const others = await Promise.all(["Soup", "Salad"].map((name) => call(page, "POST", "/dishes", { ...plain, name, priceMinor: 900, categoryId: first!.categoryId })));
+  for (const id of [dish, ...others.map((other) => other.id)]) expect((await page.request.post(`${API}/dishes/${id}/images`, { headers: { origin: test.info().project.use.baseURL! }, multipart: { image: { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo!, "base64") }, alt: "" } })).ok()).toBe(true);
+  const sent: string[] = [];
+  page.on("request", (request) => { if (/\/(dishes|publication)/.test(request.url()) && request.method() !== "GET") sent.push(`${request.method()} ${new URL(request.url()).pathname}`); });
+  await page.goto("/studio/menu");
+  await page.getByLabel("Select all").check();
+  await page.getByRole("button", { name: "Show to guests" }).click();
+  await expect(page.getByText("3 dishes are on the menu")).toBeVisible();
+  expect(sent).toEqual([`PATCH ${API}/dishes`]);
+  await call(page, "PUT", "/publication", { published: true });
+
+  const loaded: { width: string | null; bytes: number }[] = [];
+  page.on("response", async (response) => { const url = new URL(response.url()); if (url.pathname.includes("/images/")) loaded.push({ width: url.searchParams.get("w"), bytes: Number(response.headers()["content-length"]) }); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/m/${slug}`);
+  await expect.poll(() => page.locator(".dish img").evaluateAll((all) => all.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length)).toBe(3);
+  expect(loaded.map(({ width }) => width)).toEqual(["400", "400", "400"]);
+  const full = (await page.request.get((await call<{ images: { url: string }[] }>(page, "GET", `/dishes/${dish}`)).images[0]!.url)).headers()["content-length"];
+  expect(Math.max(...loaded.map(({ bytes }) => bytes))).toBeLessThan(Number(full) / 4);
+  console.log(`card picture ${loaded[0]!.bytes} bytes, full picture ${full} bytes`);
 });

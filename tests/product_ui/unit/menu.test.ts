@@ -2,6 +2,7 @@ import { describe, expect, it } from "../../../frontend/product/testing/unit";
 import type { ModelVersion, PublicDish } from "../../../frontend/product/src/contracts/types";
 import { findDishes, priceRange, readWish } from "../../../frontend/product/src/features/customer/search";
 import { heavyIsCostly } from "../../../frontend/product/src/lib/device";
+import { sized, small } from "../../../frontend/product/src/lib/picture";
 import { approvable, reviewWarnings, verification } from "../../../frontend/product/src/lib/review";
 import { copyOf, gaps } from "../../../frontend/product/src/lib/rules";
 import { seed } from "../../../frontend/product/src/services/mock/seed";
@@ -52,5 +53,13 @@ describe("dishes", () => {
     const from = { ...dishes[0]!, nutrition: { energyKcal: 800, proteinG: null, carbohydrateG: null, fatG: null } }, copy = copyOf(from, "Copy");
     expect(copy).toMatchObject({ name: "Copy", allergens: from.allergens, allergensConfirmed: false, nutrition: null });
     expect(copy).not.toHaveProperty("images");
+  });
+});
+describe("picture sizes", () => {
+  it("asks only the server for a smaller picture", () => {
+    const served = `/product/v1/images/${"a1".repeat(16)}`;
+    expect(small(served)).toBe(`${served}?w=400`);
+    expect(sized(served, "50vw")).toMatchObject({ srcSet: `${served}?w=400 400w, ${served}?w=800 800w, ${served} 1600w`, sizes: "50vw" });
+    for (const other of ["/demo/images/pizza.webp", "data:image/png;base64,AA", "blob:x"]) expect([small(other), sized(other, "50vw")]).toEqual([other, { src: other }]);
   });
 });

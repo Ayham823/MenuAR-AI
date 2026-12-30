@@ -47,6 +47,8 @@ export interface DishService {
   get(id: Id): Promise<Dish>;
   create(input: DishInput): Promise<Dish>;
   update(id: Id, input: Partial<DishInput>): Promise<Dish>;
+  /** All of them change, or none. */
+  updateMany(ids: Id[], change: { available?: boolean; published?: boolean }): Promise<Dish[]>;
   remove(id: Id): Promise<void>;
   addImage(id: Id, image: { blob: Blob; alt: string }): Promise<DishImage>;
   removeImage(id: Id, imageId: Id): Promise<void>;
@@ -95,6 +97,8 @@ export interface ModelService {
   list(dishId?: Id): Promise<ModelVersion[]>;
   get(id: Id): Promise<ModelVersion>;
   review(id: Id, decision: { approve: boolean; note?: string; defects?: Defect[] }): Promise<ModelVersion>;
+  /** Keeps a picture of the model, shown until the model has loaded. */
+  addPoster?(id: Id, picture: Blob): Promise<ModelVersion>;
 }
 export interface PublishingService {
   state(): Promise<PublicationState>;

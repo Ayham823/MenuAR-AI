@@ -57,6 +57,14 @@ describe("requests", () => {
     await (gone ? expect(work).resolves.toBeUndefined() : expect(work).rejects.toMatchObject({ name: "ServiceError" }));
     expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1); // It asks, and never deletes twice.
   });
+  it("changes several dishes, and saves a model's picture, in one request each", async () => {
+    const { services, calls } = api(() => reply(200, []));
+    await services.dishes.updateMany(["a", "b"], { available: false });
+    await services.models.addPoster!("m1", new Blob(["x"], { type: "image/jpeg" }));
+    expect(calls.map(({ method, url }) => `${method} ${url}`)).toEqual(["PATCH https://api.example/product/dishes", "POST https://api.example/product/models/m1/poster"]);
+    expect(JSON.parse(calls[0]!.body as string)).toEqual({ ids: ["a", "b"], available: false });
+    expect((calls[1]!.body as FormData).get("image")).toBeInstanceOf(Blob);
+  });
   it("sends the same photo again with the same key", async () => {
     const keys: string[] = [], services = createHttpServices("/x", (async (_: string, init: RequestInit) => { keys.push((init.headers as Record<string, string>)["Idempotency-Key"]!); return reply(200, {}); }) as typeof fetch), photo = new Blob(["a"]);
     for (const blob of [photo, photo, new Blob(["a"])]) await services.captureSessions.addFrame!("s1", blob);

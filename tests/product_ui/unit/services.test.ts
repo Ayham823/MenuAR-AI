@@ -11,6 +11,16 @@ const named = async (name: string) => (await services.dishes.list()).find((dish)
 const age = (id: string, ms: number) => services.store.change((draft) => { const job = draft.jobs.find((item) => item.id === id)!; job.createdAt = new Date(Date.now() - ms).toISOString(); });
 const input = (categoryId: string): DishInput => ({ categoryId, name: "Soup", description: "", priceMinor: 900, ingredients: [], allergens: [], allergensConfirmed: true, diets: [], available: true });
 
+describe("several dishes at once", () => {
+  it("changes nothing when one of them can't be shown", async () => {
+    const [ready, donuts] = [await named("Margherita"), await named("Dark Chocolate Donuts")]; // The donuts' allergens are not confirmed.
+    await services.dishes.updateMany([ready.id, donuts.id], { published: false, available: false });
+    await expect(services.dishes.updateMany([ready.id, donuts.id], { published: true })).rejects.toMatchObject({ code: "conflict" });
+    expect(await named("Margherita")).toMatchObject({ published: false, available: false });
+    await services.dishes.updateMany([ready.id], { published: true });
+    expect(await named("Margherita")).toMatchObject({ published: true, available: false });
+  });
+});
 describe("demo account", () => {
   it("starts a new account with an empty restaurant and stores no password", async () => {
     await services.account.signUp({ name: "Test", email: "test@example.com", password: "never-stored-1" });

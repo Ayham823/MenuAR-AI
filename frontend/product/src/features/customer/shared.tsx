@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, ErrorState } from "../../design";
 import { t } from "../../i18n";
 import { useOnline } from "../../lib/device";
 import { money } from "../../lib/format";
+import { sized } from "../../lib/picture";
 import { usePublicMenu } from "../../services/hooks";
 import { useFavorites } from "./favorites";
 import "./customer.css";
@@ -22,9 +23,10 @@ export function FavoriteButton({ dish, slug }: { dish: PublicDish; slug: string 
   const { has, toggle } = useFavorites(slug), on = has(dish.id);
   return <button type="button" className={`fav ${on ? "on" : ""}`} aria-pressed={on} aria-label={t(on ? "guest.removeFavorite" : "guest.addFavorite", { name: dish.name })} onClick={() => toggle(dish.id)}><Heart size={20} aria-hidden fill={on ? "currentColor" : "none"} /></button>;
 }
-export function DishPhoto({ image, eager = false }: { image: DishImage | undefined; eager?: boolean }) {
+/** `sizes` is how wide it is shown. The default is a card of the menu. */
+export function DishPhoto({ image, eager = false, sizes = "(max-width: 560px) 46vw, 300px" }: { image: DishImage | undefined; eager?: boolean; sizes?: string }) {
   const [broken, setBroken] = useState<string>();
-  return image && broken !== image.url ? <img src={image.url} alt={image.alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" onError={() => setBroken(image.url)} /> : <span className="no-photo"><UtensilsCrossed size={30} aria-hidden /><span>{t("guest.noPhoto")}</span></span>;
+  return image && broken !== image.url ? <img {...sized(image.url, sizes)} alt={image.alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" onError={() => setBroken(image.url)} /> : <span className="no-photo"><UtensilsCrossed size={30} aria-hidden /><span>{t("guest.noPhoto")}</span></span>;
 }
 export function DishCard({ dish, menu, eager = false }: { dish: PublicDish; menu: PublicMenu; eager?: boolean }) {
   const { slug, currency } = menu.restaurant;

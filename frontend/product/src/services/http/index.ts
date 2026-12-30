@@ -115,7 +115,7 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
     },
     dishes: {
       list: () => get("/dishes"), get: (id) => get(`/dishes/${e(id)}`), create: (input) => post("/dishes", input),
-      update: (id, input) => request("PATCH", `/dishes/${e(id)}`, input), remove: (id) => drop(`/dishes/${e(id)}`),
+      update: (id, input) => request("PATCH", `/dishes/${e(id)}`, input), updateMany: (ids, change) => request("PATCH", "/dishes", { ids, ...change }), remove: (id) => drop(`/dishes/${e(id)}`),
       addImage: (id, { blob, alt }) => { const form = new FormData(); form.set("image", blob); form.set("alt", alt); return post(`/dishes/${e(id)}/images`, form); },
       removeImage: (id, imageId) => request("DELETE", `/dishes/${e(id)}/images/${e(imageId)}`),
       setCover: (id, imageId) => request("PUT", `/dishes/${e(id)}/cover`, { imageId }),
@@ -123,7 +123,7 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
     captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => request("POST", `/capture-sessions/${e(id)}/frames`, picture(image, "photo.jpg"), keyOf(image)), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
     guidance,
     reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`), engines: () => get("/engines") },
-    models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision) },
+    models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision), addPoster: (id, image) => post(`/models/${e(id)}/poster`, picture(image, "poster.jpg")) },
     publishing: { state: () => get("/publication"), setMenuPublished: (published) => request("PUT", "/publication", { published }), setDishPublished: (id, published) => request("PUT", `/dishes/${e(id)}/publication`, { published }), publicMenu: (slug) => get(`/public/menus/${e(slug)}`) },
   };
 }

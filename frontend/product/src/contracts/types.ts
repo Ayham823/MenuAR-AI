@@ -216,7 +216,7 @@ export interface Verification {
   reason: string | null;
   reasons: string[];
   warnings: string[];
-  checks?: { id: string; status: "passed" | "failed" | "unknown"; value: number | null; limit: number | null }[];
+  checks?: { id: string; status: "passed" | "failed" | "warning" | "unknown"; value: number | null; limit: number | null }[];
 }
 /** What a reviewer can find wrong, in the order it is asked. Nothing here is detected by the app. */
 export const DEFECTS = ["missing_food", "background_contamination", "incorrect_shape", "missing_geometry", "excessive_holes", "floating_fragments", "texture_distortion", "incorrect_scale", "low_visual_quality"] as const;
