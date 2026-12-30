@@ -20,7 +20,7 @@ test("a rejected version leaves the menu and keeps its note", async ({ page }) =
   const dialog = page.getByRole("dialog", { name: "What is wrong with it?" });
   await dialog.getByLabel("Review note").fill("The crust has a hole.");
   await dialog.getByRole("button", { name: "Reject" }).click();
-  await expect(page.getByText("The crust has a hole.")).toBeVisible();
+  await expect(page.getByText("The crust has a hole.").first()).toBeVisible();
   await page.goto(`/m/copper-fig/${id(259)}`);
   await expect(page.getByText("No 3D view for this dish yet.")).toBeVisible();
 });

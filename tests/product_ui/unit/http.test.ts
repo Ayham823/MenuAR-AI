@@ -43,13 +43,25 @@ describe("requests", () => {
     expect(heard).toHaveBeenCalledOnce();
     window.removeEventListener(SIGNED_OUT, heard);
   });
-  it.each([[404, "not_found"], [409, "conflict"], [401, "unauthorized"], [403, "unauthorized"], [413, "too_large"], [422, "invalid"], [500, "unavailable"]])("turns HTTP %i into %s and keeps the request id", async (status, code) => {
+  it.each([[404, "not_found"], [409, "conflict"], [401, "unauthorized"], [403, "unauthorized"], [413, "too_large"], [422, "invalid"], [429, "busy"], [500, "unavailable"]])("turns HTTP %i into %s and keeps the request id", async (status, code) => {
     const { services } = api(() => reply(status, { error: { code: "x", request_id: "r-1" } }));
     await expect(services.dishes.list()).rejects.toMatchObject({ code, requestId: "r-1" });
   });
   it("reports an unreachable server and a page that is not JSON", async () => {
     await expect(api(() => Promise.reject(new TypeError("offline"))).services.dishes.list()).rejects.toMatchObject({ code: "unavailable" });
     await expect(api(() => new Response("<html>", { status: 502 })).services.dishes.list()).rejects.toMatchObject({ code: "unavailable" });
+  });
+  it.each([[500, 404, true], [500, 200, false], [404, 404, true], [409, 200, false]])("a delete that ends in %i while the record answers %i", async (first, then, gone) => {
+    let asked = 0;
+    const { services, calls } = api(() => reply(asked++ ? then : first, {})), work = services.captureSessions.remove("s1");
+    await (gone ? expect(work).resolves.toBeUndefined() : expect(work).rejects.toMatchObject({ name: "ServiceError" }));
+    expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(1); // It asks, and never deletes twice.
+  });
+  it("sends the same photo again with the same key", async () => {
+    const keys: string[] = [], services = createHttpServices("/x", (async (_: string, init: RequestInit) => { keys.push((init.headers as Record<string, string>)["Idempotency-Key"]!); return reply(200, {}); }) as typeof fetch), photo = new Blob(["a"]);
+    for (const blob of [photo, photo, new Blob(["a"])]) await services.captureSessions.addFrame!("s1", blob);
+    expect(keys[0]).toMatch(/^[0-9a-f]{32}$/);
+    expect([keys[1] === keys[0], keys[2] === keys[0]]).toEqual([true, false]);
   });
   it("accepts an empty answer", async () => { await expect(api(() => reply(204)).services.dishes.remove("d1")).resolves.toBeUndefined(); });
 });

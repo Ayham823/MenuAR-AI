@@ -1,18 +1,29 @@
 import { Activity, Download } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Badge, Button, Card, EmptyState, LinkButton, Loaded, Notice, PageHead } from "../../design";
-import { t } from "../../i18n";
+import type { BuildDiagnostics } from "../../contracts/types";
+import { t, type TextKey } from "../../i18n";
 import { byEngine, failures, joinBuilds, type Build } from "../../lib/diagnostics";
 import { engineText, engineTitle } from "../../lib/engines";
 import { count, dateTime, duration, megabytes } from "../../lib/format";
-import { saveFile } from "../../lib/qr";
+import { saveFile } from "../../lib/file";
+import { verification } from "../../lib/review";
 import { useDishes, useJobs, useModels, useSessions } from "../../services/hooks";
 import { jobProblem, StatusBadge } from "./shared";
 
 const nameOf = (engine: string | null) => (engine ? engineTitle(engine) : t("diag.noEngine"));
 /** What the server said, without photos, names of people or addresses. */
-const record = ({ job, session, model, engine, ms }: Build) => ({ job: job.id, attempt: job.attempt, status: job.status, code: job.error?.code ?? null, reason: job.error?.reason ?? null, engine, requestedAt: job.createdAt, finishedAt: job.finishedAt, waitAndBuildMs: ms, photos: session && { accepted: session.acceptedCount, notUsed: session.rejectedCount, planned: session.plannedCount }, model: model && { id: model.id, triangles: model.triangles, glbBytes: model.assets.glbBytes, usdzBytes: model.assets.usdzBytes, review: model.review, scale: model.assets.scale } });
+const record = ({ job, session, model, engine, ms }: Build) => ({ job: job.id, attempt: job.attempt, status: job.status, code: job.error?.code ?? null, reason: job.error?.reason ?? null, engine, requestedAt: job.createdAt, finishedAt: job.finishedAt, waitAndBuildMs: ms, photos: session && { accepted: session.acceptedCount, notUsed: session.rejectedCount, planned: session.plannedCount }, measured: job.diagnostics ?? null, check: model?.verification ? { status: model.verification.status, reasons: model.verification.reasons } : null, model: model && { id: model.id, triangles: model.triangles, glbBytes: model.assets.glbBytes, usdzBytes: model.assets.usdzBytes, review: model.review, scale: model.assets.scale } });
 const save = (builds: Build[], name: string) => saveFile(new Blob([JSON.stringify({ format: "menuar.build-diagnostics.v1", at: new Date().toISOString(), builds: builds.map(record) }, null, 2)], { type: "application/json" }), `${name}.json`);
+
+/** Only what the server measured. A value it left out is not shown as zero. */
+function measured(found: BuildDiagnostics | null | undefined): [string, string][] {
+  if (!found) return [];
+  const time = (seconds: number) => duration(seconds * 1000), all: [TextKey, number | null, (value: number) => string][] = [
+    ["diag.waited", found.waitSeconds, time], ["diag.engineTime", found.engineSeconds, time], ["diag.connected", found.registeredPhotos, (value) => (found.inputPhotos === null ? count(value) : t("overview.coverageDetail", { done: value, total: found.inputPhotos }))],
+    ["diag.fit", found.reprojectionErrorPx, (value) => t("diag.pixels", { value: value.toFixed(2) })], ["diag.points", found.sparsePoints, count], ["diag.foodPoints", found.foregroundPoints, count], ["diag.memory", found.peakMemoryBytes, megabytes]];
+  return all.flatMap(([key, value, show]): [string, string][] => (value === null || value === undefined ? [] : [[t(key), show(value)]]));
+}
 
 function useBuilds() { const jobs = useJobs(), sessions = useSessions(), models = useModels(), dishes = useDishes(); return [jobs, sessions, models, dishes] as const; }
 
@@ -41,7 +52,7 @@ export function BuildPage() {
     if (!build) return <EmptyState level="h1" title={t("diag.gone")} detail={t("diag.goneDetail")} action={<LinkButton to="/studio/jobs/diagnostics">{t("diag.title")}</LinkButton>} />;
     const { job, session, model, engine, ms } = build, attempts = builds.filter((item) => item.job.sessionId === job.sessionId).sort((a, b) => a.job.attempt - b.job.attempt), problem = job.error && jobProblem(job.error), text = engine ? engineText(engine) : undefined, over = job.finishedAt !== null;
     const steps: { label: string; at: string | null; look?: string }[] = [...(session ? [{ label: t("diag.stepCapture"), at: session.createdAt }] : []), { label: t("diag.stepRequested"), at: job.createdAt }, { label: over ? t(`status.${job.status}`) : t("diag.stepOpen"), at: job.finishedAt, look: over ? (job.status === "succeeded" ? "" : "bad") : "wait" }];
-    const rows: [string, string][] = [[t("models.engine"), nameOf(engine)], [t("diag.attempt"), String(job.attempt)], [t("diag.time"), ms === null ? t("compare.unknown") : duration(ms)], ...(session ? [[t("diag.photosUsed"), t("overview.coverageDetail", { done: session.acceptedCount, total: session.plannedCount })], [t("diag.photosRefused"), count(session.rejectedCount)]] as [string, string][] : []), ...(model ? [[t("models.triangles"), count(model.triangles)], [t("models.glb"), megabytes(model.assets.glbBytes)], [t("models.usdz"), model.assets.usdzUrl ? megabytes(model.assets.usdzBytes ?? 0) : t("models.missing")]] as [string, string][] : []), ...(job.error ? [[t("diag.code"), job.error.reason ?? job.error.code]] as [string, string][] : [])];
+    const rows: [string, string][] = [[t("models.engine"), nameOf(engine)], [t("diag.attempt"), String(job.attempt)], [t("diag.time"), ms === null ? t("compare.unknown") : duration(ms)], ...measured(job.diagnostics), ...(session ? [[t("diag.photosUsed"), t("overview.coverageDetail", { done: session.acceptedCount, total: session.plannedCount })], [t("diag.photosRefused"), count(session.rejectedCount)]] as [string, string][] : []), ...(model ? [[t("models.triangles"), count(model.triangles)], [t("models.glb"), megabytes(model.assets.glbBytes)], [t("models.usdz"), model.assets.usdzUrl ? megabytes(model.assets.usdzBytes ?? 0) : t("models.missing")]] as [string, string][] : []), ...(model ? [[t("diag.check"), t(model.verification?.reason === "simulated" ? "verify.simulated" : `verify.${verification(model)}`)]] as [string, string][] : []), ...(job.error ? [[t("diag.code"), job.error.reason ?? job.error.code]] as [string, string][] : [])];
     return <><PageHead title={t("diag.build", { dish: build.dish })} detail={<StatusBadge status={job.status} />} actions={<><Button look="secondary" onClick={() => save(attempts, `build-${job.id.slice(0, 8)}`)}><Download size={18} aria-hidden />{t("diag.download")}</Button>{model && <LinkButton to={`/studio/models/${model.id}`}>{t("jobs.review")}</LinkButton>}</>} />
       <div className="two"><div className="stack">{problem && <Notice tone="bad"><strong>{problem.what}</strong> {problem.fix}</Notice>}{job.status === "succeeded" && <Notice tone="warn">{t("diag.look")}</Notice>}
         <Card className="stack"><h2>{t("diag.timeline")}</h2><ol className="steps">{steps.map((step) => <li key={step.label} className={step.look}><strong>{step.label}</strong><span className="small muted num">{step.at && dateTime(step.at)}</span></li>)}</ol></Card>

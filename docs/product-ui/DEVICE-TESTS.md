@@ -33,8 +33,9 @@ That may be enough for the camera and WebXR. Quick Look and Scene Viewer may ref
    - The page said clearly whether the size is real or a preview
    - Closing AR brings you back to this page
    - After refusing the camera, the page explains what to do
-5. Press **Download report** and send the file to the team. It holds no pictures and no location.
-6. Repeat on one more dish, and once on mobile data.
+5. Print one page from **QR and print** at 100% size and scan it with the phone's own camera, once in dim light. Do this only when the page no longer warns about a local address.
+6. Press **Download report** and send the file to the team. It holds no pictures and no location.
+7. Repeat on one more dish, and once on mobile data.
 
 Size cannot be judged yet: no model has a verified measurement.
 

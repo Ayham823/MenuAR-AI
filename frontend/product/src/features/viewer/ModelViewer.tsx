@@ -1,11 +1,15 @@
-import { Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Camera, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { ModelViewerElement } from "@google/model-viewer";
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { ModelVersion } from "../../contracts/types";
 import { Button, IconButton, Progress, Segmented, Switch } from "../../design";
 import { t } from "../../i18n";
 import type { ArPath } from "../../lib/ar";
+import { saveFile } from "../../lib/file";
+import { megabytes, slugify } from "../../lib/format";
 import { trustedSize } from "../../lib/rules";
+import { inspect, paint, remember, type Inspection, type Surface } from "./inspect";
+import { drawPoster, posterOf } from "./posters";
 import "./viewer.css";
 
 declare module "react" {
@@ -35,42 +39,59 @@ function hasWebGl(): boolean {
 export interface ViewerHandle {
   element: ModelViewerElement | null;
 }
-type Phase = { kind: "loading"; progress: number } | { kind: "ready" } | { kind: "failed" };
+/** Why there is no 3D: this browser can't draw it, the network is gone, or the file is missing or damaged. */
+type Fault = "webgl" | "offline" | "file";
+type Phase = { kind: "loading"; progress: number } | { kind: "ready" } | { kind: "failed"; fault: Fault };
+const fault = (): Fault => (navigator.onLine ? "file" : "offline");
 type Light = "studio" | "bright" | "evening";
 const LIGHT: Record<Light, { exposure: number; shadow: number }> = { studio: { exposure: 1, shadow: 0.9 }, bright: { exposure: 1.3, shadow: 0.6 }, evening: { exposure: 0.6, shadow: 1.2 } };
-const HOME = "30deg 65deg auto";
+/** The same positions for every model, so that two can be compared. */
+export const VIEWS = { perspective: "30deg 65deg auto", front: "0deg 80deg auto", right: "90deg 80deg auto", back: "180deg 80deg auto", left: "270deg 80deg auto", top: "0deg 10deg auto" } as const;
+export type View = keyof typeof VIEWS;
+const HOME = VIEWS.perspective;
+export function look(element: ModelViewerElement | null | undefined, orbit: string) {
+  if (!element) return;
+  element.resetTurntableRotation(0);
+  element.cameraTarget = "auto auto auto";
+  element.cameraOrbit = orbit;
+  element.fieldOfView = "auto";
+}
+export const BACKDROPS = ["dark", "light", "brand"] as const;
+export type Backdrop = (typeof BACKDROPS)[number];
 
 interface Props {
   model: ModelVersion;
   name: string;
   arPath?: ArPath | null;
-  /** Show the light and material panel. */
+  /** For reviewers: gloss and saving a picture. */
   tools?: boolean;
+  backdrop?: Backdrop;
   spin?: boolean;
   ref?: Ref<ViewerHandle>;
-  /** Grey, without the colours, so that only the form is judged. */
-  plain?: boolean;
+  surface?: Surface;
+  /** What the loaded file contains. */
+  onInspect?: (found: Inspection) => void;
   /** The person moved the camera. `fov` is the zoom. */
   onOrbit?: (orbit: string, fov: string) => void;
   onArStatus?: (status: string) => void;
   style?: CSSProperties;
 }
 
-export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, plain = false, ref, onOrbit, onArStatus, style }: Props) {
+export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, surface = "colour", backdrop: first = "dark", ref, onInspect, onOrbit, onArStatus, style }: Props) {
   const box = useRef<HTMLDivElement>(null), viewer = useRef<ModelViewerElement>(null);
   const [attempt, setAttempt] = useState(0), [ready, setReady] = useState(false), [phase, setPhase] = useState<Phase>({ kind: "loading", progress: 0 });
   const [full, setFull] = useState(false), [turning, setTurning] = useState(spin && !matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [panel, setPanel] = useState(false), [light, setLight] = useState<Light>("studio"), [shadow, setShadow] = useState(true), [gloss, setGloss] = useState(1);
-  const roughness = useRef<number[]>([]), colours = useRef<{ model: unknown; saved: (() => void)[] }>({ model: null, saved: [] });
-  const { glbUrl, usdzUrl, posterUrl } = model.assets, fixed = trustedSize(model) !== null;
+  const [panel, setPanel] = useState(false), [light, setLight] = useState<Light>("studio"), [shadow, setShadow] = useState(true), [gloss, setGloss] = useState(1), [backdrop, setBackdrop] = useState<Backdrop>(first);
+  const roughness = useRef<number[]>([]), original = useRef<{ model: unknown; restore(): void }>({ model: null, restore: () => {} });
+  const { glbUrl, glbBytes, usdzUrl } = model.assets, posterUrl = posterOf(model), fixed = trustedSize(model) !== null;
 
   useImperativeHandle(ref, () => ({ get element() { return viewer.current; } }), []);
 
   useEffect(() => {
     let live = true;
     setPhase({ kind: "loading", progress: 0 });
-    if (!hasWebGl()) { setPhase({ kind: "failed" }); return; }
-    loadViewer().then(() => live && setReady(true), () => live && setPhase({ kind: "failed" }));
+    if (!hasWebGl()) { setPhase({ kind: "failed", fault: "webgl" }); return; }
+    loadViewer().then(() => live && setReady(true), () => live && setPhase({ kind: "failed", fault: fault() }));
     return () => { live = false; };
   }, [glbUrl, attempt]);
 
@@ -81,7 +102,7 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
     const off = [
       on("progress", (event) => setPhase((now) => (now.kind === "loading" ? { kind: "loading", progress: Math.max(now.progress, event.detail.totalProgress) } : now))),
       on("load", () => { roughness.current = element.model?.materials.map((m) => m.pbrMetallicRoughness.roughnessFactor) ?? []; setGloss(1); setPhase({ kind: "ready" }); }),
-      on("error", () => setPhase({ kind: "failed" })),
+      on("error", () => setPhase({ kind: "failed", fault: fault() })),
       on("camera-change", (event) => { if (event.detail.source === "user-interaction") { setTurning(false); onOrbit?.(element.getCameraOrbit().toString(), `${element.getFieldOfView()}deg`); } }),
       on("ar-status", (event) => onArStatus?.(event.detail.status)),
     ];
@@ -90,17 +111,25 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
   }, [ready, attempt, glbUrl, onOrbit, onArStatus]);
 
   useEffect(() => {
-    const scene = viewer.current?.model;
-    if (phase.kind !== "ready" || !scene) return;
-    if (colours.current.model !== scene) {
-      colours.current = { model: scene, saved: scene.materials.map((material) => {
-        const { baseColorTexture, metallicRoughnessTexture, baseColorFactor, metallicFactor, roughnessFactor } = material.pbrMetallicRoughness, texture = baseColorTexture?.texture ?? null, shine = metallicRoughnessTexture?.texture ?? null, factor = [...baseColorFactor] as [number, number, number, number];
-        return () => { baseColorTexture?.setTexture(texture); metallicRoughnessTexture?.setTexture(shine); material.pbrMetallicRoughness.setRoughnessFactor(roughnessFactor); material.pbrMetallicRoughness.setBaseColorFactor(factor); material.pbrMetallicRoughness.setMetallicFactor(metallicFactor); };
-      }) };
-    }
-    if (!plain) { colours.current.saved.forEach((restore) => restore()); return; }
-    for (const { pbrMetallicRoughness: surface } of scene.materials) { surface.baseColorTexture?.setTexture(null); surface.metallicRoughnessTexture?.setTexture(null); surface.setRoughnessFactor(1); surface.setBaseColorFactor([0.24, 0.23, 0.22, 1]); surface.setMetallicFactor(0); }
-  }, [plain, phase.kind]);
+    const element = viewer.current, scene = element?.model;
+    if (phase.kind !== "ready" || !element || !scene) return;
+    if (original.current.model !== scene) { original.current = { model: scene, restore: remember(scene) }; onInspect?.(inspect(element)); }
+    original.current.restore();
+    paint(element, surface);
+  }, [surface, phase.kind, onInspect]);
+
+  useEffect(() => { // The first drawn picture stands in where the server has none.
+    if (phase.kind !== "ready") return;
+    const timer = setTimeout(() => { if (viewer.current) void drawPoster(model, viewer.current); }, 600);
+    return () => clearTimeout(timer);
+  }, [phase.kind, model]);
+
+  const again = () => { setReady(false); setAttempt((n) => n + 1); }, offline = phase.kind === "failed" && phase.fault === "offline";
+  useEffect(() => { // The network is back: go on without being asked.
+    if (!offline) return;
+    window.addEventListener("online", again, { once: true });
+    return () => window.removeEventListener("online", again);
+  }, [offline]);
 
   useEffect(() => {
     const change = () => setFull(document.fullscreenElement === box.current);
@@ -115,14 +144,13 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
       setFull((now) => !now); // iPhone browsers have no element full screen: fill the page instead.
     }
   }
-  function reset() {
-    const element = viewer.current;
-    if (!element) return;
-    element.cameraOrbit = HOME;
-    element.cameraTarget = "auto auto auto";
-    element.fieldOfView = "auto";
-    element.resetTurntableRotation(0);
-    onOrbit?.(HOME, "auto");
+  function show(view: View) {
+    look(viewer.current, VIEWS[view]);
+    onOrbit?.(VIEWS[view], "auto");
+  }
+  async function picture() {
+    const blob = await viewer.current?.toBlob({ mimeType: "image/png", idealAspect: true });
+    if (blob) saveFile(blob, `${slugify(name) || "model"}-v${model.revision}.png`);
   }
   function changeGloss(value: number) {
     setGloss(value);
@@ -131,7 +159,7 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
 
   const loaded = phase.kind === "ready";
   return (
-    <div ref={box} className={`viewer on-night ${full ? "is-full" : ""}`} style={style} data-phase={phase.kind} data-plain={plain || undefined} onKeyDown={(event) => { if (event.key === "Escape" && full && !document.fullscreenElement) setFull(false); }}>
+    <div ref={box} className={`viewer on-night ${full ? "is-full" : ""}`} style={style} data-phase={phase.kind} data-surface={surface} data-backdrop={backdrop} onKeyDown={(event) => { if (event.key === "Escape" && full && !document.fullscreenElement) setFull(false); }}>
       {posterUrl && !loaded && <img className="viewer-poster" src={posterUrl} alt="" />}
       {ready && phase.kind !== "failed" && (
         <model-viewer
@@ -141,23 +169,25 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
           exposure={LIGHT[light].exposure} shadow-intensity={shadow ? LIGHT[light].shadow : 0} shadow-softness="0.8"
           auto-rotate={turning ? "" : undefined} auto-rotate-delay="0" rotation-per-second="20deg"
           {...(arPath ? { ar: "", "ar-modes": arPath, "ar-scale": fixed ? "fixed" : "auto", "ar-placement": "floor", ...(usdzUrl ? { "ios-src": usdzUrl } : {}) } : {})}
-        ><span slot="ar-button" hidden /><span slot="progress-bar" hidden /></model-viewer>
+        ><span slot="ar-button" hidden /><span slot="progress-bar" hidden /><i slot="pan-target" className="pan-mark" aria-hidden /></model-viewer>
       )}
-      {phase.kind === "loading" && <div className="viewer-status" role="status"><span className="small">{t("viewer.loading", { percent: Math.round(phase.progress * 100) })}</span><Progress value={phase.progress} label={t("common.loading")} /></div>}
-      {phase.kind === "failed" && <div className="viewer-failed" role="alert"><strong>{t("viewer.failed")}</strong><span className="small">{t("viewer.failedDetail")}</span><Button look="lime" onClick={() => { setReady(false); setAttempt((n) => n + 1); }}>{t("common.retry")}</Button></div>}
+      {phase.kind === "loading" && <div className="viewer-status" role="status"><span className="small">{t("viewer.loading", { percent: Math.round(phase.progress * 100) })}{glbBytes > 0 && ` · ${megabytes(glbBytes)}`}</span><Progress value={phase.progress} label={t("common.loading")} /></div>}
+      {phase.kind === "failed" && <div className="viewer-failed" role="alert"><strong>{t("viewer.failed")}</strong><span className="small">{t(`viewer.fault.${phase.fault}`)} {posterUrl && t("viewer.failedDetail")}</span>{phase.fault !== "webgl" && <Button look="lime" onClick={again}>{t("common.retry")}</Button>}</div>}
       {loaded && <>
         <div className="viewer-bar">
-          <IconButton look="night" label={t("viewer.reset")} icon={RotateCcw} onClick={reset} />
+          <IconButton look="night" label={t("viewer.reset")} icon={RotateCcw} onClick={() => show("perspective")} />
           <IconButton look="night" label={t("viewer.zoomOut")} icon={Minus} onClick={() => viewer.current?.zoom(-2)} />
           <IconButton look="night" label={t("viewer.zoomIn")} icon={Plus} onClick={() => viewer.current?.zoom(2)} />
           <IconButton look="night" label={turning ? t("viewer.stop") : t("viewer.rotate")} icon={turning ? Pause : Play} onClick={() => setTurning(!turning)} />
-          {tools && <IconButton look="night" label={t("viewer.controls")} icon={SlidersHorizontal} aria-expanded={panel} onClick={() => setPanel(!panel)} />}
+          <IconButton look="night" label={t("viewer.controls")} icon={SlidersHorizontal} aria-expanded={panel} onClick={() => setPanel(!panel)} />
           <IconButton look="night" label={full ? t("viewer.exitFullscreen") : t("viewer.fullscreen")} icon={full ? Minimize : Maximize} onClick={toggleFull} />
         </div>
         {panel && <div className="viewer-panel">
+          <div className="row views" role="group" aria-label={t("models.sides")}>{(["perspective", "front", "right", "top"] as const).map((view) => <Button key={view} look="night" onClick={() => show(view)}>{t(`side.${view}`)}</Button>)}</div>
+          <Segmented label={t("viewer.backdrop")} value={backdrop} onChange={setBackdrop} options={BACKDROPS.map((value) => ({ value, label: t(`viewer.backdrop.${value}`) }))} />
           <Segmented label={t("viewer.light")} value={light} onChange={setLight} options={[{ value: "studio", label: t("viewer.lightStudio") }, { value: "bright", label: t("viewer.lightWarm") }, { value: "evening", label: t("viewer.lightDim") }]} />
           <Switch label={t("viewer.shadow")} checked={shadow} onChange={setShadow} />
-          <label className="row nowrap small">{t("viewer.gloss")}<input type="range" min={0} max={2} step={0.05} value={gloss} onChange={(event) => changeGloss(Number(event.target.value))} /></label>
+          {tools && <><label className="row nowrap small">{t("viewer.gloss")}<input type="range" min={0} max={2} step={0.05} value={gloss} onChange={(event) => changeGloss(Number(event.target.value))} /></label><Button look="night" onClick={picture}><Camera size={18} aria-hidden />{t("viewer.picture")}</Button></>}
         </div>}
       </>}
     </div>

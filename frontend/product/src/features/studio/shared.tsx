@@ -15,7 +15,8 @@ export function Thumb({ dish }: { dish: Dish | undefined }) {
 }
 
 /** Reasons the server's engines give that need other words than their error code. */
-const KNOWN = ["no_food_points", "server_restarted", "timeout"] as const;
+const KNOWN = ["no_food_points", "server_restarted", "timeout", "no_food_geometry", "background_only", "excessive_background", "insufficient_food_coverage", "inconsistent_silhouettes", "invalid_mesh", "insufficient_camera_registration"] as const;
+export const REASONS = Object.fromEntries(KNOWN.map((name) => [name, name])) as { [K in (typeof KNOWN)[number]]: K };
 export function jobProblem({ code, reason }: NonNullable<ReconstructionJob["error"]>) {
   const known = KNOWN.find((name) => name === reason) ?? code;
   return { what: t(`jobError.${known}`), fix: t(`jobFix.${known}`) };

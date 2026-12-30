@@ -2,25 +2,25 @@
 import { ServiceError, type CaptureGuidanceService, type Features, type ServiceErrorCode, type Services } from "../../contracts/services";
 import type { CaptureSession, GuidanceEvent } from "../../contracts/types";
 
-const BY_STATUS: Record<number, ServiceErrorCode> = { 400: "invalid", 401: "unauthorized", 403: "unauthorized", 404: "not_found", 409: "conflict", 413: "too_large", 422: "invalid" };
+const BY_STATUS: Record<number, ServiceErrorCode> = { 400: "invalid", 401: "unauthorized", 403: "unauthorized", 429: "busy", 404: "not_found", 409: "conflict", 413: "too_large", 422: "invalid" };
 
-/** backend/product_server.py and backend/product_capture.py, checked on 2026-12-30. The server has no endpoint that says this. */
+/** configs/product-engines.json, read on 2026-12-30. `GET /engines` says which of them can run now. */
 const FEATURES: Features = {
   engines: [{ id: "outline-hull-v1", photos: 12, minimum: 4 }, { id: "colmap-surface-v2", photos: 12, minimum: 4 }, { id: "plate-orbit-v1", photos: 24, minimum: 24, rounds: [12, 12] }],
-  autoCapture: false, detailedProgress: false, restaurantCover: false,
+  autoCapture: false, detailedProgress: false, restaurantCover: true,
 };
 /** Sent when the server no longer accepts the sign-in, so the app can ask for it again. */
 export const SIGNED_OUT = "menuar:signed-out";
 
 export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetch.bind(globalThis)): Services {
   const root = baseUrl.replace(/\/$/, "");
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, key?: string): Promise<T> {
     let response: Response;
     const form = body instanceof FormData;
     try {
       response = await fetcher(`${root}${path}`, {
         method, credentials: "include",
-        headers: { Accept: "application/json", ...(body !== undefined && !form ? { "Content-Type": "application/json" } : {}) },
+        headers: { Accept: "application/json", ...(body !== undefined && !form ? { "Content-Type": "application/json" } : {}), ...(key ? { "Idempotency-Key": key } : {}) },
         ...(body === undefined ? {} : { body: form ? body : JSON.stringify(body) }),
       });
     } catch {
@@ -29,14 +29,30 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
     if (response.status === 204) return undefined as T;
     if (!response.ok) {
       // Same envelope as backend/schemas.py ErrorResponse: { error: { code, request_id } }.
-      const detail = (await response.json().catch(() => null)) as { error?: { request_id?: string; field?: string } } | null;
+      const detail = (await response.json().catch(() => null)) as { error?: { request_id?: string; field?: string; reason?: string } } | null;
       if (response.status === 401 && !path.startsWith("/account/")) window.dispatchEvent(new Event(SIGNED_OUT));
-      throw new ServiceError(BY_STATUS[response.status] ?? "unavailable", detail?.error?.field, detail?.error?.request_id);
+      throw new ServiceError(BY_STATUS[response.status] ?? "unavailable", detail?.error?.field, detail?.error?.request_id, detail?.error?.reason);
     }
     return (await response.json()) as T;
   }
   const get = <T>(path: string) => request<T>("GET", path), post = <T>(path: string, body: unknown = {}) => request<T>("POST", path, body);
-  const e = encodeURIComponent;
+  const e = encodeURIComponent, sent = new WeakMap<Blob, string>();
+  /** The same photo keeps its key, so sending it again after a lost answer never stores it twice. */
+  const keyOf = (blob: Blob) => { const key = sent.get(blob) ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join(""); sent.set(blob, key); return key; };
+  const picture = (blob: Blob, name: string) => { const form = new FormData(); form.set("image", blob, name); return form; };
+  /**
+   * A delete can end in an error although it happened, for example while the server still sends a deleted model.
+   * So after a failure the record itself is asked for: when it is gone, the delete worked.
+   */
+  async function drop(path: string): Promise<void> {
+    try {
+      await request("DELETE", path);
+    } catch (error) {
+      if (!(error instanceof ServiceError) || !["not_found", "unavailable"].includes(error.code)) throw error;
+      const gone = error.code === "not_found" || await get(path).then(() => false, (now: unknown) => now instanceof ServiceError && now.code === "not_found");
+      if (!gone) throw error;
+    }
+  }
 
   const guidance: CaptureGuidanceService = {
     connect(sessionId, listener) {
@@ -88,8 +104,8 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
   return {
     kind: "http",
     features: FEATURES,
-    account: { current: () => get("/account"), signIn: (input) => post("/account/sign-in", input), signUp: (input) => post("/account/sign-up", input), signOut: () => post("/account/sign-out") },
-    restaurant: { get: () => get("/restaurant"), save: (input) => request("PUT", "/restaurant", input) },
+    account: { current: () => get("/account"), signIn: (input) => post("/account/sign-in", input), signUp: (input) => post("/account/sign-up", input), signOut: () => post("/account/sign-out"), changePassword: (input) => post("/account/password", input), signOutEverywhere: () => post("/account/sign-out-everywhere") },
+    restaurant: { get: () => get("/restaurant"), save: (input) => request("PUT", "/restaurant", input), addCover: (image) => { const form = picture(image, "cover.jpg"); form.set("alt", ""); return post("/restaurant/cover", form); }, storage: () => get("/storage") },
     menu: {
       categories: () => get("/categories"),
       createCategory: (name) => post("/categories", { name }),
@@ -99,14 +115,14 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
     },
     dishes: {
       list: () => get("/dishes"), get: (id) => get(`/dishes/${e(id)}`), create: (input) => post("/dishes", input),
-      update: (id, input) => request("PATCH", `/dishes/${e(id)}`, input), remove: (id) => request("DELETE", `/dishes/${e(id)}`),
+      update: (id, input) => request("PATCH", `/dishes/${e(id)}`, input), remove: (id) => drop(`/dishes/${e(id)}`),
       addImage: (id, { blob, alt }) => { const form = new FormData(); form.set("image", blob); form.set("alt", alt); return post(`/dishes/${e(id)}/images`, form); },
       removeImage: (id, imageId) => request("DELETE", `/dishes/${e(id)}/images/${e(imageId)}`),
       setCover: (id, imageId) => request("PUT", `/dishes/${e(id)}/cover`, { imageId }),
     },
-    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => { const form = new FormData(); form.set("image", image, "photo.jpg"); return post(`/capture-sessions/${e(id)}/frames`, form); }, remove: (id) => request("DELETE", `/capture-sessions/${e(id)}`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
+    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => request("POST", `/capture-sessions/${e(id)}/frames`, picture(image, "photo.jpg"), keyOf(image)), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
     guidance,
-    reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`) },
+    reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`), engines: () => get("/engines") },
     models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision) },
     publishing: { state: () => get("/publication"), setMenuPublished: (published) => request("PUT", "/publication", { published }), setDishPublished: (id, published) => request("PUT", `/dishes/${e(id)}/publication`, { published }), publicMenu: (slug) => get(`/public/menus/${e(slug)}`) },
   };

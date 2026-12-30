@@ -2,7 +2,7 @@
 
 Accounts, storage, photo checks, sockets and jobs are the real code. Only the 3D engine is a
 stand-in, because a real build takes minutes: it returns a sample model that says nothing about
-reconstruction. Usage: python run.py FOLDER PORT
+reconstruction, and its geometry check passes without looking at anything. Usage: python run.py FOLDER PORT
 """
 
 import shutil
@@ -31,8 +31,12 @@ if __name__ == "__main__":
     import uvicorn
 
     import backend.product_rebuild
+    from backend.product_engines import unverified
     from backend.product_server import create_app
 
     backend.product_rebuild.run_engine = stand_in
+    backend.product_rebuild.verify_geometry = lambda folder, level, trial: (
+        unverified("x") | {"status": "passed", "reason": None, "reasons": []}
+    )
     root, port = Path(sys.argv[1]), int(sys.argv[2])
     uvicorn.run(create_app(root), host="127.0.0.1", port=port, ws="websockets", ws_max_size=4096, log_level="warning")

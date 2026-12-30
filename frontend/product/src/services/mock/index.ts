@@ -193,10 +193,11 @@ export function createMockServices(store = new MockStore()): Services & { store:
     models: {
       list: (dishId) => call("models.list", () => { advanceJobs(store); return store.data.models.filter((m) => !dishId || m.dishId === dishId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }),
       get: (id) => call("models.get", () => find(store.data.models, id)),
-      review: (id, { approve, note }) => call("models.review", () => store.change((draft) => {
+      review: (id, { approve, note, defects }) => call("models.review", () => store.change((draft) => {
         const model = find(draft.models, id), dish = find(draft.dishes, model.dishId);
         model.review = approve ? "approved" : "rejected";
         model.reviewNote = note?.trim() || null;
+        model.defects = defects ?? [];
         if (approve) dish.approvedModelId = model.id;
         else if (dish.approvedModelId === model.id) dish.approvedModelId = null;
         return model;

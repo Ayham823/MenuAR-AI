@@ -121,14 +121,14 @@ export function PageHead({ title, detail, actions }: { title: string; detail?: R
 export function useAction() {
   const [busy, setBusy] = useState(false), toast = useToast();
   /** `words` replaces the general message of an error code where the page knows better. */
-  const run = useCallback(async <T,>(work: () => Promise<T>, after?: (result: T) => void, words: Partial<Record<ServiceErrorCode, TextKey>> = {}) => {
+  const run = useCallback(async <T,>(work: () => Promise<T>, after?: (result: T) => void, words: Partial<Record<ServiceErrorCode | "unknown", TextKey>> = {}) => {
     setBusy(true);
     try {
       const result = await work();
       after?.(result);
       return result;
     } catch (error) {
-      const better = error instanceof ServiceError && words[error.code];
+      const better = words[error instanceof ServiceError ? error.code : "unknown"];
       toast(better ? t(better) : errorText(error), "bad");
       return undefined;
     } finally {

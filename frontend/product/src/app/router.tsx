@@ -43,6 +43,7 @@ export const routes: RouteObject[] = [{
       { path: "models/compare/:dishId", ...page(studio, "ComparePage") },
       { path: "models/:modelId", ...page(studio, "ReviewPage") },
       { path: "publish", ...page(studio, "PublishPage") },
+      { path: "print", ...page(() => import("../features/studio/print"), "PrintPage") },
       { path: "preview", ...page(studio, "PreviewPage") },
       { path: "restaurant", ...page(studio, "RestaurantPage") },
       { path: "settings", ...page(studio, "SettingsPage") },
@@ -50,7 +51,7 @@ export const routes: RouteObject[] = [{
     { path: "capture/:sessionId", ...page(capture, "CapturePage") },
     { path: "device-check/:slug?", ...page(() => import("../features/device"), "DeviceCheck") },
     { path: "m/:slug", ...page(guest, "GuestMenu") },
-    { path: "m/:slug/:dishId", ...page(guest, "GuestDish") },
+    { path: "m/:slug/:dishId", ...page(() => import("../features/customer/dish"), "GuestDish") },
     { path: "*", Component: NotFound },
   ],
 }];

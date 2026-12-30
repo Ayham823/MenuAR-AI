@@ -2,8 +2,8 @@ import { accessibilityIssues, DISH, expect, id, overflow, signIn, test, viewerRe
 
 const GROUPS: Record<string, string[]> = {
   public: ["/", "/sign-in", "/sign-up", "/m/copper-fig", `/m/copper-fig/${DISH.burger}`, `/m/copper-fig/${DISH.lemonade}`, "/m/unknown", "/no-such-page"],
-  "studio lists": ["/studio", "/studio/menu", "/studio/capture", "/studio/jobs", "/studio/jobs/diagnostics", "/studio/models", "/studio/publish"],
-  "studio details": [`/studio/dishes/${DISH.burger}`, `/studio/dishes/${DISH.burger}?tab=photos`, `/studio/dishes/${DISH.burger}?tab=model`, "/studio/dishes/new", `/studio/models/${id(1025)}`, `/studio/models/compare/${DISH.burger}`, "/studio/restaurant", "/studio/settings", "/studio/preview"],
+  "studio lists": ["/studio", "/studio/menu", "/studio/capture", "/studio/jobs", "/studio/jobs/diagnostics", "/studio/models", "/studio/publish", "/studio/print"],
+  "studio details": [`/studio/dishes/${DISH.burger}`, `/studio/dishes/${DISH.burger}?tab=photos`, `/studio/dishes/${DISH.burger}?tab=model`, "/studio/dishes/new", `/studio/models/${id(1025)}`, `/studio/models/${id(1030)}`, `/studio/models/compare/${DISH.burger}`, "/studio/restaurant", "/studio/settings", "/studio/preview"],
 };
 
 for (const [width, height] of VIEWPORTS) for (const [group, paths] of Object.entries(GROUPS)) {

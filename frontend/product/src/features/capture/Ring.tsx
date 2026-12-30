@@ -9,10 +9,11 @@ function arc(centre: number, half: number, r: number) {
   return `M${x0} ${y0}A${r} ${r} 0 0 0 ${x1} ${y1}`;
 }
 
+type Placed = Viewpoint & { azimuthDeg: number; elevationDeg: number };
 /** Progress ring: one segment for each viewpoint the guidance engine asked for. */
 export function Ring({ event }: { event: GuidanceEvent }) {
-  const { viewpoints, pose, target } = event, count = (state: Viewpoint["state"]) => viewpoints.filter((point) => point.state === state).length;
-  const tier = (point: Viewpoint) => (point.elevationDeg >= 50 ? 2 : point.elevationDeg < 25 ? 0 : 1), radii = [191, 176, 159], span = (point: Viewpoint) => { const same = viewpoints.filter((other) => tier(other) === tier(point)).length; return tier(point) === 0 ? 11 : Math.min(42, 180 / Math.max(same, 1) - 2.2); };
+  const { pose, target } = event, viewpoints = event.viewpoints.filter((point): point is Placed => point.azimuthDeg !== null && point.elevationDeg !== null), count = (state: Viewpoint["state"]) => viewpoints.filter((point) => point.state === state).length;
+  const tier = (point: Placed) => (point.elevationDeg >= 50 ? 2 : point.elevationDeg < 25 ? 0 : 1), radii = [191, 176, 159], span = (point: Placed) => { const same = viewpoints.filter((other) => tier(other) === tier(point)).length; return tier(point) === 0 ? 11 : Math.min(42, 180 / Math.max(same, 1) - 2.2); };
   const here = pose.value && at(pose.value.azimuthDeg, 176);
   return <svg className="ring" viewBox="0 0 400 400" role="img" aria-label={t("capture.map", { done: count("accepted"), missing: count("missing") + count("target") + count("extra"), rejected: count("rejected") })}>
     {viewpoints.map((point) => <path key={point.id} d={arc(point.azimuthDeg, span(point), radii[tier(point)]!)} className={`seg ${point.state}`} data-view={point.id} data-state={point.state} />)}

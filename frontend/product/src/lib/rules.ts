@@ -1,4 +1,4 @@
-import type { Dish, ModelVersion, PublishIssue } from "../contracts/types";
+import type { Dish, DishInput, ModelVersion, PublishIssue } from "../contracts/types";
 
 export function publishIssues(dish: Dish): { issue: PublishIssue; blocking: boolean }[] {
   const issues: { issue: PublishIssue; blocking: boolean }[] = [];
@@ -8,6 +8,16 @@ export function publishIssues(dish: Dish): { issue: PublishIssue; blocking: bool
   if (!dish.approvedModelId) issues.push({ issue: "no_model", blocking: false });
   return issues;
 }
+
+/** What guests would miss on this dish. The first two also stop it from being shown. */
+export const GAPS = ["price", "allergens", "photo", "description", "ingredients"] as const;
+export type Gap = (typeof GAPS)[number];
+export function gaps(dish: Dish): Gap[] {
+  const missing: Record<Gap, boolean> = { price: dish.priceMinor <= 0, allergens: !dish.allergensConfirmed, photo: !dish.images.length, description: !dish.description.trim(), ingredients: !dish.ingredients.length };
+  return GAPS.filter((gap) => missing[gap]);
+}
+/** A new dish from an existing one. The copy is hidden, and its allergens must be confirmed again because the recipe will differ. */
+export const copyOf = (dish: Dish, name: string): DishInput => ({ categoryId: dish.categoryId, name: name.slice(0, 80), description: dish.description, priceMinor: dish.priceMinor, ingredients: [...dish.ingredients], allergens: [...dish.allergens], allergensConfirmed: false, diets: [...dish.diets], available: dish.available, nutrition: null });
 
 /**
  * True size may be claimed only when every link holds: a metric file, a verified scale with a named

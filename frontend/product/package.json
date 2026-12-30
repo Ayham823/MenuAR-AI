@@ -24,6 +24,7 @@
     "@fontsource-variable/figtree": "^6.0.0",
     "@google/model-viewer": "^4.4.0",
     "@tanstack/react-query": "^5.109.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.96.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

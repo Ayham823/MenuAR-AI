@@ -1,4 +1,5 @@
-import { accessibilityIssues, expect, overflow, test, viewerReady, VIEWPORTS, type Page } from "../../../frontend/product/testing/e2e";
+import { connect } from "node:net";
+import { accessibilityIssues, approve, expect, overflow, test, viewerReady, VIEWPORTS, type Page } from "../../../frontend/product/testing/e2e";
 
 /** The interface against Codex's real server. Every test makes its own account in a throwaway database. */
 const API = "/product/v1", PASSWORD = "local-test-password";
@@ -69,7 +70,11 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await page.getByRole("button", { name: "Start capture" }).click();
   await cameraLive(page);
   await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
-  for (let shot = 1; shot <= 4; shot++) { await page.getByRole("button", { name: "Take photo" }).click(); await accepted(page, shot); }
+  await page.getByRole("button", { name: "Take photo" }).click();
+  await accepted(page, 1);
+  // Two moments of the browser's test pattern can look alike, and the server refuses near repeats. The others are different pictures.
+  await page.getByTestId("frame-input").setInputFiles(await pictures(page, [2, 3, 4]));
+  await accepted(page, 4);
   await expect(page.getByRole("list", { name: "Photos from this visit" }).getByRole("listitem")).toHaveCount(4);
   await page.getByRole("button", { name: "Finish" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Finish" }).click();
@@ -81,8 +86,8 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await expect(page.getByText("Reconstructed from photos")).toBeVisible();
   await expect(page.getByText("Not measured")).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("On the menu")).toBeVisible();
+  await approve(page);
+  await expect(page.getByText("On the menu").first()).toBeVisible();
   await page.goto("/studio/publish");
   await page.getByRole("switch", { name: "Show to guests: House Pie" }).click();
   await page.getByRole("button", { name: "Publish menu" }).click();
@@ -119,9 +124,9 @@ test("refused pictures say why, and only the server's checks are claimed", async
   await input.setInputFiles([dark!]);
   await expect(say).toHaveText("Not used: too dark or too bright");
   await input.setInputFiles([good!]);
-  await expect(say).toHaveText("Not used: same photo as before");
+  await expect(say).toHaveText("Not used: too similar to a photo you already took");
   await expect(page.getByText("2 not used")).toBeVisible();
-  await page.getByRole("button", { name: /^Open photo\. Not used: same/ }).click();
+  await page.getByRole("button", { name: /^Open photo\. Not used: too similar/ }).click();
   await expect(page.getByRole("dialog").getByRole("img", { name: "Photo you took" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".gauges, .arrow, .count")).toHaveCount(0); // Distance, height and focus are not measured.
@@ -180,9 +185,7 @@ test.describe("connection", () => {
     await page.goto("/studio/capture");
     await expect(page.getByText("No captures yet")).toBeVisible();
     await context.clearCookies();
-    await page.getByRole("button", { name: "New capture" }).click();
-    await page.getByRole("radio", { name: /House Pie/ }).check();
-    await page.getByRole("button", { name: "Start capture" }).click();
+    await page.getByRole("button", { name: "New capture" }).click(); // The dialog asks the server for its engines, and learns it here.
     await expect(page).toHaveURL(/sign-in\?next=/);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("not-the-password");
@@ -217,7 +220,7 @@ test("a failed build explains itself, can be retried, and older attempts step ba
   expect(await accessibilityIssues(page)).toEqual([]);
   await page.getByRole("link", { name: /House Pie/ }).first().click();
   await expect(page.getByRole("heading", { name: "Attempts with these photos" })).toBeVisible();
-  await expect(page.getByText("The server doesn't tell yet how many photos the engine could connect")).toBeVisible();
+  await expect(page.getByText("The server didn't measure what is not listed here.")).toBeVisible();
 });
 
 test("a build can be cancelled, and versions can be compared and decided", async ({ page }) => {
@@ -246,16 +249,13 @@ test("a build can be cancelled, and versions can be compared and decided", async
   await expect(page.getByText("They don't say which version is closer to the real dish")).toBeVisible();
   await page.getByRole("button", { name: "Top" }).click();
   expect(await accessibilityIssues(page)).toEqual([]);
-  await page.getByRole("button", { name: "Approve: Version 2" }).click();
-  await expect(page.getByText("On the menu")).toBeVisible();
+  await approve(page, "Approve: Version 2");
+  await expect(page.getByText("On the menu").first()).toBeVisible();
   await page.getByRole("button", { name: "Reject: Version 1" }).click();
+  await page.getByRole("dialog").getByText("Missing geometry", { exact: true }).click();
   await page.getByLabel("Review note").fill("Back is missing");
   await page.getByRole("dialog").getByRole("button", { name: "Reject" }).click();
-  await expect(page.getByText("Review note: Back is missing")).toBeVisible();
-
-  await page.goto("/studio/restaurant");
-  await expect(page.getByRole("heading", { name: "Branding" })).toBeVisible();
-  await expect(page.getByText("Cover photo")).toHaveCount(0); // The server refuses one.
+  await expect(page.getByText("Review note: Missing geometry. Back is missing")).toBeVisible();
 });
 
 test("a cancelled build starts again from the same photos, and deleting a capture deletes its model", async ({ page }) => {
@@ -273,11 +273,16 @@ test("a cancelled build starts again from the same photos, and deleting a captur
   await expect(page.getByRole("heading", { name: "Processing was cancelled" })).toBeVisible();
   await page.getByRole("button", { name: "Build 3D model" }).click();
   await page.getByRole("link", { name: "Review model" }).click({ timeout: 40_000 });
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("On the menu")).toBeVisible();
   await call(page, "PUT", `/dishes/${dish}/publication`, { published: true });
   await call(page, "PUT", "/publication", { published: true });
   type Menu = { dishes: { model: { assets: { glbUrl: string } } | null }[] };
+  // The menu is public and the model is waiting for review: no guest may see it, or fetch its file by address.
+  const [waiting] = await call<{ assets: { glbUrl: string } }[]>(page, "GET", "/models"), guestStatus = async () => (await fetch(new URL(waiting!.assets.glbUrl, page.url()))).status;
+  expect((await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model).toBeNull();
+  expect([401, 404]).toContain(await guestStatus());
+  await approve(page);
+  await expect(page.getByText("On the menu").first()).toBeVisible();
+  expect(await guestStatus()).toBe(200);
   const file = (await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model!.assets.glbUrl;
   expect((await page.request.get(file)).status()).toBe(200);
 
@@ -285,8 +290,12 @@ test("a cancelled build starts again from the same photos, and deleting a captur
   const remove = page.getByRole("button", { name: "Delete capture of House Pie" }), confirm = page.getByRole("dialog").getByRole("button", { name: "Delete" });
   await remove.click();
   await expect(page.getByRole("dialog")).toContainText("Guests will no longer see this dish in 3D.");
-  // Other tests may be building at this moment, and the server refuses to delete meanwhile.
-  await expect(async () => { if (await confirm.isVisible()) await confirm.click(); await expect(page.getByText("No captures yet")).toBeVisible({ timeout: 700 }); }).toPass({ timeout: 40_000 });
+  // A guest is still downloading the model. The delete must work at once all the same.
+  const { hostname, port } = new URL(page.url()), guest = connect(Number(port), hostname);
+  await new Promise<void>((begun, failed) => { guest.once("error", failed).once("data", () => { guest.pause(); begun(); }); guest.write(`GET ${new URL(file, page.url()).pathname} HTTP/1.1\r\nHost: ${hostname}:${port}\r\n\r\n`); });
+  await confirm.click();
+  await expect(page.getByText("No captures yet")).toBeVisible();
+  guest.destroy();
   expect((await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model).toBeNull();
   expect((await page.request.get(file)).status()).toBe(404);
   expect(await call(page, "GET", "/jobs")).toEqual([]);
@@ -329,4 +338,56 @@ test("the phone check works before anything is published, and never uploads the 
   await expect(page.getByRole("img", { name: "Test photo" })).toBeVisible();
   expect([...sent, ...writes]).toEqual([]);
   expect(await accessibilityIssues(page)).toEqual([]);
+});
+
+test("one restaurant can't read or change what belongs to another", async ({ page, browser, baseURL }) => {
+  const { dish } = await restaurant(page), { id } = await session(page, dish);
+  const [photo] = await pictures(page, [1]), origin = baseURL!;
+  expect((await page.request.post(`${API}/capture-sessions/${id}/frames`, { headers: { origin }, multipart: { image: photo! } })).ok()).toBe(true);
+  const frames = await call<{ url: string }[]>(page, "GET", `/capture-sessions/${id}/frames`);
+  expect(frames).toHaveLength(1);
+  const others = await browser.newContext({ baseURL: origin }), other = await others.newPage();
+  const status = async (method: string, path: string) => (await other.request.fetch(path.startsWith("/product") ? path : API + path, { method, headers: { origin }, ...(method === "GET" ? {} : { data: {} }) })).status();
+  for (const [method, path] of [["GET", `/dishes/${dish}`], ["GET", `/capture-sessions/${id}`], ["GET", frames[0]!.url]] as const) expect(await status(method, path), `signed out, ${path}`).toBe(401);
+  await restaurant(other);
+  for (const [method, path] of [["GET", `/dishes/${dish}`], ["DELETE", `/dishes/${dish}`], ["GET", `/capture-sessions/${id}`], ["GET", `/capture-sessions/${id}/frames`], ["DELETE", `/capture-sessions/${id}`], ["GET", frames[0]!.url]] as const) expect(await status(method, path), `${method} ${path}`).toBe(404);
+  await others.close();
+  expect(await call(page, "GET", `/capture-sessions/${id}`)).toMatchObject({ acceptedCount: 1 });
+});
+
+test.describe("account", () => {
+test.use({ expectedErrors: /409 \(Conflict\)/ }); // One wrong password, on purpose.
+test("cover, nutrition, storage and password on the real server", async ({ page, browser, baseURL }) => {
+  const { email, slug, dish } = await restaurant(page);
+  await page.goto("/studio/restaurant");
+  await page.getByTestId("cover-input").setInputFiles("public/demo/images/pizza.webp");
+  await expect(page.getByRole("radio", { name: "Cover photo 1" })).toBeChecked();
+  await page.goto(`/studio/dishes/${dish}`);
+  await page.getByLabel("Energy (kcal)").fill("640");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved").first()).toBeVisible();
+  await call(page, "PUT", `/dishes/${dish}/publication`, { published: true });
+  await call(page, "PUT", "/publication", { published: true });
+  await page.goto(`/m/${slug}`);
+  await expect.poll(() => page.locator(".guest-hero img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.goto(`/m/${slug}/${dish}`);
+  await expect(page.locator(".nutrition")).toHaveText("Energy640 kcal");
+
+  const second = await browser.newContext({ baseURL: baseURL! }), tablet = await second.newPage(), signIn = (on: Page, password: string) => on.request.post(`${API}/account/sign-in`, { headers: { origin: baseURL! }, data: { email, password } });
+  expect((await signIn(tablet, PASSWORD)).ok()).toBe(true);
+  await page.goto("/studio/settings");
+  await expect(page.getByRole("progressbar", { name: /MB used/ })).toBeVisible();
+  expect(await accessibilityIssues(page)).toEqual([]);
+  await page.getByLabel("Current password").fill("not-the-password");
+  await page.getByLabel("New password").fill("another-local-password");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("The current password is not right.")).toBeVisible();
+  await page.getByLabel("Current password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed.")).toBeVisible();
+  expect((await tablet.request.get(`${API}/dishes`)).status()).toBe(401); // The other device is out, this one stays.
+  expect((await page.request.get(`${API}/dishes`)).status()).toBe(200);
+  expect((await signIn(tablet, "another-local-password")).ok()).toBe(true);
+  await second.close();
+});
 });

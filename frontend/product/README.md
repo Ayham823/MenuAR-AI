@@ -1,6 +1,6 @@
 # MenuAR AI product interface
 
-Restaurant workspace, guest menu, 3D and AR viewer, and guided-capture screen. All wording is English. It is separate from the existing pages in `frontend/` and changes none of them.
+Restaurant workspace, guest menu, 3D and AR viewer, and guided-capture screen, QR and print sheets. All wording is English. It is separate from the existing pages in `frontend/` and changes none of them.
 
 ## Start
 
@@ -33,7 +33,7 @@ Run in this folder. `npm test` does all of it.
 | Command | What it does |
 |---|---|
 | `npm run typecheck` | TypeScript, tests included |
-| `npm run test:unit` | Rules, services, scripted guidance, HTTP adapter, demo files |
+| `npm run test:unit` | Rules, search, print sheets, services, scripted guidance, HTTP adapter, demo files |
 | `npm run test:server` | The interface against the real product server, on port 5183 with a new empty database each time. Only the 3D engine is a stand-in |
 | `npm run build` then `npm run test:e2e` | The production build in Chromium at 360, 390, 430, 768 and 1440 px, on port 5181 |
 

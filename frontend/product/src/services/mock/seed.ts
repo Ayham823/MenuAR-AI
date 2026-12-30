@@ -39,6 +39,8 @@ export function demoModel(key: ModelKey, rest: Pick<ModelVersion, "id" | "dishId
       dimensionsM: { value: null, knowledge: "unknown", reason: "Synthetic sample; nothing was measured." },
       reference: null,
     },
+    // Lets the demo go through the same steps. The studio says that it is simulated.
+    verification: { status: "passed", reason: "simulated", reasons: [], warnings: [] },
     provenance: "synthetic_demo",
   };
 }

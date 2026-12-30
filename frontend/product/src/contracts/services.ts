@@ -1,11 +1,11 @@
 import type {
-  Account, CaptureSession, Category, Dish, DishImage, DishInput, GuidanceConnection, GuidanceEvent, Id,
+  Account, CapturePhoto, CaptureSession, Category, Defect, Dish, DishImage, DishInput, GuidanceConnection, GuidanceEvent, Id,
   ModelVersion, PublicationState, PublicMenu, ReconstructionJob, Restaurant, RestaurantInput,
 } from "./types";
 
-export type ServiceErrorCode = "not_found" | "conflict" | "invalid" | "unauthorized" | "unavailable" | "too_large";
+export type ServiceErrorCode = "not_found" | "conflict" | "invalid" | "unauthorized" | "unavailable" | "too_large" | "busy";
 export class ServiceError extends Error {
-  constructor(readonly code: ServiceErrorCode, readonly field?: string, readonly requestId?: string) {
+  constructor(readonly code: ServiceErrorCode, readonly field?: string, readonly requestId?: string, readonly reason?: string) {
     super(code);
     this.name = "ServiceError";
   }
@@ -16,10 +16,23 @@ export interface AccountService {
   signIn(input: { email: string; password: string }): Promise<Account>;
   signUp(input: { name: string; email: string; password: string }): Promise<Account>;
   signOut(): Promise<void>;
+  /** Absent in the demo, which has no passwords. */
+  changePassword?(input: { current: string; password: string }): Promise<unknown>;
+  signOutEverywhere?(): Promise<unknown>;
+}
+export interface Storage {
+  captureBytes: number;
+  imageBytes: number;
+  modelBytes: number;
+  usedBytes: number;
+  limitBytes: number;
 }
 export interface RestaurantService {
   get(): Promise<Restaurant>;
   save(input: RestaurantInput): Promise<Restaurant>;
+  /** Stores a picture and makes it the cover. Absent in the demo. */
+  addCover?(image: Blob): Promise<Restaurant>;
+  storage?(): Promise<Storage>;
 }
 export interface MenuService {
   categories(): Promise<Category[]>;
@@ -49,6 +62,8 @@ export interface CaptureSessionService {
   remove(id: Id): Promise<void>;
   /** Stores one photo on the server and returns the new counts. Absent in the simulator, which never reads a frame. */
   addFrame?(id: Id, image: Blob): Promise<CaptureSession>;
+  /** The photos the capture kept, for its owner. Absent in the simulator. */
+  photos?(id: Id): Promise<CapturePhoto[]>;
 }
 /** Commands the interface may send. None of them chooses a viewpoint. */
 export type GuidanceCommand =
@@ -73,11 +88,13 @@ export interface ReconstructionService {
   start(sessionId: Id): Promise<ReconstructionJob>;
   retry(id: Id): Promise<ReconstructionJob>;
   cancel(id: Id): Promise<ReconstructionJob>;
+  /** Which engines the server can run right now. Absent in the simulator. */
+  engines?(): Promise<{ id: string; availability: { available: boolean; reasons: string[] } }[]>;
 }
 export interface ModelService {
   list(dishId?: Id): Promise<ModelVersion[]>;
   get(id: Id): Promise<ModelVersion>;
-  review(id: Id, decision: { approve: boolean; note?: string }): Promise<ModelVersion>;
+  review(id: Id, decision: { approve: boolean; note?: string; defects?: Defect[] }): Promise<ModelVersion>;
 }
 export interface PublishingService {
   state(): Promise<PublicationState>;

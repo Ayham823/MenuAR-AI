@@ -91,10 +91,14 @@ export interface Dish {
   images: DishImage[];
   approvedModelId: Id | null;
   updatedAt: IsoTime;
+  /** Per serving, as the restaurant states it. Null when it says nothing. */
+  nutrition?: Nutrition | null;
 }
+export const NUTRIENTS = ["energyKcal", "proteinG", "carbohydrateG", "fatG"] as const;
+export type Nutrition = Record<(typeof NUTRIENTS)[number], number | null>;
 export type DishInput = Pick<
   Dish,
-  "categoryId" | "name" | "description" | "priceMinor" | "ingredients" | "allergens" | "allergensConfirmed" | "diets" | "available"
+  "categoryId" | "name" | "description" | "priceMinor" | "ingredients" | "allergens" | "allergensConfirmed" | "diets" | "available" | "nutrition"
 >;
 
 // Capture ------------------------------------------------------------------------------------
@@ -119,8 +123,9 @@ export type DecisionAction = "capture" | "retake" | "correct" | "calibrate" | "s
 export type ViewpointState = "missing" | "target" | "accepted" | "rejected" | "extra";
 export interface Viewpoint {
   id: string;
-  azimuthDeg: number;
-  elevationDeg: number;
+  /** Null when nothing measured where the phone was. */
+  azimuthDeg: number | null;
+  elevationDeg: number | null;
   state: ViewpointState;
 }
 export interface CameraPose {
@@ -133,7 +138,7 @@ export type GuidanceCode =
   | "move_left" | "move_right" | "raise" | "lower" | "closer" | "farther" | "hold_still"
   | "improve_light" | "too_blurry" | "capture_back" | "extra_view" | "show_marker" | "tracking_lost"
   | "complete" | "not_enough_views";
-export type Level = "ok" | "warn" | "bad";
+export type Level = "ok" | "warn" | "bad" | "unknown";
 
 /** One message from the guidance engine. The interface renders it and decides nothing. */
 export interface GuidanceEvent {
@@ -158,9 +163,22 @@ export type GuidanceConnection = "connecting" | "live" | "interrupted" | "closed
 // Reconstruction -----------------------------------------------------------------------------
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
-export const JOB_STAGES = ["prepare", "align", "shape", "texture", "package"] as const;
+export const JOB_STAGES = ["prepare", "align", "shape", "texture", "verify", "package"] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
-export type JobErrorCode = "photos_not_linked" | "engine_unavailable" | "out_of_memory";
+export type JobErrorCode = "photos_not_linked" | "engine_unavailable" | "out_of_memory" | "geometry_rejected";
+/** What the server measured during a build. Null means that it was not measured. */
+export interface BuildDiagnostics {
+  inputPhotos: number | null;
+  registeredPhotos: number | null;
+  reprojectionErrorPx: number | null;
+  sparsePoints: number | null;
+  foregroundPoints: number | null;
+  triangles: number | null;
+  waitSeconds: number | null;
+  engineSeconds: number | null;
+  cpuSeconds: number | null;
+  peakMemoryBytes: number | null;
+}
 export interface ReconstructionJob {
   id: Id;
   dishId: Id;
@@ -168,13 +186,16 @@ export interface ReconstructionJob {
   attempt: number;
   status: JobStatus;
   stage: JobStage;
-  /** 0 to 1 over the whole job. */
-  progress: number;
+  /** 0 to 1 over the whole job, or null when the engine does not measure it. */
+  progress: number | null;
   /** `reason` is the engine's own word for it. The app explains the ones it knows and never shows it raw. */
   error: { code: JobErrorCode; retryable: boolean; reason?: string | null } | null;
   modelId: Id | null;
   createdAt: IsoTime;
   finishedAt: IsoTime | null;
+  /** Absent in the simulator, which builds nothing. */
+  startedAt?: IsoTime | null;
+  diagnostics?: BuildDiagnostics | null;
 }
 
 export type MetricStatus = "needs_calibration" | "estimated" | "verified";
@@ -186,6 +207,26 @@ export interface ModelMeasurement {
   /** The physical reference that verified the scale, for example a marker sheet. */
   reference: string | null;
 }
+/**
+ * "passed" means that none of the known defects was found. It is no claim about accuracy, and a person still decides.
+ * "unverified" means that the check could not decide or never ran.
+ */
+export interface Verification {
+  status: "passed" | "failed" | "unverified";
+  reason: string | null;
+  reasons: string[];
+  warnings: string[];
+  checks?: { id: string; status: "passed" | "failed" | "unknown"; value: number | null; limit: number | null }[];
+}
+/** What a reviewer can find wrong, in the order it is asked. Nothing here is detected by the app. */
+export const DEFECTS = ["missing_food", "background_contamination", "incorrect_shape", "missing_geometry", "excessive_holes", "floating_fragments", "texture_distortion", "incorrect_scale", "low_visual_quality"] as const;
+export type Defect = (typeof DEFECTS)[number];
+/** A photo the capture kept. Only the owner may read it. */
+export interface CapturePhoto {
+  id: Id;
+  url: string;
+  position: number;
+}
 export type ReviewStatus = "in_review" | "approved" | "rejected";
 export interface ModelVersion {
   id: Id;
@@ -195,6 +236,8 @@ export interface ModelVersion {
   engine: string;
   review: ReviewStatus;
   reviewNote: string | null;
+  /** What the reviewer marked when the model was rejected. */
+  defects?: Defect[];
   assets: {
     glbUrl: string;
     glbBytes: number;
@@ -206,6 +249,8 @@ export interface ModelVersion {
   triangles: number;
   photoCount: number;
   measurement: ModelMeasurement;
+  /** The server's geometry check. Absent on servers without one. */
+  verification?: Verification | null;
   provenance: "synthetic_demo" | "reconstruction";
   createdAt: IsoTime;
 }

@@ -9,10 +9,12 @@ The app has two modes. **Demo** keeps everything in this browser. **Server** use
 | Part | Demo | Server |
 |---|---|---|
 | Sign-in | Mock. Accepts any password and protects nothing | Real accounts on this computer |
-| Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer. No cover photo yet |
+| Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer |
 | Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. No automatic photos |
-| Deleting | This browser's storage | A capture with its photos, builds and models, or a whole dish. Not while a model is being built |
+| Deleting | This browser's storage | A capture with its photos, builds and models, or a whole dish. Not while its own model is being built |
 | Processing | Simulated. Every result is a sample model | Real engines, one build at a time. No progress steps are reported |
+| Model review | The nine questions are real, the automatic check is labelled "Simulated" | A person answers the same questions. Approval also needs the server's own check |
+| QR and print | Real files with this computer's address | Real files with the configured public address |
 | Diagnostics | From the simulated builds | From the builds the server lists. Nothing is estimated |
 | Size | Always "Preview size" | Always "Preview size": nothing has been measured |
 
@@ -23,6 +25,9 @@ Both modes are checked in desktop Chromium with a test-pattern camera. **No real
 - **React, TypeScript and Vite**: a static build that any server can host.
 - **[`<model-viewer>`](https://modelviewer.dev/docs/)** instead of Three.js or React Three Fiber: it already covers orbit, touch, lighting, shadows and all three AR paths. It uses WebGL. WebGPU adds nothing for one dish at a time. It loads only when a dish with a model is opened.
 - **AR path**: Quick Look on iPhone and iPad (USDZ), WebXR on Android when the browser offers it, otherwise Scene Viewer. `ar-scale` is `fixed` only for a verified size.
+- **Print sheets** are drawn as SVG in millimetres and saved as SVG, PNG or PDF (300 dots per inch, exact A4). Before a file is saved, every code in the finished picture is read back with [jsQR](https://github.com/cozmo/jsQR), which shares no code with the generator. That proves the file, not the paper or a certain phone.
+- **3D on a weak connection**: when the browser reports data saving, slower than 4G, less than 2 Mbit/s or 2 GB of memory, a dish opens with its photo and a button that names the size of the model. Safari and Firefox report nothing, so there the model loads at once.
+- **Nothing is filled in for the restaurant**: missing nutrition, photos or measurements are left out or named as missing.
 - **Port 5180**, and 5181 for tests. 8765 and 8767 belong to the existing platform.
 
 ## Demo dishes

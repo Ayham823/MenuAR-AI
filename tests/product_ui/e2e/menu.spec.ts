@@ -1,4 +1,4 @@
-import { DISH, expect, signIn, test } from "../../../frontend/product/testing/e2e";
+import { DISH, expect, signIn, test, type Page } from "../../../frontend/product/testing/e2e";
 
 test("categories can be added, renamed, moved and deleted, but not while in use", async ({ page }) => {
   await signIn(page, "/studio/menu");
@@ -98,4 +98,46 @@ test("a failed request offers another try", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("This didn't load");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("12 dishes")).toBeVisible();
+});
+
+const row = (page: Page, name: string) => page.locator(".table tbody tr").filter({ hasText: name });
+test("several dishes change at once, and a dish that is not ready stays hidden", async ({ page }) => {
+  await signIn(page, "/studio/menu?status=hidden");
+  await page.getByLabel("Select Dark Chocolate Donuts").check();
+  await expect(page.getByRole("button", { name: "Show to guests" })).toBeDisabled(); // Its allergens are not confirmed.
+  await page.goto("/studio/menu");
+  await page.getByLabel("Category").selectOption({ label: "Pizza" });
+  await page.getByLabel("Select all").check();
+  await page.getByRole("button", { name: "Sold out" }).click();
+  await expect(page.getByText("2 dishes changed")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Available to order: Funghi" })).not.toBeChecked();
+  await page.getByLabel("Select Funghi").check();
+  await page.getByLabel("Move to category").selectOption({ label: "Drinks" });
+  await expect(row(page, "Funghi")).toHaveCount(0);
+  await page.getByLabel("Select Margherita").check();
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(row(page, "Margherita")).toContainText("Hidden");
+  await page.goto("/m/copper-fig");
+  await expect(page.getByRole("region", { name: "Drinks" })).toContainText("Funghi");
+  await expect(page.getByText("Margherita")).toHaveCount(0);
+});
+
+test("a copy starts hidden, without photos, model or confirmed allergens", async ({ page }) => {
+  await signIn(page, "/studio/menu");
+  await page.getByRole("button", { name: "Duplicate Copper Fig Burger" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Copy of Copper Fig Burger" })).toBeVisible();
+  await expect(page.getByLabel("I checked this list, and it is complete")).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Show to guests" })).toBeDisabled();
+  await page.goto("/studio/menu?status=gaps");
+  await expect(row(page, "Copy of")).toContainText("Missing: confirmed allergens, photo");
+  await expect(row(page, "Copy of")).toContainText("No 3D yet");
+});
+
+test("the publish page says what is missing", async ({ page }) => {
+  await signIn(page, "/studio/publish");
+  const list = page.locator(".ready li");
+  await expect(list.filter({ hasText: "Public address set" })).toContainText("Needed");
+  await expect(list.filter({ hasText: "Menu published" })).toContainText("Done");
+  await list.filter({ hasText: "Photo for every dish" }).getByRole("link").click();
+  await expect(row(page, "Mint Lemonade")).toContainText("Missing: photo");
 });

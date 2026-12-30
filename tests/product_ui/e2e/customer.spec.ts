@@ -1,4 +1,4 @@
-import { DISH, expect, signIn, test } from "../../../frontend/product/testing/e2e";
+import { accessibilityIssues, DISH, expect, signIn, test } from "../../../frontend/product/testing/e2e";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -84,4 +84,55 @@ test("going back from a dish keeps the filters and the place", async ({ page }) 
   await page.getByRole("link", { name: "Back to menu" }).click();
   await expect(page).toHaveURL(/3d=1/);
   await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(80);
+});
+
+test("sorting, price and availability", async ({ page }) => {
+  await page.goto("/m/copper-fig");
+  const prices = async () => (await page.locator(".dish .price").allInnerTexts()).map((text) => Number(text.replace(/[^\d.]/g, "")));
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByLabel("Sort by").selectOption("cheap");
+  expect(await prices()).toEqual((await prices()).toSorted((a, b) => a - b));
+  await sheet.getByRole("slider", { name: /^Price/ }).fill("1000");
+  await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(10);
+  await sheet.getByRole("switch", { name: "Available today" }).click();
+  await expect(page.locator(".dish", { hasText: "Sold out" })).toHaveCount(0);
+  await expect(page).toHaveURL(/sort=cheap.*max=1000.*now=1/);
+  expect(await accessibilityIssues(page)).toEqual([]);
+});
+
+test("dishes looked at come back on the menu, on this phone only", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (request) => { if (request.method() !== "GET") writes.push(request.url()); });
+  await page.goto(`/m/copper-fig/${DISH.funghi}`);
+  await page.getByRole("link", { name: "Back to menu" }).click();
+  await expect(page.getByRole("heading", { name: "You looked at" })).toBeVisible();
+  await expect(page.locator(".rail.small li")).toHaveText(["Funghi"]);
+  expect(writes).toEqual([]);
+});
+
+test("nutrition shows only what the restaurant entered", async ({ page }) => {
+  await signIn(page, `/studio/dishes/${DISH.burger}`);
+  await page.getByLabel("Energy (kcal)").fill("lots");
+  await page.getByLabel("Protein (g)").fill("31,5");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Enter a number, like 12.5")).toBeVisible();
+  await page.getByLabel("Energy (kcal)").fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved").first()).toBeVisible();
+  await page.goto(`/m/copper-fig/${DISH.burger}`);
+  await expect(page.locator(".nutrition")).toHaveText("Protein31.5 g");
+  await page.goto(`/m/copper-fig/${DISH.margherita}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nutrition" })).toHaveCount(0);
+});
+
+test("a model that nobody approved never reaches guests", async ({ page }) => {
+  await signIn(page, "/studio/models");
+  await expect(page.getByText("In review").first()).toBeVisible();
+  const files: string[] = [];
+  page.on("request", (request) => files.push(request.url()));
+  await page.goto(`/m/copper-fig/${DISH.pancakes}`);
+  await expect(page.getByText("No 3D view for this dish yet.")).toBeVisible();
+  expect(files.filter((url) => /\.(glb|usdz)/.test(url))).toEqual([]);
 });

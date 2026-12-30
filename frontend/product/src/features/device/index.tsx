@@ -7,7 +7,7 @@ import { Button, Card, Notice, PageHead, Segmented, Select, TextArea, TextField,
 import { t, type TextKey } from "../../i18n";
 import { readArEnvironment, type ArEnvironment } from "../../lib/ar";
 import { megabytes } from "../../lib/format";
-import { saveFile } from "../../lib/qr";
+import { saveFile } from "../../lib/file";
 import { useServices } from "../../services";
 import { useAccount } from "../../services/hooks";
 import { demoModel } from "../../services/mock/seed";

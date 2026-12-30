@@ -17,7 +17,11 @@ test("turn, zoom, reset, light and full screen", async ({ page }) => {
   await expect.poll(async () => (await orbit(page)).radius).toBeLessThan(start.radius * 0.98);
   await page.getByRole("button", { name: "Reset view" }).click();
   await expect.poll(async () => Math.abs((await orbit(page)).radius - start.radius) / start.radius).toBeLessThan(0.02);
-  await page.getByRole("button", { name: "Light and material" }).click();
+  await page.getByRole("button", { name: "View and light" }).click();
+  await page.locator(".viewer").getByRole("group", { name: "Look from" }).getByRole("button", { name: "Top" }).click();
+  await expect.poll(() => page.locator("model-viewer").evaluate((el) => (el as unknown as { getCameraOrbit(): { phi: number } }).getCameraOrbit().phi)).toBeLessThan(0.25);
+  await page.getByText("Restaurant", { exact: true }).last().click();
+  await expect(page.locator(".viewer")).toHaveAttribute("data-backdrop", "brand");
   await page.getByText("Evening", { exact: true }).click();
   await expect(page.locator("model-viewer")).toHaveJSProperty("exposure", 0.6);
   await page.getByRole("switch", { name: "Shadow" }).click();
@@ -78,7 +82,8 @@ test("a browser without WebGL gets the photo", async ({ page }) => {
   await page.addInitScript(() => { const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) { return type.startsWith("webgl") ? null : (original as (...args: unknown[]) => unknown).call(this, type, ...rest); } as typeof original; });
   await page.goto(`/m/copper-fig/${DISH.margherita}`);
   await expect(page.getByRole("alert")).toContainText("You can still see the photo.");
-  await page.getByText("Photo", { exact: true }).click();
+  await expect(page.getByRole("alert").getByRole("button")).toHaveCount(0); // Trying again would not help.
+  await page.getByRole("button", { name: "Photo", exact: true }).click();
   await expect(page.getByRole("img", { name: /Margherita/ })).toBeVisible();
 });
 
@@ -106,9 +111,33 @@ test("two versions can be judged in the same spot, by form alone, and by their d
   await expect(shown).not.toHaveText(first);
   const paint = () => page.locator("model-viewer").first().evaluate((viewer) => { const surface = (viewer as unknown as { model: { materials: { pbrMetallicRoughness: { baseColorFactor: number[]; roughnessFactor: number; baseColorTexture: { texture: unknown } } }[] } }).model.materials.map((item) => item.pbrMetallicRoughness); return JSON.stringify(surface.map((item) => [[...item.baseColorFactor], item.roughnessFactor, Boolean(item.baseColorTexture.texture)])); });
   const coloured = await paint();
-  await page.getByRole("switch", { name: "Shape only" }).click();
+  await page.getByText("Shape", { exact: true }).click();
   await expect.poll(paint).not.toBe(coloured);
-  await page.getByRole("switch", { name: "Shape only" }).click();
+  await page.getByText("As guests see it", { exact: true }).click();
   await expect.poll(paint).toBe(coloured); // Looking must not change the model.
-  await expect(page.getByRole("heading", { name: "The real dish" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photo of the dish" })).toBeVisible();
+});
+
+test.describe("a phone that loses its network", () => {
+  test.use({ expectedErrors: /ERR_INTERNET_DISCONNECTED|Failed to load resource|glb|fetch/i });
+  test("the model goes on by itself when the connection is back", async ({ page, context }) => {
+    await page.route("**/*.glb", async (route) => { await context.setOffline(true); await route.abort("internetdisconnected"); }, { times: 1 });
+    await page.goto(`/m/copper-fig/${DISH.margherita}`);
+    await expect(page.locator(".viewer-failed")).toContainText("You are offline", { timeout: 20_000 });
+    await context.setOffline(false);
+    await viewerReady(page);
+  });
+});
+
+test("on a slow connection the model waits until it is asked for", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { effectiveType: "3g", saveData: false } }));
+  const heavy: string[] = [];
+  page.on("request", (request) => { if (/\.glb|model-viewer/.test(request.url())) heavy.push(request.url()); });
+  await page.goto(`/m/copper-fig/${DISH.margherita}`);
+  const open = page.getByRole("button", { name: /^See it in 3D · [\d.]+ MB/ });
+  await expect(open).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(heavy).toEqual([]);
+  await open.click();
+  await viewerReady(page);
 });

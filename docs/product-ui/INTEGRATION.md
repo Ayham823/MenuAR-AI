@@ -1,35 +1,35 @@
 # Product UI: what the product server still needs
 
-For Codex. Checked on 2026-12-30 against `af6008c`. The request table is in [contracts/README.md](../../frontend/product/src/contracts/README.md). What the server cannot do is listed once in the app, as `FEATURES` in [services/http](../../frontend/product/src/services/http/index.ts): when one of these is added, change the flag there.
+For the server's owner. Checked on 2026-12-30 against the working copy of `backend/product_*.py`. The request table is in [contracts/README.md](../../frontend/product/src/contracts/README.md). What the server cannot do is listed once in the app, as `FEATURES` in [services/http](../../frontend/product/src/services/http/index.ts).
 
-## 1. Closed
+## 1. In use now
 
-Native capture is the only way photos are sent, now that `capture-upload.js` is gone. The app also uses the new ways to delete a capture or a dish, to build again after a cancel, and the new `error.reason`. It has its own text for `no_food_points`, `server_restarted` and `timeout`; any other reason falls back to `error.code`.
+Geometry check (`model.verification`), defects of a review, capture photos for the reviewer, build measurements, `GET /engines`, cover upload, nutrition, storage, password change, and `Idempotency-Key` for photos.
 
-## 2. An empty model counts as a success
+The app never decides that a model is good. It shows the server's check, refuses to offer approval unless the check passed, and asks a person nine questions.
 
-One real run of `colmap-surface-v2` through the app, with 12 rendered pictures of a smooth sample burger on a patterned table, ended as `succeeded` after 21 minutes (the computer was in standby for some of them). The model holds 21,816 triangles of table pattern and **no food**. The interface can only ask the person to look. Needed: a check that the result contains the food, with its own `reason`, before a model reaches review.
+**Deleting while a model is being downloaded.** The old server had already deleted the record when Windows refused to remove the open file, and answered 500. The server now answers 204 and removes the file later. The app also asks for the record after such an error, and never repeats the delete. `tests/product_ui/server` holds a download open to prove it.
 
-The same photos stopped `outline-hull-v1` with an `AxisError`. The server now reports `no_food_points` for this. That fix was read, not run again with the real engine.
+## 2. Still missing
 
-Deleting is refused with 409 while **any** restaurant's build runs, since `LOCK` is shared. That can be 20 minutes. Checking only the owner's own jobs would be enough.
-
-## 3. Information that is missing or misleading
-
-| Field | Today | Needed |
+| What | Today | Needed |
 |---|---|---|
-| `distance`, `height`, `sharpness` | Always `warn`, though nothing is measured. The app hides them | Leave out, or add `unknown`, until something measures them |
-| `viewpoints[].azimuthDeg` | Even steps by photo count, not where the camera was, and wrong for an engine with two rounds. The app draws its own plan of even steps and says that it is a plan | Real positions with `pose`, or none |
-| Session status | A full capture ends as `incomplete`, with the code `not_enough_views`. The app shows "Ready to build" when the engine's minimum is met | A status for "enough to build", without judging coverage |
-| Job `stage` and `progress` | `align` and 0.1 for the whole run. The app shows elapsed time only | Real steps, then set `detailedProgress` |
-| Guidance | No direction, blur check or automatic photo | E06 with a pose. The app then needs a `target` and `code`, and never works them out itself |
-| `coverImageUrl` | Anything but `null` is refused, so the cover picker is hidden | Accept one of the restaurant's own `/images/{id}` |
-| Build details | The diagnostics page can show only times, photo counts, triangles, file sizes and the reason | From the engine's receipt: photos connected, reprojection error, and engine seconds without the waiting time |
-| Engines | The app repeats their ids and photo counts | `GET /engines` with id, minimum and count |
+| Picture sizes | One size, up to 1600 px. The guest menu downloads it for a card 170 px wide | A small version of each picture, for example `/images/{id}?w=400` |
+| Poster of a built model | `posterUrl` is `null`. The app draws one after the first load and forgets it | Store one picture for each model |
+| Capture positions | Not measured, so the app draws only a plan | Positions with `pose`, then `target` and `code` for guidance |
+| Job steps | `prepare` until the engine reports a step, and no share of the work | Real steps, then set `detailedProgress` |
+| Several dishes at once | One request for each dish | One request, so that a lost connection can't leave half of them changed |
+| Real size | No model has one | `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together. Without all four the app shows "Preview size" |
+
+Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.
+
+## 3. Public address
+
+QR codes use `VITE_PUBLIC_MENU_ORIGIN` at build time, or else the address of the open page. The app never invents one, and warns while the address is local. It must be set before anything is printed, because a printed code cannot be changed.
 
 ## 4. Headers
 
-The app works under the server's current policy. This stricter one is tested too (`tests/product_ui/e2e/headers.spec.ts` reads it from here):
+The server sends this policy. `tests/product_ui/e2e/headers.spec.ts` reads it from here:
 
 ```text
 Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'
@@ -37,16 +37,8 @@ Permissions-Policy: camera=(self), xr-spatial-tracking=(self), fullscreen=(self)
 X-Frame-Options: SAMEORIGIN
 ```
 
-`Cache-Control: no-store` also covers the app's own files and the 3D models, so a guest downloads them again on every visit. Files under `/assets/` have unique names and can be cached for a year; models and photos can use `private` with a short time.
-
-`/demo/models/*.glb` and `*.usdz` are sent as `application/octet-stream`. iPhone AR needs `model/vnd.usdz+zip`, and the GLB should be `model/gltf-binary`. The phone check works around it for its sample dishes only.
-
 The self-signed certificate of `--phone` should be enough for the camera after the warning is accepted, but Android's Scene Viewer downloads the model itself and may refuse it, and so may Quick Look. Neither has been tried.
 
-## 5. Size and files
-
-Send `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together, or the app shows "Preview size". Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.
-
-## 6. Continuous integration
+## 5. Continuous integration
 
 `npm test` in `frontend/product` runs everything. The server tests also need the repository's `.venv` and the packages in `requirements/product-http.txt` under `.local/product/deps`.

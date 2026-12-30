@@ -1,4 +1,4 @@
-import { expect, test, viewerReady } from "../../../frontend/product/testing/e2e";
+import { approve, expect, test, viewerReady } from "../../../frontend/product/testing/e2e";
 
 test.use({ speed: 40 });
 test("a new restaurant goes from sign-up to a dish guests can turn around", async ({ page }) => {
@@ -40,8 +40,8 @@ test("a new restaurant goes from sign-up to a dish guests can turn around", asyn
   await page.getByRole("link", { name: "Review model" }).click();
   await viewerReady(page);
   await expect(page.getByText("Synthetic sample")).toBeVisible();
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("On the menu")).toBeVisible();
+  await approve(page);
+  await expect(page.getByText("On the menu").first()).toBeVisible();
 
   await page.goto("/studio/publish");
   await expect(page.getByRole("button", { name: "Publish menu" })).toBeDisabled();

@@ -12,7 +12,7 @@ import { find, newId, type MockStore } from "./store";
 export const SCENARIOS = ["smooth", "retakes", "extra", "offline", "sparse"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-type Point = Omit<Viewpoint, "state">;
+type Point = Pick<Viewpoint, "id"> & Pick<CameraPose, "azimuthDeg" | "elevationDeg">;
 const ring = (name: string, count: number, elevationDeg: number, offset = 0): Point[] =>
   Array.from({ length: count }, (_, i) => ({ id: `${name}-${offset + (i * 360) / count}`, azimuthDeg: offset + (i * 360) / count, elevationDeg }));
 export const PLAN: readonly Point[] = [...ring("low", 12, 30), ...ring("high", 4, 60, 45)];

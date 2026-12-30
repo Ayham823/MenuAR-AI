@@ -2,11 +2,11 @@ import { AlertCircle, Camera, CheckCircle2, ImagePlus, Trash2 } from "lucide-rea
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams, Link } from "react-router";
 import { ServiceError } from "../../contracts/services";
-import { ALLERGENS, DIETS, type Allergen, type Category, type Diet, type Dish, type DishInput, type Restaurant } from "../../contracts/types";
+import { ALLERGENS, DIETS, NUTRIENTS, type Allergen, type Category, type Diet, type Dish, type DishInput, type Nutrition, type Restaurant } from "../../contracts/types";
 import { Badge, Button, Card, Checkbox, ChipToggle, Confirm, EmptyState, IconButton, Loaded, Notice, PageHead, Select, Switch, TextArea, TextField, errorText, useAction, useToast } from "../../design";
 import { t } from "../../i18n";
 import { atMost, required, useTextForm } from "../../lib/form";
-import { parsePrice } from "../../lib/format";
+import { parseAmount, parsePrice } from "../../lib/format";
 import { IMAGE_TYPES, prepareImage } from "../../lib/image";
 import { publishIssues } from "../../lib/rules";
 import { useRefresh, useServices } from "../../services";
@@ -45,7 +45,8 @@ function Details({ dish, categories, restaurant }: { dish: Dish; categories: Cat
 const list = (text: string) => [...new Set(text.split(",").map((item) => item.trim()).filter(Boolean))];
 function DishForm({ dish, categories, restaurant, submitLabel, save, aside }: { dish?: Dish; categories: Category[]; restaurant: Restaurant; submitLabel: string; save(input: DishInput): Promise<() => void>; aside?: React.ReactNode }) {
   const price = (value: string) => { const minor = parsePrice(value); return minor === null || minor <= 0 ? t("field.price") : undefined; };
-  const form = useTextForm({ name: dish?.name ?? "", description: dish?.description ?? "", price: dish ? (dish.priceMinor / 100).toFixed(2) : "", ingredients: dish?.ingredients.join(", ") ?? "", categoryId: dish?.categoryId ?? categories[0]!.id }, { name: required(t("dish.name"), 80), price, description: atMost(400), ingredients: atMost(600) });
+  const amount = (value: string) => (parseAmount(value) === undefined ? t("field.amount") : undefined), stated = (key: (typeof NUTRIENTS)[number]) => String(dish?.nutrition?.[key] ?? "");
+  const form = useTextForm({ energyKcal: stated("energyKcal"), proteinG: stated("proteinG"), carbohydrateG: stated("carbohydrateG"), fatG: stated("fatG"), name: dish?.name ?? "", description: dish?.description ?? "", price: dish ? (dish.priceMinor / 100).toFixed(2) : "", ingredients: dish?.ingredients.join(", ") ?? "", categoryId: dish?.categoryId ?? categories[0]!.id }, { name: required(t("dish.name"), 80), price, description: atMost(400), ingredients: atMost(600), energyKcal: amount, proteinG: amount, carbohydrateG: amount, fatG: amount });
   const first = { allergens: dish?.allergens ?? [], confirmed: dish?.allergensConfirmed ?? false, diets: dish?.diets ?? [], available: dish?.available ?? true };
   const [extra, setExtra] = useState(first), { busy, run } = useAction(), saved = useRef(false);
   const dirty = form.dirty || JSON.stringify(extra) !== JSON.stringify(first), blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saved.current && currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search);
@@ -55,12 +56,14 @@ function DishForm({ dish, categories, restaurant, submitLabel, save, aside }: { 
     event.preventDefault();
     if (!form.submit(event.currentTarget)) return;
     const { name, description, ingredients, categoryId } = form.values;
-    await run(() => save({ name: name.trim(), description: description.trim(), categoryId, priceMinor: parsePrice(form.values.price)!, ingredients: list(ingredients), allergens: extra.allergens, allergensConfirmed: extra.confirmed, diets: extra.diets, available: extra.available }), (done) => { saved.current = true; done(); setTimeout(() => { saved.current = false; }); });
+    const facts = Object.fromEntries(NUTRIENTS.map((key) => [key, parseAmount(form.values[key]) ?? null])) as Nutrition;
+    await run(() => save({ nutrition: NUTRIENTS.some((key) => facts[key] !== null) ? facts : null, name: name.trim(), description: description.trim(), categoryId, priceMinor: parsePrice(form.values.price)!, ingredients: list(ingredients), allergens: extra.allergens, allergensConfirmed: extra.confirmed, diets: extra.diets, available: extra.available }), (done) => { saved.current = true; done(); setTimeout(() => { saved.current = false; }); });
   }
   const symbol = new Intl.NumberFormat("en-US", { style: "currency", currency: restaurant.currency }).formatToParts(0).find((part) => part.type === "currency")!.value;
   return <form className="dish-form" noValidate onSubmit={submit}><div className="stack" style={{ "--gap": "24px" } as React.CSSProperties}>
     <Card className="stack"><TextField label={t("dish.name")} {...form.bind("name")} /><div className="pair"><TextField label={t("dish.price")} inputMode="decimal" prefix={symbol} {...form.bind("price")} /><Select label={t("dish.category")} {...form.bind("categoryId")}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</Select></div><TextArea label={t("dish.description")} optional {...form.bind("description")} /><TextField label={t("dish.ingredients")} optional hint={t("dish.ingredientsHint")} {...form.bind("ingredients")} /></Card>
     <Card><fieldset className="stack"><legend><h2 style={{ fontSize: "var(--t-lg)" }}>{t("dish.allergens")}</h2><span className="muted small">{t("dish.allergensHint")}</span></legend><div className="chips" style={{ marginTop: 14 }}>{ALLERGENS.map((item: Allergen) => <ChipToggle key={item} label={t(`allergen.${item}`)} checked={extra.allergens.includes(item)} onChange={(event) => setExtra({ ...extra, confirmed: false, allergens: flip(extra.allergens, item, event.target.checked) })} />)}</div><Checkbox label={t("dish.allergensConfirm")} hint={t("dish.allergensConfirmHint")} checked={extra.confirmed} onChange={(event) => setExtra({ ...extra, confirmed: event.target.checked })} /></fieldset></Card>
+    <Card className="stack"><div><h2 style={{ fontSize: "var(--t-lg)" }}>{t("guest.nutrition")}</h2><p className="muted small">{t("dish.nutritionHint")}</p></div><div className="nutrients">{NUTRIENTS.map((key) => <TextField key={key} label={`${t(`nutrition.${key}`)} (${key === "energyKcal" ? "kcal" : "g"})`} inputMode="decimal" {...form.bind(key)} />)}</div></Card>
     <Card className="stack"><fieldset><legend className="label" style={{ marginBottom: 10 }}>{t("dish.diets")}</legend><div className="chips">{DIETS.map((item: Diet) => <ChipToggle key={item} label={t(`diet.${item}`)} checked={extra.diets.includes(item)} onChange={(event) => setExtra({ ...extra, diets: flip(extra.diets, item, event.target.checked) })} />)}</div></fieldset><div><Switch label={t("dish.available")} checked={extra.available} onChange={(available) => setExtra({ ...extra, available })} /><p className="muted small">{t("dish.availableHint")}</p></div></Card>
     {(dirty || !dish) && <div className="save-bar on-night"><span className="small">{dirty ? t("dish.unsaved") : ""}</span><Button look="lime" type="submit" busy={busy}>{submitLabel}</Button></div>}
   </div>{aside && <aside className="stack">{aside}</aside>}

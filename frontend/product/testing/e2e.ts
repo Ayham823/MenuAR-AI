@@ -1,6 +1,7 @@
 /** Shared browser-test setup. tests/product_ui/e2e takes Playwright from here. */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
+import decode from "jsqr";
 
 export { devices, expect, type Page } from "@playwright/test";
 export const id = (n: number) => n.toString(16).padStart(32, "0");
@@ -43,3 +44,29 @@ export async function accessibilityIssues(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
 }
 export const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Approving asks every question first. */
+export async function approve(page: Page, button = "Approve") {
+  await page.getByRole("button", { name: button, exact: button === "Approve" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Approve version/ });
+  for (const row of await dialog.getByRole("group").all()) await row.getByText("Looks right", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Yes, approve it" }).click();
+  await expect(dialog).toBeHidden();
+}
+/** What a decoder that knows nothing about the generator reads in a saved picture. `part` is a share of it: left, top, width, height. */
+export async function readQr(page: Page, data: Buffer, type: string, part = [0, 0, 1, 1]): Promise<string | undefined> {
+  const { width, height, pixels } = await page.evaluate(async ({ url, part: [x, y, w, h] }) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!, [across, down] = [image.naturalWidth * w!, image.naturalHeight * h!];
+    canvas.width = 900;
+    canvas.height = Math.round((900 * down) / across);
+    pen.drawImage(image, image.naturalWidth * x!, image.naturalHeight * y!, across, down, 0, 0, canvas.width, canvas.height);
+    const bytes = pen.getImageData(0, 0, canvas.width, canvas.height).data;
+    let text = "";
+    for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+    return { width: canvas.width, height: canvas.height, pixels: btoa(text) };
+  }, { url: `data:${type};base64,${data.toString("base64")}`, part });
+  return decode(new Uint8ClampedArray(Buffer.from(pixels, "base64")), width, height)?.data;
+}
