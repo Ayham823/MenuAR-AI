@@ -10,6 +10,9 @@ from io import BytesIO
 VERSION = "photo-quality-v1"
 BLURRED = 2.5
 SOFT = 8.0
+# Around a turning plate the background holds still, so little movement alone is not a repeat.
+# Different views that barely moved kept at most 0.57 of their points, repeated ones at least 0.73.
+SAME_VIEW = 0.65
 DARK, BRIGHT = 20, 240
 HIGHLIGHT = 250
 MANY_HIGHLIGHTS = 0.02
@@ -72,7 +75,8 @@ def compare(before, after):
     moved, survived = motion(first, second)
     if survived < Limits().lost or moved == float("inf"):
         return None, round(survived, 3), False
-    return round(moved, 5), round(survived, 3), moved < Limits().repeat
+    repeat = moved < Limits().repeat and survived >= SAME_VIEW
+    return round(moved, 5), round(survived, 3), repeat
 
 
 def original(data):

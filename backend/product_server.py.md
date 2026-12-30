@@ -21,7 +21,7 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Research provider.** Pass `decision_provider` to `create_app`: an object with a `name` that maps `DecisionInput` to `DecisionOutput`. When it fails or needs more than 1.5 seconds, the screening decides and the record says why.
 
-**Pictures.** `GET /images/{id}?w=400` or `w=800` gives a narrower copy under the same access rules. `POST /models/{id}/poster` stores a still picture of a model; guests get it only while that model is shown. `PATCH /dishes` with `ids` and `available` or `published` changes all named dishes or none.
+**Pictures.** `GET /images/{id}?w=400` or `w=800` gives a narrower copy under the same access rules. `POST /models/{id}/poster` stores a still picture of a model; guests get it only while that model is shown. `PATCH /dishes` with `ids` and `available`, `published` or `categoryId` changes all named dishes or none.
 
 **Build record.** `record.json` is written before the job shows as ended, so an ended build that reached the engine has one unless writing it failed, which is logged.
 

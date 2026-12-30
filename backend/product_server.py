@@ -163,6 +163,7 @@ class DishBatch(Input):
     ids: list[str] = Field(min_length=1, max_length=store.MAX_DISHES)
     available: bool | None = None
     published: bool | None = None
+    categoryId: str | None = None
 
 
 def blank(name, email):
@@ -316,8 +317,9 @@ def operation(s, method, path, b, query):
         # All dishes change or none: the caller saves only after the last one succeeded.
         change = DishBatch.model_validate(b)
         for ident in dict.fromkeys(change.ids):
-            if change.available is not None:
-                operation(s, method, f"dishes/{ident}", dict(available=change.available), query)
+            fields = change.model_dump(include={"available", "categoryId"}, exclude_none=True)
+            if fields:
+                operation(s, method, f"dishes/{ident}", fields, query)
             if change.published is not None:
                 body = dict(published=change.published)
                 operation(s, "PUT", f"dishes/{ident}/publication", body, query)

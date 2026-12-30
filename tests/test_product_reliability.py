@@ -524,6 +524,12 @@ class PlatformTests(Case):
         self.assertFalse(any(d["published"] for d in self.a.get(API + "/dishes").json()))
         done = self.a.patch(API + "/dishes", json=dict(ids=both, available=False)).json()
         self.assertEqual([d["available"] for d in done], [False, False])
+        other = self.a.post(API + "/categories", json={"name": "Drinks"}).json()["id"]
+        moved = self.a.patch(API + "/dishes", json=dict(ids=both, categoryId=other)).json()
+        self.assertEqual({d["categoryId"] for d in moved}, {other})
+        self.assertEqual([d["available"] for d in moved], [False, False])
+        lost = self.a.patch(API + "/dishes", json=dict(ids=both, categoryId="none"))
+        self.assertEqual(lost.status_code, 404)
         b, _ = self.restaurant("b")
         stolen = b.patch(API + "/dishes", json=dict(ids=[self.dish_a], available=True))
         self.assertEqual(stolen.status_code, 404)
@@ -607,6 +613,35 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(seen["colmap-surface-v2"], ["ai.engine_trace", "scripts.surface"])
         self.assertEqual(seen["outline-hull-v1"], ["ai.engine_trace", "backend.outline_trial"])
         self.assertEqual(seen["burger-profile-v1"][0], "ai.burger_profile")
+
+
+def turntable(angle, shift=0):
+    """A patterned table that holds still, with a patterned plate that turns on it."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    def pattern(seed, low, high, shape, cell):
+        cells = np.random.default_rng(seed).integers(low, high, shape, "uint8")
+        return Image.fromarray(np.kron(cells, np.ones((cell, cell), "uint8")))
+
+    table, plate = pattern(3, 30, 250, (24, 32), 20), pattern(4, 60, 250, (30, 30), 8)
+    mask, out = Image.new("L", (240, 240)), BytesIO()
+    ImageDraw.Draw(mask).ellipse((0, 0, 239, 239), fill=255)
+    table.paste(plate.rotate(angle), (200 + shift, 120), mask)
+    table.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+@unittest.skipUnless(find_spec("cv2"), "requires OpenCV")
+class RepeatTests(unittest.TestCase):
+    def test_a_turned_plate_is_a_new_view_and_the_same_view_is_a_repeat(self):
+        from ai.frame_selection import Limits
+        from backend.product_quality import compare
+
+        moved, _, repeat = compare(turntable(0), turntable(30))
+        self.assertLess(moved, Limits().repeat)
+        self.assertFalse(repeat)
+        self.assertTrue(compare(turntable(0), turntable(0, 1))[2])
 
 
 class RecordTests(unittest.TestCase):
