@@ -221,9 +221,15 @@ def find(rows, key):
 
 def guest_model(model):
     """What a guest may know about a model. Notes and captures stay with the restaurant."""
+    from backend.product_size import unknown
+
     hidden = ("defects", "glbSha256", "verification")
+    measured = model["measurement"]
     return {k: v for k, v in model.items() if k not in hidden} | dict(
-        sessionId=None, reviewNote=None, verification=dict(status=verification_of(model)["status"])
+        sessionId=None,
+        reviewNote=None,
+        verification=dict(status=verification_of(model)["status"]),
+        measurement=measured if measured["status"] == "verified" else unknown(),
     )
 
 

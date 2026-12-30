@@ -9,6 +9,7 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 | `product_queue.py` | The build worker. One build at a time; waiting builds survive a restart |
 | `product_rebuild.py` | Engine, geometry check and publication of the files of one build |
 | `product_engines.py` | `GET /engines`, build measurements, reading the check result. Product facts are in `configs/product-engines.json` |
+| `product_size.py` | Real size from a printed card and a ruler |
 | `product_quality.py` | Measurements of one photo |
 | `product_decision.py` | E06 boundary: provider, time limit, fallback, record |
 | `product_records.py` | `record.json` per build and the separation of training, validation and testing |
@@ -28,6 +29,8 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 **Build record.** `record.json` is written before the job shows as ended, so an ended build that reached the engine has one unless writing it failed, which is logged.
 
 **Walk captures.** An engine with `walk` in `configs/product-engines.json` takes up to 100 photos in order from one slow walk; every other engine takes at most 24. The order is the order of arrival, so a client sends one photo at a time.
+
+**Real size.** With `sizeCardMm` on the capture, an engine with `sizeCard` gives an estimated size after a passed check. `PUT /models/{id}/measurement` with the length from a ruler makes it `verified` when both agree within 5%. That limit is a product rule, not a measured accuracy. Guests get verified sizes only, and AR stays `display_only`.
 
 **Private data.** Restaurant photos cannot be assigned to training, validation or testing. A photo with a stored location is not kept as sent.
 

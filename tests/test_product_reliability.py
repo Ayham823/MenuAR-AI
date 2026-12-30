@@ -776,6 +776,87 @@ class WalkTests(Case):
                 self.assertRaises(ValueError, load, path)
 
 
+@unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+class SizeTests(Case):
+    FOUND = dict(status="estimated", spread=0.01, dimensions_m=[0.12, 0.11, 0.07])
+
+    def sized(self, result, card=50):
+        """A finished model whose engine reads the card, with a stand-in for the photo step."""
+        from backend.product_engines import PRODUCT
+
+        level = "outline-hull-v1"
+        with (
+            patch.dict(
+                PRODUCT, {level: PRODUCT[level] | dict(sizeCard=dict(markerId=0, sideMm=50))}
+            ),
+            patch("ai.real_size.measure_run", side_effect=result) as step,
+            patch("backend.product_rebuild.run_engine", built),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
+            new = dict(dishId=self.dish_a, engine=level) | ({"sizeCardMm": card} if card else {})
+            session = self.a.post(API + "/capture-sessions", json=new).raise_for_status().json()
+            self.assertEqual(session["sizeCardMm"], card)
+            url = f"{API}/capture-sessions/{session['id']}"
+            for i in range(4):
+                self.a.post(url + "/frames", files=picture(i)).raise_for_status()
+            self.a.patch(url, json={"status": "incomplete"}).raise_for_status()
+            job = self.a.post(API + "/jobs", json={"sessionId": session["id"]}).json()
+            job = self.ended(self.a, job)
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        return self.a.get(f"{API}/models/{job['modelId']}").json(), step
+
+    def test_a_size_is_verified_only_by_a_ruler_and_only_then_public(self):
+        model, step = self.sized(lambda *_: dict(self.FOUND))
+        self.assertEqual(step.call_args.args[2:], (50, 0))
+        self.assertEqual(model["measurement"]["status"], "estimated")
+        self.assertEqual(model["assets"]["scale"], "display_only")
+        path = f"{API}/models/{model['id']}"
+        self.a.post(path + "/review", json={"approve": True}).raise_for_status()
+        self.a.put(f"{API}/dishes/{self.dish_a}/publication", json={"published": True})
+        self.a.put(API + "/publication", json={"published": True}).raise_for_status()
+
+        def shown():
+            menu = self.guest.get(API + "/public/menus/a").raise_for_status().json()
+            return menu["dishes"][0]["model"]["measurement"]
+
+        self.assertIsNone(shown()["dimensionsM"]["value"])
+        for length, status in ((0.15, "estimated"), (0.118, "verified"), (0.15, "estimated")):
+            answer = self.a.put(path + "/measurement", json={"lengthM": length}).json()
+            measured = answer["measurement"]
+            self.assertEqual(measured["status"], status)
+            self.assertEqual(shown()["status"] == "verified", status == "verified")
+            if status == "estimated":
+                self.assertEqual(measured["dimensionsM"]["reason"], "size_card_disagrees")
+                self.assertIsNone(measured["reference"])
+                self.assertIsNone(shown()["dimensionsM"]["value"])
+        for wrong in (0, -1, 5, "0.1", True, None):
+            answer = self.a.put(path + "/measurement", json={"lengthM": wrong})
+            self.assertEqual(answer.status_code, 422)
+
+    def test_a_missing_card_or_a_failed_step_never_costs_the_model(self):
+        unclear = dict(status="needs_calibration", reason="marker_not_seen_enough")
+        for result, card, reason in (
+            (lambda *_: dict(unclear), 50, "size_card_not_seen"),
+            (ValueError("broken"), 50, "size_card_unclear"),
+            (lambda *_: dict(self.FOUND), None, "no_size_card"),
+        ):
+            model, _ = self.sized(result, card)
+            self.assertEqual(model["measurement"]["dimensionsM"]["reason"], reason)
+            answer = self.a.put(f"{API}/models/{model['id']}/measurement", json={"lengthM": 0.1})
+            self.assertEqual(answer.json()["error"]["reason"], "no_size_card")
+
+    def test_the_card_needs_an_engine_that_reads_it_and_a_sane_side(self):
+        for level, side, reason in (
+            ("plate-orbit-v1", 50, "size_card_not_supported"),
+            ("outline-hull-v2", 30, "size_card_range"),
+            ("outline-hull-v2", "50", "size_card_range"),
+        ):
+            new = dict(dishId=self.dish_a, engine=level, sizeCardMm=side)
+            answer = self.a.post(API + "/capture-sessions", json=new)
+            self.assertEqual(answer.status_code, 422)
+            self.assertEqual(answer.json()["error"]["reason"], reason)
+
+
 class RecordTests(unittest.TestCase):
     def test_private_data_never_becomes_training_data(self):
         private = dict(dataClass=records.PRIVATE, group="dish")

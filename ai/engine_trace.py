@@ -14,6 +14,7 @@ in the working folder. There is no percentage, because no engine measures one.
 
 from __future__ import annotations
 
+import importlib
 import os
 import runpy
 import sys
@@ -134,6 +135,15 @@ def main(argv: list[str]) -> int:
         wrap(plate_orbit, "hull_mesh", step="shape")
     except ImportError:
         pass
+    # an engine module that runs as __main__ cannot be wrapped, only the libraries that it calls
+    for library, name, step in (
+        ("pycolmap", "extract_features", "align"),
+        ("ai.food_cut", "model_tracks", "shape"),
+    ):
+        try:
+            wrap(importlib.import_module(library), name, step=step)
+        except (ImportError, AttributeError):
+            pass
     code = 0
     try:
         runpy.run_module(module, run_name="__main__", alter_sys=False)

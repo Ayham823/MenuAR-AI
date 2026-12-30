@@ -31,6 +31,7 @@
       "recommendedPhotos": 90,
       "rounds": null,
       "walk": {"secondsBetweenPhotos": 0.5, "longestSide": 1280},
+      "sizeCard": {"markerId": 0, "sideMm": 50},
       "capabilities": ["textured_surface", "closed_surface"],
       "captureRequirements": ["patterned_table", "overlapping_views", "whole_dish_in_view"],
       "hardware": {"gpu": "not_used", "cpuThreads": 4, "peakMemoryBytes": 2210000000}

@@ -4,6 +4,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -108,6 +109,36 @@ class RealSizeTest(unittest.TestCase):
         np.testing.assert_allclose(
             result["dimensions_m"], np.array([0.3, 0.2, 0.1]) * factor, atol=1e-4
         )
+
+    def test_resized_files_keep_everything_but_the_size(self):
+        import cv2
+
+        from ai import real_size
+        from ai.textured_ar import glb, read_glb, read_usdz
+
+        positions = np.float32([[0, 0, 0], [0.2, 0, 0], [0, 0.1, 0], [0, 0, 0.3]])
+        faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+        uvs = np.float32([[0.1, 0.2], [0.9, 0.2], [0.1, 0.8], [0.7, 0.7]])
+        picture = cv2.imencode(".jpg", np.full((8, 8, 3), 90, np.uint8))[1].tobytes()
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            source = folder / "model.glb"
+            source.write_bytes(glb(positions, faces, uvs, picture))
+            before = source.read_bytes()
+            files = real_size.resize(source, 0.6, folder, "real")
+            self.assertEqual(source.read_bytes(), before)
+            for kind, read in (("glb", read_glb), ("usdz", read_usdz)):
+                data = (folder / files[kind]["name"]).read_bytes()
+                self.assertEqual(sha256(data).hexdigest(), files[kind]["sha256"])
+                made = read(data)
+                np.testing.assert_allclose(made["positions"], positions * 0.6, atol=1e-6)
+                np.testing.assert_array_equal(made["faces"], faces)
+                np.testing.assert_allclose(made["uvs"], uvs, atol=1e-6)
+                self.assertEqual(made["texture"], picture)
+            with self.assertRaises(FileExistsError):
+                real_size.resize(source, 0.6, folder, "real")
+            with self.assertRaises(ValueError):
+                real_size.resize(source, 0, folder, "other")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ from ai.contracts.capture import (
 from ai.contracts.core import ArtifactRef
 from ai.contracts.decision import DecisionInput
 from backend import product_quality as quality
+from backend import product_size as size
 from backend import product_store as store
 from backend.product_decision import Screening, automatic_capture, run
 from backend.product_engines import DEFAULT, ENGINES, PRODUCT
@@ -48,6 +49,7 @@ def session_view(session):
             and session["status"] == "incomplete"
             and not session["jobId"]
         ),
+        sizeCardMm=session.get("sizeCardMm"),
     )
 
 
@@ -292,6 +294,15 @@ def process(db, req, s, method, path, b, root):
         forget_poster(db, s, model)
         model["assets"]["posterUrl"] = url
         return owner_model(model)
+    if method == "PUT" and path == f"models/{key}/measurement":
+        model = find(s["models"], key)
+        length = b.get("lengthM")
+        low, high = size.LENGTH_M
+        check(type(length) in (int, float) and low <= length <= high, 422, "length_range")
+        check(model["measurement"]["dimensionsM"]["value"], 409, "no_size_card")
+        card_mm = find(s["sessions"], model["sessionId"])["sizeCardMm"]
+        model["measurement"] = size.confirm(model["measurement"], length, card_mm)
+        return owner_model(model)
     if method == "GET" and path == "storage":
         return store.usage(db, s)
     if method == "PUT" and path == "restaurant" and isinstance(b.get("branding"), dict):
@@ -324,6 +335,11 @@ def process(db, req, s, method, path, b, root):
         stamp = now()
         level = b.get("engine", DEFAULT)
         check(level in ENGINES)
+        card_mm = b.get("sizeCardMm")
+        if card_mm is not None:
+            check(PRODUCT[level]["sizeCard"], 422, "size_card_not_supported")
+            low, high = size.CARD_MM
+            check(type(card_mm) in (int, float) and low <= card_mm <= high, 422, "size_card_range")
         check(len(s["sessions"]) < store.MAX_SESSIONS, 409, "too_many_captures")
         session = dict(
             id=uid(),
@@ -336,6 +352,7 @@ def process(db, req, s, method, path, b, root):
             createdAt=stamp,
             updatedAt=stamp,
             jobId=None,
+            sizeCardMm=card_mm,
         )
         s["sessions"].insert(0, session)
         return session_view(session)

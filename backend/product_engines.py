@@ -29,6 +29,7 @@ def load(path=CONFIG, catalog=None):
     for ident, item in engines.items():
         low, best, rounds = item["minimumPhotos"], item["recommendedPhotos"], item["rounds"]
         walk = item.setdefault("walk", None)
+        item.setdefault("sizeCard", None)
         most = MOST_WALK if walk else MOST_PHOTOS
         if ident not in catalog or not 4 <= low <= best <= most:
             raise ValueError(f"Invalid product engine {ident}")
@@ -75,6 +76,7 @@ def describe(ident):
         recommendedPhotos=item["recommendedPhotos"],
         rounds=item["rounds"],
         walk=item["walk"],
+        sizeCard=item["sizeCard"],
         captureRequirements=item["captureRequirements"],
         availability=dict(available=not missing, reasons=list(missing)),
         hardware=item["hardware"],

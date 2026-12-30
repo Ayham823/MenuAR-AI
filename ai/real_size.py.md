@@ -18,6 +18,9 @@ are assumed.
 | `marker_seen_from_one_side` | Under 15 degrees between the photos |
 | `marker_does_not_fit` | The photos contradict each other, for example because the marker moved |
 
+`resize(<GLB>, <display_factor>, <folder>, <name>)` writes a new GLB and USDZ at real size and returns their
+names, hashes and sizes. The original stays, and existing files are never replaced.
+
 **Tested so far (simulation).** A marker was drawn into the 40 traced photos (640 by 360 px) of each of
 four real burgers, as if the food were 120 mm wide. The scale came back 0.3% to 0.9% too large with a
 50 mm marker and 0.7% to 2.1% with 30 mm. The cameras were taken as exact, so this leaves out their

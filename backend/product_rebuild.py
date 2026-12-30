@@ -12,7 +12,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from backend import product_records
+from backend import product_records, product_size
 from backend.atomic import read_json, write_json
 from backend.playground import VERSIONS, cancelled, prepare, run_engine, run_measured
 from backend.product_engines import DEFAULT, ENGINES, PRODUCT, diagnostics, unverified, verification
@@ -258,6 +258,15 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
         if built and check is not None and check["status"] != "failed":
             progress.enter("package")
             assets, sums = publish_files(root, folder, level, trial, mid)
+            card_mm = find(progress.state()["sessions"], sid).get("sizeCardMm")
+            passed = check["status"] == "passed"
+            output = folder / level / "output"
+            size = product_size.from_card(
+                PRODUCT[level]["sizeCard"] if passed else None,
+                card_mm,
+                output,
+                output / (trial["model"] + ".glb"),
+            )
         with db:
             db.execute("BEGIN IMMEDIATE")
             state = progress.state()
@@ -287,11 +296,7 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
                     assets=dict(**assets, posterUrl=None, scale="display_only"),
                     triangles=trial["metrics"]["triangles"],
                     photoCount=len(images),
-                    measurement=dict(
-                        status="needs_calibration",
-                        dimensionsM=dict(value=None, knowledge="unknown"),
-                        reference=None,
-                    ),
+                    measurement=size,
                     provenance="reconstruction",
                     createdAt=now(),
                 )

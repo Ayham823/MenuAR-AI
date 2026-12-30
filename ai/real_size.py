@@ -7,6 +7,7 @@ result is ``estimated`` at best: only a second, independent measurement can conf
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -112,4 +113,41 @@ def measure_run(output: Path, glb: Path, side_mm: float, marker_id: int = 0) -> 
         "dimensions_m": [
             round(float(v), 4) for v in (max(size[0], size[2]), min(size[0], size[2]), size[1])
         ],
+    }
+
+
+def resize(glb: Path, factor: float, folder: Path, name: str) -> dict:
+    """Write ``name.glb`` and ``name.usdz`` at real size. The original stays as it is."""
+    from ai import textured_ar
+
+    if not (np.isfinite(factor) and factor > 0):
+        raise ValueError("the factor must be positive")
+    targets = {kind: folder / f"{name}.{kind}" for kind in ("glb", "usdz")}
+    if any(path.exists() for path in targets.values()):
+        raise FileExistsError(f"{name} already exists; models are never replaced")
+    model = textured_ar.read_glb(glb.read_bytes())
+    positions = (model["positions"].astype(float) * factor).astype(np.float32)
+    surface = positions, model["faces"], model["uvs"], model["texture"]
+    data = {
+        "glb": textured_ar.glb(*surface, orm_jpeg=model["orm"]),
+        "usdz": textured_ar.usdz(*surface, orm_jpeg=model["orm"]),
+    }
+    for made in (textured_ar.read_glb(data["glb"]), textured_ar.read_usdz(data["usdz"])):
+        if (
+            not np.array_equal(made["faces"], model["faces"])
+            or made["texture"] != model["texture"]
+            or np.abs(made["positions"] - positions).max() > 1e-5
+            or np.abs(made["uvs"] - model["uvs"]).max() > 1e-5
+        ):
+            raise RuntimeError("the resized model differs from the original")
+    for kind, path in targets.items():
+        with path.open("xb") as file:
+            file.write(data[kind])
+    return {
+        kind: {
+            "name": path.name,
+            "sha256": sha256(data[kind]).hexdigest(),
+            "bytes": len(data[kind]),
+        }
+        for kind, path in targets.items()
     }
