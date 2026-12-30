@@ -778,7 +778,9 @@ class WalkTests(Case):
 
 @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
 class SizeTests(Case):
-    FOUND = dict(status="estimated", spread=0.01, dimensions_m=[0.12, 0.11, 0.07])
+    FOUND = dict(
+        status="estimated", spread=0.01, dimensions_m=[0.12, 0.11, 0.07], display_factor=0.5
+    )
 
     def sized(self, result, card=50):
         """A finished model whose engine reads the card, with a stand-in for the photo step."""
@@ -820,8 +822,21 @@ class SizeTests(Case):
             return menu["dishes"][0]["model"]["measurement"]
 
         self.assertIsNone(shown()["dimensionsM"]["value"])
+
+        def resize(source, factor, folder, name):
+            self.assertEqual((source.name, factor), (model["id"] + ".glb", 0.5))
+            for ext in ("glb", "usdz"):
+                (folder / f"{name}.{ext}").write_bytes(b"real size")
+
         for length, status in ((0.15, "estimated"), (0.118, "verified"), (0.15, "estimated")):
-            answer = self.a.put(path + "/measurement", json={"lengthM": length}).json()
+            with patch("ai.real_size.resize", resize):
+                answer = self.a.put(path + "/measurement", json={"lengthM": length}).json()
+            metric = status == "verified"
+            self.assertEqual(answer["assets"]["scale"], "metric" if metric else "display_only")
+            for ext in ("glb", "usdz"):
+                data = self.guest.get(answer["assets"][ext + "Url"]).raise_for_status().content
+                self.assertEqual(data == b"real size", metric)
+                self.assertEqual(len(data), answer["assets"][ext + "Bytes"])
             measured = answer["measurement"]
             self.assertEqual(measured["status"], status)
             self.assertEqual(shown()["status"] == "verified", status == "verified")
@@ -832,6 +847,13 @@ class SizeTests(Case):
         for wrong in (0, -1, 5, "0.1", True, None):
             answer = self.a.put(path + "/measurement", json={"lengthM": wrong})
             self.assertEqual(answer.status_code, 422)
+        with patch("ai.real_size.resize", side_effect=OSError("disk")):
+            for file in (self.root / "assets").glob("*-m.*"):
+                file.unlink()
+            answer = self.a.put(path + "/measurement", json={"lengthM": 0.12}).json()
+        self.assertEqual(answer["measurement"]["status"], "verified")
+        self.assertEqual(answer["assets"]["scale"], "display_only")
+        self.guest.get(answer["assets"]["glbUrl"]).raise_for_status()
 
     def test_a_missing_card_or_a_failed_step_never_costs_the_model(self):
         unclear = dict(status="needs_calibration", reason="marker_not_seen_enough")
@@ -855,6 +877,71 @@ class SizeTests(Case):
             answer = self.a.post(API + "/capture-sessions", json=new)
             self.assertEqual(answer.status_code, 422)
             self.assertEqual(answer.json()["error"]["reason"], reason)
+
+
+class AdviceTests(Case):
+    def test_research_advice_is_off_by_default_and_changes_nothing_else(self):
+        import os
+        from hashlib import sha256
+
+        from backend.product_capture import ADVICE, ADVICE_BYTES, snapshot
+        from backend.product_server import token_hash
+
+        new = self.a.post(API + "/capture-sessions", json={"dishId": self.dish_a}).json()
+        token, sid = token_hash(self.a.cookies["product_session"]), new["id"]
+        database = self.root / "product.sqlite"
+        file = self.root / "e06" / "live" / (sha256(sid.encode()).hexdigest() + ".json")
+        file.parent.mkdir(parents=True)
+        good = dict(format=ADVICE, acceptedCount=0, state="advice", target=dict(az=1.0))
+
+        def event(previous=None):
+            return snapshot(database, token, sid, previous, None)
+
+        file.write_text(json.dumps(good))
+        with patch.dict(os.environ):
+            os.environ.pop("MENUAR_E06", None)
+            marker, plain = event()
+        self.assertIsNone(plain["experimental"])
+        with patch.dict(os.environ, MENUAR_E06="1"):
+            marker, told = event()
+            self.assertEqual(told["experimental"], good)
+            same = ("pose", "target", "automaticCapture", "action", "code", "viewpoints")
+            self.assertEqual([plain[k] for k in same], [told[k] for k in same])
+            self.assertIsNone(event(marker))
+            file.write_text(json.dumps(good | dict(state="no_pose")))
+            os.utime(file, ns=(1, 1))
+            marker, told = event(marker)
+            self.assertEqual(told["experimental"]["state"], "no_pose")
+            self.assertIsNone(told["photo"])
+            large = json.dumps(good | dict(note="x" * ADVICE_BYTES))
+            for text in (json.dumps(good | dict(acceptedCount=1)), "{", "[]", "null", large):
+                file.write_text(text)
+                self.assertIsNone(event()[1]["experimental"], text[:40])
+            file.unlink()
+            self.assertIsNone(event()[1]["experimental"])
+
+
+class ResearchPageTests(Case):
+    def test_the_comparison_needs_the_switch_and_a_signed_in_owner(self):
+        import os
+
+        folder = self.root / "outer"
+        app = create_app(folder / "product")
+        path, file = API + "/research/e06", folder / "e06" / "dashboard.json"
+        with TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as owner:
+            account = dict(email="r@example.test", password="local-test-password", name="r")
+            with patch.dict(os.environ, MENUAR_E06="1"):
+                self.assertEqual(owner.get(path).status_code, 401)
+                owner.post(API + "/account/sign-up", json=account).raise_for_status()
+                self.assertEqual(owner.get(path).json()["error"]["reason"], "no_data")
+                file.parent.mkdir(parents=True)
+                file.write_bytes(b'{"kept": "as it is"}')
+                answer = owner.get(path)
+                self.assertEqual((answer.status_code, answer.content), (200, file.read_bytes()))
+                self.assertEqual(answer.headers["cache-control"], "no-store")
+            with patch.dict(os.environ):
+                os.environ.pop("MENUAR_E06", None)
+                self.assertEqual(owner.get(path).status_code, 404)
 
 
 class RecordTests(unittest.TestCase):

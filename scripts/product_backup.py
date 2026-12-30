@@ -66,6 +66,10 @@ def create(root=ROOT, backups=BACKUPS):
                 shutil.copyfile(root / "assets" / name, work / "assets" / name)
             except FileNotFoundError:
                 missing.append(name)
+        for name in (f"{model}-m.{ext}" for model in models for ext in ("glb", "usdz")):
+            # Only a model with a verified size has these.
+            if (root / "assets" / name).is_file():
+                shutil.copyfile(root / "assets" / name, work / "assets" / name)
         files = {p.relative_to(work).as_posix(): p for p in sorted(work.rglob("*")) if p.is_file()}
         manifest = dict(
             format=FORMAT,

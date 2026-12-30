@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import secrets
 import sqlite3
 import time
@@ -223,7 +224,7 @@ def guest_model(model):
     """What a guest may know about a model. Notes and captures stay with the restaurant."""
     from backend.product_size import unknown
 
-    hidden = ("defects", "glbSha256", "verification")
+    hidden = ("defects", "displayFactor", "glbSha256", "verification")
     measured = model["measurement"]
     return {k: v for k, v in model.items() if k not in hidden} | dict(
         sessionId=None,
@@ -481,6 +482,7 @@ def dispatch(db, req, res, path, b, root):
         name = path.split("/", 1)[1]
         check(len(name.split(".")) == 2 and name.split(".")[1] in ("glb", "usdz"), 404)
         mid, ext = name.split(".")
+        mid = mid.removesuffix("-m")
         owner = db.execute(
             "SELECT data FROM owners JOIN assets USING(email) WHERE assets.id=?", (mid,)
         ).fetchone()
@@ -491,6 +493,12 @@ def dispatch(db, req, res, path, b, root):
         media = "model/gltf-binary" if ext == "glb" else "model/vnd.usdz+zip"
         return send_file(req, root / "assets" / name, media, CACHE_SHORT, "gzip", ".gz")
     check(row, 401, "signed_out")
+    if method == "GET" and path == "research/e06":
+        # Results of the optional E06 comparison, unchanged. Only this one file, never a listing.
+        check(os.environ.get("MENUAR_E06") == "1", 404)
+        file = root.parent / "e06" / "dashboard.json"
+        check(file.is_file() and file.stat().st_size <= 8 * 1024**2, 404, "no_data")
+        return Response(file.read_bytes(), media_type="application/json")
     s = json.loads(row[0])
     if path in ("account/password", "account/sign-out-everywhere") and method == "POST":
         return protect_account(db, req, s, path, b, token)

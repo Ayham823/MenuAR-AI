@@ -93,7 +93,8 @@ def cleanup(database, root):
         left = 0
         for kind, key in rows:
             folder = "runs" if kind == "run" else "assets"
-            names = [key] if kind == "run" else [key + ".glb", key + ".usdz", key + ".glb.gz"]
+            endings = (".glb", ".usdz", ".glb.gz", "-m.glb", "-m.usdz", "-m.glb.gz")
+            names = [key] if kind == "run" else [key + end for end in endings]
             try:
                 if not IDENT.fullmatch(key) or kind not in ("run", "model"):
                     raise ValueError("Invalid stored id")

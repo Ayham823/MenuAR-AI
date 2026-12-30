@@ -35,6 +35,8 @@ class ProductDataTests(unittest.TestCase):
             db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", frame)
 
     def test_backup_while_the_database_is_open_and_restore_elsewhere(self):
+        real_size = self.root / "assets" / f"{MODEL}-m.glb"
+        real_size.write_bytes(b"metric")
         with closing(sqlite3.connect(self.database)) as live:
             live.execute("SELECT * FROM owners").fetchone()
             folder, manifest = product_backup.create(self.root, self.backups)
@@ -42,6 +44,7 @@ class ProductDataTests(unittest.TestCase):
         product_backup.verify(folder)
         target = self.backups.parent / "again"
         product_backup.restore(folder, target)
+        self.assertEqual((target / "assets" / real_size.name).read_bytes(), b"metric")
         facts, issues = product_check.storage(target)
         self.assertEqual((issues, facts["restaurants"], facts["models"]), ([], 1, 1))
         with closing(sqlite3.connect(target / "product.sqlite")) as db:

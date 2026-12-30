@@ -126,7 +126,15 @@ def storage(root):
     if set(models) != assets:
         issues.append("The model list and the model files table differ")
     names = {mid + ext for mid in models for ext in (".glb", ".usdz")}
-    packed = {mid + ".glb.gz" for mid in models}  # optional: models work without it
+    names |= {
+        f"{mid}-m.{ext}"
+        for mid, m in models.items()
+        if m.get("assets", {}).get("scale") == "metric"
+        for ext in ("glb", "usdz")
+    }
+    # Optional: models work without these.
+    extra = (".glb.gz", "-m.glb", "-m.usdz", "-m.glb.gz")
+    packed = {mid + end for mid in models for end in extra}
     present = {p.name for p in (root / "assets").glob("*")}
     issues += [f"Model file {name} is missing" for name in sorted(names - present)]
     for mid, model in models.items():

@@ -30,7 +30,9 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Walk captures.** An engine with `walk` in `configs/product-engines.json` takes up to 100 photos in order from one slow walk; every other engine takes at most 24. The order is the order of arrival, so a client sends one photo at a time.
 
-**Real size.** With `sizeCardMm` on the capture, an engine with `sizeCard` gives an estimated size after a passed check. `PUT /models/{id}/measurement` with the length from a ruler makes it `verified` when both agree within 5%. That limit is a product rule, not a measured accuracy. Guests get verified sizes only, and AR stays `display_only`.
+**Real size.** With `sizeCardMm` on the capture, an engine with `sizeCard` gives an estimated size after a passed check. `PUT /models/{id}/measurement` with the length from a ruler makes it `verified` when both agree within 5%. That limit is a product rule, not a measured accuracy. Guests get verified sizes only. A verified model is served at real size (`scale: metric`) from `-m` files beside the checked ones; another ruler value that disagrees switches back.
+
+**E06 advice.** With `MENUAR_E06=1` the guidance event carries the file of the separate observer in `integration/e06` as `experimental`, if it is about the current photos. It changes no other field. Without the variable it is always `null`.
 
 **Private data.** Restaurant photos cannot be assigned to training, validation or testing. A photo with a stored location is not kept as sent.
 

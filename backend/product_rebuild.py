@@ -224,14 +224,18 @@ def publish_files(root, folder, level, trial, mid):
         os.replace(part, final)
         assets[ext + "Url"] = f"{API}/assets/{mid}.{ext}"
         assets[ext + "Bytes"] = final.stat().st_size
-    # A smaller copy for the way to the phone. Quick Look needs the USDZ file as it is.
-    raw = (target / f"{mid}.glb").read_bytes()
+    pack(target / f"{mid}.glb")
+    return assets, sums
+
+
+def pack(glb):
+    """A smaller copy for the way to the phone. Quick Look needs the USDZ file as it is."""
+    raw = glb.read_bytes()
     packed = gzip.compress(raw, 6, mtime=0)
     if len(packed) < 0.95 * len(raw):
-        part = target / f"{mid}.glb.gz.part"
+        part = glb.with_name(glb.name + ".gz.part")
         part.write_bytes(packed)
-        os.replace(part, target / f"{mid}.glb.gz")
-    return assets, sums
+        os.replace(part, glb.with_name(glb.name + ".gz"))
 
 
 def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress=None, waited=None):
@@ -261,7 +265,7 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
             card_mm = find(progress.state()["sessions"], sid).get("sizeCardMm")
             passed = check["status"] == "passed"
             output = folder / level / "output"
-            size = product_size.from_card(
+            size, factor = product_size.from_card(
                 PRODUCT[level]["sizeCard"] if passed else None,
                 card_mm,
                 output,
@@ -297,6 +301,7 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
                     triangles=trial["metrics"]["triangles"],
                     photoCount=len(images),
                     measurement=size,
+                    displayFactor=factor,
                     provenance="reconstruction",
                     createdAt=now(),
                 )
