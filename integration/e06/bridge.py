@@ -1,4 +1,4 @@
-"""E06 read-only NBV-04 sidecar. Start in its own Python process."""
+"""E06 read-only sidecar for the published PoC-01 release (NBV-04 planner included). Start in its own Python process."""
 
 import json
 import os
@@ -16,8 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 ROOT = Path(__file__).resolve().parents[2]
-PIN = "efdff4b08433233aa51470ecdad79e5731876f2d"
-FILES = ("geometry/views.py", "algorithms/nbv04.py")
+PIN = "f8c6b05410a1cb3db8f39acfeaa58057601364d3"  # PoC-01 as published on main (PR 266)
+FILES = {  # SHA-256 of the Git blobs; views.py and nbv04.py are the same as in NBV-04 (efdff4b)
+    "geometry/views.py": "cbd2ac2716779cd1448e47eda3eb07096fbe866f8c4153cd647e2187ffecf41d",
+    "algorithms/nbv04.py": "aefc016efa1c872a5057a82f67ff4a5dad15fc452eecd724f4a8ccd5fc4213b2",
+    "algorithms/poc01.py": "b8b28ad5fa8ae470c06025bcd63cd28e5337eeb4efe411beaa44e1d00cd08869",
+}
 METHODS = ("mad", "support", "shape")
 FRAME = "object_z_up_degrees"
 
@@ -31,22 +35,25 @@ def runtime():
         base = Path(tmp) / "fa_monbv"
         base.mkdir()
         (base / "__init__.py").touch()
-        for name in FILES:
+        for name, wanted in FILES.items():
             data = subprocess.check_output(
                 ["git", "show", PIN + ":research/fa_monbv/src/fa_monbv/" + name], cwd=ROOT
             )
             hashes[name] = sha256(data).hexdigest()
+            if hashes[name] != wanted:
+                raise RuntimeError(f"{name} is not the published file")
             target = base / name
-            target.parent.mkdir()
+            target.parent.mkdir(exist_ok=True)
             (target.parent / "__init__.py").touch()
             target.write_bytes(data)
         sys.path.insert(0, tmp)
         try:
+            from fa_monbv.algorithms import poc01
             from fa_monbv.algorithms.nbv04 import Planner
             from fa_monbv.geometry import views
         finally:
             sys.path.remove(tmp)
-    return Planner, views, hashes
+    return Planner, views, hashes, poc01
 
 
 class Strict(BaseModel):
@@ -65,6 +72,7 @@ class Case(Strict):
     poses: list[Pose] = Field(min_length=2, max_length=256)
     history: list[str] = Field(min_length=1, max_length=255)
     h: float | None = Field(default=None, ge=0, le=1)
+    target: Literal["cheese", "bun-top"] | None = None  # chosen by a person, never detected
 
     @model_validator(mode="after")
     def validate_set(self):
@@ -77,7 +85,7 @@ class Case(Strict):
 
 def compare(case):
     start = perf_counter()
-    planner, _, _ = runtime()
+    planner, _, _, poc01 = runtime()
     index = {p.id: i for i, p in enumerate(case.poses)}
     past = [index[name] for name in case.history]
     plan = planner([(p.az, p.el) for p in case.poses])
@@ -85,6 +93,16 @@ def compare(case):
     for method in METHODS:
         j, scores = plan.decide(method, past, h=case.h)
         options[method] = dict(target=case.poses[j].model_dump(), score=float(scores[j]))
+    j, applied = poc01.guided(plan, past, case.target)
+    total, overlap, gain = poc01.explain(plan, past)
+    guided = dict(
+        target=case.poses[j].model_dump(),
+        manualTarget=case.target,
+        bandApplied=applied,
+        total=float(total[j]),
+        overlap=float(overlap[j]),
+        gain=float(gain[j]),
+    )
     digest = sha256(json.dumps(case.model_dump(), sort_keys=True).encode()).hexdigest()
     return dict(
         pin=PIN,
@@ -93,6 +111,7 @@ def compare(case):
         advisoryOnly=True,
         shapeFallback=case.h is None,
         options=options,
+        guided=guided,
         elapsedMs=round(1000 * (perf_counter() - start), 3),
     )
 

@@ -1,20 +1,75 @@
 # E06 experimental bridge
 
-Run from the repository root using the product Python environment. No research checkout or research environment is used. The two original NBV-04 modules are loaded in a separate interpreter from Git commit efdff4b08433233aa51470ecdad79e5731876f2d. The Git objects must be available. No PoC-01 changes are included.
+Connects the published FA-MONBV PoC-01 release to the product, as an experiment that steers nothing. Off unless `MENUAR_E06=1`. The research folder and its environment are never used: the three planner files are read from Git commit `f8c6b05410a1cb3db8f39acfeaa58057601364d3` (PR 266) and refused when a SHA-256 differs. NBV-15 stays reserved for the final research integration.
 
-PowerShell replay and reference checks:
-```
-.venv/Scripts/python.exe -I -B integration/e06/check.py
-```
+Run from the repository root with the product Python environment.
 
-Opt-in loopback service, in a dedicated terminal:
 ```
 $env:MENUAR_E06="1"
 .venv/Scripts/python.exe -I -B integration/e06/bridge.py
+.venv/Scripts/python.exe -B integration/e06/observer.py
 ```
 
-GET /health, POST /e06/compare on 127.0.0.1:5196. Stop with Ctrl+C. Disabled by default. The product server is unchanged. Call shadow.observe on a background task with a single session's pose context. Keep the original decision. Never supply frames, user IDs or credentials. No live steering.
+Use one terminal for each. The bridge answers `GET /health` and `POST /e06/compare` on 127.0.0.1:5196. The observer opens the product database read-only and writes to `<product root>/e06`.
 
-Each pose uses object-relative azimuth from +X toward +Y and elevation above the XY plane, in degrees. +Z is up. IDs in history must be unique and ordered. Supply the union of history and unused candidates. Shape uses h in [0,1] with beta=1. Without h its score equals Support. Scores are method-specific and not confidence values.
+| File | What it does |
+| --- | --- |
+| `bridge.py` | MAD, Support, Shape and the PoC-01 manual target for one set of views |
+| `frames.py` | the only place that converts sheet, display, camera and planner coordinates |
+| `poses.py` | camera poses, measured from the printed sheet or read from a finished build |
+| `observer.py` | follows real captures, records what each method would advise, writes the live advice |
+| `experiment.py` | controlled replay on real burger photos |
+| `dashboard.py` | one JSON file for the comparison page |
 
-Recorded replay reads the local uCO3D burger benchmark trace files (Meta, CC BY 4.0, https://github.com/facebookresearch/uco3d). Convert reconstructed camera centres to display coordinates, take display origin as the estimated object reference, then rotate (X,Y,Z) to (X,-Z,Y). Exclude below-plane views. The candidate set uses future reconstructed poses, so these checks only demonstrate interoperability. They do not evaluate prediction or reconstruction gains. No images are exported. Local reports are split under .local/e06/efdff4b0/{simulation,recorded}.
+## Poses
+
+A pose is `measured`, `reconstructed` or `unknown`. It is never assumed, and without one there is no advice.
+
+- **Measured:** `menuar-sheet-v1` ([capture kit](../../scripts/capture_kit.py.md)) lies under the plate. The first five photos share one focal length, later ones also solve the lens distortion. A photo whose markers miss the sheet by more than 0.5 mm (1.5 mm for the first five) gets no pose. Below about 18 degrees the sheet is too flat to read, so the lowest offered view is 22 degrees and not 10 as in PoC-01.
+- **Reconstructed:** `trace.npz` of a finished build. Its unit is not a length. It comes too late to guide anybody.
+
+Planner frame: degrees, +Z up, azimuth from +X towards +Y, origin at the middle of the sheet or under the model. A growing azimuth is to the right of a person who faces the food.
+
+## Live advice
+
+`<product root>/e06/live/<sha256 of the capture ID>.json`, format `menuar.e06-live.v1`. `state` is `advice`, `no_pose`, `no_advice` or `after_build`. Only `advice` has `target` and `move`. Use it only when `acceptedCount` equals the capture's. It holds no photo, name or capture ID, and goes when the capture is deleted.
+
+## Checks
+
+```
+.venv/Scripts/python.exe -B integration/e06/check.py
+.venv/Scripts/python.exe -B integration/e06/smoke.py
+.venv/Scripts/python.exe -B integration/e06/session_test.py
+.venv/Scripts/python.exe -B -m unittest tests.test_e06
+```
+
+`check.py` repeats all decisions of the published PoC-01 run and compares every score, then replays the recorded burger cameras (uCO3D, Meta, CC BY 4.0, https://github.com/facebookresearch/uco3d). `session_test.py` runs the real product server on a throwaway database with drawn photos of known cameras.
+
+## First result: view choice on four real burgers
+
+`experiment.py`, 8 starts per clip, 90 real frames to pick from. Median outline overlap in frames no method may pick, mean of the four clips:
+
+| Method | 4 photos | 6 | 8 | 10 | 12 |
+| --- | --- | --- | --- | --- | --- |
+| Next frames | 0.485 | 0.533 | 0.542 | 0.587 | 0.632 |
+| Even walk | 0.893 | 0.936 | 0.841 | 0.896 | 0.936 |
+| Random | 0.784 | 0.879 | 0.808 | 0.873 | 0.922 |
+| Fixed order | 0.638 | 0.690 | 0.647 | 0.689 | 0.740 |
+| Widest gap | 0.828 | 0.897 | 0.829 | 0.875 | 0.919 |
+| MAD | 0.863 | 0.931 | 0.870 | 0.917 | 0.943 |
+| Support | 0.855 | 0.928 | 0.870 | 0.916 | 0.946 |
+| Shape | 0.851 | 0.927 | 0.870 | 0.915 | 0.945 |
+
+- Support beat the average random choice in 30 to 32 of 32 starts at every number of photos.
+- Support and MAD are level. Shape gave nothing over Support.
+- An even walk around the dish is about as good: better than Support at 4 and 6 photos, a little worse from 8 on.
+- "Next frames" is a weak opponent: neighbouring video frames cover only a small arc.
+
+So the choice of views matters, but these data do not show that Support is better than MAD or than an even walk around the dish. Cameras were known in advance, outlines came with the data set, the grid was coarse and there were only four burgers. Photo linking and the full engine were not tested.
+
+## Limits
+
+- No printed sheet, real phone or real capture has been used yet. The pose errors come from drawn photos.
+- The product has no food outline while photos are taken, so Shape equals Support there.
+- Support often asks for a jump of 90 degrees or more. With the sheet that is fine. Without it, photos so far apart do not link.
+- Scores belong to one method each and are no confidence values.
