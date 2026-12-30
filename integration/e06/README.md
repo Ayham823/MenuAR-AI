@@ -73,3 +73,12 @@ So the choice of views matters, but these data do not show that Support is bette
 - The product has no food outline while photos are taken, so Shape equals Support there.
 - Support often asks for a jump of 90 degrees or more. With the sheet that is fine. Without it, photos so far apart do not link.
 - Scores belong to one method each and are no confidence values.
+
+## Camera positions without the sheet (checked on 30 December 2026, nothing built)
+
+The sheet does not suit a restaurant, so the phone itself should say where it is.
+
+- **Android:** Chrome offers AR tracking with camera images in the page ([WebXR](https://immersive-web.github.io/raw-camera-access/)), in metres, on phones with ARCore. The size of those images and the accuracy on one dish are unknown.
+- **iPhone:** Safari has no WebXR up to iOS 27.3 ([support table](https://caniuse.com/webxr)). ARKit gives the same data to an app.
+- **Linking on the computer during the walk:** 90 frames of each of five burger clips, SIFT with at most 2,000 points, about 0.6 s for a photo with four threads. With the first 10 photos linked, the next one was placed in four of five clips, but the fifth after it in only two. The smooth burger 16 was never placed. Errors were compared with the same method on all frames, not with the truth. A jump to a far view, which Support often asks for, mostly loses the position.
+- With known cameras `outline-hull-v2` built all four burgers from 12 photos ([benchmark](../../evaluation/product/BENCHMARK.md#same-cameras-for-both-versions)). Without them it accepted none of five.
