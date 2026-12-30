@@ -90,7 +90,9 @@ def screen(db, session, body, provider=None):
         before = db.execute(
             "SELECT jpeg FROM product_frames WHERE sid=? ORDER BY pos DESC LIMIT 1", (sid,)
         ).fetchone()[0]
-        moved, overlap, repeat = quality.compare(before, jpeg)
+        moved, overlap, repeat = quality.compare(
+            before, jpeg, bool(PRODUCT.get(session["scenario"], {}).get("walk"))
+        )
         measured.update(movement=moved, overlap=overlap)
         if repeat:
             code = "extra_view"
@@ -420,7 +422,9 @@ def execute(root, email, dish, sid, jid, level, waited=None, stopping=lambda: Fa
             state = progress.state()
             if state is None or len(data) != find(state["sessions"], sid)["acceptedCount"]:
                 raise ValueError("Missing frame")
-            images = prepare(data, folder)
+            walk = PRODUCT[level]["walk"]
+            side = walk["longestSide"] if walk else 1600
+            images = prepare(data, folder, most=PRODUCT[level]["recommendedPhotos"], side=side)
             token = cancelled.set(progress.stopped)
             try:
                 finish(

@@ -107,16 +107,22 @@ def rebuild(email, dish, photos, level=DEFAULT, root=ROOT):
     email = email.lower()
     if level not in ENGINES:
         raise ValueError("Unsupported engine")
-    low = PRODUCT[level]["minimumPhotos"]
+    low, walk = PRODUCT[level]["minimumPhotos"], PRODUCT[level]["walk"]
+    most = max(24, PRODUCT[level]["recommendedPhotos"])
     with closing(connect(root / "product.sqlite")) as db:
         owner(db, email, dish)
         files = sorted(p for p in photos.iterdir() if p.suffix.lower() in {".jpeg", ".jpg"})
-        if not low <= len(files) <= 24 or sum(p.stat().st_size for p in files) > 48 * 1024**2:
-            raise ValueError(f"Choose {low}-24 JPEG views within 48 MiB")
+        if not low <= len(files) <= most or sum(p.stat().st_size for p in files) > 48 * 1024**2:
+            raise ValueError(f"Choose {low}-{most} JPEG views within 48 MiB")
         sid, jid, mid = uid(), uid(), uid()
         folder = root / "runs" / sid
         folder.mkdir(parents=True)
-        images = prepare([base64.b64encode(p.read_bytes()).decode() for p in files], folder)
+        images = prepare(
+            [base64.b64encode(p.read_bytes()).decode() for p in files],
+            folder,
+            most=most,
+            side=walk["longestSide"] if walk else 1600,
+        )
         stamp = now()
         session = dict(
             id=sid,

@@ -13,6 +13,8 @@ SOFT = 8.0
 # Around a turning plate the background holds still, so little movement alone is not a repeat.
 # Different views that barely moved kept at most 0.57 of their points, repeated ones at least 0.73.
 SAME_VIEW = 0.65
+# On a slow walk neighbours are close: standing still measured at most 0.0026, steps from 0.0043.
+STANDING = 0.003
 DARK, BRIGHT = 20, 240
 HIGHLIGHT = 250
 MANY_HIGHLIGHTS = 0.02
@@ -63,7 +65,7 @@ def measure(jpeg, mean, contrast):
     return result
 
 
-def compare(before, after):
+def compare(before, after, walk=False):
     """(movement, overlap, repeat) against an earlier photo. Movement None means not measurable."""
     first, second = working(before), working(after)
     if first is None or second is None:
@@ -75,7 +77,7 @@ def compare(before, after):
     moved, survived = motion(first, second)
     if survived < Limits().lost or moved == float("inf"):
         return None, round(survived, 3), False
-    repeat = moved < Limits().repeat and survived >= SAME_VIEW
+    repeat = moved < (STANDING if walk else Limits().repeat) and survived >= SAME_VIEW
     return round(moved, 5), round(survived, 3), repeat
 
 

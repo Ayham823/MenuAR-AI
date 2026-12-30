@@ -15,6 +15,8 @@ CONFIG = ROOT / "configs" / "product-engines.json"
 FORMAT = "menuar.product-engines.v1"
 CHECK_FORMAT = "menuar.geometry-check.v1"
 BASE_PACKAGES = ("pycolmap", "numpy", "scipy", "opencv-python-headless", "scikit-image", "pillow")
+# An engine with "walk" takes one ordered series from a slow walk around the dish.
+MOST_PHOTOS, MOST_WALK = 24, 100
 CODE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
 
@@ -26,8 +28,12 @@ def load(path=CONFIG, catalog=None):
         raise ValueError("Invalid product engine list")
     for ident, item in engines.items():
         low, best, rounds = item["minimumPhotos"], item["recommendedPhotos"], item["rounds"]
-        if ident not in catalog or not 4 <= low <= best <= 24:
+        walk = item.setdefault("walk", None)
+        most = MOST_WALK if walk else MOST_PHOTOS
+        if ident not in catalog or not 4 <= low <= best <= most:
             raise ValueError(f"Invalid product engine {ident}")
+        if walk and not (walk["secondsBetweenPhotos"] > 0 and 640 <= walk["longestSide"] <= 1600):
+            raise ValueError(f"Invalid walk of {ident}")
         if rounds is not None and (sum(rounds) != best or low != best):
             raise ValueError(f"The rounds of {ident} do not match its photo count")
     return data["default"], engines, catalog
@@ -68,6 +74,7 @@ def describe(ident):
         minimumPhotos=item["minimumPhotos"],
         recommendedPhotos=item["recommendedPhotos"],
         rounds=item["rounds"],
+        walk=item["walk"],
         captureRequirements=item["captureRequirements"],
         availability=dict(available=not missing, reasons=list(missing)),
         hardware=item["hardware"],

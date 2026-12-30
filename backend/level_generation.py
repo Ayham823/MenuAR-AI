@@ -40,14 +40,15 @@ class GenerationBusy(Exception):
     """The local CPU worker already has a run."""
 
 
-def prepare(value, directory, session: bool = False):
+def prepare(value, directory, session: bool = False, *, most: int | None = None, side: int = 1600):
     """Save original JPEG bytes and derived oriented inputs with shared ordering.
 
     ``session`` is a run that adds photos to an earlier one, with its own larger limits.
+    ``most`` replaces the photo limit and ``side`` the longest side of the inputs in pixels.
     """
     from PIL import Image, ImageOps
 
-    most = MAX_SESSION_IMAGES if session else MAX_IMAGES
+    most = most or (MAX_SESSION_IMAGES if session else MAX_IMAGES)
     budget = MAX_SESSION_BYTES if session else MAX_PHOTO_BYTES
     if not isinstance(value, list) or not MIN_IMAGES <= len(value) <= most:
         raise ValueError(f"Select {MIN_IMAGES}–{most} JPEG photos.")
@@ -77,7 +78,7 @@ def prepare(value, directory, session: bool = False):
                 if image.width * image.height > 16_000_000:
                     raise ValueError("Each photo must be at most 16 megapixels.")
                 oriented = ImageOps.exif_transpose(image).convert("RGB")
-                oriented.thumbnail((1600, 1600))
+                oriented.thumbnail((side, side))
                 oriented.save(inputs / filename, format="JPEG", quality=92)
         except (OSError, Image.DecompressionBombError) as exc:
             raise ValueError("The JPEG could not be decoded.") from exc

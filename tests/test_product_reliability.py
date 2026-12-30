@@ -613,7 +613,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(seen["burger-profile-v1"][0], "ai.burger_profile")
 
 
-def turntable(angle, shift=0):
+def turntable(angle, shift=0, width=640):
     """A patterned table that holds still, with a patterned plate that turns on it."""
     import numpy as np
     from PIL import Image, ImageDraw
@@ -626,6 +626,7 @@ def turntable(angle, shift=0):
     mask, out = Image.new("L", (240, 240)), BytesIO()
     ImageDraw.Draw(mask).ellipse((0, 0, 239, 239), fill=255)
     table.paste(plate.rotate(angle), (200 + shift, 120), mask)
+    table = table.resize((width, width * 3 // 4))
     table.save(out, "JPEG", quality=90)
     return out.getvalue()
 
@@ -640,6 +641,68 @@ class RepeatTests(unittest.TestCase):
         self.assertLess(moved, Limits().repeat)
         self.assertFalse(repeat)
         self.assertTrue(compare(turntable(0), turntable(0, 1))[2])
+        # The same small step is a new view on a walk only when the camera moved enough.
+        self.assertTrue(compare(turntable(0), turntable(0, 1), walk=True)[2])
+        self.assertTrue(compare(turntable(0), turntable(0, 3))[2])
+        self.assertFalse(compare(turntable(0), turntable(0, 3), walk=True)[2])
+
+
+WALK = dict(
+    minimumPhotos=30,
+    recommendedPhotos=40,
+    rounds=None,
+    walk=dict(secondsBetweenPhotos=0.5, longestSide=640),
+)
+
+
+@unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+class WalkTests(Case):
+    def test_a_walk_takes_more_photos_in_order_and_other_engines_do_not(self):
+        from backend.product_engines import PRODUCT
+
+        names = []
+
+        def engine(folder, level, trial, images):
+            from PIL import Image
+
+            names.extend(image["name"] for image in images)
+            with Image.open(folder / "input" / "00.jpg") as first:
+                names.append(first.size)
+            built(folder, level, trial, images)
+
+        level = "outline-hull-v1"
+        with (
+            patch.dict(PRODUCT, {level: PRODUCT[level] | WALK}),
+            patch("backend.product_rebuild.run_engine", engine),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
+            sid = self.a.post(
+                API + "/capture-sessions", json=dict(dishId=self.dish_a, engine=level)
+            ).json()["id"]
+            for step in range(40):
+                photo = {"image": ("a.jpg", turntable(step * 9, 0, 800), "image/jpeg")}
+                url = f"{API}/capture-sessions/{sid}/frames"
+                session = self.a.post(url, files=photo).raise_for_status().json()
+            self.assertEqual((session["acceptedCount"], session["status"]), (40, "incomplete"))
+            job = self.a.post(API + "/jobs", json={"sessionId": sid}).raise_for_status().json()
+            job = self.ended(self.a, job)
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        self.assertEqual(names, [f"{i:02d}.jpg" for i in range(40)] + [(640, 480)])
+
+    def test_only_a_walk_engine_may_ask_for_more_than_24_photos(self):
+        from backend.product_engines import CONFIG, load
+
+        data = json.loads(CONFIG.read_text("utf-8"))
+        item = data["engines"]["outline-hull-v1"]
+        for change, good in ((WALK, True), (WALK | dict(walk=None), False)):
+            path = self.root / "engines.json"
+            path.write_text(
+                json.dumps(data | dict(engines={"outline-hull-v1": item | change})), "utf-8"
+            )
+            if good:
+                self.assertEqual(load(path)[1]["outline-hull-v1"]["recommendedPhotos"], 40)
+            else:
+                self.assertRaises(ValueError, load, path)
 
 
 class RecordTests(unittest.TestCase):

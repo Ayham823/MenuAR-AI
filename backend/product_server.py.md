@@ -25,6 +25,8 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Build record.** `record.json` is written before the job shows as ended, so an ended build that reached the engine has one unless writing it failed, which is logged.
 
+**Walk captures.** An engine with `walk` in `configs/product-engines.json` takes up to 100 photos in order from one slow walk; every other engine takes at most 24. The order is the order of arrival, so a client sends one photo at a time.
+
 **Private data.** Restaurant photos cannot be assigned to training, validation or testing. A photo with a stored location is not kept as sent.
 
 **Operations.** `python -m scripts.product_check` reports the computer and the stored data. `python -m scripts.product_backup create`, `verify` and `restore` handle copies; restore needs a new folder.
