@@ -85,7 +85,10 @@ class Progress:
             return True
         if self.marker is not None:
             try:
-                self.enter(self.marker.read_text("ascii").strip())
+                word = self.marker.read_text("ascii").strip()
+                # The engine writes its files before the check. The product packages after it.
+                if word != "package":
+                    self.enter(word)
             except (OSError, UnicodeError):
                 pass
         return False

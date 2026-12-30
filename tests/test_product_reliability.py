@@ -240,7 +240,7 @@ class BuildTests(Case):
             stopped = cancelled.get()
             stopped()
             seen.append(self.a.get(API + "/jobs").json()[0])
-            for word in ("shape", "align", "nonsense"):
+            for word in ("shape", "align", "nonsense", "package"):
                 (folder / level / "stage.txt").write_text(word)
                 stopped()
                 seen.append(self.a.get(API + "/jobs").json()[0])
@@ -263,9 +263,7 @@ class BuildTests(Case):
             sid = self.ready(self.a, self.dish_a)
             job = self.a.post(API + "/jobs", json={"sessionId": sid}).json()
             job = self.ended(self.a, job)
-        self.assertEqual(
-            [x["stage"] for x in seen], ["prepare", "shape", "shape", "shape", "verify"]
-        )
+        self.assertEqual([x["stage"] for x in seen], ["prepare", *["shape"] * 4, "verify"])
         self.assertEqual({x["progress"] for x in [*seen, job]}, {None})
         self.assertEqual(job["diagnostics"]["registeredPhotos"], 4)
         self.assertIsNone(job["diagnostics"]["reprojectionErrorPx"])
