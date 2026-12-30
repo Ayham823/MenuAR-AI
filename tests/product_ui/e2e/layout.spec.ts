@@ -2,7 +2,7 @@ import { accessibilityIssues, DISH, expect, id, overflow, signIn, test, viewerRe
 
 const GROUPS: Record<string, string[]> = {
   public: ["/", "/sign-in", "/sign-up", "/m/copper-fig", `/m/copper-fig/${DISH.burger}`, `/m/copper-fig/${DISH.lemonade}`, "/m/unknown", "/no-such-page"],
-  "studio lists": ["/studio", "/studio/menu", "/studio/capture", "/studio/jobs", "/studio/models", "/studio/publish"],
+  "studio lists": ["/studio", "/studio/menu", "/studio/capture", "/studio/jobs", "/studio/jobs/diagnostics", "/studio/models", "/studio/publish"],
   "studio details": [`/studio/dishes/${DISH.burger}`, `/studio/dishes/${DISH.burger}?tab=photos`, `/studio/dishes/${DISH.burger}?tab=model`, "/studio/dishes/new", `/studio/models/${id(1025)}`, `/studio/models/compare/${DISH.burger}`, "/studio/restaurant", "/studio/settings", "/studio/preview"],
 };
 
@@ -25,9 +25,11 @@ test("the page works with the keyboard alone", async ({ page }) => {
   await signIn(page);
   await page.goto("/studio");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await expect(async () => { // The page moves focus to its heading once it has loaded, which can come after the blur.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused({ timeout: 500 });
+  }).toPass();
   await page.goto("/studio/menu");
   await page.getByRole("button", { name: "Edit categories" }).press("Enter");
   const drawer = page.getByRole("dialog", { name: "Categories" });

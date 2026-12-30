@@ -1,9 +1,9 @@
-import { ArrowLeft, Box, Clock, Heart, MapPin, Search, SlidersHorizontal, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Box, Clock, Heart, MapPin, Phone, Search, Share2, SlidersHorizontal, UtensilsCrossed } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ServiceError } from "../../contracts/services";
 import { ALLERGENS, DIETS, type Allergen, type PublicDish, type PublicMenu } from "../../contracts/types";
-import { Badge, Button, ChipToggle, Dialog, EmptyState, ErrorState, LinkButton, NoMatch, Segmented, Switch, usePageTitle } from "../../design";
+import { Badge, Button, ChipToggle, Dialog, EmptyState, ErrorState, LinkButton, NoMatch, Segmented, Switch, usePageTitle, useToast } from "../../design";
 import { Monogram } from "../../design/brand";
 import { t } from "../../i18n";
 import { money } from "../../lib/format";
@@ -23,13 +23,22 @@ function FavoriteButton({ dish, slug }: { dish: PublicDish; slug: string }) {
   const { has, toggle } = useFavorites(slug), on = has(dish.id);
   return <button type="button" className={`fav ${on ? "on" : ""}`} aria-pressed={on} aria-label={t(on ? "guest.removeFavorite" : "guest.addFavorite", { name: dish.name })} onClick={() => toggle(dish.id)}><Heart size={20} aria-hidden fill={on ? "currentColor" : "none"} /></button>;
 }
+function ShareButton({ dish, place }: { dish: PublicDish; place: string }) {
+  const toast = useToast();
+  const share = async () => {
+    const url = window.location.href;
+    try { if (navigator.share) await navigator.share({ title: `${dish.name}, ${place}`, url }); else { await navigator.clipboard.writeText(url); toast(t("guest.linkCopied")); } }
+    catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) toast(t("guest.shareFailed"), "bad"); }
+  };
+  return <button type="button" className="fav" aria-label={t("guest.share", { name: dish.name })} onClick={share}><Share2 size={20} aria-hidden /></button>;
+}
 function DishPhoto({ dish, eager = false }: { dish: PublicDish; eager?: boolean }) {
   const [broken, setBroken] = useState(false), image = dish.images[0];
   return image && !broken ? <img src={image.url} alt={image.alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBroken(true)} /> : <span className="no-photo"><UtensilsCrossed size={30} aria-hidden /><span>{t("guest.noPhoto")}</span></span>;
 }
 function DishCard({ dish, menu }: { dish: PublicDish; menu: PublicMenu }) {
   const { slug, currency } = menu.restaurant;
-  return <li className={`dish ${dish.available ? "" : "out"}`}><Link to={`/m/${slug}/${dish.id}`}><div className="dish-photo"><DishPhoto dish={dish} />{dish.model && <span className="tag3d"><Box size={14} aria-hidden />{t("guest.view3d")}</span>}</div><h3>{dish.name}</h3><p className="dish-text">{dish.description}</p><p className="dish-price num">{money(dish.priceMinor, currency)}{!dish.available && <Badge tone="warn">{t("guest.soldOut")}</Badge>}</p></Link><FavoriteButton dish={dish} slug={slug} /></li>;
+  return <li className={`dish ${dish.available ? "" : "out"}`}><Link to={`/m/${slug}/${dish.id}`} state={{ menu: true }}><div className="dish-photo"><DishPhoto dish={dish} />{dish.model && <span className="tag3d"><Box size={14} aria-hidden />{t("guest.view3d")}</span>}</div><h3>{dish.name}</h3><p className="dish-text">{dish.description}</p><p className="dish-price num">{money(dish.priceMinor, currency)}{!dish.available && <Badge tone="warn">{t("guest.soldOut")}</Badge>}</p></Link><FavoriteButton dish={dish} slug={slug} /></li>;
 }
 
 export const GuestMenu = () => <Shell>{(menu) => <MenuView menu={menu} />}</Shell>;
@@ -52,7 +61,7 @@ function MenuView({ menu }: { menu: PublicMenu }) {
   }, [signature]);
   useEffect(() => { const bar = nav.current, link = bar?.querySelector<HTMLElement>("[aria-current]"); if (bar && link) bar.scrollTo({ left: current === categories[0]?.id ? 0 : link.offsetLeft - 20 }); }, [current, categories]);
   return <>
-    <header className={`guest-hero on-night ${branding.coverImageUrl ? "" : "plain"}`}>{branding.coverImageUrl && <img src={branding.coverImageUrl} alt="" fetchPriority="high" />}<div className="guest-body"><Monogram text={branding.monogram} size={52} /><h1 tabIndex={-1}>{restaurant.name}</h1>{branding.tagline && <p className="guest-tag">{branding.tagline}</p>}{restaurant.description && <p>{restaurant.description}</p>}<ul>{restaurant.hours && <li><Clock size={16} aria-hidden />{restaurant.hours}</li>}{restaurant.address && <li><MapPin size={16} aria-hidden />{restaurant.address}</li>}</ul></div></header>
+    <header className={`guest-hero on-night ${branding.coverImageUrl ? "" : "plain"}`}>{branding.coverImageUrl && <img src={branding.coverImageUrl} alt="" fetchPriority="high" />}<div className="guest-body"><Monogram text={branding.monogram} size={52} /><h1 tabIndex={-1}>{restaurant.name}</h1>{branding.tagline && <p className="guest-tag">{branding.tagline}</p>}{restaurant.description && <p>{restaurant.description}</p>}<ul>{restaurant.hours && <li><Clock size={16} aria-hidden />{restaurant.hours}</li>}{restaurant.address && <li><MapPin size={16} aria-hidden />{restaurant.address}</li>}{restaurant.phone && <li><Phone size={16} aria-hidden /><a href={`tel:${restaurant.phone.replace(/[^+\d]/g, "")}`}>{restaurant.phone}</a></li>}</ul></div></header>
     <div className="guest-bar"><div className="guest-body"><div className="row nowrap"><div className="affix grow"><span><Search size={18} aria-hidden /></span><input className="input" type="search" enterKeyHint="search" aria-label={t("guest.search")} placeholder={t("guest.search")} value={query} onChange={(event) => edit((next) => (event.target.value ? next.set("q", event.target.value) : next.delete("q")))} /></div><Button look="secondary" aria-label={`${t("guest.filters")}${active ? `, ${active}` : ""}`} className="filter-btn" onClick={() => setOpen(true)}><SlidersHorizontal size={18} aria-hidden />{active > 0 && <b className="num">{active}</b>}</Button></div>
       <nav ref={nav} className="cats" aria-label={t("guest.categories")}><button type="button" className="chip" aria-pressed={favorites} onClick={() => flag("fav", !favorites)}><Heart size={16} aria-hidden />{t("guest.favorites")}</button><button type="button" className="chip" aria-pressed={only3d} onClick={() => flag("3d", !only3d)}><Box size={16} aria-hidden />{t("guest.only3d")}</button><i />{groups.map(({ category }) => <a key={category.id} href={`#c-${category.id}`} aria-current={current === category.id ? "true" : undefined}>{category.name}</a>)}</nav></div></div>
     <main id="main" className="guest-body"><p className="sr" role="status">{t("menu.dishCount", { count: shown.length })}</p>
@@ -68,9 +77,10 @@ export function GuestDish() {
 function DishView({ dish, menu }: { dish: PublicDish; menu: PublicMenu }) {
   const { restaurant, categories, dishes } = menu, saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const [view, setView] = useState<"model" | "photo">(dish.model && !saver ? "model" : "photo"), [status, setStatus] = useState<string | null>(null), viewer = useRef<ViewerHandle>(null), capability = useArCapability(dish.model), clear = useCallback(() => setStatus(null), []);
+  const go = useNavigate(), fromMenu = (useLocation().state as { menu?: boolean } | null)?.menu === true; // Back keeps the place and the filters.
   usePageTitle(dish.name);
   const more = dishes.filter((item) => item.categoryId === dish.categoryId && item.id !== dish.id).slice(0, 4), category = categories.find((item) => item.id === dish.categoryId);
-  return <main id="main" className="guest-body dish-page"><div className="dish-nav"><Link className="btn quiet" to={`/m/${restaurant.slug}`}><ArrowLeft size={20} aria-hidden />{t("guest.back")}</Link><FavoriteButton dish={dish} slug={restaurant.slug} /></div>
+  return <main id="main" className="guest-body dish-page"><div className="dish-nav"><Link className="btn quiet" to={`/m/${restaurant.slug}`} onClick={(event) => { if (fromMenu && !event.metaKey && !event.ctrlKey) { event.preventDefault(); go(-1); } }}><ArrowLeft size={20} aria-hidden />{t("guest.back")}</Link><span className="grow" /><ShareButton dish={dish} place={restaurant.name} /><FavoriteButton dish={dish} slug={restaurant.slug} /></div>
     <div className="dish-layout"><div className="dish-stage">{dish.model && view === "model" ? <ModelViewer ref={viewer} model={dish.model} name={dish.name} spin arPath={capability?.path ?? null} onArStatus={setStatus} /> : <div className="dish-hero"><DishPhoto dish={dish} eager /></div>}{dish.model ? <Segmented label={t("viewer.controls")} value={view} onChange={setView} options={[{ value: "model", label: t("guest.model") }, { value: "photo", label: t("guest.photo") }]} /> : <p className="small muted">{t("guest.noModel")}</p>}</div>
       <div className="dish-info stack"><div><h1 tabIndex={-1}>{dish.name}</h1><p className="price num">{money(dish.priceMinor, restaurant.currency)}</p></div>{(!dish.available || dish.diets.length > 0) && <div className="row">{!dish.available && <Badge tone="warn">{t("guest.soldOut")}</Badge>}{dish.diets.map((diet) => <Badge key={diet} tone="ok">{t(`diet.${diet}`)}</Badge>)}</div>}<p className="lead">{dish.description}</p>
         {dish.model && view === "model" && <><ArLauncher model={dish.model} viewer={viewer} capability={capability} status={status} onReset={clear} /><SizeStatement model={dish.model} /></>}

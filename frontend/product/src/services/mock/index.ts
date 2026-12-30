@@ -66,7 +66,7 @@ export function createMockServices(store = new MockStore()): Services & { store:
 
   return {
     kind: "mock",
-    features: { engines: [], autoCapture: true, detailedProgress: true, rebuildAfterCancel: true, deleteCapturedDish: true, restaurantCover: true },
+    features: { engines: [], autoCapture: true, detailedProgress: true, restaurantCover: true },
     store,
     account: {
       current: () => call("account.current", () => store.data.account),
@@ -159,6 +159,15 @@ export function createMockServices(store = new MockStore()): Services & { store:
         session.updatedAt = now();
         return session;
       })),
+      remove: (id) => call("captureSessions.remove", () => { store.change((draft) => {
+        find(draft.sessions, id);
+        if (draft.jobs.some((job) => job.status === "queued" || job.status === "running")) throw new ServiceError("conflict");
+        const gone = new Set(draft.models.filter((model) => model.sessionId === id).map((model) => model.id));
+        for (const dish of draft.dishes) if (dish.approvedModelId && gone.has(dish.approvedModelId)) dish.approvedModelId = null;
+        draft.models = draft.models.filter((model) => !gone.has(model.id));
+        draft.jobs = draft.jobs.filter((job) => job.sessionId !== id);
+        draft.sessions = draft.sessions.filter((session) => session.id !== id);
+      }); }),
     },
     guidance: mockGuidance(store),
     simulator: { previewModel: (dish) => demoModel(sampleFor(dish), { id: "preview", dishId: dish.id, sessionId: null, revision: 0, review: "in_review", reviewNote: null, createdAt: now(), photoCount: 0 }) },
@@ -172,7 +181,7 @@ export function createMockServices(store = new MockStore()): Services & { store:
       }),
       retry: (id) => call("reconstruction.retry", () => {
         const job = find(store.data.jobs, id);
-        if (job.status !== "failed" || !job.error?.retryable) throw new ServiceError("conflict");
+        if (job.status !== "cancelled" && !(job.status === "failed" && job.error?.retryable)) throw new ServiceError("conflict");
         return startJob(find(store.data.sessions, job.sessionId), job.attempt + 1);
       }),
       cancel: (id) => call("reconstruction.cancel", () => store.change((draft) => {

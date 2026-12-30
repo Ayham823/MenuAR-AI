@@ -10,7 +10,7 @@ JSON over HTTPS, camelCase fields, 32-character hex ids, prices in whole cents, 
 | RestaurantService | `GET`, `PUT /restaurant` |
 | MenuService | `GET`, `POST /categories` · `PATCH`, `DELETE /categories/{id}` (409 while in use) · `PUT /categories/order` |
 | DishService | `GET`, `POST /dishes` · `GET`, `PATCH`, `DELETE /dishes/{id}` · `POST /dishes/{id}/images` (multipart `image`, `alt`) · `DELETE /dishes/{id}/images/{imageId}` · `PUT /dishes/{id}/cover` |
-| CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts) |
+| CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH`, `DELETE /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts) |
 | CaptureGuidanceService | WebSocket `/capture-sessions/{id}/guidance` |
 | ReconstructionService | `GET`, `POST /jobs` · `GET /jobs/{id}` · `POST /jobs/{id}/retry`, `/cancel` |
 | ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` |

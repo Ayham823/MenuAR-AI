@@ -71,3 +71,17 @@ test("the menu opens light: no 3D code or model before a dish is opened", async 
   const shift = await page.evaluate(() => new Promise<number>((done) => { let total = 0; new PerformanceObserver((list) => { for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!entry.hadRecentInput) total += entry.value; }).observe({ type: "layout-shift", buffered: true }); setTimeout(() => done(total), 300); }));
   expect(shift, "layout shift").toBeLessThan(0.1);
 });
+
+test("going back from a dish keeps the filters and the place", async ({ page }) => {
+  await page.goto("/m/copper-fig?3d=1");
+  const last = page.locator(".dish > a").last(), name = await last.locator("h3").innerText();
+  await last.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(200);
+  await last.click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(50);
+  await page.getByRole("link", { name: "Back to menu" }).click();
+  await expect(page).toHaveURL(/3d=1/);
+  await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(80);
+});

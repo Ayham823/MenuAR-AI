@@ -170,7 +170,8 @@ export interface ReconstructionJob {
   stage: JobStage;
   /** 0 to 1 over the whole job. */
   progress: number;
-  error: { code: JobErrorCode; retryable: boolean } | null;
+  /** `reason` is the engine's own word for it. The app explains the ones it knows and never shows it raw. */
+  error: { code: JobErrorCode; retryable: boolean; reason?: string | null } | null;
   modelId: Id | null;
   createdAt: IsoTime;
   finishedAt: IsoTime | null;

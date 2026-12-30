@@ -92,3 +92,23 @@ test("progress is shown while a slow model loads", async ({ page }) => {
   release();
   await viewerReady(page);
 });
+
+test("two versions can be judged in the same spot, by form alone, and by their differences", async ({ page }) => {
+  await signIn(page, `/studio/models/compare/${DISH.burger}`);
+  await expect(page.locator(".viewer[data-phase=ready]")).toHaveCount(2, { timeout: 30_000 });
+  const rows = page.getByRole("table").getByRole("row"), all = await rows.count();
+  await page.getByRole("switch", { name: "Only differences" }).click();
+  expect(await rows.count()).toBeLessThan(all);
+  await page.getByText("Same spot", { exact: true }).click();
+  const shown = page.getByText(/^Showing version/), first = await shown.innerText();
+  await page.getByRole("button", { name: "Right", exact: true }).click();
+  await page.getByRole("button", { name: /^Show version/ }).click();
+  await expect(shown).not.toHaveText(first);
+  const paint = () => page.locator("model-viewer").first().evaluate((viewer) => { const surface = (viewer as unknown as { model: { materials: { pbrMetallicRoughness: { baseColorFactor: number[]; roughnessFactor: number; baseColorTexture: { texture: unknown } } }[] } }).model.materials.map((item) => item.pbrMetallicRoughness); return JSON.stringify(surface.map((item) => [[...item.baseColorFactor], item.roughnessFactor, Boolean(item.baseColorTexture.texture)])); });
+  const coloured = await paint();
+  await page.getByRole("switch", { name: "Shape only" }).click();
+  await expect.poll(paint).not.toBe(coloured);
+  await page.getByRole("switch", { name: "Shape only" }).click();
+  await expect.poll(paint).toBe(coloured); // Looking must not change the model.
+  await expect(page.getByRole("heading", { name: "The real dish" })).toBeVisible();
+});

@@ -40,13 +40,13 @@ test("a running job can be cancelled", async ({ page }) => {
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
 });
 
-test("a started capture can be discarded and then only started over", async ({ page }) => {
+test("deleting a capture takes its model off the menu", async ({ page }) => {
   await signIn(page, "/studio/capture");
-  const row = page.getByRole("listitem").filter({ hasText: "Double Stack Burger" }).filter({ has: page.getByRole("link", { name: "Resume" }) });
-  await row.getByRole("button", { name: /Discard capture/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Discard" }).click();
-  await expect(page.getByText("Capture discarded")).toBeVisible();
-  await page.goto(`/capture/${id(773)}`);
-  await expect(page.getByRole("heading", { name: "This capture was discarded" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
+  const rows = page.getByRole("listitem").filter({ hasText: "Double Stack Burger" });
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+  await rows.filter({ has: page.getByRole("link", { name: "Resume" }) }).getByRole("button", { name: /Delete capture/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Capture deleted")).toBeVisible();
+  await expect(rows).toHaveCount(before - 1);
 });

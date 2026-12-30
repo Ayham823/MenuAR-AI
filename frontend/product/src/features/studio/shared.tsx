@@ -1,6 +1,6 @@
 import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Dish, JobErrorCode, ReconstructionJob } from "../../contracts/types";
+import type { Dish, ReconstructionJob } from "../../contracts/types";
 import { Badge, Progress } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { engineText } from "../../lib/engines";
@@ -14,7 +14,12 @@ export function Thumb({ dish }: { dish: Dish | undefined }) {
   return image ? <img className="thumb" src={image.url} alt="" loading="lazy" width={64} height={64} /> : <span className="thumb empty"><ImageOff size={20} aria-hidden /></span>;
 }
 
-export const jobFix = (code: JobErrorCode) => t(`jobFix.${code}`);
+/** Reasons the server's engines give that need other words than their error code. */
+const KNOWN = ["no_food_points", "server_restarted", "timeout"] as const;
+export function jobProblem({ code, reason }: NonNullable<ReconstructionJob["error"]>) {
+  const known = KNOWN.find((name) => name === reason) ?? code;
+  return { what: t(`jobError.${known}`), fix: t(`jobFix.${known}`) };
+}
 
 /** Time since the job was requested, for as long as it is shown. */
 function useElapsed(since: string) {

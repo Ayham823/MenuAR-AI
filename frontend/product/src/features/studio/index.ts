@@ -4,6 +4,7 @@ export { Overview } from "./overview";
 export { MenuPage } from "./menu";
 export { DishPage, NewDish } from "./dish";
 export { JobsPage, SessionsPage } from "./work";
+export { BuildPage, DiagnosticsPage } from "./diagnostics";
 export { ComparePage, ModelsPage, ReviewPage } from "./models";
 export { PreviewPage, PublishPage } from "./publish";
 export { RestaurantPage, SettingsPage } from "./restaurant";

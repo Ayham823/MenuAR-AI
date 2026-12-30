@@ -45,6 +45,8 @@ export interface CaptureSessionService {
   /** `engine` is one of `Features.engines`. `scenario` picks a story in the simulator only. */
   create(input: { dishId: Id; engine?: string; scenario?: string }): Promise<CaptureSession>;
   setStatus(id: Id, status: CaptureSession["status"]): Promise<CaptureSession>;
+  /** Deletes the capture with its photos, builds and 3D models. Fails with `conflict` while a model is being built. */
+  remove(id: Id): Promise<void>;
   /** Stores one photo on the server and returns the new counts. Absent in the simulator, which never reads a frame. */
   addFrame?(id: Id, image: Blob): Promise<CaptureSession>;
 }
@@ -93,8 +95,6 @@ export interface Features {
   autoCapture: boolean;
   /** Jobs report real stages and progress while they run. */
   detailedProgress: boolean;
-  rebuildAfterCancel: boolean;
-  deleteCapturedDish: boolean;
   restaurantCover: boolean;
 }
 export interface EngineOption {

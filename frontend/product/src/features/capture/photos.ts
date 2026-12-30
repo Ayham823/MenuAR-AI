@@ -55,9 +55,6 @@ export function usePhotos(session: CaptureSession, event: GuidanceEvent | null) 
   return { counts, shots, sending, failed, send, discard: useCallback(() => setFailed(null), []) };
 }
 
-/** Codex's temporary script answers the shutter while it is on the page. Sending here too would save each photo twice. */
-export const bridged = () => document.querySelector('script[src$="/capture-upload.js"]') !== null;
-
 const CONSENT = "menuar.capture.consent.";
 export const hasConsent = (id: string) => { try { return sessionStorage.getItem(CONSENT + id) !== null; } catch { return false; } };
 export const giveConsent = (id: string) => { try { sessionStorage.setItem(CONSENT + id, new Date().toISOString()); } catch { /* Asked again next time. */ } };

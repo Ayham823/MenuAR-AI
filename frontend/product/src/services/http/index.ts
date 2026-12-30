@@ -7,7 +7,7 @@ const BY_STATUS: Record<number, ServiceErrorCode> = { 400: "invalid", 401: "unau
 /** backend/product_server.py and backend/product_capture.py, checked on 2026-12-30. The server has no endpoint that says this. */
 const FEATURES: Features = {
   engines: [{ id: "outline-hull-v1", photos: 12, minimum: 4 }, { id: "colmap-surface-v2", photos: 12, minimum: 4 }, { id: "plate-orbit-v1", photos: 24, minimum: 24, rounds: [12, 12] }],
-  autoCapture: false, detailedProgress: false, rebuildAfterCancel: false, deleteCapturedDish: false, restaurantCover: false,
+  autoCapture: false, detailedProgress: false, restaurantCover: false,
 };
 /** Sent when the server no longer accepts the sign-in, so the app can ask for it again. */
 export const SIGNED_OUT = "menuar:signed-out";
@@ -104,7 +104,7 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
       removeImage: (id, imageId) => request("DELETE", `/dishes/${e(id)}/images/${e(imageId)}`),
       setCover: (id, imageId) => request("PUT", `/dishes/${e(id)}/cover`, { imageId }),
     },
-    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => { const form = new FormData(); form.set("image", image, "photo.jpg"); return post(`/capture-sessions/${e(id)}/frames`, form); }, setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
+    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => { const form = new FormData(); form.set("image", image, "photo.jpg"); return post(`/capture-sessions/${e(id)}/frames`, form); }, remove: (id) => request("DELETE", `/capture-sessions/${e(id)}`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
     guidance,
     reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`) },
     models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision) },

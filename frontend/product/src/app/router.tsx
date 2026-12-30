@@ -1,18 +1,17 @@
 import { Compass } from "lucide-react";
 import { useEffect } from "react";
-import { createBrowserRouter, Outlet, useLocation, useRouteError, type RouteObject } from "react-router";
+import { createBrowserRouter, Outlet, ScrollRestoration, useLocation, useRouteError, type RouteObject } from "react-router";
 import { EmptyState, ErrorState, LinkButton, Skeletons, usePageTitle } from "../design";
 import { t } from "../i18n";
 
 function Root() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
     // Tell screen readers and keyboards that the page changed.
     const frame = requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1[tabindex]")?.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
-  return <><a className="skip" href="#main">{t("app.skip")}</a><Outlet /></>;
+  return <><a className="skip" href="#main">{t("app.skip")}</a><Outlet /><ScrollRestoration /></>;
 }
 function NotFound() {
   usePageTitle(t("app.notFound"));
@@ -38,6 +37,8 @@ export const routes: RouteObject[] = [{
       { path: "dishes/:dishId", ...page(studio, "DishPage") },
       { path: "capture", ...page(studio, "SessionsPage") },
       { path: "jobs", ...page(studio, "JobsPage") },
+      { path: "jobs/diagnostics", ...page(studio, "DiagnosticsPage") },
+      { path: "jobs/:jobId", ...page(studio, "BuildPage") },
       { path: "models", ...page(studio, "ModelsPage") },
       { path: "models/compare/:dishId", ...page(studio, "ComparePage") },
       { path: "models/:modelId", ...page(studio, "ReviewPage") },

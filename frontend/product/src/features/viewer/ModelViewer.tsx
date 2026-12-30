@@ -48,17 +48,20 @@ interface Props {
   tools?: boolean;
   spin?: boolean;
   ref?: Ref<ViewerHandle>;
-  onOrbit?: (orbit: string) => void;
+  /** Grey, without the colours, so that only the form is judged. */
+  plain?: boolean;
+  /** The person moved the camera. `fov` is the zoom. */
+  onOrbit?: (orbit: string, fov: string) => void;
   onArStatus?: (status: string) => void;
   style?: CSSProperties;
 }
 
-export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, ref, onOrbit, onArStatus, style }: Props) {
+export function ModelViewer({ model, name, arPath = null, tools = false, spin = false, plain = false, ref, onOrbit, onArStatus, style }: Props) {
   const box = useRef<HTMLDivElement>(null), viewer = useRef<ModelViewerElement>(null);
   const [attempt, setAttempt] = useState(0), [ready, setReady] = useState(false), [phase, setPhase] = useState<Phase>({ kind: "loading", progress: 0 });
   const [full, setFull] = useState(false), [turning, setTurning] = useState(spin && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [panel, setPanel] = useState(false), [light, setLight] = useState<Light>("studio"), [shadow, setShadow] = useState(true), [gloss, setGloss] = useState(1);
-  const roughness = useRef<number[]>([]);
+  const roughness = useRef<number[]>([]), colours = useRef<{ model: unknown; saved: (() => void)[] }>({ model: null, saved: [] });
   const { glbUrl, usdzUrl, posterUrl } = model.assets, fixed = trustedSize(model) !== null;
 
   useImperativeHandle(ref, () => ({ get element() { return viewer.current; } }), []);
@@ -79,12 +82,25 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
       on("progress", (event) => setPhase((now) => (now.kind === "loading" ? { kind: "loading", progress: Math.max(now.progress, event.detail.totalProgress) } : now))),
       on("load", () => { roughness.current = element.model?.materials.map((m) => m.pbrMetallicRoughness.roughnessFactor) ?? []; setGloss(1); setPhase({ kind: "ready" }); }),
       on("error", () => setPhase({ kind: "failed" })),
-      on("camera-change", (event) => { if (event.detail.source === "user-interaction") { setTurning(false); onOrbit?.(element.getCameraOrbit().toString()); } }),
+      on("camera-change", (event) => { if (event.detail.source === "user-interaction") { setTurning(false); onOrbit?.(element.getCameraOrbit().toString(), `${element.getFieldOfView()}deg`); } }),
       on("ar-status", (event) => onArStatus?.(event.detail.status)),
     ];
     if (element.loaded) setPhase({ kind: "ready" });
     return () => off.forEach((stop) => stop());
   }, [ready, attempt, glbUrl, onOrbit, onArStatus]);
+
+  useEffect(() => {
+    const scene = viewer.current?.model;
+    if (phase.kind !== "ready" || !scene) return;
+    if (colours.current.model !== scene) {
+      colours.current = { model: scene, saved: scene.materials.map((material) => {
+        const { baseColorTexture, metallicRoughnessTexture, baseColorFactor, metallicFactor, roughnessFactor } = material.pbrMetallicRoughness, texture = baseColorTexture?.texture ?? null, shine = metallicRoughnessTexture?.texture ?? null, factor = [...baseColorFactor] as [number, number, number, number];
+        return () => { baseColorTexture?.setTexture(texture); metallicRoughnessTexture?.setTexture(shine); material.pbrMetallicRoughness.setRoughnessFactor(roughnessFactor); material.pbrMetallicRoughness.setBaseColorFactor(factor); material.pbrMetallicRoughness.setMetallicFactor(metallicFactor); };
+      }) };
+    }
+    if (!plain) { colours.current.saved.forEach((restore) => restore()); return; }
+    for (const { pbrMetallicRoughness: surface } of scene.materials) { surface.baseColorTexture?.setTexture(null); surface.metallicRoughnessTexture?.setTexture(null); surface.setRoughnessFactor(1); surface.setBaseColorFactor([0.24, 0.23, 0.22, 1]); surface.setMetallicFactor(0); }
+  }, [plain, phase.kind]);
 
   useEffect(() => {
     const change = () => setFull(document.fullscreenElement === box.current);
@@ -106,7 +122,7 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
     element.cameraTarget = "auto auto auto";
     element.fieldOfView = "auto";
     element.resetTurntableRotation(0);
-    onOrbit?.(HOME);
+    onOrbit?.(HOME, "auto");
   }
   function changeGloss(value: number) {
     setGloss(value);
@@ -115,7 +131,7 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
 
   const loaded = phase.kind === "ready";
   return (
-    <div ref={box} className={`viewer on-night ${full ? "is-full" : ""}`} style={style} data-phase={phase.kind} onKeyDown={(event) => { if (event.key === "Escape" && full && !document.fullscreenElement) setFull(false); }}>
+    <div ref={box} className={`viewer on-night ${full ? "is-full" : ""}`} style={style} data-phase={phase.kind} data-plain={plain || undefined} onKeyDown={(event) => { if (event.key === "Escape" && full && !document.fullscreenElement) setFull(false); }}>
       {posterUrl && !loaded && <img className="viewer-poster" src={posterUrl} alt="" />}
       {ready && phase.kind !== "failed" && (
         <model-viewer

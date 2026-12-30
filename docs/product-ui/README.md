@@ -10,9 +10,10 @@ The app has two modes. **Demo** keeps everything in this browser. **Server** use
 |---|---|---|
 | Sign-in | Mock. Accepts any password and protects nothing | Real accounts on this computer |
 | Restaurant, menu, photos, publishing | This browser's storage | SQLite on this computer. No cover photo yet |
-| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. No directions, no automatic photos |
-| Camera upload | Never | Built and tested, but off until Codex removes the temporary script ([how](INTEGRATION.md#1-switch-on-native-capture)) |
+| Capture | Scripted story. No camera frame is read | One photo for each press, or picture files, after consent. Checked for brightness, detail and repeats only. A drawn plan of even steps, not the real position. No automatic photos |
+| Deleting | This browser's storage | A capture with its photos, builds and models, or a whole dish. Not while a model is being built |
 | Processing | Simulated. Every result is a sample model | Real engines, one build at a time. No progress steps are reported |
+| Diagnostics | From the simulated builds | From the builds the server lists. Nothing is estimated |
 | Size | Always "Preview size" | Always "Preview size": nothing has been measured |
 
 Both modes are checked in desktop Chromium with a test-pattern camera. **No real phone camera and no real AR session has been tried**: see [DEVICE-TESTS.md](DEVICE-TESTS.md).

@@ -19,11 +19,6 @@ async function restaurant(page: Page) {
   return { email, slug: `r-${tag}`, dish: dish.id };
 }
 const session = (page: Page, dishId: string, engine = "outline-hull-v1") => call(page, "POST", "/capture-sessions", { dishId, engine });
-/** What the app does once Codex removes the temporary script: it is taken out of the page. */
-const withoutBridge = async (page: Page) => {
-  await page.route("**/capture-upload.js", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
-  await page.addInitScript(() => new MutationObserver(() => document.querySelector('script[src="/capture-upload.js"]')?.remove()).observe(document, { childList: true, subtree: true }));
-};
 function uploads(page: Page) { const sent: string[] = []; page.on("request", (request) => { if (request.url().endsWith("/frames")) sent.push(request.method()); }); return sent; }
 /** Pictures that differ from each other and hold enough detail for the server's checks. */
 const pictures = (page: Page, seeds: number[], light = 1) => page.evaluate(({ seeds, light }) => seeds.map((seed) => { const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!; canvas.width = 640; canvas.height = 480; for (let i = 0; i < 300; i++) { pen.fillStyle = `hsl(${(i * 47 + seed * 31) % 360} 70% ${((i * 13 + seed * 7) % 80 + 10) * light}%)`; pen.fillRect((i * 97 + seed * 53) % 640, (i * 61 + seed * 29) % 480, 70, 60); } return canvas.toDataURL("image/jpeg", 0.9).split(",")[1]!; }), { seeds, light }).then((all) => all.map((data, i) => ({ name: `p${seeds[i]}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(data, "base64") })));
@@ -38,7 +33,6 @@ const cameraLive = (page: Page) => expect.poll(() => page.locator("video").evalu
 
 test("from sign-up to a dish that guests can turn around", async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
-  await withoutBridge(page);
   const tag = unique();
   await page.goto("/sign-up");
   await expect(page.getByText("This is a demo sign-in")).toHaveCount(0);
@@ -103,20 +97,7 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await guests.close();
 });
 
-test("while Codex's temporary script is on the page, one shot is sent once", async ({ page }) => {
-  const { dish } = await restaurant(page), { id } = await session(page, dish), sent = uploads(page);
-  page.on("dialog", (dialog) => void dialog.accept());
-  await begin(page, id);
-  await cameraLive(page);
-  await page.getByRole("button", { name: "Take photo" }).click();
-  await accepted(page, 1);
-  await page.waitForTimeout(700);
-  expect(sent).toEqual(["POST"]);
-  expect(await call(page, "GET", `/capture-sessions/${id}`)).toMatchObject({ acceptedCount: 1, rejectedCount: 0 });
-});
-
 test("native capture sends one photo for each press", async ({ page }) => {
-  await withoutBridge(page);
   const { dish } = await restaurant(page), { id } = await session(page, dish), sent = uploads(page);
   await begin(page, id);
   await cameraLive(page);
@@ -140,6 +121,9 @@ test("refused pictures say why, and only the server's checks are claimed", async
   await input.setInputFiles([good!]);
   await expect(say).toHaveText("Not used: same photo as before");
   await expect(page.getByText("2 not used")).toBeVisible();
+  await page.getByRole("button", { name: /^Open photo\. Not used: same/ }).click();
+  await expect(page.getByRole("dialog").getByRole("img", { name: "Photo you took" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".gauges, .arrow, .count")).toHaveCount(0); // Distance, height and focus are not measured.
   await expect(page.getByText("Auto", { exact: true })).toHaveCount(0); // The server takes no photos by itself.
   await input.setInputFiles([{ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") }]);
@@ -227,9 +211,16 @@ test("a failed build explains itself, can be retried, and older attempts step ba
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(1);
   await page.getByText(/^Finished/).click();
   await expect(page.getByText("Nothing here right now.")).toBeVisible();
+  await page.getByRole("link", { name: "Build diagnostics" }).click();
+  await expect(page.getByRole("table").getByRole("row", { name: /Textured surface v2/ }).getByRole("cell").first()).toHaveText("2");
+  await expect(page.getByText("insufficient_linked_views")).toBeVisible();
+  expect(await accessibilityIssues(page)).toEqual([]);
+  await page.getByRole("link", { name: /House Pie/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Attempts with these photos" })).toBeVisible();
+  await expect(page.getByText("The server doesn't tell yet how many photos the engine could connect")).toBeVisible();
 });
 
-test("cancelling says what it costs, and versions can be compared and decided", async ({ page }) => {
+test("a build can be cancelled, and versions can be compared and decided", async ({ page }) => {
   test.setTimeout(90_000);
   const { dish } = await restaurant(page);
   await page.goto("/studio");
@@ -244,9 +235,9 @@ test("cancelling says what it costs, and versions can be compared and decided", 
   for (const sessionId of captures) await call(page, "POST", "/jobs", { sessionId });
   await page.goto("/studio/jobs");
   await page.getByRole("button", { name: "Cancel" }).first().click();
-  await expect(page.getByRole("dialog")).toContainText("you would have to capture the dish again");
+  await expect(page.getByRole("dialog")).toContainText("You can build again from the same photos.");
   await page.getByRole("button", { name: "Cancel build" }).click();
-  await expect(page.getByText("The server can't build again from a cancelled job.")).toBeVisible();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
 
   await expect.poll(async () => (await call<unknown[]>(page, "GET", "/models")).length, { timeout: 40_000 }).toBe(2);
   await page.goto(`/studio/models/compare/${dish}`);
@@ -262,19 +253,53 @@ test("cancelling says what it costs, and versions can be compared and decided", 
   await page.getByRole("dialog").getByRole("button", { name: "Reject" }).click();
   await expect(page.getByText("Review note: Back is missing")).toBeVisible();
 
-  await page.goto(`/studio/dishes/${dish}`);
-  await expect(page.getByText("This dish has captures, so the server keeps it.")).toBeVisible();
   await page.goto("/studio/restaurant");
   await expect(page.getByRole("heading", { name: "Branding" })).toBeVisible();
   await expect(page.getByText("Cover photo")).toHaveCount(0); // The server refuses one.
+});
+
+test("a cancelled build starts again from the same photos, and deleting a capture deletes its model", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { dish, slug } = await restaurant(page), { id } = await session(page, dish);
+  await begin(page, id);
+  await page.getByTestId("frame-input").setInputFiles(await pictures(page, [1, 2, 3, 4]));
+  await accepted(page, 4);
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("button", { name: "Build 3D model" }).click();
+  await expect(page.getByRole("heading", { name: "Building the model" })).toBeVisible();
+  const [job] = await call<{ id: string }[]>(page, "GET", "/jobs");
+  await call(page, "POST", `/jobs/${job!.id}/cancel`);
+  await expect(page.getByRole("heading", { name: "Processing was cancelled" })).toBeVisible();
+  await page.getByRole("button", { name: "Build 3D model" }).click();
+  await page.getByRole("link", { name: "Review model" }).click({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("On the menu")).toBeVisible();
+  await call(page, "PUT", `/dishes/${dish}/publication`, { published: true });
+  await call(page, "PUT", "/publication", { published: true });
+  type Menu = { dishes: { model: { assets: { glbUrl: string } } | null }[] };
+  const file = (await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model!.assets.glbUrl;
+  expect((await page.request.get(file)).status()).toBe(200);
+
+  await page.goto("/studio/capture");
+  const remove = page.getByRole("button", { name: "Delete capture of House Pie" }), confirm = page.getByRole("dialog").getByRole("button", { name: "Delete" });
+  await remove.click();
+  await expect(page.getByRole("dialog")).toContainText("Guests will no longer see this dish in 3D.");
+  // Other tests may be building at this moment, and the server refuses to delete meanwhile.
+  await expect(async () => { if (await confirm.isVisible()) await confirm.click(); await expect(page.getByText("No captures yet")).toBeVisible({ timeout: 700 }); }).toPass({ timeout: 40_000 });
+  expect((await call<Menu>(page, "GET", `/public/menus/${slug}`)).dishes[0]!.model).toBeNull();
+  expect((await page.request.get(file)).status()).toBe(404);
+  expect(await call(page, "GET", "/jobs")).toEqual([]);
 });
 
 test("plate orbit needs all 24 photos and says which round is next", async ({ page }) => {
   const { dish } = await restaurant(page), { id } = await session(page, dish, "plate-orbit-v1");
   await begin(page, id);
   await expect(page.getByText("First round, photo 1 of 12")).toBeVisible();
+  await expect(page.getByText("Start here: 6 o'clock")).toBeVisible();
   await page.getByTestId("frame-input").setInputFiles(await pictures(page, Array.from({ length: 12 }, (_, i) => i + 1)));
   await expect(page.getByText("Second round, photo 1 of 12")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Start here: 6 o'clock")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
 });
 
@@ -291,4 +316,17 @@ for (const [width, height] of VIEWPORTS) test(`real capture fits and is accessib
   expect(await accessibilityIssues(page)).toEqual([]);
   const shutter = (await page.getByRole("button", { name: "Take photo" }).boundingBox())!;
   expect(shutter.y + shutter.height, "shutter is on the first screen").toBeLessThanOrEqual(height);
+});
+
+test("the phone check works before anything is published, and never uploads the test photo", async ({ page }) => {
+  const sent = uploads(page), writes: string[] = [];
+  page.on("request", (request) => { if (request.method() !== "GET") writes.push(request.url()); });
+  await page.goto("/device-check");
+  await expect(page.getByText("No published dish with a 3D model was found here")).toBeVisible();
+  await expect(page.locator(".viewer[data-phase=ready]")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Open the camera" }).click();
+  await page.getByRole("button", { name: "Take a test photo" }).click();
+  await expect(page.getByRole("img", { name: "Test photo" })).toBeVisible();
+  expect([...sent, ...writes]).toEqual([]);
+  expect(await accessibilityIssues(page)).toEqual([]);
 });

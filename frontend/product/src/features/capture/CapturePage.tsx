@@ -5,7 +5,7 @@ import type { CaptureSession, Dish, GuidanceCode, GuidanceEvent, Level } from ".
 import { Button, Confirm, IconButton, LinkButton, Loaded, Notice, Progress, Segmented, useAction, usePageTitle } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { canBuild, engineOf, engineText, engineTitle } from "../../lib/engines";
-import { jobFix, JobProgress } from "../studio/shared";
+import { jobProblem, JobProgress } from "../studio/shared";
 import { useRefresh, useServices } from "../../services";
 import { useAccount, useDish, useJob, useSession } from "../../services/hooks";
 import { StartCapture } from "../studio/work";
@@ -107,6 +107,7 @@ function Result({ session, dish, complete }: { session: CaptureSession; dish: Di
   const phase = session.status === "cancelled" && !jobId ? "discarded" : !jobId ? (complete ? "complete" : engine && enough ? "ready" : "incomplete") : (current?.status ?? "queued");
   useEffect(() => { title.current?.focus(); }, [phase]);
   const build = () => run(() => services.reconstruction.start(session.id), (next) => { setStarted(next.id); void refresh(); });
+  const retry = () => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); }), problem = current?.error && jobProblem(current.error);
   const repeat = <Button look="night" onClick={() => setAgain(true)}>{t("result.again")}</Button>, h = (key: TextKey) => <h2 ref={title} tabIndex={-1}>{t(key)}</h2>;
   return <section className="capture-panel result">
     {phase === "complete" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("guide.complete")}<p>{t("result.completeDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button></>}
@@ -115,8 +116,8 @@ function Result({ session, dish, complete }: { session: CaptureSession; dish: Di
     {phase === "incomplete" && <><CircleAlert size={64} className="poor" aria-hidden />{h("guide.not_enough_views")}<p>{engine ? t("result.tooFew", { count: session.acceptedCount, minimum: engine.minimum }) : t("result.incompleteDetail", { count: session.acceptedCount })}</p><Button look="lime" onClick={() => setAgain(true)}>{t("result.again")}</Button><Button look="night" busy={busy} disabled={!session.acceptedCount || !enough} onClick={build}>{t("result.buildAnyway")}</Button></>}
     {(phase === "queued" || phase === "running") && <>{h("result.building")}{current ? <JobProgress job={current} engine={engine?.id} /> : <Progress value={null} label={t("result.building")} />}<p className="small">{t("result.leave")}</p>{services.kind === "mock" && <p className="small">{t("jobs.simulated")}</p>}<LinkButton look="night" to="/studio/jobs">{t("nav.jobs")}</LinkButton></>}
     {phase === "succeeded" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.ready")}<p>{t("result.readyDetail")}</p><LinkButton look="lime" to={`/studio/models/${current!.modelId}`}>{t("result.review")}</LinkButton></>}
-    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{t(`jobError.${current!.error!.code}`)} {jobFix(current!.error!.code)}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={() => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); })}>{t("common.retry")}</Button> : null}{repeat}</>}
-    {phase === "cancelled" && <>{h("result.cancelled")}{features.rebuildAfterCancel ? <Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button> : <p>{t("jobs.cancelledFinal")}</p>}{repeat}</>}
+    {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{problem!.what} {problem!.fix}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={retry}>{t("common.retry")}</Button> : null}{repeat}</>}
+    {phase === "cancelled" && <>{h("result.cancelled")}<Button look="lime" busy={busy} onClick={retry}>{t("result.build")}</Button>{repeat}</>}
     <StartCapture open={again} dishId={dish.id} onClose={() => setAgain(false)} />
   </section>;
 }

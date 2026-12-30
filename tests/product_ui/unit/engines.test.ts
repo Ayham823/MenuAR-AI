@@ -1,6 +1,7 @@
 import { expect, it } from "../../../frontend/product/testing/unit";
 import { createHttpServices } from "../../../frontend/product/src/services/http";
 import { canBuild, engineText, nextInRound, sessionState } from "../../../frontend/product/src/lib/engines";
+import { jobProblem } from "../../../frontend/product/src/features/studio/shared";
 import type { CaptureSession } from "../../../frontend/product/src/contracts/types";
 
 const { features } = createHttpServices("/x");
@@ -22,4 +23,9 @@ it("places the next photo in its round", () => {
   expect(nextInRound(orbit, 12)).toEqual({ round: 2, place: 1, of: 12 });
   expect(nextInRound(orbit, 24)).toBeNull();
   expect(nextInRound(features.engines[0], 3)).toBeNull();
+});
+it("explains the engine's reason where it knows it, and falls back to the error code", () => {
+  const error = { code: "photos_not_linked", retryable: true } as const;
+  expect(jobProblem({ ...error, reason: "no_food_points" }).what).toContain("on the food itself");
+  expect(jobProblem({ ...error, reason: "insufficient_linked_views" })).toEqual(jobProblem(error));
 });
