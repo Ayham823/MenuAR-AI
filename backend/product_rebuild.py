@@ -14,12 +14,26 @@ from pathlib import Path
 
 from backend import product_records, product_size
 from backend.atomic import read_json, write_json
-from backend.playground import VERSIONS, cancelled, prepare, run_engine, run_measured
-from backend.product_engines import DEFAULT, ENGINES, PRODUCT, diagnostics, unverified, verification
+from backend.playground import (
+    VERSIONS,
+    cancelled,
+    materialize,
+    prepare,
+    run_engine,
+    run_measured,
+)
+from backend.product_engines import (
+    CHECKER,
+    DEFAULT,
+    ENGINES,
+    PRODUCT,
+    diagnostics,
+    unverified,
+    verification,
+)
 from backend.product_server import API, ROOT, find, now, save, uid
 from backend.product_store import connect
 
-REPO = Path(__file__).resolve().parents[1]
 CHECK_SECONDS = 300
 STAGES = ("prepare", "align", "shape", "texture", "verify", "package")
 LINKING = {
@@ -170,14 +184,18 @@ def rebuild(email, dish, photos, level=DEFAULT, root=ROOT):
 
 
 def verify_geometry(folder, level, trial):
-    """Ask the engine side whether the model shows the food. A person still has to approve it."""
+    """Ask the pinned checker whether the model shows the food. A person still has to approve it."""
+    home = folder / level / "checker"
     target = folder / level / "geometry-check.json"
     model = folder / level / "output" / (trial["model"] + ".glb")
     try:
+        # Like an engine: an edit in the working tree never changes how a model is judged.
+        hashes = materialize(CHECKER["commit"], CHECKER["sources"], home)
+        trial["checked_by"] = dict(commit=CHECKER["commit"], sources=hashes)
         with (folder / level / "geometry-check.log").open("wb") as log:
             code = run_measured(
-                [sys.executable, "-m", "ai.geometry_check", str(folder), level],
-                cwd=REPO,
+                [sys.executable, "-m", "ai.geometry_check", str(folder.resolve()), level],
+                cwd=home,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,

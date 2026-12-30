@@ -1,6 +1,7 @@
 # Start the product on this computer: .\scripts\start_product.ps1
 # For a phone on the same private network: .\scripts\start_product.ps1 -PhoneIP 10.0.0.24
-param([string]$PhoneIP)
+# For a phone test that opens straight on the capture, add -DirectCapture. Never for a public server.
+param([string]$PhoneIP, [switch]$DirectCapture)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -23,6 +24,8 @@ if (!(Test-Path -LiteralPath 'node_modules')) {
 }
 $env:VITE_SERVICES = 'http'
 $env:VITE_API_BASE_URL = '/product/v1'
+# Set in both cases, so that a value left in this window cannot add the page to an ordinary build.
+$env:VITE_DIRECT_CAPTURE = if ($DirectCapture) { '1' } else { '' }
 node --input-type=module -e "import {build} from 'vite'; await build({build:{outDir:'../../.local/product/ui',copyPublicDir:true,emptyOutDir:false}})"
 if ($LASTEXITCODE) { throw 'UI build failed' }
 

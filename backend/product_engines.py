@@ -40,7 +40,22 @@ def load(path=CONFIG, catalog=None):
     return data["default"], engines, catalog
 
 
+def load_checker(path=CONFIG):
+    """The commit and files of the geometry check. To change the check, pin a new commit."""
+    checker = json.loads(path.read_text("utf-8"))["checker"]
+    names = checker["sources"]
+    if (
+        not engine_catalog.COMMIT.fullmatch(checker["commit"])
+        or "ai/geometry_check.py" not in names
+        or len(set(names)) != len(names)
+        or not all(engine_catalog.SOURCE.fullmatch(name) for name in names)
+    ):
+        raise ValueError("Invalid geometry checker")
+    return checker
+
+
 DEFAULT, PRODUCT, CATALOG = load()
+CHECKER = load_checker()
 ENGINES = tuple(PRODUCT)
 
 
@@ -50,11 +65,15 @@ def problems(ident):
     engine, found = CATALOG[ident], []
     if shutil.which("git") is None:
         return ("git_missing",)
-    pinned = subprocess.run(
-        ["git", "cat-file", "-e", engine.commit + "^{commit}"], cwd=ROOT, capture_output=True
-    )
-    if pinned.returncode:
-        found.append("revision_missing")
+    for commit, reason in (
+        (engine.commit, "revision_missing"),
+        (CHECKER["commit"], "checker_missing"),
+    ):
+        pinned = subprocess.run(
+            ["git", "cat-file", "-e", commit + "^{commit}"], cwd=ROOT, capture_output=True
+        )
+        if pinned.returncode:
+            found.append(reason)
     for name in dict.fromkeys((*BASE_PACKAGES, *engine.packages)):
         try:
             version(name)

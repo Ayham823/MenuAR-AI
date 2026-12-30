@@ -944,6 +944,95 @@ class ResearchPageTests(Case):
                 self.assertEqual(owner.get(path).status_code, 404)
 
 
+@unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+class StartPageTests(Case):
+    def test_a_workspace_without_restaurant_details_captures_builds_and_reviews(self):
+        """What the direct capture page does: nobody typed a name, a price or allergens."""
+        api = self.browser()
+        account = dict(email="start-1@example.test", password="local-test-password", name="Test")
+        api.post(API + "/account/sign-up", json=account).raise_for_status()
+        category = api.post(API + "/categories", json={"name": "Test"}).json()["id"]
+        lists = dict(ingredients=[], allergens=[], allergensConfirmed=False, diets=[])
+        fields = dict(categoryId=category, name="Test", description="", priceMinor=0)
+        dish = api.post(API + "/dishes", json=fields | lists | dict(available=True)).json()["id"]
+        body = dict(dishId=dish, engine="outline-hull-v2")
+        sid = api.post(API + "/capture-sessions", json=body).raise_for_status().json()["id"]
+        photo = api.post(f"{API}/capture-sessions/{sid}/frames", files=picture(1))
+        self.assertEqual(photo.status_code, 200, photo.text)
+        self.assertEqual(self.a.get(f"{API}/capture-sessions/{sid}").status_code, 404)
+        self.assertEqual(self.guest.get(f"{API}/capture-sessions/{sid}").status_code, 401)
+
+        job = self.build(api, dish)
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        model = api.get(API + "/models").json()[0]
+        review = api.post(f"{API}/models/{model['id']}/review", json=dict(approve=True))
+        self.assertEqual(review.json()["review"], "approved")
+        for path in (f"dishes/{dish}/publication", "publication"):
+            answer = api.put(f"{API}/{path}", json=dict(published=True))
+            self.assertEqual(answer.status_code, 409)
+
+    def test_many_new_workspaces_from_one_phone_are_not_slowed_down(self):
+        for i in range(12):
+            account = dict(email=f"s{i}@example.test", password="local-test-password", name="Test")
+            answer = self.browser().post(API + "/account/sign-up", json=account)
+            self.assertEqual(answer.status_code, 200)
+
+
+class CheckerTests(unittest.TestCase):
+    """The geometry check runs from a pinned commit, so an edit cannot change a verdict."""
+
+    def pinned(self, name):
+        from backend.product_engines import CHECKER, ROOT
+
+        answer = subprocess.run(
+            ["git", "show", f"{CHECKER['commit']}:{name}"], cwd=ROOT, capture_output=True
+        )
+        if answer.returncode:
+            self.skipTest("the pinned commit is not in this checkout")
+        return answer.stdout
+
+    def test_the_pin_holds_every_project_file_the_checker_imports(self):
+        import ast
+
+        from backend.product_engines import CHECKER, ROOT
+
+        for name in CHECKER["sources"]:
+            needed = set()
+            # The checker imports inside functions too, which the engine catalog does not look at.
+            for node in ast.walk(ast.parse(self.pinned(name))):
+                if isinstance(node, ast.Import):
+                    needed |= {alias.name for alias in node.names}
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    needed |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+            files = {module.replace(".", "/") + ".py" for module in needed}
+            local = {file for file in files if "/" in file and (ROOT / file).is_file()}
+            self.assertLessEqual(local, set(CHECKER["sources"]), name)
+
+    def test_the_trace_is_written_by_the_version_the_checker_was_pinned_with(self):
+        from backend.playground import ROOT, TRACE
+
+        on_disk = (ROOT / TRACE).read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(on_disk, self.pinned(TRACE), "pin a new checker commit")
+
+    @unittest.skipUnless(find_spec("cv2") and find_spec("scipy"), "requires the engines group")
+    def test_the_pinned_checker_runs_and_is_recorded(self):
+        from backend.product_engines import CHECKER
+        from backend.product_rebuild import verify_geometry
+
+        self.pinned(CHECKER["sources"][0])
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        output = folder / "colmap-surface-v2" / "output"
+        output.mkdir(parents=True)
+        (output / "test.glb").write_bytes(b"not a model")
+        trial = dict(model="test")
+        check = verify_geometry(folder, "colmap-surface-v2", trial)
+        self.assertNotEqual(check["status"], "passed")
+        self.assertEqual(trial["checked_by"]["commit"], CHECKER["commit"])
+        log = (folder / "colmap-surface-v2" / "geometry-check.log").read_text("utf-8")
+        self.assertNotIn("ModuleNotFoundError", log)
+        self.assertTrue((folder / "colmap-surface-v2" / "geometry-check.json").is_file(), log)
+
+
 class RecordTests(unittest.TestCase):
     def test_private_data_never_becomes_training_data(self):
         private = dict(dataClass=records.PRIVATE, group="dish")
