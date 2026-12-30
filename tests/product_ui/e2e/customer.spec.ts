@@ -24,6 +24,26 @@ test("search and filters, kept in the address", async ({ page }) => {
   await expect(cards).toHaveCount(11);
 });
 
+test("fast typing keeps every letter", async ({ page }) => {
+  await page.goto("/m/copper-fig");
+  await page.getByLabel("Search dishes or ingredients").pressSequentially("mozzarella", { delay: 0 });
+  await expect(page).toHaveURL(/q=mozzarella$/);
+  await expect(page.getByLabel("Search dishes or ingredients")).toHaveValue("mozzarella");
+});
+
+test("two quick changes both count", async ({ page }) => {
+  await page.goto("/m/copper-fig?q=zzz");
+  const box = page.getByLabel("Search dishes or ingredients");
+  await expect(page.getByText("Nothing matches")).toBeVisible();
+  await box.evaluate((input: HTMLInputElement) => { // Both before the page is drawn again.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    [...document.querySelectorAll("button")].find((button) => button.textContent === "In 3D")!.click();
+  });
+  await expect(page).toHaveURL(/\?3d=1$/);
+  await expect(page.locator(".dish")).toHaveCount(6);
+});
+
 test("favorites stay on the phone and need no account", async ({ page }) => {
   await page.goto("/m/copper-fig");
   await page.getByRole("button", { name: "Favorites", exact: true }).click();

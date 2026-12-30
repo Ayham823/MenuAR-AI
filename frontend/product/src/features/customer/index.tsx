@@ -1,10 +1,11 @@
 import { Box, Clock, Heart, MapPin, Phone, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { ALLERGENS, DIETS, type PublicDish, type PublicMenu } from "../../contracts/types";
 import { Button, ChipToggle, Dialog, EmptyState, NoMatch, Select, Switch, usePageTitle } from "../../design";
 import { Monogram } from "../../design/brand";
 import { t } from "../../i18n";
+import { useAddress } from "../../lib/address";
 import { money } from "../../lib/format";
 import { sized } from "../../lib/picture";
 import { useFavorites, useRecent } from "./favorites";
@@ -16,12 +17,11 @@ export const GuestMenu = () => <Shell>{(menu) => <MenuView menu={menu} />}</Shel
 function MenuView({ menu }: { menu: PublicMenu }) {
   const { restaurant, categories, dishes } = menu, { slug, branding, currency } = restaurant, { ids } = useFavorites(slug), seen = useRecent(slug);
   usePageTitle(restaurant.name);
-  const [params, setParams] = useSearchParams(), [open, setOpen] = useState(false), [current, setCurrent] = useState(categories[0]?.id), nav = useRef<HTMLElement>(null);
+  const { params, edit, clear } = useAddress(), [open, setOpen] = useState(false), [current, setCurrent] = useState(categories[0]?.id), nav = useRef<HTMLElement>(null);
   const wish = useMemo(() => readWish(params, ids), [params, ids]), shown = useMemo(() => findDishes(dishes, wish), [dishes, wish]), range = useMemo(() => priceRange(dishes), [dishes]);
-  const edit = (change: (next: URLSearchParams) => void) => setParams((now) => { change(now); return now; }, { replace: true, preventScrollReset: true });
   const flag = (key: string, on: boolean) => edit((next) => (on ? next.set(key, "1") : next.delete(key)));
   const flip = (key: string, value: string, on: boolean) => edit((next) => { const rest = next.getAll(key).filter((item) => item !== value); next.delete(key); [...rest, ...(on ? [value] : [])].forEach((item) => next.append(key, item)); });
-  const favorites = wish.favorites !== null, sorted = wish.sort !== "menu", active = wish.avoid.length + wish.diets.length + Number(wish.available) + Number(wish.most !== null) + Number(sorted), browsing = !active && !wish.query && !wish.only3d && !favorites, clear = () => setParams({}, { replace: true, preventScrollReset: true });
+  const favorites = wish.favorites !== null, sorted = wish.sort !== "menu", active = wish.avoid.length + wish.diets.length + Number(wish.available) + Number(wish.most !== null) + Number(sorted), browsing = !active && !wish.query && !wish.only3d && !favorites;
   // Sorting is about the whole menu, so the categories step aside.
   const groups = sorted ? [] : categories.map((category) => ({ category, items: shown.filter((dish) => dish.categoryId === category.id) })).filter((group) => group.items.length);
   const turning = dishes.filter((dish) => dish.model && dish.available), recent = seen.map((id) => dishes.find((dish) => dish.id === id)).filter((dish): dish is PublicDish => Boolean(dish));

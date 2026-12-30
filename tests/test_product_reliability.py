@@ -150,7 +150,14 @@ class BuildTests(Case):
         job = self.build(self.a, self.dish_a)
         file = self.root / "assets" / (job["modelId"] + ".glb")
         path = f"{API}/capture-sessions/{job['sessionId']}"
-        with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+        unlink = Path.unlink
+
+        def busy(target, missing_ok=False):
+            if target == file:
+                raise PermissionError("in use")
+            unlink(target, missing_ok)
+
+        with patch.object(Path, "unlink", busy):
             self.assertEqual(self.a.delete(path).status_code, 204)
             self.assertEqual(cleanup(self.root / "product.sqlite", self.root), 1)
         self.assertTrue(file.exists())
@@ -511,6 +518,70 @@ class PlatformTests(Case):
         self.a.delete(f"{API}/models/{mid}").raise_for_status()
         self.assertEqual(self.a.get(poster).status_code, 404)
 
+    def test_compressed_copies_are_sent_only_to_clients_that_read_them(self):
+        ui = self.root / "ui" / "assets"
+        ui.mkdir(parents=True)
+        (ui / "app.js").write_bytes(b"original")
+        (ui / "app.js.br").write_bytes(b"packed")
+        for wanted, coding in (
+            ("gzip, br", "br"),
+            ("br;q=0", None),
+            ("identity", None),
+        ):
+            with self.guest.stream(
+                "GET", "/assets/app.js", headers={"Accept-Encoding": wanted}
+            ) as answer:
+                self.assertEqual(answer.headers.get("content-encoding"), coding)
+                self.assertEqual(answer.headers["vary"], "Accept-Encoding")
+                self.assertIn("javascript", answer.headers["content-type"])
+                self.assertIn("immutable", answer.headers["cache-control"])
+                self.assertEqual(b"".join(answer.iter_raw()), b"packed" if coding else b"original")
+        self.assertEqual(self.guest.get("/assets/app.js.br").status_code, 404)
+
+    def test_notes_of_the_research_observer_go_with_the_capture(self):
+        from hashlib import sha256
+
+        kept, gone = "b" * 32, "a" * 32
+        notes = [
+            self.root / "e06" / place / (sha256(sid.encode()).hexdigest() + ".json")
+            for sid in (gone, kept)
+            for place in ("live", "sessions")
+        ]
+        for note in notes:
+            note.parent.mkdir(parents=True, exist_ok=True)
+            note.write_text("{}")
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO product_cleanup VALUES('run',?)", (gone,))
+        cleanup(self.root / "product.sqlite", self.root)
+        self.assertEqual([note.exists() for note in notes], [False, False, True, True])
+
+    def test_a_model_travels_compressed_and_leaves_nothing_behind(self):
+        from backend.product_rebuild import publish_files
+
+        mid, output = "a" * 32, self.root / "run" / "level" / "output"
+        output.mkdir(parents=True)
+        for ext in ("glb", "usdz"):
+            (output / ("m." + ext)).write_bytes(b"geometry" * 1000)
+        assets, _ = publish_files(self.root, self.root / "run", "level", {"model": "m"}, mid)
+        self.assertEqual(assets["glbBytes"], 8000)
+        email = "a@example.test"
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO assets VALUES(?,?)", (mid, email))
+        url = f"{API}/assets/{mid}."
+        packed = self.a.get(url + "glb", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(packed.headers["content-encoding"], "gzip")
+        self.assertLess(int(packed.headers["content-length"]), 1000)
+        self.assertEqual(packed.content, b"geometry" * 1000)
+        for ext, headers in (("glb", {"Accept-Encoding": "identity"}), ("usdz", {})):
+            answer = self.a.get(url + ext, headers=headers)
+            self.assertNotIn("content-encoding", answer.headers)
+            self.assertEqual(answer.content, b"geometry" * 1000)
+        self.assertEqual(self.guest.get(url + "glb").status_code, 404)
+        with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO product_cleanup VALUES('model',?)", (mid,))
+        cleanup(self.root / "product.sqlite", self.root)
+        self.assertEqual(list((self.root / "assets").iterdir()), [])
+
     def test_several_dishes_change_together_or_not_at_all(self):
         dish = self.a.get(f"{API}/dishes/{self.dish_a}").json()
         fields = {k: dish[k] for k in ("categoryId", "description", "ingredients", "allergens")}
@@ -703,6 +774,263 @@ class WalkTests(Case):
                 self.assertEqual(load(path)[1]["outline-hull-v1"]["recommendedPhotos"], 40)
             else:
                 self.assertRaises(ValueError, load, path)
+
+
+@unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+class SizeTests(Case):
+    FOUND = dict(
+        status="estimated", spread=0.01, dimensions_m=[0.12, 0.11, 0.07], display_factor=0.5
+    )
+
+    def sized(self, result, card=50):
+        """A finished model whose engine reads the card, with a stand-in for the photo step."""
+        from backend.product_engines import PRODUCT
+
+        level = "outline-hull-v1"
+        with (
+            patch.dict(
+                PRODUCT, {level: PRODUCT[level] | dict(sizeCard=dict(markerId=0, sideMm=50))}
+            ),
+            patch("ai.real_size.measure_run", side_effect=result) as step,
+            patch("backend.product_rebuild.run_engine", built),
+            patch("backend.product_rebuild.verify_geometry", lambda *_: dict(PASSED)),
+        ):
+            new = dict(dishId=self.dish_a, engine=level) | ({"sizeCardMm": card} if card else {})
+            session = self.a.post(API + "/capture-sessions", json=new).raise_for_status().json()
+            self.assertEqual(session["sizeCardMm"], card)
+            url = f"{API}/capture-sessions/{session['id']}"
+            for i in range(4):
+                self.a.post(url + "/frames", files=picture(i)).raise_for_status()
+            self.a.patch(url, json={"status": "incomplete"}).raise_for_status()
+            job = self.a.post(API + "/jobs", json={"sessionId": session["id"]}).json()
+            job = self.ended(self.a, job)
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        return self.a.get(f"{API}/models/{job['modelId']}").json(), step
+
+    def test_a_size_is_verified_only_by_a_ruler_and_only_then_public(self):
+        model, step = self.sized(lambda *_: dict(self.FOUND))
+        self.assertEqual(step.call_args.args[2:], (50, 0))
+        self.assertEqual(model["measurement"]["status"], "estimated")
+        self.assertEqual(model["assets"]["scale"], "display_only")
+        path = f"{API}/models/{model['id']}"
+        self.a.post(path + "/review", json={"approve": True}).raise_for_status()
+        self.a.put(f"{API}/dishes/{self.dish_a}/publication", json={"published": True})
+        self.a.put(API + "/publication", json={"published": True}).raise_for_status()
+
+        def shown():
+            menu = self.guest.get(API + "/public/menus/a").raise_for_status().json()
+            return menu["dishes"][0]["model"]["measurement"]
+
+        self.assertIsNone(shown()["dimensionsM"]["value"])
+
+        def resize(source, factor, folder, name):
+            self.assertEqual((source.name, factor), (model["id"] + ".glb", 0.5))
+            for ext in ("glb", "usdz"):
+                (folder / f"{name}.{ext}").write_bytes(b"real size")
+
+        for length, status in ((0.15, "estimated"), (0.118, "verified"), (0.15, "estimated")):
+            with patch("ai.real_size.resize", resize):
+                answer = self.a.put(path + "/measurement", json={"lengthM": length}).json()
+            metric = status == "verified"
+            self.assertEqual(answer["assets"]["scale"], "metric" if metric else "display_only")
+            for ext in ("glb", "usdz"):
+                data = self.guest.get(answer["assets"][ext + "Url"]).raise_for_status().content
+                self.assertEqual(data == b"real size", metric)
+                self.assertEqual(len(data), answer["assets"][ext + "Bytes"])
+            measured = answer["measurement"]
+            self.assertEqual(measured["status"], status)
+            self.assertEqual(shown()["status"] == "verified", status == "verified")
+            if status == "estimated":
+                self.assertEqual(measured["dimensionsM"]["reason"], "size_card_disagrees")
+                self.assertIsNone(measured["reference"])
+                self.assertIsNone(shown()["dimensionsM"]["value"])
+        for wrong in (0, -1, 5, "0.1", True, None):
+            answer = self.a.put(path + "/measurement", json={"lengthM": wrong})
+            self.assertEqual(answer.status_code, 422)
+        with patch("ai.real_size.resize", side_effect=OSError("disk")):
+            for file in (self.root / "assets").glob("*-m.*"):
+                file.unlink()
+            answer = self.a.put(path + "/measurement", json={"lengthM": 0.12}).json()
+        self.assertEqual(answer["measurement"]["status"], "verified")
+        self.assertEqual(answer["assets"]["scale"], "display_only")
+        self.guest.get(answer["assets"]["glbUrl"]).raise_for_status()
+
+    def test_a_missing_card_or_a_failed_step_never_costs_the_model(self):
+        unclear = dict(status="needs_calibration", reason="marker_not_seen_enough")
+        for result, card, reason in (
+            (lambda *_: dict(unclear), 50, "size_card_not_seen"),
+            (ValueError("broken"), 50, "size_card_unclear"),
+            (lambda *_: dict(self.FOUND), None, "no_size_card"),
+        ):
+            model, _ = self.sized(result, card)
+            self.assertEqual(model["measurement"]["dimensionsM"]["reason"], reason)
+            answer = self.a.put(f"{API}/models/{model['id']}/measurement", json={"lengthM": 0.1})
+            self.assertEqual(answer.json()["error"]["reason"], "no_size_card")
+
+    def test_the_card_needs_an_engine_that_reads_it_and_a_sane_side(self):
+        for level, side, reason in (
+            ("plate-orbit-v1", 50, "size_card_not_supported"),
+            ("outline-hull-v2", 30, "size_card_range"),
+            ("outline-hull-v2", "50", "size_card_range"),
+        ):
+            new = dict(dishId=self.dish_a, engine=level, sizeCardMm=side)
+            answer = self.a.post(API + "/capture-sessions", json=new)
+            self.assertEqual(answer.status_code, 422)
+            self.assertEqual(answer.json()["error"]["reason"], reason)
+
+
+class AdviceTests(Case):
+    def test_research_advice_is_off_by_default_and_changes_nothing_else(self):
+        import os
+        from hashlib import sha256
+
+        from backend.product_capture import ADVICE, ADVICE_BYTES, snapshot
+        from backend.product_server import token_hash
+
+        new = self.a.post(API + "/capture-sessions", json={"dishId": self.dish_a}).json()
+        token, sid = token_hash(self.a.cookies["product_session"]), new["id"]
+        database = self.root / "product.sqlite"
+        file = self.root / "e06" / "live" / (sha256(sid.encode()).hexdigest() + ".json")
+        file.parent.mkdir(parents=True)
+        good = dict(format=ADVICE, acceptedCount=0, state="advice", target=dict(az=1.0))
+
+        def event(previous=None):
+            return snapshot(database, token, sid, previous, None)
+
+        file.write_text(json.dumps(good))
+        with patch.dict(os.environ):
+            os.environ.pop("MENUAR_E06", None)
+            marker, plain = event()
+        self.assertIsNone(plain["experimental"])
+        with patch.dict(os.environ, MENUAR_E06="1"):
+            marker, told = event()
+            self.assertEqual(told["experimental"], good)
+            same = ("pose", "target", "automaticCapture", "action", "code", "viewpoints")
+            self.assertEqual([plain[k] for k in same], [told[k] for k in same])
+            self.assertIsNone(event(marker))
+            file.write_text(json.dumps(good | dict(state="no_pose")))
+            os.utime(file, ns=(1, 1))
+            marker, told = event(marker)
+            self.assertEqual(told["experimental"]["state"], "no_pose")
+            self.assertIsNone(told["photo"])
+            large = json.dumps(good | dict(note="x" * ADVICE_BYTES))
+            for text in (json.dumps(good | dict(acceptedCount=1)), "{", "[]", "null", large):
+                file.write_text(text)
+                self.assertIsNone(event()[1]["experimental"], text[:40])
+            file.unlink()
+            self.assertIsNone(event()[1]["experimental"])
+
+
+class ResearchPageTests(Case):
+    def test_the_comparison_needs_the_switch_and_a_signed_in_owner(self):
+        import os
+
+        folder = self.root / "outer"
+        app = create_app(folder / "product")
+        path, file = API + "/research/e06", folder / "e06" / "dashboard.json"
+        with TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as owner:
+            account = dict(email="r@example.test", password="local-test-password", name="r")
+            with patch.dict(os.environ, MENUAR_E06="1"):
+                self.assertEqual(owner.get(path).status_code, 401)
+                owner.post(API + "/account/sign-up", json=account).raise_for_status()
+                self.assertEqual(owner.get(path).json()["error"]["reason"], "no_data")
+                file.parent.mkdir(parents=True)
+                file.write_bytes(b'{"kept": "as it is"}')
+                answer = owner.get(path)
+                self.assertEqual((answer.status_code, answer.content), (200, file.read_bytes()))
+                self.assertEqual(answer.headers["cache-control"], "no-store")
+            with patch.dict(os.environ):
+                os.environ.pop("MENUAR_E06", None)
+                self.assertEqual(owner.get(path).status_code, 404)
+
+
+@unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
+class StartPageTests(Case):
+    def test_a_workspace_without_restaurant_details_captures_builds_and_reviews(self):
+        """What the direct capture page does: nobody typed a name, a price or allergens."""
+        api = self.browser()
+        account = dict(email="start-1@example.test", password="local-test-password", name="Test")
+        api.post(API + "/account/sign-up", json=account).raise_for_status()
+        category = api.post(API + "/categories", json={"name": "Test"}).json()["id"]
+        lists = dict(ingredients=[], allergens=[], allergensConfirmed=False, diets=[])
+        fields = dict(categoryId=category, name="Test", description="", priceMinor=0)
+        dish = api.post(API + "/dishes", json=fields | lists | dict(available=True)).json()["id"]
+        body = dict(dishId=dish, engine="outline-hull-v2")
+        sid = api.post(API + "/capture-sessions", json=body).raise_for_status().json()["id"]
+        photo = api.post(f"{API}/capture-sessions/{sid}/frames", files=picture(1))
+        self.assertEqual(photo.status_code, 200, photo.text)
+        self.assertEqual(self.a.get(f"{API}/capture-sessions/{sid}").status_code, 404)
+        self.assertEqual(self.guest.get(f"{API}/capture-sessions/{sid}").status_code, 401)
+
+        job = self.build(api, dish)
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        model = api.get(API + "/models").json()[0]
+        review = api.post(f"{API}/models/{model['id']}/review", json=dict(approve=True))
+        self.assertEqual(review.json()["review"], "approved")
+        for path in (f"dishes/{dish}/publication", "publication"):
+            answer = api.put(f"{API}/{path}", json=dict(published=True))
+            self.assertEqual(answer.status_code, 409)
+
+    def test_many_new_workspaces_from_one_phone_are_not_slowed_down(self):
+        for i in range(12):
+            account = dict(email=f"s{i}@example.test", password="local-test-password", name="Test")
+            answer = self.browser().post(API + "/account/sign-up", json=account)
+            self.assertEqual(answer.status_code, 200)
+
+
+class CheckerTests(unittest.TestCase):
+    """The geometry check runs from a pinned commit, so an edit cannot change a verdict."""
+
+    def pinned(self, name):
+        from backend.product_engines import CHECKER, ROOT
+
+        answer = subprocess.run(
+            ["git", "show", f"{CHECKER['commit']}:{name}"], cwd=ROOT, capture_output=True
+        )
+        if answer.returncode:
+            self.skipTest("the pinned commit is not in this checkout")
+        return answer.stdout
+
+    def test_the_pin_holds_every_project_file_the_checker_imports(self):
+        import ast
+
+        from backend.product_engines import CHECKER, ROOT
+
+        for name in CHECKER["sources"]:
+            needed = set()
+            # The checker imports inside functions too, which the engine catalog does not look at.
+            for node in ast.walk(ast.parse(self.pinned(name))):
+                if isinstance(node, ast.Import):
+                    needed |= {alias.name for alias in node.names}
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    needed |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+            files = {module.replace(".", "/") + ".py" for module in needed}
+            local = {file for file in files if "/" in file and (ROOT / file).is_file()}
+            self.assertLessEqual(local, set(CHECKER["sources"]), name)
+
+    def test_the_trace_is_written_by_the_version_the_checker_was_pinned_with(self):
+        from backend.playground import ROOT, TRACE
+
+        on_disk = (ROOT / TRACE).read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(on_disk, self.pinned(TRACE), "pin a new checker commit")
+
+    @unittest.skipUnless(find_spec("cv2") and find_spec("scipy"), "requires the engines group")
+    def test_the_pinned_checker_runs_and_is_recorded(self):
+        from backend.product_engines import CHECKER
+        from backend.product_rebuild import verify_geometry
+
+        self.pinned(CHECKER["sources"][0])
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        output = folder / "colmap-surface-v2" / "output"
+        output.mkdir(parents=True)
+        (output / "test.glb").write_bytes(b"not a model")
+        trial = dict(model="test")
+        check = verify_geometry(folder, "colmap-surface-v2", trial)
+        self.assertNotEqual(check["status"], "passed")
+        self.assertEqual(trial["checked_by"]["commit"], CHECKER["commit"])
+        log = (folder / "colmap-surface-v2" / "geometry-check.log").read_text("utf-8")
+        self.assertNotIn("ModuleNotFoundError", log)
+        self.assertTrue((folder / "colmap-surface-v2" / "geometry-check.json").is_file(), log)
 
 
 class RecordTests(unittest.TestCase):

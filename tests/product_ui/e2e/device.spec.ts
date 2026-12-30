@@ -5,7 +5,8 @@ import { en } from "../../../frontend/product/src/i18n/en";
 const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
 test.use(pixel);
 
-test("the phone check records what the tester saw and claims nothing by itself", async ({ page }) => {
+test("the phone check records what the tester saw and claims nothing by itself", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit has no camera interface");
   await page.goto("/device-check");
   await viewerReady(page);
   expect(await overflow(page)).toBeLessThanOrEqual(0);

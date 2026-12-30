@@ -125,6 +125,7 @@ test.describe("interruptions", () => {
 
 test.describe("camera", () => {
   test.use({ speed: 1 });
+  test.skip(({ browserName }) => browserName === "webkit", "Playwright's WebKit has no camera interface");
   test("the preview is local: nothing is sent, and the camera is released on exit", async ({ page }) => {
     await page.addInitScript(() => { const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), kept: MediaStream[] = []; Object.assign(window, { streams: kept }); navigator.mediaDevices.getUserMedia = async (wanted) => { Object.assign(window, { wanted }); const stream = await original(wanted); kept.push(stream); return stream; }; });
     await begin(page, "smooth");
@@ -143,7 +144,7 @@ test.describe("camera", () => {
 });
 for (const [name, title] of [["NotAllowedError", "Camera access is blocked"], ["NotFoundError", "No camera found"], ["NotReadableError", "The camera is in use"]] as const) {
   test(`camera problem ${name} has a way out`, async ({ page }) => {
-    await page.addInitScript((error) => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", error); }; }, name);
+    await page.addInitScript((error) => { if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: {} }); navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", error); }; }, name);
     await begin(page, "smooth");
     await page.getByText("This device's camera").click();
     await expect(page.getByRole("alert")).toContainText(title);

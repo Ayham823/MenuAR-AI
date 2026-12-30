@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { DISH, expect, id, signIn, test, viewerReady } from "../../../frontend/product/testing/e2e";
 
 /** The headers docs/product-ui/INTEGRATION.md asks the server to send. This proves the app works under them. */
-test("the app works under the documented headers and loads nothing from other hosts", async ({ page, baseURL }) => {
+test("the app works under the documented headers and loads nothing from other hosts", async ({ page, baseURL, browserName }) => {
   const text = await readFile("../../docs/product-ui/INTEGRATION.md", "utf8");
   const headers = Object.fromEntries([...text.matchAll(/^((?:Content-Security|Permissions)-Policy|X-Frame-Options): (.+)$/gm)].map((m) => [m[1]!, m[2]!.trim()]));
   expect(Object.keys(headers)).toHaveLength(3);
@@ -17,12 +17,16 @@ test("the app works under the documented headers and loads nothing from other ho
   await viewerReady(page);
   await page.goto("/studio/publish");
   await expect(page.locator(".qr svg")).toBeVisible();
+  await page.goto("/studio/print");
+  await expect(page.getByText("Every code on this page was read back correctly")).toBeVisible();
   await page.goto("/studio/preview");
   await expect(page.frameLocator("iframe").getByRole("heading", { level: 1 })).toBeVisible();
-  await page.goto(`/capture/${id(773)}`);
-  await page.getByRole("button", { name: "Resume" }).click();
-  await page.getByText("This device's camera").click();
-  await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  if (browserName !== "webkit") { // Playwright's WebKit has no camera interface.
+    await page.goto(`/capture/${id(773)}`);
+    await page.getByRole("button", { name: "Resume" }).click();
+    await page.getByText("This device's camera").click();
+    await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  }
   await page.goto(`/m/copper-fig/${DISH.margherita}`);
   await viewerReady(page);
   expect(outside).toEqual([]);

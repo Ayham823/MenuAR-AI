@@ -1,6 +1,26 @@
 {
   "format": "menuar.product-engines.v1",
   "default": "outline-hull-v1",
+  "checker": {
+    "commit": "3744ef65a17d129770a18d5c6651c13515fe87d7",
+    "sources": [
+      "ai/ar_model.py",
+      "ai/depth_reference.py",
+      "ai/engine_trace.py",
+      "ai/food_cut.py",
+      "ai/food_mask.py",
+      "ai/geometry_check.py",
+      "ai/geometry_score.py",
+      "ai/outline_hull.py",
+      "ai/outline_hull_v2.py",
+      "ai/plate_orbit.py",
+      "ai/surface.py",
+      "ai/surface_realism.py",
+      "ai/textured_ar.py",
+      "scripts/orbit_video.py",
+      "scripts/surface.py"
+    ]
+  },
   "engines": {
     "outline-hull-v1": {
       "minimumPhotos": 4,
@@ -25,6 +45,16 @@
       "capabilities": ["textured_surface", "closed_surface"],
       "captureRequirements": ["round_light_plate", "dark_table", "equal_turns", "two_heights", "fixed_order"],
       "hardware": {"gpu": "not_used", "cpuThreads": 1, "peakMemoryBytes": null}
+    },
+    "outline-hull-v2": {
+      "minimumPhotos": 90,
+      "recommendedPhotos": 90,
+      "rounds": null,
+      "walk": {"secondsBetweenPhotos": 0.5, "longestSide": 1280},
+      "sizeCard": {"markerId": 0, "sideMm": 50},
+      "capabilities": ["textured_surface", "closed_surface"],
+      "captureRequirements": ["patterned_table", "overlapping_views", "whole_dish_in_view"],
+      "hardware": {"gpu": "not_used", "cpuThreads": 4, "peakMemoryBytes": 2210000000}
     }
   }
 }

@@ -1,4 +1,4 @@
-# Geometry check (`geometry-check-v2`)
+# Geometry check (`geometry-check-v3`)
 
 `python -m ai.geometry_check <run folder> <engine>` decides whether a finished model shows the food
 that the photos show, and writes `<run folder>/<engine>/geometry-check.json`. An existing GLB or USDZ

@@ -7,8 +7,8 @@ import type { CaptureSession } from "../../../frontend/product/src/contracts/typ
 const { features } = createHttpServices("/x");
 const session = (scenario: string, acceptedCount: number, status: CaptureSession["status"] = "incomplete") => ({ scenario, acceptedCount, status }) as CaptureSession;
 
-it("offers the three engines the server accepts, each with its catalog text", () => {
-  expect(features.engines.map((engine) => engine.id)).toEqual(["outline-hull-v1", "colmap-surface-v2", "plate-orbit-v1"]);
+it("offers the four engines the server accepts, each with its catalog text", () => {
+  expect(features.engines.map((engine) => engine.id)).toEqual(["outline-hull-v1", "colmap-surface-v2", "plate-orbit-v1", "outline-hull-v2"]);
   for (const { id } of features.engines) expect(engineText(id)?.limits.length, id).toBeGreaterThan(20);
 });
 it("has a text for every engine in the catalog, so a new one needs no change here", () => {

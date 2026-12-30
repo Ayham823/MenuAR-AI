@@ -4,6 +4,7 @@ import type { ModelVersion } from "../../contracts/types";
 import { Button, Dialog, Notice } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { chooseAr, readArEnvironment, type ArCapability } from "../../lib/ar";
+import { centimetres } from "../../lib/format";
 import { trustedSize } from "../../lib/rules";
 import type { ViewerHandle } from "./ModelViewer";
 
@@ -50,13 +51,11 @@ export function ArLauncher({ model, viewer, capability, status, onReset }: { mod
   </>;
 }
 
-/** States what is known about the size, and nothing more. */
+/** For guests: the verified size, or that it is a preview. An estimate is for the restaurant only. */
 export function SizeStatement({ model }: { model: ModelVersion }) {
   const size = trustedSize(model);
   if (size) {
-    const [length, width, height] = size.map((side) => (side * 100).toFixed(1)) as [string, string, string];
-    return <Notice tone="ok"><strong>{t("size.verified")}.</strong> {t("size.verifiedDetail", { length, width, height, reference: model.measurement.reference! })}</Notice>;
+    return <Notice tone="ok"><strong>{t("size.verified")}.</strong> {t("size.verifiedDetail", { size: centimetres(size), reference: model.measurement.reference! })}</Notice>;
   }
-  const kind = model.measurement.status === "estimated" ? "estimated" : "preview";
-  return <Notice tone="warn"><strong>{t(`size.${kind}`)}.</strong> {t(`size.${kind}Detail`)}</Notice>;
+  return <Notice tone="warn"><strong>{t("size.preview")}.</strong> {t("size.previewDetail")}</Notice>;
 }

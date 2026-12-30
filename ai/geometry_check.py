@@ -1,4 +1,4 @@
-"""Does a finished model hold the food that the photos show? (``geometry-check-v2``)
+"""Does a finished model hold the food that the photos show? (``geometry-check-v3``)
 
     python -m ai.geometry_check <run folder> <engine>
 

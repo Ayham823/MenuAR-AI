@@ -73,10 +73,15 @@ def sources(level):
 
 def checkout(level, location):
     """Materialize the selected source paths at the recorded object IDs."""
+    return materialize(VERSIONS[level], sources(level), location)
+
+
+def materialize(commit, names, location):
+    """Write files of one commit into a folder that can run them. Returns their digests."""
     hashes = {}
-    for name in sources(level):
+    for name in names:
         data = subprocess.check_output(
-            ["git", "show", VERSIONS[level] + ":" + name], cwd=ROOT, stderr=subprocess.PIPE
+            ["git", "show", commit + ":" + name], cwd=ROOT, stderr=subprocess.PIPE
         )
         path = location / name
         path.parent.mkdir(exist_ok=True, parents=True)

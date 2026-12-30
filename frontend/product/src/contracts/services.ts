@@ -1,4 +1,4 @@
-import type {
+import type { ResearchResults,
   Account, CapturePhoto, CaptureSession, Category, Defect, Dish, DishImage, DishInput, GuidanceConnection, GuidanceEvent, Id,
   ModelVersion, PublicationState, PublicMenu, ReconstructionJob, Restaurant, RestaurantInput,
 } from "./types";
@@ -58,7 +58,7 @@ export interface CaptureSessionService {
   list(): Promise<CaptureSession[]>;
   get(id: Id): Promise<CaptureSession>;
   /** `engine` is one of `Features.engines`. `scenario` picks a story in the simulator only. */
-  create(input: { dishId: Id; engine?: string; scenario?: string }): Promise<CaptureSession>;
+  create(input: { dishId: Id; engine?: string; scenario?: string; sizeCardMm?: number }): Promise<CaptureSession>;
   setStatus(id: Id, status: CaptureSession["status"]): Promise<CaptureSession>;
   /** Deletes the capture with its photos, builds and 3D models. Fails with `conflict` while a model is being built. */
   remove(id: Id): Promise<void>;
@@ -99,6 +99,8 @@ export interface ModelService {
   review(id: Id, decision: { approve: boolean; note?: string; defects?: Defect[] }): Promise<ModelVersion>;
   /** Keeps a picture of the model, shown until the model has loaded. */
   addPoster?(id: Id, picture: Blob): Promise<ModelVersion>;
+  /** Sends the food's longest side, measured with a ruler. Only the server decides whether the size is verified. Absent in the demo. */
+  measure?(id: Id, lengthM: number): Promise<ModelVersion>;
 }
 export interface PublishingService {
   state(): Promise<PublicationState>;
@@ -114,8 +116,6 @@ export interface Features {
   engines: readonly EngineOption[];
   /** The server takes photos by itself. */
   autoCapture: boolean;
-  /** Jobs report real stages and progress while they run. */
-  detailedProgress: boolean;
   restaurantCover: boolean;
 }
 export interface EngineOption {
@@ -127,7 +127,11 @@ export interface EngineOption {
   rounds?: readonly number[];
   /** Set when the engine wants one ordered series from a slow walk around the dish. */
   walk?: WalkPlan;
+  /** Set when the engine can read a printed card that lies beside the plate. */
+  sizeCard?: SizeCard;
 }
+/** The marker on the card, and the side of its black square as it should be printed. */
+export interface SizeCard { markerId: number; sideMm: number }
 /** A timer, not guidance: it says nothing about where the camera is. */
 export interface WalkPlan { secondsBetweenPhotos: number; longestSide: number }
 
@@ -143,6 +147,8 @@ export interface Services {
   reconstruction: ReconstructionService;
   models: ModelService;
   publishing: PublishingService;
+  /** Results of the research comparison. The server answers `not_found` unless it was started for them. Absent in the demo. */
+  research?: { e06(): Promise<ResearchResults> };
   /** Demo only: the sample shown where a phone camera would be. Absent with a real backend. */
   simulator?: { previewModel(dish: Dish): ModelVersion };
 }

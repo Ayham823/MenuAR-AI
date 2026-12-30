@@ -1,16 +1,16 @@
 /** Adapter for the product API (backend/product_server.py). See src/contracts/README.md for the endpoint table. */
-import { ServiceError, type CaptureGuidanceService, type EngineOption, type Features, type WalkPlan, type ServiceErrorCode, type Services } from "../../contracts/services";
+import { ServiceError, type CaptureGuidanceService, type EngineOption, type Features, type SizeCard, type WalkPlan, type ServiceErrorCode, type Services } from "../../contracts/services";
 import type { CaptureSession, GuidanceEvent } from "../../contracts/types";
 
 const BY_STATUS: Record<number, ServiceErrorCode> = { 400: "invalid", 401: "unauthorized", 403: "unauthorized", 429: "busy", 404: "not_found", 409: "conflict", 413: "too_large", 422: "invalid" };
 
 /** configs/product-engines.json, read on 2026-12-30. Used until `GET /engines` has answered. */
 const FEATURES: Features = {
-  engines: [{ id: "outline-hull-v1", photos: 12, minimum: 4 }, { id: "colmap-surface-v2", photos: 12, minimum: 4 }, { id: "plate-orbit-v1", photos: 24, minimum: 24, rounds: [12, 12] }],
-  autoCapture: false, detailedProgress: false, restaurantCover: true,
+  engines: [{ id: "outline-hull-v1", photos: 12, minimum: 4 }, { id: "colmap-surface-v2", photos: 12, minimum: 4 }, { id: "plate-orbit-v1", photos: 24, minimum: 24, rounds: [12, 12] }, { id: "outline-hull-v2", photos: 90, minimum: 90, walk: { secondsBetweenPhotos: 0.5, longestSide: 1280 }, sizeCard: { markerId: 0, sideMm: 50 } }],
+  autoCapture: false, restaurantCover: true,
 };
-interface ServerEngine { id: string; default: boolean; minimumPhotos: number; recommendedPhotos: number; rounds: number[] | null; walk?: WalkPlan | null; availability: { available: boolean } }
-const engine = ({ id, minimumPhotos, recommendedPhotos, rounds, walk, availability }: ServerEngine): EngineOption & { available: boolean } => ({ id, photos: recommendedPhotos, minimum: minimumPhotos, ...(rounds ? { rounds } : {}), ...(walk ? { walk } : {}), available: availability.available });
+interface ServerEngine { id: string; default: boolean; minimumPhotos: number; recommendedPhotos: number; rounds: number[] | null; walk?: WalkPlan | null; sizeCard?: SizeCard | null; availability: { available: boolean } }
+const engine = ({ id, minimumPhotos, recommendedPhotos, rounds, walk, sizeCard, availability }: ServerEngine): EngineOption & { available: boolean } => ({ id, photos: recommendedPhotos, minimum: minimumPhotos, ...(rounds ? { rounds } : {}), ...(walk ? { walk } : {}), ...(sizeCard ? { sizeCard } : {}), available: availability.available });
 /** Sent when the server no longer accepts the sign-in, so the app can ask for it again. */
 export const SIGNED_OUT = "menuar:signed-out";
 
@@ -122,10 +122,11 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
       removeImage: (id, imageId) => request("DELETE", `/dishes/${e(id)}/images/${e(imageId)}`),
       setCover: (id, imageId) => request("PUT", `/dishes/${e(id)}/cover`, { imageId }),
     },
-    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}) }), addFrame: (id, image) => request("POST", `/capture-sessions/${e(id)}/frames`, picture(image, "photo.jpg"), keyOf(image)), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
+    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine, sizeCardMm }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}), ...(sizeCardMm ? { sizeCardMm } : {}) }), addFrame: (id, image) => request("POST", `/capture-sessions/${e(id)}/frames`, picture(image, "photo.jpg"), keyOf(image)), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
     guidance,
+    research: { e06: () => get("/research/e06") },
     reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`), engines: async () => (await get<ServerEngine[]>("/engines")).toSorted((a, b) => Number(b.default) - Number(a.default)).map(engine) },
-    models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision), addPoster: (id, image) => post(`/models/${e(id)}/poster`, picture(image, "poster.jpg")) },
+    models: { list: (dishId) => get(`/models${dishId ? `?dishId=${e(dishId)}` : ""}`), get: (id) => get(`/models/${e(id)}`), review: (id, decision) => post(`/models/${e(id)}/review`, decision), addPoster: (id, image) => post(`/models/${e(id)}/poster`, picture(image, "poster.jpg")), measure: (id, lengthM) => request("PUT", `/models/${e(id)}/measurement`, { lengthM }) },
     publishing: { state: () => get("/publication"), setMenuPublished: (published) => request("PUT", "/publication", { published }), setDishPublished: (id, published) => request("PUT", `/dishes/${e(id)}/publication`, { published }), publicMenu: (slug) => get(`/public/menus/${e(slug)}`) },
   };
 }

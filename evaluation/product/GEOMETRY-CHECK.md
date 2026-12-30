@@ -1,12 +1,12 @@
-# When does a model count as food? (`geometry-check-v2`, 30 December 2026)
+# When does a model count as food? (`geometry-check-v3`, 30 December 2026)
 
 **Question.** An engine once returned 21,816 triangles of tablecloth around an empty middle, and the
 product called it a success. Can the product notice this by itself?
 
 **Answer.** Yes, for this case and the others below. The check refuses that very run as
 `background_only`. It also refuses a stretched burger that fitted every photo, because all photos came
-from one side, and two burgers that lacked a part of the bun or the filling. It has one known gap: with a round food it cannot notice cameras that are turned
-wrongly.
+from one side, and two burgers that lacked a part of the bun or the filling. With a round food it cannot notice cameras that are turned
+wrongly. The other gaps are listed at the end.
 
 ## How it works
 
@@ -25,7 +25,7 @@ wrongly.
 | Widest gap between cameras around the food | At most 120° | `insufficient_view_coverage` |
 | Food covered in the photos and on the coarse surface | At least 15% of both | `no_food_geometry`, and `background_only` if 80% of the model lies outside the food |
 | The same, for a complete model | At least 75% and 60% | `insufficient_food_coverage` |
-| Food covered in the quarter of photos that show the worst side (version 2) | At least 90% | `insufficient_food_coverage` |
+| Food covered in the quarter of photos that show the worst side (version 2). Table that the cutter took for food does not count, if it lies right under the model and has the colours of the table (version 3) | At least 90% | `insufficient_food_coverage` |
 | Model outside the food | At most 45% | `excessive_background` |
 | Overlap of model and food outline | At least 50%, warning under 80% | `inconsistent_silhouettes` |
 | Loose parts, colour difference, invented side walls | Warning only | |
@@ -46,8 +46,8 @@ The limits were chosen on these runs, so the runs do not prove how the check doe
 | `plate-orbit-v1`, 24 rendered photos | Complete burger on a plate, median error 1.6% of its width against the known shape | `passed`. Overlap 98% |
 | `outline-hull-v1`, real burger 6, 24 photos | 5 photos linked | `failed`, `insufficient_camera_registration` |
 | `outline-hull-v2`, real burger 9, 24 photos | 12 photos linked, all from one side. The burger is twice as long as it should be | `failed`, `insufficient_view_coverage`. Every other check passes, with 92% overlap |
-| Two early drafts of `outline-hull-v2`, real burgers 6 and 20, 90 frames | The top of a bun and a part of the filling are missing. Overlap with 30 unseen frames only 78% and 80% | `failed`, `insufficient_food_coverage`. Worst quarter covered 73% and 83% |
-| Final `outline-hull-v2`, real burgers 6, 9, 12, 20, 90 frames | Complete. Overlap with unseen frames 92% to 96% | `passed`. Worst quarter covered 95% to 99% |
+| Two early drafts of `outline-hull-v2`, real burgers 6 and 20, 90 frames | The top of a bun and a part of the filling are missing. Overlap with 30 unseen frames only 78% and 80% | `failed`, `insufficient_food_coverage`. Worst quarter covered 74% and 80% |
+| Pinned `outline-hull-v2`, real burgers 6, 9, 12, 20, 90 frames, each built twice | Complete. Median overlap with unseen frames 92% to 96% | All eight `passed`. Worst quarter covered 94% to 97% |
 
 Mistakes that were found and corrected on the way:
 
@@ -57,6 +57,9 @@ Mistakes that were found and corrected on the way:
 - The stretched burger passed, until the gap between the cameras was measured.
 - The two incomplete drafts passed version 1. The cutter had lost the same part in some photos for the
   engine and for the check. Hence the second cut and the check of the worst side.
+- Version 2 refused both pinned models of burger 20 (worst quarter 89% in the first). The outlines held
+  a strip of tablecloth that the engine had rightly removed. Against the outlines that come with uCO3D
+  the model covers 99% of the food. Hence version 3. The incomplete drafts are still refused.
 
 ## Known gaps
 
@@ -66,5 +69,7 @@ Mistakes that were found and corrected on the way:
 - **Hollows.** An outline shows none, so a bite or a bowl can be filled without notice.
 - **The food cutter.** The check and the outline engines use the same cutter and the same second cut
   (warning `silhouettes_not_independent`). If it is wrong in the same way in all photos, both are wrong.
+- **Food in the colour of the table.** If the lowest part of a pale bun is missing on a pale cloth, version 3
+  may take it for table. It does not decide by colour when much of the food resembles the table.
 - **Several dishes in one photo** are not told apart.
 - It gives no accuracy in millimetres. That needs a measured food.

@@ -2,6 +2,19 @@
 
 > **Continuous development within approved scope.** [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority for decisions and approvals; [NEXT_WORK](NEXT_WORK.md) holds the single execution queue. No data acquisition, weight use, real capture release, training, Locked Test, publication or stage transition without the applicable recorded release. Exact-head CI and owner approval precede merge.
 
+## Product, 30 December 2026
+
+The owner resumed the product work. It has a server, a restaurant and guest interface, four reconstruction engines and a geometry check that every model has to pass ([server](backend/product_server.py.md), [interface](docs/product-ui/README.md)). What is left is in order in [NEXT_WORK](NEXT_WORK.md#execution-queue), Q67 to Q79.
+
+| Kind | What |
+| --- | --- |
+| Run on real food photos | One public burger, 90 frames, built by the server in 310 s and passed the check. The engine was tuned on that burger. In the benchmark 4 of 5 public burgers pass ([benchmark](evaluation/product/BENCHMARK.md)) |
+| Run on drawn photos only | Real size from a printed card, camera positions from the sheet, E06 advice |
+| Run in a container | A drawn dish built inside it, and its data survived a replaced container |
+| Never done | A real phone, food the engine was not tuned on, a printed card with a ruler, a public address |
+
+No stage, gate or scientific acceptance has moved.
+
 ## Current state, 27 December 2026
 
 **The work is paused** since 27 December 2026 at the owner's request, with the finished work merged. [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) holds the approved framework, [NEXT_WORK](NEXT_WORK.md) the 55 tasks, and [`configs/roadmap.json`](configs/roadmap.json) the state of every stage, gate and engine. Formal acceptance has not moved: S14 is the open stage, and no stage or gate is accepted yet. The last stable version is [`v0.1.0`](docs/handoff/VIEWER_AND_RELEASES.md#releases) of 24 December 2026. Main has moved on since then and contains:

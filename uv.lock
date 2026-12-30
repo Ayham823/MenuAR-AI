@@ -226,6 +226,7 @@ dependencies = [
 dev = [
     { name = "httpx" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "ruff" },
 ]
 engines = [
@@ -255,6 +256,7 @@ requires-dist = [
 dev = [
     { name = "httpx", specifier = "==0.28.1" },
     { name = "numpy", specifier = "==2.5.5" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "ruff", specifier = "==0.15.0" },
 ]
 engines = [

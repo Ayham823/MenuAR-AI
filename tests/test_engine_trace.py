@@ -72,6 +72,35 @@ class EngineTraceTest(unittest.TestCase):
             self.assertEqual(self.engine(folder, "out", "2").returncode, 2)
             self.assertFalse(Path(folder, "out/trace.npz").exists())
 
+    def test_an_engine_that_links_photos_itself_announces_it(self):
+        """Real case: outline-hull-v2 linked for minutes while the page still said "prepare"."""
+        script = """
+import sys, types
+from pathlib import Path
+def note(*_): print(Path("stage.txt").read_text())
+linker = types.ModuleType("pycolmap"); linker.extract_features = note
+sys.modules["pycolmap"] = linker
+from ai import engine_trace, food_cut
+food_cut.model_tracks = note
+raise SystemExit(engine_trace.main(["own_linking"]))
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "own_linking.py").write_text(
+                "import pycolmap\nfrom ai import food_cut\n"
+                "pycolmap.extract_features()\nfood_cut.model_tracks(None)\n",
+                "utf-8",
+            )
+            done = subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=folder,
+                env=os.environ | {"PYTHONPATH": os.pathsep.join((str(ROOT), folder))},
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.split(), ["align", "shape"])
+
     def test_similarity_is_recovered(self):
         from ai.engine_trace import similarity
 

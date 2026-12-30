@@ -1,6 +1,6 @@
 import { Camera, Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { ModelViewerElement } from "@google/model-viewer";
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { ModelVersion } from "../../contracts/types";
 import { Button, IconButton, Progress, Segmented, Switch } from "../../design";
 import { t } from "../../i18n";
@@ -98,7 +98,8 @@ export function ModelViewer({ model, name, arPath = null, tools = false, spin = 
     return () => { live = false; };
   }, [glbUrl, attempt]);
 
-  useEffect(() => {
+  // Before the browser draws: a file that fails at once, or comes from the cache, would be finished before anyone listens.
+  useLayoutEffect(() => {
     const element = viewer.current;
     if (!element || !ready) return;
     const on = (type: string, handle: (event: CustomEvent) => void) => { element.addEventListener(type, handle as EventListener); return () => element.removeEventListener(type, handle as EventListener); };

@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import secrets
 import sqlite3
 import time
@@ -50,6 +51,27 @@ def now():
 def check(ok, status=422, reason=None):
     if not ok:
         raise HTTPException(status, reason)
+
+
+def accepts(request, coding):
+    """Whether the client named this content coding and did not refuse it."""
+    for part in request.headers.get("accept-encoding", "").lower().split(","):
+        name, _, options = part.partition(";")
+        if name.strip() == coding:
+            return options.replace(" ", "") not in ("q=0", "q=0.0", "q=0.00", "q=0.000")
+    return False
+
+
+def send_file(request, path, media, cache, coding, suffix):
+    """A file, or its compressed copy beside it when there is one and the client reads it."""
+    headers = {"Cache-Control": cache, "Vary": "Accept-Encoding"}
+    packed = path.with_name(path.name + suffix)
+    # Parts of a file are always parts of the original.
+    if accepts(request, coding) and "range" not in request.headers and packed.is_file():
+        return FileResponse(
+            packed, media_type=media, headers=headers | {"Content-Encoding": coding}
+        )
+    return FileResponse(path, media_type=media, headers=headers)
 
 
 class Throttle:
@@ -200,9 +222,15 @@ def find(rows, key):
 
 def guest_model(model):
     """What a guest may know about a model. Notes and captures stay with the restaurant."""
-    hidden = ("defects", "glbSha256", "verification")
+    from backend.product_size import unknown
+
+    hidden = ("defects", "displayFactor", "glbSha256", "verification")
+    measured = model["measurement"]
     return {k: v for k, v in model.items() if k not in hidden} | dict(
-        sessionId=None, reviewNote=None, verification=dict(status=verification_of(model)["status"])
+        sessionId=None,
+        reviewNote=None,
+        verification=dict(status=verification_of(model)["status"]),
+        measurement=measured if measured["status"] == "verified" else unknown(),
     )
 
 
@@ -454,6 +482,7 @@ def dispatch(db, req, res, path, b, root):
         name = path.split("/", 1)[1]
         check(len(name.split(".")) == 2 and name.split(".")[1] in ("glb", "usdz"), 404)
         mid, ext = name.split(".")
+        mid = mid.removesuffix("-m")
         owner = db.execute(
             "SELECT data FROM owners JOIN assets USING(email) WHERE assets.id=?", (mid,)
         ).fetchone()
@@ -461,12 +490,15 @@ def dispatch(db, req, res, path, b, root):
         s = json.loads(owner[0])
         if not row or row[0] != owner[0]:
             check(any(x["model"] and x["model"]["id"] == mid for x in public(s)["dishes"]), 404)
-        return FileResponse(
-            root / "assets" / name,
-            media_type="model/gltf-binary" if ext == "glb" else "model/vnd.usdz+zip",
-            headers={"Cache-Control": CACHE_SHORT},
-        )
+        media = "model/gltf-binary" if ext == "glb" else "model/vnd.usdz+zip"
+        return send_file(req, root / "assets" / name, media, CACHE_SHORT, "gzip", ".gz")
     check(row, 401, "signed_out")
+    if method == "GET" and path == "research/e06":
+        # Results of the optional E06 comparison, unchanged. Only this one file, never a listing.
+        check(os.environ.get("MENUAR_E06") == "1", 404)
+        file = root.parent / "e06" / "dashboard.json"
+        check(file.is_file() and file.stat().st_size <= 8 * 1024**2, 404, "no_data")
+        return Response(file.read_bytes(), media_type="application/json")
     s = json.loads(row[0])
     if path in ("account/password", "account/sign-out-everywhere") and method == "POST":
         return protect_account(db, req, s, path, b, token)
@@ -660,9 +692,9 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
             return error(422)
 
     @app.get("/{path:path}")
-    def page(path: str):
+    def page(path: str, request: Request):
         ui = (root / "ui").resolve()
-        if path == "capture-upload.js":
+        if path == "capture-upload.js" or path.endswith(".br"):
             return error(404)
         target = (ui / path).resolve()
         if not target.is_relative_to(ui):
@@ -680,9 +712,7 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
             if name.startswith("demo/")
             else "no-cache"
         )
-        return FileResponse(
-            target, media_type=TYPES.get(target.suffix), headers={"Cache-Control": cache}
-        )
+        return send_file(request, target, TYPES.get(target.suffix), cache, "br", ".br")
 
     return app
 

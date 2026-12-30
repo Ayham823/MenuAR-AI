@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import gzip
 import json
 import os
 import shutil
@@ -11,14 +12,28 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from backend import product_records
+from backend import product_records, product_size
 from backend.atomic import read_json, write_json
-from backend.playground import VERSIONS, cancelled, prepare, run_engine, run_measured
-from backend.product_engines import DEFAULT, ENGINES, PRODUCT, diagnostics, unverified, verification
+from backend.playground import (
+    VERSIONS,
+    cancelled,
+    materialize,
+    prepare,
+    run_engine,
+    run_measured,
+)
+from backend.product_engines import (
+    CHECKER,
+    DEFAULT,
+    ENGINES,
+    PRODUCT,
+    diagnostics,
+    unverified,
+    verification,
+)
 from backend.product_server import API, ROOT, find, now, save, uid
 from backend.product_store import connect
 
-REPO = Path(__file__).resolve().parents[1]
 CHECK_SECONDS = 300
 STAGES = ("prepare", "align", "shape", "texture", "verify", "package")
 LINKING = {
@@ -169,14 +184,18 @@ def rebuild(email, dish, photos, level=DEFAULT, root=ROOT):
 
 
 def verify_geometry(folder, level, trial):
-    """Ask the engine side whether the model shows the food. A person still has to approve it."""
+    """Ask the pinned checker whether the model shows the food. A person still has to approve it."""
+    home = folder / level / "checker"
     target = folder / level / "geometry-check.json"
     model = folder / level / "output" / (trial["model"] + ".glb")
     try:
+        # Like an engine: an edit in the working tree never changes how a model is judged.
+        hashes = materialize(CHECKER["commit"], CHECKER["sources"], home)
+        trial["checked_by"] = dict(commit=CHECKER["commit"], sources=hashes)
         with (folder / level / "geometry-check.log").open("wb") as log:
             code = run_measured(
-                [sys.executable, "-m", "ai.geometry_check", str(folder), level],
-                cwd=REPO,
+                [sys.executable, "-m", "ai.geometry_check", str(folder.resolve()), level],
+                cwd=home,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -223,7 +242,18 @@ def publish_files(root, folder, level, trial, mid):
         os.replace(part, final)
         assets[ext + "Url"] = f"{API}/assets/{mid}.{ext}"
         assets[ext + "Bytes"] = final.stat().st_size
+    pack(target / f"{mid}.glb")
     return assets, sums
+
+
+def pack(glb):
+    """A smaller copy for the way to the phone. Quick Look needs the USDZ file as it is."""
+    raw = glb.read_bytes()
+    packed = gzip.compress(raw, 6, mtime=0)
+    if len(packed) < 0.95 * len(raw):
+        part = glb.with_name(glb.name + ".gz.part")
+        part.write_bytes(packed)
+        os.replace(part, glb.with_name(glb.name + ".gz"))
 
 
 def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress=None, waited=None):
@@ -250,6 +280,15 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
         if built and check is not None and check["status"] != "failed":
             progress.enter("package")
             assets, sums = publish_files(root, folder, level, trial, mid)
+            card_mm = find(progress.state()["sessions"], sid).get("sizeCardMm")
+            passed = check["status"] == "passed"
+            output = folder / level / "output"
+            size, factor = product_size.from_card(
+                PRODUCT[level]["sizeCard"] if passed else None,
+                card_mm,
+                output,
+                output / (trial["model"] + ".glb"),
+            )
         with db:
             db.execute("BEGIN IMMEDIATE")
             state = progress.state()
@@ -279,11 +318,8 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
                     assets=dict(**assets, posterUrl=None, scale="display_only"),
                     triangles=trial["metrics"]["triangles"],
                     photoCount=len(images),
-                    measurement=dict(
-                        status="needs_calibration",
-                        dimensionsM=dict(value=None, knowledge="unknown"),
-                        reference=None,
-                    ),
+                    measurement=size,
+                    displayFactor=factor,
                     provenance="reconstruction",
                     createdAt=now(),
                 )
@@ -304,8 +340,9 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
 
 
 def discard(root, mid):
-    for name in (f"{mid}.glb", f"{mid}.usdz", f"{mid}.glb.part", f"{mid}.usdz.part"):
-        (root / "assets" / name).unlink(missing_ok=True)
+    for name in ("glb", "usdz", "glb.gz"):
+        for end in ("", ".part"):
+            (root / "assets" / f"{mid}.{name}{end}").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

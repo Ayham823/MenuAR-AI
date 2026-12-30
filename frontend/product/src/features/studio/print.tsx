@@ -10,7 +10,8 @@ import { t } from "../../i18n";
 import { saveFile } from "../../lib/file";
 import { BORDERS, drawPages, isSheet, perPage, rasterize, readBack, TEMPLATES, toPdf, toPng, type Page, type PrintCode, type PrintLook, type Template } from "../../lib/print";
 import { MIN_CONTRAST, qrContrast } from "../../lib/qr";
-import { useDishes, usePublication, useRestaurant } from "../../services/hooks";
+import { canDraw, sizeCards } from "../../lib/sizeCard";
+import { useDishes, useEngines, usePublication, useRestaurant } from "../../services/hooks";
 import { publicMenuUrl } from "./publish";
 
 async function embed(family: string, address: string) {
@@ -19,7 +20,7 @@ async function embed(family: string, address: string) {
   for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   return `@font-face{font-family:"${family}";font-weight:200 900;src:url(data:font/woff2;base64,${btoa(text)}) format("woff2")}`;
 }
-/** Pictures and saved files can't use the page's fonts, so they carry their own. */
+/** Pictures and saved files can't use the page's fonts, so they carry their own. A preview must not: the page has them, and its policy refuses embedded ones. */
 const loadFonts = async () => (await Promise.all([embed("Bricolage Grotesque Variable", displayFont), embed("Figtree Variable", bodyFont)])).join("");
 /** The restaurant's own colour comes from its theme, so it is written down once. */
 function themeColour(theme: string) {
@@ -34,6 +35,17 @@ function themeColour(theme: string) {
 export function PrintPage() {
   const publication = usePublication(), restaurant = useRestaurant(), dishes = useDishes();
   return <><PageHead title={t("print.title")} detail={t("print.lead")} /><Loaded of={[publication, restaurant, dishes]}>{(state, place, all) => <PrintStudio state={state} place={place} dishes={all.filter((dish) => dish.published)} />}</Loaded></>;
+}
+/** A page to print, for engines that can read a size from the photos. */
+export function SizeCardPage() {
+  const [params] = useSearchParams(), engines = useEngines(), { busy, run } = useAction();
+  return <><PageHead title={t("card.title")} detail={t("card.lead")} /><Loaded of={[engines]}>{(all) => {
+    const card = (all.find((item) => item.id === params.get("engine")) ?? all.find((item) => item.sizeCard))?.sizeCard;
+    if (!card || !canDraw(card.markerId)) return <Notice>{t("card.none")}</Notice>;
+    const draw = (styles?: string) => sizeCards(card.markerId, card.sideMm, { title: t("card.name"), measured: t("card.measured"), steps: [t("card.note1"), t("card.note2"), t("card.note3")] }, styles);
+    return <div className="print"><div className="stack"><Card className="stack"><h2>{t("card.how")}</h2><ol className="advice">{(["card.step1", "card.step2", "card.step3", "card.step4"] as const).map((key) => <li key={key}>{t(key)}</li>)}</ol></Card><Notice>{t("card.meaning")}</Notice><div><Button busy={busy} onClick={() => run(async () => { const sheet = draw(await loadFonts()); saveFile(await toPdf([{ page: sheet, canvas: () => rasterize(sheet) }]), "size-card.pdf"); })}><FileDown size={18} aria-hidden />{t("print.pdf")}</Button></div></div>
+      <div className="stack print-side"><div className="sheet" role="img" aria-label={t("card.preview")} dangerouslySetInnerHTML={{ __html: draw().svg }} /></div></div>;
+  }}</Loaded></>;
 }
 type Check = "reading" | "ok" | "bad";
 function PrintStudio({ state, place, dishes }: { state: PublicationState; place: Restaurant; dishes: Dish[] }) {
@@ -63,7 +75,7 @@ function PrintStudio({ state, place, dishes }: { state: PublicationState; place:
       <TextField label={t("print.heading")} optional maxLength={60} value={look.heading} onChange={(event) => edit({ heading: event.target.value })} /><TextField label={t("print.hint")} optional maxLength={90} value={look.hint} onChange={(event) => edit({ hint: event.target.value })} />{place.branding.monogram && <Switch label={t("print.monogram")} checked={Boolean(look.monogram)} onChange={(on) => edit({ monogram: on ? place.branding.monogram : "" })} />}<Switch label={t("print.address")} checked={look.address} onChange={(address) => edit({ address })} /></Card>
   </div><div className="stack print-side">
     {local && <Notice tone="warn">{t("publish.localWarning")}</Notice>}{!state.published && <Notice tone="warn">{t("print.offline")}</Notice>}
-    {page ? <><div className={`sheet ${isSheet(template) ? "" : "single"}`} role="img" aria-label={t("print.preview", { number: index + 1, total: pages.length })} dangerouslySetInnerHTML={{ __html: page.svg }} />
+    {page ? <><div className={`sheet ${isSheet(template) ? "" : "single"}`} role="img" aria-label={t("print.preview", { number: index + 1, total: pages.length })} dangerouslySetInnerHTML={{ __html: page.svg.replace(fonts, "") }} />
       <div className="row between"><p className={`readback ${result}`} role="status">{result === "ok" ? <CheckCircle2 size={18} aria-hidden /> : result === "bad" ? <CircleAlert size={18} aria-hidden /> : <LoaderCircle size={18} className="spin" aria-hidden />}{t(`print.${result}`)}</p>{pages.length > 1 && <div className="row nowrap"><IconButton label={t("print.previous")} icon={ChevronLeft} disabled={index === 0} onClick={() => setAt(index - 1)} /><span className="num small">{t("print.page", { number: index + 1, total: pages.length })}</span><IconButton label={t("print.next")} icon={ChevronRight} disabled={index === pages.length - 1} onClick={() => setAt(index + 1)} /></div>}</div>
       <div className="row"><Button busy={busy} disabled={blocked} onClick={() => run(async () => saveFile(await toPdf(pages.map((item) => ({ page: item, canvas: () => sheet(item) }))), `${name}.pdf`), undefined, { unknown: "print.bad" })}><FileDown size={18} aria-hidden />{t("print.pdf")}</Button><Button look="secondary" disabled={blocked || busy} onClick={() => saveFile(new Blob([page.svg], { type: "image/svg+xml" }), `${name}${numbered}.svg`)}><Download size={18} aria-hidden />SVG</Button><Button look="secondary" disabled={blocked || busy} onClick={() => run(async () => saveFile(await toPng(await sheet(page)), `${name}${numbered}.png`), undefined, { unknown: "print.bad" })}><Download size={18} aria-hidden />PNG</Button></div>
       <p className="small muted">{t("print.readNote")}</p></> : <Notice>{t("print.nothing")}</Notice>}

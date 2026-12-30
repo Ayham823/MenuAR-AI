@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), ".."), repo = resolve(app, "../.."), data = resolve(app, "node_modules/.cache/product-server");
-Object.assign(process.env, { VITE_SERVICES: "http", VITE_API_BASE_URL: "/product/v1" });
+Object.assign(process.env, { VITE_SERVICES: "http", VITE_API_BASE_URL: "/product/v1", VITE_DIRECT_CAPTURE: process.env.VITE_DIRECT_CAPTURE ?? "1" });
 rmSync(data, { recursive: true, force: true });
 await build({ root: app, configFile: resolve(app, "vite.config.ts"), logLevel: "warn", build: { outDir: resolve(data, "ui") } });
 const python = [".venv/Scripts/python.exe", ".venv/bin/python"].map((path) => resolve(repo, path)).find(existsSync);

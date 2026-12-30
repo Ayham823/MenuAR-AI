@@ -60,7 +60,7 @@ test("switching models leaves one viewer and frees the others", async ({ page })
 });
 
 test.describe("when loading fails", () => {
-  test.use({ expectedErrors: /Failed to load resource|glb|fetch|not valid JSON/i });
+  test.use({ expectedErrors: /Failed to load resource|glb|fetch|Load failed|not valid JSON|JSON Parse error|JSON\.parse/i });
   test("a missing model file keeps the picture and can be tried again", async ({ page }) => {
     let broken = true;
     await page.route("**/*.glb", (route) => (broken ? route.fulfill({ status: 404, body: "" }) : route.continue()));
@@ -119,7 +119,7 @@ test("two versions can be judged in the same spot, by form alone, and by their d
 });
 
 test.describe("a phone that loses its network", () => {
-  test.use({ expectedErrors: /ERR_INTERNET_DISCONNECTED|Failed to load resource|glb|fetch/i });
+  test.use({ expectedErrors: /ERR_INTERNET_DISCONNECTED|Failed to load resource|glb|fetch|Load failed/i });
   test("the model goes on by itself when the connection is back", async ({ page, context }) => {
     await page.route("**/*.glb", async (route) => { await context.setOffline(true); await route.abort("internetdisconnected"); }, { times: 1 });
     await page.goto(`/m/copper-fig/${DISH.margherita}`);

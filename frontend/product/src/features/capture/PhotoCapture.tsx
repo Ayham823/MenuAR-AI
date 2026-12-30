@@ -1,6 +1,6 @@
 import { Camera, Check, CircleAlert, ImagePlus, Layers, Pause, Play, SwitchCamera, VideoOff, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CaptureSession, Dish, GuidanceCode } from "../../contracts/types";
+import type { CaptureSession, Dish, ExperimentalAdvice, GuidanceCode } from "../../contracts/types";
 import { Button, Checkbox, Confirm, Dialog, IconButton, Notice, Progress, errorText, useAction } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { engineOf, engineText, nextInRound } from "../../lib/engines";
@@ -32,6 +32,14 @@ export function CameraCover({ camera, offline, paused = false, files }: { camera
 }
 /** A photo that did not arrive waits here. */
 export const NotSent = ({ code, onAgain, onDiscard }: { code: ServiceErrorCode; onAgain(): void; onDiscard(): void }) => <div className="cover" role="alert"><CircleAlert size={28} aria-hidden /><strong>{t("photos.notSent")}</strong><p className="small">{t(code === "too_large" ? "photos.full" : code === "conflict" ? "photos.closed" : code === "invalid" ? "photos.unreadable" : "photos.notSentDetail")}</p>{code === "unavailable" && <Button look="lime" onClick={onAgain}>{t("photos.again")}</Button>}<Button look="night" onClick={onDiscard}>{t("photos.discard")}</Button></div>;
+
+/** What a research method would do next. It is only a line of text: no photo is taken or refused because of it. */
+function Advice({ advice: { state, move } }: { advice: ExperimentalAdvice }) {
+  if (state === "after_build") return null;
+  const about = (degrees: number) => Math.max(5, Math.round(degrees / 5) * 5);
+  const where = move && [move.side === "none" || move.turnDeg < 2.5 ? t("advice.stay") : t(`advice.${move.side}`, { degrees: about(move.turnDeg) }), move.height === "same" || move.riseDeg < 2.5 ? t("advice.same") : t(`advice.${move.height}`, { degrees: about(move.riseDeg) })].join(", ");
+  return <div className="engine-note" role="note"><strong>{t("advice.title")}</strong><p>{state === "advice" && where ? t("advice.next", { where }) : t(state === "no_pose" ? "advice.no_pose" : "advice.none")}</p><p className="small">{t("advice.meaning")}</p></div>;
+}
 
 /** Real photos: this device's camera or picture files, sent to the server one at a time. Nothing is taken automatically. */
 export function PhotoCapture({ session, dish, held, onDone }: { session: CaptureSession; dish: Dish; held: boolean; onDone(): void }) {
@@ -78,6 +86,7 @@ export function PhotoCapture({ session, dish, held, onDone }: { session: Capture
     <div className="plan-row"><Plan taken={taken} total={total} round={place} />
     <div className="tally wide"><div className="row between"><strong className="num">{t("photos.count", { done: taken, total })}</strong>{photos.counts.rejectedCount > 0 && <span className="small num">{t("photos.refused", { count: photos.counts.rejectedCount })}</span>}</div><Progress value={taken / total} label={t("photos.count", { done: taken, total })} />
       <p className="small">{place ? t(place.round === 1 ? "photos.round1" : "photos.round2", { place: place.place, of: place.of }) : t(taken ? "photos.next" : "photos.walk")} {t("photos.untracked")}</p></div></div>
+    {event?.experimental && !engine?.rounds && !over && <Advice advice={event.experimental} />}
     {photos.shots.length > 0 && <ul className="shots" aria-label={t("photos.recent")}>{photos.shots.slice(-8).reverse().map((shot) => <li key={shot.key} className={shot.accepted ? "accepted" : "rejected"}><button type="button" onClick={() => setOpen(shot)}><img src={shot.url} alt="" /><span>{shot.accepted ? <Check size={14} aria-hidden /> : <X size={14} aria-hidden />}<span className="sr">{t("photos.open", { result: shot.accepted ? t("capture.accepted") : refusedText(shot.code) })}</span></span></button></li>)}</ul>}
     <div className="shutter-row"><Button look="night" onClick={() => setPaused(!paused)}>{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}{t(paused ? "capture.resume" : "capture.pause")}</Button>
       <button type="button" className="shutter" aria-label={t("capture.shutter")} disabled={!ready} onClick={shoot}><Camera size={26} aria-hidden /></button>

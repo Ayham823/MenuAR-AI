@@ -10,10 +10,10 @@ import { count, dateTime } from "../../lib/format";
 import { approvable, NOTE_LIMIT, problems, reviewWarnings, unanswered, verification, type Checks } from "../../lib/review";
 import { keys, useRefresh, useServices } from "../../services";
 import { useDishes, useFeatures, useModel, useModels } from "../../services/hooks";
-import { SizeStatement } from "../viewer/ArLauncher";
 import { SURFACES, type Inspection, type Surface } from "../viewer/inspect";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
 import { Facts, Sides } from "./models";
+import { SizePanel } from "./size";
 import { LOOK_AT, REASONS, StatusBadge, UNSURE, useSavePoster } from "./shared";
 import { StartCapture } from "./work";
 
@@ -107,7 +107,7 @@ function Review({ model, all, dishes }: { model: ModelVersion; all: ModelVersion
         <div className="decide">{!current && <p className="small" role="status">{bad.length ? t("review.found", { defects: defectNames(bad) }) : left ? t("review.left", { count: left }) : t("review.clear")}</p>}<div className="row">{!current && <Button disabled={busy} onClick={() => approve(model)}><Check size={18} aria-hidden />{t("models.approve")}</Button>}{model.review !== "rejected" && <Button look="secondary" disabled={busy} onClick={() => reject(model)}><X size={18} aria-hidden />{t("models.reject")}</Button>}{(model.review === "rejected" || bad.length > 0) && <Button look="secondary" onClick={() => setAgain(true)}><Camera size={18} aria-hidden />{t("models.recapture")}</Button>}</div></div></Card>
     </div><div className="stack">
       {warnings.length > 0 && <Card className="stack"><h2>{t("review.warnings")}</h2><ul className="advice small">{warnings.map((name) => <li key={name}>{t(`warning.${name}` as TextKey, { taken: model.photoCount, planned: planned ?? 0 })}</li>)}</ul></Card>}
-      <SizeStatement model={model} />
+      <SizePanel model={model} />
       <Card className="stack"><h2>{t("dishModel.history")}</h2><ol className="versions">{versions.map((other) => <li key={other.id}><Link to={`/studio/models/${other.id}`} aria-current={other === model || other.id === model.id ? "page" : undefined}><strong>{t("models.version", { revision: other.revision })}</strong><span className="muted small">{dateTime(other.createdAt)}</span>{dish?.approvedModelId === other.id ? <Badge tone="ok">{t("models.current")}</Badge> : <StatusBadge status={other.review} />}</Link>{(other.reviewNote || Boolean(other.defects?.length)) && <p className="small muted"><Rejection model={other} /></p>}</li>)}</ol></Card>
       <Card className="stack"><h2>{t("models.facts")}</h2><Facts model={model} more={found ? [[t("facts.meshes"), count(found.meshes)], [t("facts.materials"), count(found.materials)], [t("facts.texture"), found.texture ? t("facts.pixels", { count: found.texture }) : t("facts.noTexture")]] : []} />{engineText(model.engine) && <p className="small muted">{engineText(model.engine)!.limits}</p>}</Card>
     </div></div>

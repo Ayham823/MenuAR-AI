@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import os
 import re
 import time
 from collections import OrderedDict
@@ -26,6 +27,7 @@ from ai.contracts.capture import (
 from ai.contracts.core import ArtifactRef
 from ai.contracts.decision import DecisionInput
 from backend import product_quality as quality
+from backend import product_size as size
 from backend import product_store as store
 from backend.product_decision import Screening, automatic_capture, run
 from backend.product_engines import DEFAULT, ENGINES, PRODUCT
@@ -33,6 +35,7 @@ from backend.product_server import API, check, find, now, owner_model, save, tok
 
 SESSION_BYTES = 40 * 1024**2
 ORIGINAL_BYTES = 96 * 1024**2
+ADVICE, ADVICE_BYTES = "menuar.e06-live.v1", 16 * 1024
 IMAGE_URL = re.compile(re.escape(API) + "/images/([0-9a-f]{32})")
 
 
@@ -48,6 +51,7 @@ def session_view(session):
             and session["status"] == "incomplete"
             and not session["jobId"]
         ),
+        sizeCardMm=session.get("sizeCardMm"),
     )
 
 
@@ -292,6 +296,16 @@ def process(db, req, s, method, path, b, root):
         forget_poster(db, s, model)
         model["assets"]["posterUrl"] = url
         return owner_model(model)
+    if method == "PUT" and path == f"models/{key}/measurement":
+        model = find(s["models"], key)
+        length = b.get("lengthM")
+        low, high = size.LENGTH_M
+        check(type(length) in (int, float) and low <= length <= high, 422, "length_range")
+        check(model["measurement"]["dimensionsM"]["value"], 409, "no_size_card")
+        card_mm = find(s["sessions"], model["sessionId"])["sizeCardMm"]
+        model["measurement"] = size.confirm(model["measurement"], length, card_mm)
+        size.serve(model, root, API)
+        return owner_model(model)
     if method == "GET" and path == "storage":
         return store.usage(db, s)
     if method == "PUT" and path == "restaurant" and isinstance(b.get("branding"), dict):
@@ -324,6 +338,11 @@ def process(db, req, s, method, path, b, root):
         stamp = now()
         level = b.get("engine", DEFAULT)
         check(level in ENGINES)
+        card_mm = b.get("sizeCardMm")
+        if card_mm is not None:
+            check(PRODUCT[level]["sizeCard"], 422, "size_card_not_supported")
+            low, high = size.CARD_MM
+            check(type(card_mm) in (int, float) and low <= card_mm <= high, 422, "size_card_range")
         check(len(s["sessions"]) < store.MAX_SESSIONS, 409, "too_many_captures")
         session = dict(
             id=uid(),
@@ -336,6 +355,7 @@ def process(db, req, s, method, path, b, root):
             createdAt=stamp,
             updatedAt=stamp,
             jobId=None,
+            sizeCardMm=card_mm,
         )
         s["sessions"].insert(0, session)
         return session_view(session)
@@ -444,6 +464,32 @@ def execute(root, email, dish, sid, jid, level, waited=None, stopping=lambda: Fa
                     db.execute("INSERT OR IGNORE INTO product_cleanup VALUES('run',?)", (jid,))
 
 
+def advice_file(database, sid):
+    """Where the optional E06 observer leaves its advice. None unless MENUAR_E06=1."""
+    if os.environ.get("MENUAR_E06") != "1":
+        return None
+    return database.parent / "e06" / "live" / (sha256(sid.encode()).hexdigest() + ".json")
+
+
+def advice_time(file):
+    try:
+        return file.stat().st_mtime_ns if file else None
+    except OSError:
+        return None
+
+
+def advice(file, accepted):
+    """The observer's advice about exactly these photos, unchanged. It steers nothing."""
+    try:
+        with file.open("rb") as source:
+            raw = source.read(ADVICE_BYTES + 1)
+        found = json.loads(raw) if len(raw) <= ADVICE_BYTES else None
+        fits = found["format"] == ADVICE and found["acceptedCount"] == accepted
+        return found if fits else None
+    except (AttributeError, OSError, ValueError, TypeError, KeyError, RecursionError):
+        return None
+
+
 def snapshot(database, token, sid, previous, command):
     """The next guidance event, None when nothing changed, or False when access ended."""
 
@@ -457,7 +503,10 @@ def snapshot(database, token, sid, previous, command):
         return (s, session) if session and session["status"] != "cancelled" else (None, None)
 
     def state(session):
-        return session["acceptedCount"] + session["rejectedCount"], session["status"]
+        count = session["acceptedCount"] + session["rejectedCount"]
+        return count, session["status"], advice_time(file)
+
+    file = advice_file(database, sid)
 
     with closing(store.connect(database)) as db, db:
         # Most checks find nothing new, and reading does not hold up a photo that is being saved.
@@ -475,7 +524,7 @@ def snapshot(database, token, sid, previous, command):
             session["status"] = "paused" if command == "pause" else "active"
             save(db, s)
         n = session["acceptedCount"]
-        marker = count, _ = state(session)
+        marker = count, *_ = state(session)
         row = db.execute(
             "SELECT action,photo FROM product_events WHERE sid=? ORDER BY pos DESC LIMIT 1", (sid,)
         ).fetchone()
@@ -519,6 +568,7 @@ def snapshot(database, token, sid, previous, command):
             light=measured.get("light", "unknown"),
             countdown=None,
             automaticCapture=automatic_capture(pose, action, None),
+            experimental=advice(file, n),
         )
 
 
