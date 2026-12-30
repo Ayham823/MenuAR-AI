@@ -60,5 +60,34 @@ services:
         target: /data/runs
         bind:
           create_host_path: false
+  # The restaurant product. Reachable only from this computer; see docker/product.Dockerfile.
+  product:
+    profiles: [product]
+    image: menuar-product:local
+    build:
+      context: .
+      dockerfile: docker/product.Dockerfile
+    platform: linux/amd64
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${MENUAR_PRODUCT_MEM:-6g}
+    pids_limit: 512
+    ports: ["127.0.0.1:5182:5182"]
+    volumes:
+      - product-data:/opt/menuar/.local/product
+      - type: bind
+        source: ./.git
+        target: /opt/menuar/.git
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5182/product/v1/health', timeout=3).read()"]
+      start_period: 15s
+      interval: 10s
+      timeout: 5s
+      retries: 6
 volumes:
+  product-data:
   workspace-data:

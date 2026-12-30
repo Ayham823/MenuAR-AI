@@ -71,6 +71,12 @@ jobs:
       - name: Run the CPU smoke tests
         if: github.event_name != 'push'
         run: uv run --locked --no-sync python -m unittest discover -s tests -v
+      - name: Verify the product server with its locked HTTP packages
+        if: github.event_name != 'push'
+        shell: bash
+        run: |
+          uv pip install --target .local/product/deps --only-binary :all: --require-hashes --no-deps -r requirements/product-http.txt
+          PYTHONPATH=.local/product/deps uv run --locked --no-sync python -m unittest discover -s tests -p "test_product_*.py" -v
       - name: Verify versioned private data with the pinned DVC
         if: github.event_name != 'push'
         env:
@@ -170,7 +176,7 @@ jobs:
           tests.test_surface_realism tests.test_frame_selection
           tests.test_plate_orbit tests.test_pose_trust tests.test_depth_reference
           tests.test_capture_kit tests.test_geometry_score
-          tests.test_outline_hull tests.test_orbit_video
+          tests.test_outline_hull tests.test_outline_trial tests.test_orbit_video
           tests.test_capture_plan tests.test_versioned_generation
           tests.test_food_mask tests.test_view_scenes
 

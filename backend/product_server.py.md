@@ -1,0 +1,32 @@
+# Product server
+
+One process serves the interface, the API under `/product/v1`, photos, models and live guidance. Start it with `scripts/start_product.ps1`, or `docker compose --profile product up --build product`. Data lives in `.local/product`.
+
+| File | Task |
+|---|---|
+| `product_server.py` | Accounts, menu, publication, headers |
+| `product_capture.py` | Photos, covers, captures, live guidance, running one build |
+| `product_queue.py` | The build worker. One build at a time; waiting builds survive a restart |
+| `product_rebuild.py` | Engine, geometry check and publication of the files of one build |
+| `product_engines.py` | `GET /engines`, build measurements, reading the check result. Product facts are in `configs/product-engines.json` |
+| `product_quality.py` | Measurements of one photo |
+| `product_decision.py` | E06 boundary: provider, time limit, fallback, record |
+| `product_records.py` | `record.json` per build and the separation of training, validation and testing |
+| `product_store.py` | Tables, limits, storage use, repeated requests |
+| `product_lifecycle.py` | Deletion, later cleanup, recovery, one server per data folder |
+
+**Geometry gate.** A build succeeds only when `ai.geometry_check` answers `passed` or `unverified`. Only a `passed` model can be approved or shown to guests. A missing, late or contradictory answer counts as `unverified`.
+
+**Unknown stays unknown.** There is no camera position, so angle, distance, height and coverage are never given, and no photo is taken automatically. Stages come from the engine; there is no percentage.
+
+**Research provider.** Pass `decision_provider` to `create_app`: an object with a `name` that maps `DecisionInput` to `DecisionOutput`. When it fails or needs more than 1.5 seconds, the screening decides and the record says why.
+
+**Pictures.** `GET /images/{id}?w=400` or `w=800` gives a narrower copy under the same access rules. `POST /models/{id}/poster` stores a still picture of a model; guests get it only while that model is shown. `PATCH /dishes` with `ids` and `available`, `published` or `categoryId` changes all named dishes or none.
+
+**Build record.** `record.json` is written before the job shows as ended, so an ended build that reached the engine has one unless writing it failed, which is logged.
+
+**Walk captures.** An engine with `walk` in `configs/product-engines.json` takes up to 100 photos in order from one slow walk; every other engine takes at most 24. The order is the order of arrival, so a client sends one photo at a time.
+
+**Private data.** Restaurant photos cannot be assigned to training, validation or testing. A photo with a stored location is not kept as sent.
+
+**Operations.** `python -m scripts.product_check` reports the computer and the stored data. `python -m scripts.product_backup create`, `verify` and `restore` handle copies; restore needs a new folder.

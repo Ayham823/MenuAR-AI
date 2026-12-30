@@ -50,7 +50,7 @@ from ai.engine import (
     EngineRun,
 )
 from ai.registry import ComputeDevice, ConfigPin, EngineId, ModelRegistry
-from backend import repository
+from backend import capture_decision, repository
 from backend.engine_artifacts import pinned_bytes, verify_outputs
 from backend.errors import Fault
 from backend.operations import CostRequest, log_event, require_local_cpu
@@ -94,6 +94,7 @@ def implementation_document() -> dict:
         for path in (
             Path(__file__),
             Path(fixture.__file__),
+            Path(capture_decision.__file__),
             root / "ai/engine.py",
             root / "backend/engine_artifacts.py",
             root / "backend/artifact_formats.py",
@@ -641,7 +642,9 @@ class LocalWorker:
                 decision = invoke(
                     DECISION,
                     DecisionInput(assessment, metric, quality, ()),
-                    lambda item: fixture.decision(item, pins["checks"], config.manifest),
+                    lambda item: capture_decision.decide(
+                        item, capture_decision.MockDecision(pins["checks"], config.manifest)
+                    ),
                 )
             except EngineExecutionError as error:
                 records.add_attempt(job, {"attempt": attempt, "status": "failed"})

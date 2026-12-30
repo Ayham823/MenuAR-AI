@@ -1,0 +1,24 @@
+/* Design tokens. Components use these names only, never raw values. */
+:root {
+  --font-display: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+
+  --ink: #23101f; --ink-2: #5f5160; --ink-3: #7a6b79;
+  --paper: #f6f4f6; --surface: #ffffff; --sunken: #ece8ec; --line: #ded7dd; --line-strong: #8f818e;
+  --night: #23101f; --night-2: #341a2f; --night-3: #4b2743; --on-night: #fbf7fa; --on-night-2: #cbb9c7;
+  --brand: #6b2f5c; --brand-strong: #52214a; --on-brand: #ffffff; --brand-tint: #f3e8f0;
+  --lime: #dbe65c; --on-lime: #23101f;
+  --ok: #17693f; --ok-tint: #e1f3e8; --warn: #855000; --warn-tint: #fdf0d5; --bad: #ab2222; --bad-tint: #fce8e6; --info: #2a5597; --info-tint: #e6eefa;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --t-xs: .78rem; --t-sm: .875rem; --t-md: 1rem; --t-lg: 1.15rem; --t-xl: 1.5rem; --t-2xl: clamp(1.75rem, 1.3rem + 1.6vw, 2.35rem); --t-3xl: clamp(2.4rem, 1.5rem + 4.4vw, 4.4rem);
+  --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-full: 999px;
+  --shadow-1: 0 1px 2px rgb(35 16 31 / .07), 0 4px 14px rgb(35 16 31 / .05); --shadow-2: 0 12px 44px rgb(35 16 31 / .22);
+  --tap: 44px; --ease: cubic-bezier(.2, .8, .3, 1); --quick: 160ms; --calm: 320ms;
+}
+/* Restaurant themes for the guest menu. Every pair keeps at least 4.5:1 with white text. */
+[data-theme="aubergine"] { --brand: #6b2f5c; --brand-strong: #381a31; --brand-tint: #f3e8f0; }
+[data-theme="basil"] { --brand: #25613f; --brand-strong: #14382a; --brand-tint: #e4f1e8; }
+[data-theme="ember"] { --brand: #a63a1c; --brand-strong: #56200f; --brand-tint: #fbebe5; }
+[data-theme="ink"] { --brand: #2f4468; --brand-strong: #17233a; --brand-tint: #e8edf5; }
+[data-theme="saffron"] { --brand: #85560a; --brand-strong: #402b0a; --brand-tint: #faf0dc; }

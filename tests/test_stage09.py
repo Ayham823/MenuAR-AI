@@ -62,6 +62,23 @@ class WorkerTests(unittest.TestCase):
             self.grant.operator, self.grant.scope, **{**self.command, **changes}
         )
 
+    def test_decision_timeout_replays_without_advancing_revision(self):
+        with patch.object(
+            worker_module.capture_decision.MockDecision, "__call__", side_effect=TimeoutError
+        ) as provider:
+            failed = self.execute()
+            self.assertEqual(failed["status"], "interrupted")
+            step = next(s for s in failed["engine_steps"] if s["engine"] == "E06")
+            self.assertEqual(step["reason"], "decision_unavailable")
+            self.assertTrue(step["retryable"])
+            self.assertEqual(self.execute(), failed)
+            provider.assert_called_once()
+        image = self.http.request("GET", f"/sessions/{self.setup.session}/images/{self.image}")
+        self.assertEqual(image["status"], "pending")
+        recovered = self.execute(attempt=2)
+        self.assertEqual(recovered["status"], "applied")
+        self.assertEqual(self.execute(attempt=2), recovered)
+
     def test_durable_failure_receipt_then_interruption_and_safe_retry(self):
         failure = LocalWorker(self.service, reconstruct=lambda *_: {"untrusted": True})
         first = self.execute(failure)

@@ -6,6 +6,7 @@ import logging
 import os
 import subprocess
 import sys
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from hashlib import sha256
 from importlib.metadata import version
@@ -34,6 +35,10 @@ PACKAGES = ("pillow", "pycolmap", "numpy", "scipy", "opencv-python-headless", "s
 VERIFIED_SECONDS = 300
 logger = logging.getLogger(__name__)
 PROFILES = DATA / "reference" / "profiles"
+
+# Runs an engine unchanged and keeps its cameras and its current step for the geometry check.
+TRACE = "ai/engine_trace.py"
+TRACED = {"ai/surface.py", "ai/textured_ar.py"}
 
 MASK_SCRIPT = """
 from pathlib import Path
@@ -104,6 +109,61 @@ def save(folder, record):
     write_json(folder / "trial.json", record)
 
 
+def verified_batch(inputs, photos):
+    """Bind a run to the exact ordered JPEG set, including its filenames."""
+    expected = [f"{i:02d}.jpg" for i in range(len(photos))]
+    if not photos or [item["name"] for item in photos] != expected:
+        return None
+    try:
+        if (
+            inputs.is_symlink()
+            or inputs.is_junction()
+            or sorted(path.name for path in inputs.iterdir()) != expected
+        ):
+            return None
+        receipt = sha256()
+        for item in photos:
+            path = inputs / item["name"]
+            if path.is_symlink() or not path.is_file():
+                return None
+            value = digest(path)
+            if value != item["input_sha256"]:
+                return None
+            receipt.update(f"{path.name}:{value}\n".encode("ascii"))
+        return receipt.hexdigest()
+    except OSError:
+        return None
+
+
+cancelled = ContextVar("product_job_cancelled", default=None)
+
+
+def run_measured(args, *, timeout, **kwargs):
+    stopped = cancelled.get()
+    if stopped is None:
+        return subprocess.run(args, timeout=timeout, **kwargs)
+    deadline = monotonic() + timeout
+    if stopped():
+        return subprocess.CompletedProcess(args, -1)
+    with subprocess.Popen(args, **kwargs) as process:
+        try:
+            while process.poll() is None:
+                if stopped():
+                    process.kill()
+                    break
+                if monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                try:
+                    process.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+        return subprocess.CompletedProcess(args, process.returncode)
+
+
 def run_engine(folder, level, trial, photos):
     start = monotonic()
     engine = ENGINES[level]
@@ -113,8 +173,12 @@ def run_engine(folder, level, trial, photos):
     try:
         trial["sources"] = checkout(level, directory)
         inputs = folder / "input"
-        if any(digest(inputs / item["name"]) != item["input_sha256"] for item in photos):
-            raise ValueError("input_changed")
+        batch = verified_batch(inputs, photos)
+        if batch is None:
+            trial["reason"] = "input_changed"
+            return
+        trial["batch_sha256"] = batch
+        trial["input_count"] = 1 if "{first_photo}" in engine.command else len(photos)
         ident = "trial-" + folder.name + "-" + level
         sparse = engine.result == engine_catalog.SPARSE
         output = directory / "output"
@@ -125,12 +189,25 @@ def run_engine(folder, level, trial, photos):
             if not recipe.is_file():
                 trial["reason"] = "No reviewed landmarks for this first photo."
                 return
-            (directory / "profile.json").write_bytes(recipe.read_bytes())
+            profile = directory / "profile.json"
+            profile.write_bytes(recipe.read_bytes())
+            trial["profile_sha256"] = digest(profile)
         if engine.prepare == engine_catalog.FOOD_MASK:
             trial["preprocessing"] = "plate-contrast-v1"
             trial["sources"]["mask_runner"] = sha256(MASK_SCRIPT.encode()).hexdigest()
         trial["measured_by"] = meter(directory)
+        if engine.prepare == engine_catalog.OUTLINE:
+            wrapper = "backend/outline_trial.py"
+            target = directory / wrapper
+            target.write_bytes((ROOT / wrapper).read_bytes())
+            trial["sources"][wrapper] = digest(target)
+            trial["preprocessing"] = "box-cut-v3"
+            args[0] = "backend.outline_trial"
         trial["command"] = [arg.replace(str(folder), "{trial}") for arg in args]
+        if not sparse and TRACED <= set(engine.sources):
+            (directory / TRACE).write_bytes((ROOT / TRACE).read_bytes())
+            trial["measured_by"][TRACE] = digest(directory / TRACE)
+            args = ["ai.engine_trace", *args]
         with (directory / "log.txt").open("xb") as log:
             if engine.prepare == engine_catalog.FOOD_MASK:
                 masks = subprocess.run(
@@ -145,7 +222,7 @@ def run_engine(folder, level, trial, photos):
                 if masks.returncode:
                     trial["reason"] = "mask_error"
                     return
-            result = subprocess.run(
+            result = run_measured(
                 [sys.executable, "-m", "backend.measured_run", "resources.json", *args],
                 cwd=directory,
                 stdin=subprocess.DEVNULL,
@@ -159,6 +236,9 @@ def run_engine(folder, level, trial, photos):
                     "OPENBLAS_NUM_THREADS": "2",
                 },
             )
+        if verified_batch(inputs, photos) != batch:
+            trial["reason"] = "input_changed"
+            return
         if result.returncode not in (0, 2) or not (output / "summary.json").exists():
             trial["reason"] = "engine_error"
             return

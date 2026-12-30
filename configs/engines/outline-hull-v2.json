@@ -1,0 +1,58 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "outline-hull-v2",
+  "order": 80,
+  "title": "Food outline hull v2",
+  "summary": "Link the frames of one walk around the food, cut the food out in all of them together and build a closed, textured mesh. Smooth food needs no linked points.",
+  "limits": "Best with about 90 ordered frames, part of them from a low angle. Hollows are filled, and the base is estimated. Display scale only.",
+  "engines": [
+    "E01",
+    "E02",
+    "E03",
+    "E07",
+    "E08"
+  ],
+  "commit": "df77d19449053ec77bc8c20c6dd3c1884934372f",
+  "sources": [
+    "ai/ar_model.py",
+    "ai/textured_ar.py",
+    "ai/surface.py",
+    "ai/surface_realism.py",
+    "ai/outline_hull.py",
+    "ai/outline_hull_v2.py",
+    "ai/food_cut.py",
+    "ai/food_mask.py",
+    "scripts/surface.py",
+    "scripts/orbit_video.py"
+  ],
+  "command": [
+    "ai.outline_hull_v2",
+    "{inputs}",
+    "{output}",
+    "--id",
+    "{id}",
+    "--level",
+    "{version}"
+  ],
+  "result": "textured-surface",
+  "selected": false,
+  "timeout_seconds": 1200,
+  "packages": [
+    "xatlas",
+    "fast-simplification"
+  ],
+  "steps": [
+    [
+      "Camera poses",
+      "COLMAP links up to 47 photos in all pairs, and from 48 on each frame with the next six."
+    ],
+    [
+      "Food outlines",
+      "Box Cut v3 cuts the food out. A second cut repairs outlines that miss a part most photos show."
+    ],
+    [
+      "Outline hull",
+      "Intersect the outlines, remove splinters and a slab of table, and export GLB and USDZ."
+    ]
+  ]
+}

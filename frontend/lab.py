@@ -45,6 +45,9 @@ RUNS_PER_PAGE = 6
 FIRST_PHOTOS = 6
 PHOTOS = {"burger": "Burger photos", "upload": "Uploaded photos", "replica": "NU FOOD replica"}
 REASONS = {
+    "insufficient_linked_views": "Link at least four overlapping views for the outline hull.",
+    "insufficient_table_points": "Keep more textured table surface visible around the food.",
+    "outlines_do_not_agree": "Check the food outlines and retake inconsistent views.",
     "no_registered_model": "Camera poses could not be recovered. Capture more overlapping views.",
     "insufficient_geometry": "Too few registered views or points to package a result.",
     "no_surface": "No surface could be built from these photos.",

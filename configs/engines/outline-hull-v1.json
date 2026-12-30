@@ -1,0 +1,68 @@
+{
+  "format": "menuar.engine-version.v1",
+  "id": "outline-hull-v1",
+  "order": 70,
+  "title": "Food outline hull",
+  "summary": "Cut out the food with box-cut-v3 and build a closed, textured mesh from linked views.",
+  "limits": "Requires at least four linked views and visible table features. Concavities can be filled. Display scale only.",
+  "engines": [
+    "E01",
+    "E02",
+    "E03",
+    "E07",
+    "E08"
+  ],
+  "commit": "f52604a52c482c27c8bf21ed33493986c2ee525b",
+  "sources": [
+    "ai/ar_model.py",
+    "ai/textured_ar.py",
+    "ai/surface.py",
+    "ai/surface_realism.py",
+    "ai/outline_hull.py",
+    "ai/food_cut.py",
+    "ai/food_mask.py",
+    "scripts/surface.py",
+    "scripts/outline_hull.py"
+  ],
+  "command": [
+    "scripts.outline_hull",
+    "{inputs}",
+    "masks",
+    "poses",
+    "{output}",
+    "--id",
+    "{id}",
+    "--level",
+    "{version}",
+    "--class",
+    "preview",
+    "--source",
+    "Local matched comparison",
+    "--note",
+    "Display scale only.",
+    "--hold-out",
+    "0"
+  ],
+  "result": "textured-surface",
+  "prepare": "outline-with-box-cut",
+  "selected": false,
+  "timeout_seconds": 1200,
+  "packages": [
+    "xatlas",
+    "fast-simplification"
+  ],
+  "steps": [
+    [
+      "Food masks",
+      "Box Cut v3 separates food from the background."
+    ],
+    [
+      "Camera poses",
+      "COLMAP links full photos, including table features."
+    ],
+    [
+      "Outline hull",
+      "Intersect silhouettes and export GLB and USDZ."
+    ]
+  ]
+}

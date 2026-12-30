@@ -53,6 +53,23 @@ class RecoveryTest(unittest.TestCase):
             transfer(self.source, self.destination)
         self.assertFalse(self.destination.exists())
 
+    def test_new_receipt_checks_batch_and_count(self):
+        from backend.playground import verified_batch
+
+        photos = self.record["photos"]
+        photos[0]["name"] = "00.jpg"
+        trial = self.record["trials"]["colmap-sparse-v1"]
+        trial.update(batch_sha256=verified_batch(self.source / "input", photos), input_count=1)
+        self.write()
+        transfer(self.source, self.destination)
+        for field, value in (("input_count", 2), ("batch_sha256", "0" * 64)):
+            original = trial[field]
+            trial[field] = value
+            self.write()
+            with self.assertRaisesRegex(ValueError, "Batch receipt"):
+                verify(self.source)
+            trial[field] = original
+
     def test_incomplete_trial_is_held(self):
         self.record["trials"]["colmap-sparse-v1"]["status"] = "processing"
         self.write()

@@ -1,0 +1,305 @@
+{
+  "burger": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/burger.glb",
+        "bytes": 4093024,
+        "sha256": "ceadf9abc406ccc250d456bca064b83da6d256c036d7946c00370a5512da9be9"
+      },
+      {
+        "file": "models/burger.usdz",
+        "bytes": 4349124,
+        "sha256": "c1e2ec4caa99aa831bc50f02ed99161e4d68429278a1c817b9f018ad4d91daef"
+      },
+      {
+        "file": "images/burger-poster.webp",
+        "bytes": 33150,
+        "sha256": "95e0df8b0d22f99036f118967c69259b0b2fd4cc9206f8d179398dd9f5f8f5b8"
+      },
+      {
+        "file": "images/burger.webp",
+        "bytes": 42286,
+        "sha256": "3da0a9ff5560253e002b6d54e2a06be1fa660cbdc51151a6691fefc8d017d0a1"
+      }
+    ],
+    "triangles": 112456,
+    "displayExtentM": [
+      0.24,
+      0.0873,
+      0.24
+    ],
+    "scale": "display_only"
+  },
+  "burger-draft": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/burger-draft.glb",
+        "bytes": 578512,
+        "sha256": "a270874954a59bcf882454e9924486200d9767aef201561baa7c2ea454d60ed4"
+      },
+      {
+        "file": "models/burger-draft.usdz",
+        "bytes": 1934317,
+        "sha256": "bca9a0ebf6e4720861076e1bfc6f5d1f8ff008b646dd8740f97b891ac8d4c1c4"
+      },
+      {
+        "file": "images/burger-draft-poster.webp",
+        "bytes": 27672,
+        "sha256": "dea28755e9cf6415ed93288c8d3607bf2197c3572ba935faf8dc1fcebf5dfc19"
+      }
+    ],
+    "triangles": 17364,
+    "displayExtentM": [
+      0.24,
+      0.0889,
+      0.2379
+    ],
+    "scale": "display_only"
+  },
+  "pizza": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/pizza.glb",
+        "bytes": 3051476,
+        "sha256": "76b5376c01201b56efa9c02b96da20f3a1629b37ea3e24a02e470325ea5c3b52"
+      },
+      {
+        "file": "models/pizza.usdz",
+        "bytes": 3798332,
+        "sha256": "c07ad5ec5c84081340dbfad598a6fb7cc7ed7e44c09ee8f814739804626bd3b6"
+      },
+      {
+        "file": "images/pizza-poster.webp",
+        "bytes": 51354,
+        "sha256": "6ef3d8ba3051a2bb1c4f7f453f7b4ba1eb857988ac4bbd0aae3be782e398830a"
+      },
+      {
+        "file": "images/pizza.webp",
+        "bytes": 94918,
+        "sha256": "7af9bd125e0579967678acdab58be1e3f64b21c25b6a91ed010cc907e88a4603"
+      }
+    ],
+    "triangles": 51976,
+    "displayExtentM": [
+      0.24,
+      0.0238,
+      0.24
+    ],
+    "scale": "display_only"
+  },
+  "sushi": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/sushi.glb",
+        "bytes": 2132204,
+        "sha256": "93a3aafb040b45214007a7e1fe1de092011b9f730e7b701182e73f2637cea12f"
+      },
+      {
+        "file": "models/sushi.usdz",
+        "bytes": 2293723,
+        "sha256": "04374c40c06e2f4c644b1a6b0b6a1bcac1a566ef1893c8570ff413f91465e170"
+      },
+      {
+        "file": "images/sushi-poster.webp",
+        "bytes": 25032,
+        "sha256": "5db1289911432cbb0d879ff0b6f20722b9dff377a81d427e015707213a75c7e9"
+      },
+      {
+        "file": "images/sushi.webp",
+        "bytes": 37440,
+        "sha256": "9f0078cea5318e95fa3e631c3c7cbb1899ebd1f3546dfb8312f510dcd6ab2b87"
+      }
+    ],
+    "triangles": 53436,
+    "displayExtentM": [
+      0.24,
+      0.0334,
+      0.1344
+    ],
+    "scale": "display_only"
+  },
+  "bowl": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/bowl.glb",
+        "bytes": 5523456,
+        "sha256": "e34c311df3a16c4818cbc64f34628cf7f894b3e104238638d1b1a29cf0de143d"
+      },
+      {
+        "file": "models/bowl.usdz",
+        "bytes": 13295458,
+        "sha256": "95e8b904c3df7ed0b02b8b9b2ce24627286c58b2309e313f3d16be6c7a3e5cd2"
+      },
+      {
+        "file": "images/bowl-poster.webp",
+        "bytes": 47194,
+        "sha256": "8574ad314b5716938c89eabe1b65de02bd93985260153503b0f6aac09488c06f"
+      },
+      {
+        "file": "images/bowl.webp",
+        "bytes": 83638,
+        "sha256": "8001c52d4a152f0eaabb7e8edc77efe1a2e02a720f5acd8aaf7d61a41f82777b"
+      }
+    ],
+    "triangles": 104424,
+    "displayExtentM": [
+      0.24,
+      0.1122,
+      0.2399
+    ],
+    "scale": "display_only"
+  },
+  "pancakes": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/pancakes.glb",
+        "bytes": 3127692,
+        "sha256": "fe046f010fde4bd514e24b9776fd67d29b2fe86b5fcdf52d97e427d60e2976f3"
+      },
+      {
+        "file": "models/pancakes.usdz",
+        "bytes": 2785778,
+        "sha256": "641676ca74fead32667f30de72413ae15b2dd7ed26a3f85f768958d167129a6c"
+      },
+      {
+        "file": "images/pancakes-poster.webp",
+        "bytes": 33930,
+        "sha256": "56ed49e960c77e7b06832943fc49283583976f202810df3df40556571a6bdcc5"
+      },
+      {
+        "file": "images/pancakes.webp",
+        "bytes": 39942,
+        "sha256": "b8053c98b5c26f7f1ce925420d6cccc6cb135b6988f37929046fd48464598189"
+      }
+    ],
+    "triangles": 119636,
+    "displayExtentM": [
+      0.24,
+      0.0886,
+      0.24
+    ],
+    "scale": "display_only"
+  },
+  "donuts": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/donuts.glb",
+        "bytes": 2561896,
+        "sha256": "828c30a98d793ab4869ad22b87c3a7ed9a17c4c7059692b695c3821c82413fba"
+      },
+      {
+        "file": "models/donuts.usdz",
+        "bytes": 3179008,
+        "sha256": "f983ac164e64807e2187784a871c5ed06e9985eb80ae7de23bfce767922c3c01"
+      },
+      {
+        "file": "images/donuts-poster.webp",
+        "bytes": 30604,
+        "sha256": "b765b95ca770dccf07bba24de007e0ac4613d10f58140fda628c77fcdb4a47e9"
+      },
+      {
+        "file": "images/donuts.webp",
+        "bytes": 37910,
+        "sha256": "d6cf0ecb7e8fe5fb57881be326d08f03682a20128148ca6d5f33df0c710793ee"
+      }
+    ],
+    "triangles": 103728,
+    "displayExtentM": [
+      0.24,
+      0.0868,
+      0.24
+    ],
+    "scale": "display_only"
+  },
+  "cheesecake": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "models/cheesecake.glb",
+        "bytes": 2860536,
+        "sha256": "324685169fdfa0a2d66b3a49b431c759105aa00ec8841a0ecf1c1637b4614023"
+      },
+      {
+        "file": "models/cheesecake.usdz",
+        "bytes": 2810706,
+        "sha256": "7e568af6208d568a2118d2e0e30c8b06b6f13e24ff5c6e8bdde3d26c11bf74b0"
+      },
+      {
+        "file": "images/cheesecake-poster.webp",
+        "bytes": 35970,
+        "sha256": "b81ac0518957c19116c3537d3a91bbbdb50d82a66b6966f9bd7762611613accb"
+      },
+      {
+        "file": "images/cheesecake.webp",
+        "bytes": 45278,
+        "sha256": "ffce6c56facf9d582f3097c74b1aee07ff74ebb671ed23973e4bcc617676bf73"
+      }
+    ],
+    "triangles": 84992,
+    "displayExtentM": [
+      0.24,
+      0.0988,
+      0.24
+    ],
+    "scale": "display_only"
+  },
+  "double-burger": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "images/double-burger.webp",
+        "bytes": 39040,
+        "sha256": "6e960e97e5d1320e28e6150972dc141d460aa195eb1feb5c633daac5cca6eb77"
+      }
+    ]
+  },
+  "funghi": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "images/funghi.webp",
+        "bytes": 103198,
+        "sha256": "36202f30375991e72e626d527f8691e42d6c292d0e643219bfbe45d73cc699d4"
+      }
+    ]
+  },
+  "salmon-maki": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "images/salmon-maki.webp",
+        "bytes": 36830,
+        "sha256": "ebf88850885221e8d3e8314fc85942aa1e5a3dc37efac5e296e06568ee586f19"
+      }
+    ]
+  },
+  "chocolate-donuts": {
+    "classification": "synthetic_demo",
+    "generator": "tools/assets/foods.js",
+    "files": [
+      {
+        "file": "images/chocolate-donuts.webp",
+        "bytes": 49906,
+        "sha256": "aa99c41e050bec7c79fa9a909f30212354ce0ce64d94410d2215b5aaf6844d37"
+      }
+    ]
+  }
+}
