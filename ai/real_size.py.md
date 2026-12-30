@@ -9,7 +9,7 @@ are assumed.
 | --- | --- |
 | `status` | `estimated`, or `needs_calibration` with a `reason`. Never `verified`: that needs a second measurement, such as a ruler on the food |
 | `display_factor` | Multiply the display model by this to get metres |
-| `dimensions_m` | Length, width and height of the model's box. The model's base is estimated, so the height is the weakest value |
+| `dimensions_m` | Length, width and height. Length and width are the sides of the smallest rectangle around the model seen from above, however it is turned. The model's base is estimated, so the height is the weakest value |
 | `spread` | How far the sides and diagonals of the square disagree. It is not the error of the size |
 
 | Reason | Meaning |

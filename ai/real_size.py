@@ -98,6 +98,8 @@ def measure(cameras, side_mm: float, marker_id: int = 0, limits: Limits = Limits
 
 def measure_run(output: Path, glb: Path, side_mm: float, marker_id: int = 0) -> dict:
     """Scale of one finished run, with the factor and the size of its display model."""
+    import cv2
+
     from ai.geometry_check import load_trace
     from ai.textured_ar import read_glb
 
@@ -107,12 +109,13 @@ def measure_run(output: Path, glb: Path, side_mm: float, marker_id: int = 0) -> 
         return result
     # the trace's matrix turns and scales the display model into the cameras' space
     factor = result["metres_per_unit"] * float(np.cbrt(np.linalg.det(matrix[:3, :3])))
-    size = np.ptp(read_glb(glb.read_bytes())["positions"].astype(float), axis=0) * factor
+    points = read_glb(glb.read_bytes())["positions"].astype(float) * factor
+    # the display model may be turned anyhow, so its own axes say nothing about length and width
+    sides = cv2.minAreaRect(points[:, [0, 2]].astype(np.float32))[1]
+    size = max(sides), min(sides), np.ptp(points[:, 1])
     return result | {
         "display_factor": factor,
-        "dimensions_m": [
-            round(float(v), 4) for v in (max(size[0], size[2]), min(size[0], size[2]), size[1])
-        ],
+        "dimensions_m": [round(float(v), 4) for v in size],
     }
 
 

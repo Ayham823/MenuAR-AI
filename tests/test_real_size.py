@@ -95,20 +95,24 @@ class RealSizeTest(unittest.TestCase):
         from ai import real_size
 
         matrix = np.hstack([np.eye(3) * 4, np.zeros((3, 1))])  # one display unit is four in space
-        box = {"positions": np.array([[0, 0, 0], [0.2, 0.1, 0.3]])}
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            mock.patch("ai.geometry_check.load_trace", return_value=(self.cameras, matrix)),
-            mock.patch("ai.textured_ar.read_glb", return_value=box),
-        ):
-            glb = Path(folder) / "model.glb"
-            glb.write_bytes(b"x")
-            result = real_size.measure_run(Path(folder), glb, 50)
-        factor = result["metres_per_unit"] * 4
-        self.assertAlmostEqual(result["display_factor"], factor)
-        np.testing.assert_allclose(
-            result["dimensions_m"], np.array([0.3, 0.2, 0.1]) * factor, atol=1e-4
-        )
+        corners = np.array([[x, y, z] for x in (0, 0.2) for y in (0, 0.1) for z in (0, 0.08)])
+        for angle in (0, 20, 45, 90):  # the way the food lies must not change its length
+            a = np.radians(angle)
+            turn = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+            box = {"positions": corners @ turn.T}
+            with (
+                tempfile.TemporaryDirectory() as folder,
+                mock.patch("ai.geometry_check.load_trace", return_value=(self.cameras, matrix)),
+                mock.patch("ai.textured_ar.read_glb", return_value=box),
+            ):
+                glb = Path(folder) / "model.glb"
+                glb.write_bytes(b"x")
+                result = real_size.measure_run(Path(folder), glb, 50)
+            factor = result["metres_per_unit"] * 4
+            self.assertAlmostEqual(result["display_factor"], factor)
+            np.testing.assert_allclose(
+                result["dimensions_m"], np.array([0.2, 0.08, 0.1]) * factor, atol=1e-4
+            )
 
     def test_resized_files_keep_everything_but_the_size(self):
         import cv2
