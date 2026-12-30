@@ -48,7 +48,7 @@ export interface DishService {
   create(input: DishInput): Promise<Dish>;
   update(id: Id, input: Partial<DishInput>): Promise<Dish>;
   /** All of them change, or none. */
-  updateMany(ids: Id[], change: { available?: boolean; published?: boolean }): Promise<Dish[]>;
+  updateMany(ids: Id[], change: { available?: boolean; published?: boolean; categoryId?: Id }): Promise<Dish[]>;
   remove(id: Id): Promise<void>;
   addImage(id: Id, image: { blob: Blob; alt: string }): Promise<DishImage>;
   removeImage(id: Id, imageId: Id): Promise<void>;

@@ -127,10 +127,11 @@ export function createMockServices(store = new MockStore()): Services & { store:
         return dish;
       })),
       update: (id, input) => call("dishes.update", () => editDish(id, (dish) => { Object.assign(dish, input); })),
-      updateMany: (ids, { available, published }) => call("dishes.updateMany", () => store.change((draft) => {
+      updateMany: (ids, { available, published, categoryId }) => call("dishes.updateMany", () => store.change((draft) => {
         const dishes = ids.map((id) => find(draft.dishes, id));
+        if (categoryId !== undefined) find(draft.categories, categoryId);
         if (published && dishes.some((dish) => publishIssues(dish).some((issue) => issue.blocking))) throw new ServiceError("conflict");
-        for (const dish of dishes) Object.assign(dish, available === undefined ? {} : { available }, published === undefined ? {} : { published }, { updatedAt: now() });
+        for (const dish of dishes) Object.assign(dish, available === undefined ? {} : { available }, published === undefined ? {} : { published }, categoryId === undefined ? {} : { categoryId }, { updatedAt: now() });
         return dishes;
       })),
       remove: (id) => call("dishes.remove", () => { store.change((draft) => {

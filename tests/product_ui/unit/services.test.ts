@@ -19,6 +19,8 @@ describe("several dishes at once", () => {
     expect(await named("Margherita")).toMatchObject({ published: false, available: false });
     await services.dishes.updateMany([ready.id], { published: true });
     expect(await named("Margherita")).toMatchObject({ published: true, available: false });
+    await expect(services.dishes.updateMany([ready.id], { categoryId: "f".repeat(32), available: true })).rejects.toMatchObject({ code: "not_found" });
+    expect(await named("Margherita")).toMatchObject({ categoryId: ready.categoryId, available: false });
   });
 });
 describe("demo account", () => {

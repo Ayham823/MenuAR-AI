@@ -413,6 +413,13 @@ test("the menu loads small pictures, and several dishes change in one request", 
   await page.getByRole("button", { name: "Show to guests" }).click();
   await expect(page.getByText("3 dishes are on the menu")).toBeVisible();
   expect(sent).toEqual([`PATCH ${API}/dishes`]);
+  const drinks = await call(page, "POST", "/categories", { name: "Drinks" });
+  await page.reload();
+  for (const name of ["Soup", "Salad"]) await page.getByLabel(`Select ${name}`).check();
+  await page.getByLabel("Move to category").selectOption({ label: "Drinks" });
+  await expect(page.getByText("2 dishes changed")).toBeVisible();
+  expect(sent).toEqual([`PATCH ${API}/dishes`, `PATCH ${API}/dishes`]);
+  expect((await call<{ name: string; categoryId: string }[]>(page, "GET", "/dishes")).filter((item) => item.categoryId === drinks.id).map((item) => item.name).toSorted()).toEqual(["Salad", "Soup"]);
   await call(page, "PUT", "/publication", { published: true });
 
   const loaded: { width: string | null; bytes: number }[] = [];

@@ -18,7 +18,6 @@ The app never decides that a model is good. It shows the server's check, refuses
 |---|---|---|
 | Capture positions | Not measured, so the app draws only a plan | Positions with `pose`, then `target` and `code` for guidance |
 | Job steps | `prepare` until the engine reports a step, and no share of the work | Real steps, then set `detailedProgress` |
-| Moving several dishes | `PATCH /dishes` changes `available` and `published`. A move to another category still takes one request for each dish | `categoryId` in the same request |
 | Real size | No model has one | `scale: "metric"`, `status: "verified"`, a named reference and `knowledge: "measured"` together. Without all four the app shows "Preview size" |
 
 Do not use Draco or KTX2: the viewer would fetch their decoders from another host, which the policy blocks.
