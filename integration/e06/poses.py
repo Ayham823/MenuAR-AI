@@ -20,6 +20,7 @@ import frames  # noqa: E402
 
 from capture import sheet  # noqa: E402
 
+LENS_PHOTOS = 24  # a walk has up to 100 photos; these many, spread over it, give the lens
 FULL_LENS = 6  # photos; from here on the lens distortion is solved too
 MISFIT_MM = {"photos": 0.5, "first_photos": 1.5}  # of the marker corners on the sheet
 FOCAL_SD = 0.02  # of the focal length
@@ -81,9 +82,13 @@ def solve(photos: dict[str, dict], sizes: dict[str, tuple]) -> dict[str, dict]:
         }
         solution, lens = None, "photos"
         if len(shown) >= FULL_LENS:
-            solution = sheet.solve(shown, size)
+            some = np.linspace(0, len(shown) - 1, min(len(shown), LENS_PHOTOS)).astype(int)
+            names = list(shown)
+            solution = sheet.solve({names[i]: shown[names[i]] for i in some}, size)
             if solution and (solution.focal_sd or 0) > FOCAL_SD * solution.camera.K[0, 0]:
                 solution = None
+            elif solution and len(shown) > len(some):
+                solution = sheet.solve(shown, size, solution.camera)
         if solution is None and shown:
             lens = "first_photos"
             camera = first_lens(shown, size)
