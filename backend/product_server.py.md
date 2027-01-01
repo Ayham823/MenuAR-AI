@@ -34,6 +34,12 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Real size.** With `sizeCardMm` on the capture, an engine with `sizeCard` gives an estimated size after a passed check. `PUT /models/{id}/measurement` with the length from a ruler makes it `verified` when both agree within 5%. That limit is a product rule, not a measured accuracy. Guests get verified sizes only. A verified model is served at real size (`scale: metric`) from `-m` files beside the checked ones; another ruler value that disagrees switches back.
 
+**Capture log.** Every capture has a log of its states, photos and the live decisions that were shown, each with the exact text that arrived (`GET capture-sessions/{id}/log`). Entries are chained by hash, and the database refuses to change them. They go only when the owner deletes the capture. Captures from before 1 January 2027 have no log.
+
+**Who stops a capture.** `stop` names the product's own ends: `USER_FINISHED`, `USER_CANCELLED` or `OPERATIONAL_LIMIT_REACHED` (the photo plan is full). None of them says anything about coverage. Advice to stop is logged and ends nothing. `RESEARCH_COMPLETE` is not offered, because no research release gives a validated stop yet.
+
+**Export and evidence.** `GET capture-sessions/{id}/export` gives one private ZIP with photos, log and decisions, and `python -m backend.product_export FILE.zip` checks it and judges the photos again. `GET jobs/{id}/evidence` gives the measurements of a finished build, also of a refused one, with the complete report of the geometry check. Both answer only the restaurant that owns the capture.
+
 **Checker version.** The geometry check runs from the commit in `checker` of `configs/product-engines.json`, never from the working tree. Each receipt names that commit in `trial.checked_by`. After a change in the check or in `ai/engine_trace.py`, commit it and pin the new commit there. A test fails if the file list or the trace no longer fits.
 
 **E06 advice.** With `MENUAR_E06=1` the guidance event carries the file of the separate observer in `integration/e06` as `experimental`, if it is about the current photos. It changes no other field. Without the variable it is always `null`.

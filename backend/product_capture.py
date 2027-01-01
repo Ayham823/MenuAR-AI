@@ -14,8 +14,9 @@ from io import BytesIO
 from threading import Lock
 
 from fastapi import WebSocket, WebSocketDisconnect
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageOps, ImageStat
+from starlette.background import BackgroundTask
 
 from ai.contracts.capture import (
     CaptureAssessment,
@@ -26,6 +27,7 @@ from ai.contracts.capture import (
 )
 from ai.contracts.core import ArtifactRef
 from ai.contracts.decision import DecisionInput
+from backend import product_log as log
 from backend import product_quality as quality
 from backend import product_size as size
 from backend import product_store as store
@@ -52,6 +54,26 @@ def session_view(session):
             and not session["jobId"]
         ),
         sizeCardMm=session.get("sizeCardMm"),
+        stop=session.get("stop"),
+    )
+
+
+def move(db, session, status, reason=None):
+    """Change the state of a capture and log it. Only a person or the photo plan ends one."""
+    if status == session["status"]:
+        return
+    before, stamp = session["status"], now()
+    session.update(status=status, updatedAt=stamp)
+    if reason:
+        session["stop"] = dict(owner="product", status=reason, at=stamp)
+    log.append(
+        db,
+        session["id"],
+        log.STATE,
+        before=before,
+        after=status,
+        reason=reason,
+        acceptedCount=session["acceptedCount"],
     )
 
 
@@ -120,8 +142,6 @@ def screen(db, session, body, provider=None):
         session["acceptedCount"] += 1
     else:
         session["rejectedCount"] += 1
-    if last:
-        session["status"] = "incomplete"
     session["updatedAt"] = now()
     photo = dict(
         id=iid,
@@ -146,6 +166,19 @@ def screen(db, session, body, provider=None):
         "INSERT INTO product_decisions VALUES(?,?,?)",
         (sid, index, json.dumps(record | dict(quality=measured, imageId=iid))),
     )
+    log.append(
+        db,
+        sid,
+        log.MEASUREMENT,
+        imageId=iid,
+        sha256=digest,
+        code=code,
+        provider=record["provider"],
+        quality=measured,
+    )
+    if last:
+        # The photo plan of the engine is full. This says nothing about the coverage.
+        move(db, session, "incomplete", log.LIMIT)
     return session_view(session)
 
 
@@ -358,11 +391,35 @@ def process(db, req, s, method, path, b, root):
             sizeCardMm=card_mm,
         )
         s["sessions"].insert(0, session)
+        plan = dict(engine=level, plannedCount=session["plannedCount"])
+        log.append(
+            db, session["id"], log.STATE, before=None, after="active", format=log.FORMAT, **plan
+        )
         return session_view(session)
     if method == "POST" and path == f"capture-sessions/{key}/frames":
         session = find(s["sessions"], key)
         check(store.room(db, s, len(b["prepared"][0])), 413, "storage_full")
         return screen(db, session, b, req.app.state.decision_provider)
+    if method == "GET" and path == f"jobs/{key}/evidence":
+        from backend.product_evidence import evidence
+
+        return evidence(db, root, s, find(s["jobs"], key))
+    if method == "GET" and path == f"capture-sessions/{key}/log":
+        session = find(s["sessions"], key)
+        rows = log.entries(db, key)
+        return dict(
+            format=log.FORMAT, sessionId=session["id"], brokenAt=log.broken(key, rows), entries=rows
+        )
+    if method == "GET" and path == f"capture-sessions/{key}/export":
+        from backend.product_export import write
+
+        file = write(db, session_view(find(s["sessions"], key)), root)
+        return FileResponse(
+            file,
+            media_type="application/zip",
+            filename=f"capture-{key[:12]}.zip",
+            background=BackgroundTask(os.unlink, file),
+        )
     if method == "GET" and len(parts) in (3, 4) and parts[0] == "capture-sessions":
         return frames(db, find(s["sessions"], key), parts[2:])
     if method == "PATCH" and path == f"capture-sessions/{key}":
@@ -372,7 +429,8 @@ def process(db, req, s, method, path, b, root):
             and b["status"] in ("active", "paused", "cancelled", "incomplete"),
             409,
         )
-        session.update(status=b["status"], updatedAt=now())
+        ends = dict(incomplete=log.FINISHED, cancelled=log.CANCELLED)
+        move(db, session, b["status"], ends.get(b["status"]))
         return session_view(session)
     if method == "POST" and path == f"jobs/{key}/cancel":
         job = find(s["jobs"], key)
@@ -479,15 +537,15 @@ def advice_time(file):
 
 
 def advice(file, accepted):
-    """The observer's advice about exactly these photos, unchanged. It steers nothing."""
+    """(advice, its exact text) about exactly these photos. It steers nothing."""
     try:
         with file.open("rb") as source:
             raw = source.read(ADVICE_BYTES + 1)
         found = json.loads(raw) if len(raw) <= ADVICE_BYTES else None
         fits = found["format"] == ADVICE and found["acceptedCount"] == accepted
-        return found if fits else None
+        return (found, raw.decode("utf-8")) if fits else (None, None)
     except (AttributeError, OSError, ValueError, TypeError, KeyError, RecursionError):
-        return None
+        return None, None
 
 
 def snapshot(database, token, sid, previous, command):
@@ -521,7 +579,7 @@ def snapshot(database, token, sid, previous, command):
         if session is None:
             return False
         if command in ("pause", "resume") and session["status"] in ("active", "paused"):
-            session["status"] = "paused" if command == "pause" else "active"
+            move(db, session, "paused" if command == "pause" else "active")
             save(db, s)
         n = session["acceptedCount"]
         marker = count, *_ = state(session)
@@ -543,6 +601,10 @@ def snapshot(database, token, sid, previous, command):
             (sid,),
         ).fetchone()[0]
         measured = (last or {}).get("quality") or {}
+        experimental, raw = advice(file, n)
+        if raw is not None:
+            shown = dict(acceptedCount=n, sequence=seq, writtenNs=marker[2])
+            log.decision(db, sid, raw, shown)
         pose = dict(value=None, knowledge="unknown", reason="No calibrated camera position")
         return marker, dict(
             sessionId=sid,
@@ -568,7 +630,7 @@ def snapshot(database, token, sid, previous, command):
             light=measured.get("light", "unknown"),
             countdown=None,
             automaticCapture=automatic_capture(pose, action, None),
-            experimental=advice(file, n),
+            experimental=experimental,
         )
 
 

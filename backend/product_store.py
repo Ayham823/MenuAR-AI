@@ -7,6 +7,8 @@ import sqlite3
 import time
 from hashlib import sha256
 
+from backend import product_log
+
 GIB = 1024**3
 RESTAURANT_BYTES = 2 * GIB
 FREE_BYTES = 2 * GIB
@@ -40,6 +42,7 @@ def create(database):
         CREATE TABLE IF NOT EXISTS product_queue(jid TEXT PRIMARY KEY,email TEXT,dish TEXT,sid TEXT,level TEXT,created REAL,started REAL);
         CREATE TABLE IF NOT EXISTS product_requests(email TEXT,key TEXT,digest TEXT,answer TEXT,stamp REAL,PRIMARY KEY(email,key));
         """)
+        db.executescript(product_log.SCHEMA)
     finally:
         db.close()
 
