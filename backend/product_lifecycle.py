@@ -82,6 +82,10 @@ def inside(root, path):
     )
 
 
+# Every folder in which the E06 observer keeps something about one capture.
+NOTES = ("live", "sessions", "decisions", "perception", "feedback")
+
+
 def cleanup(database, root):
     """Delete files of removed records. Returns how many are left for the next try.
 
@@ -108,7 +112,7 @@ def cleanup(database, root):
                 if kind == "run":
                     # Notes of the optional E06 observer about a deleted capture.
                     note = sha256(key.encode()).hexdigest() + ".json"
-                    for place in ("live", "sessions"):
+                    for place in NOTES:
                         (root / "e06" / place / note).unlink(missing_ok=True)
             except (OSError, ValueError) as error:
                 left += 1

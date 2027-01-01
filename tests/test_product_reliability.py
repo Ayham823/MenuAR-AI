@@ -545,7 +545,7 @@ class PlatformTests(Case):
         notes = [
             self.root / "e06" / place / (sha256(sid.encode()).hexdigest() + ".json")
             for sid in (gone, kept)
-            for place in ("live", "sessions")
+            for place in ("live", "sessions", "decisions", "perception", "feedback")
         ]
         for note in notes:
             note.parent.mkdir(parents=True, exist_ok=True)
@@ -553,7 +553,7 @@ class PlatformTests(Case):
         with closing(product_store.connect(self.root / "product.sqlite")) as db, db:
             db.execute("INSERT INTO product_cleanup VALUES('run',?)", (gone,))
         cleanup(self.root / "product.sqlite", self.root)
-        self.assertEqual([note.exists() for note in notes], [False, False, True, True])
+        self.assertEqual([note.exists() for note in notes], 5 * [False] + 5 * [True])
 
     def test_a_model_travels_compressed_and_leaves_nothing_behind(self):
         from backend.product_rebuild import publish_files
