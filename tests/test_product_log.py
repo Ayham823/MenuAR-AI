@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import time
 import unittest
 from hashlib import sha256
 from importlib.util import find_spec
@@ -161,9 +162,18 @@ class LogTests(Case):
         url = API + "/jobs/{}/evidence"
         with replace("ai.model_evidence.evidence", return_value=made):
             job = self.build(self.a, self.dish_a, PASSED)
-        self.assertEqual(self.a.get(url.format(job["id"])).json()["defects"], made)
-        with replace("ai.model_evidence.evidence", side_effect=ValueError("broken")):
+            # The list follows the result, so that nobody waits for it.
+            end = time.monotonic() + 20
+            while (found := self.a.get(url.format(job["id"])).json()["defects"]) is None:
+                self.assertLess(time.monotonic(), end, "no defect list")
+                time.sleep(0.05)
+        self.assertEqual(found, made)
+        with replace("ai.model_evidence.evidence", side_effect=ValueError("broken")) as tried:
             job = self.build(self.a, self.dish_a, PASSED)
+            end = time.monotonic() + 20
+            while not tried.called:
+                self.assertLess(time.monotonic(), end, "never tried")
+                time.sleep(0.05)
         self.assertEqual(job["status"], "succeeded")
         self.assertIsNone(self.a.get(url.format(job["id"])).json()["defects"])
 
