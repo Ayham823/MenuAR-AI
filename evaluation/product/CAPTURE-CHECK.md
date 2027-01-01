@@ -27,10 +27,12 @@ photos, so the figures show that they work here and not how well they do on othe
 | Refused: sheet not visible | 0 | 6 |
 | Length × width of the food | 179 × 136 mm | 176 × 136 mm |
 | Median camera distance | 289 mm | 241 mm |
-| Distance from which the whole slice fits from every side | 324 mm | 311 mm |
+| Distance from which the whole slice fits from every side | 294 mm | 283 mm |
 | Time a photo, computer partly busy, median | 0.3–0.6 s | 0.2–0.5 s |
 
-The two sessions agree on the size within 3 mm. Nobody measured the slice or the print with a ruler.
+The two sessions agree on the size within 3 mm and on the centre within 1 mm. The centre is that of the
+smallest circle around the food (`food-view-v2`). Version 1 took the middle of the smallest rectangle,
+which jumped by 40 mm on a triangular slice and made the distances about 30 mm too long. Nobody measured the slice or the print with a ruler.
 Claude, not a second person, looked at the 16 photos of the walk whose food is closest to the edge: two
 of the 71 refusals are wrong (60 and 68, a gap of a few pixels), and one accepted photo touches the edge
 (64, with the warning `food_close_to_edge`). The other 68 cut-offs were seen in small pictures only.

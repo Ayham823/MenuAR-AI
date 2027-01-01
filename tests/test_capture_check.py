@@ -173,6 +173,27 @@ class CaptureCheckTest(unittest.TestCase):
             pose = camera(azimuth, 45, low, aim=found["centre_mm"])
             assert not food_view.cut_off(truth(pose))["clipped"]
 
+    def test_the_centre_of_a_slice_does_not_depend_on_the_grid(self):
+        corners = np.array([[-95, 40, 0], [-20, -90, 0], [70, 60, 0]], float)
+
+        def outline(pose):
+            uv = (corners @ pose[0].T + pose[1]) @ K.T
+            mask = np.zeros(SIZE[::-1], np.uint8)
+            cv2.fillConvexPoly(mask, np.round(uv[:, :2] / uv[:, 2:]).astype(np.int32), 1)
+            return mask > 0
+
+        poses = [camera(a, 55, 420) for a in range(0, 360, 30)]
+        seen = [food_view.Seen(outline(p), *p, K, np.zeros(5)) for p in poses]
+        found = [food_view.solid(seen, step=step) for step in (4, 5, 6)]
+        for size in found:
+            assert near(size["centre_mm"], found[0]["centre_mm"], 5)
+            far = np.linalg.norm(corners - size["centre_mm"], axis=1).max()
+            assert far <= size["reach_mm"] + 3
+            low = capture_limits.limits(SIZE, K, food=size, now=1)["distanceLimits"]["low"]
+            for azimuth in range(0, 360, 45):
+                pose = camera(azimuth, 45, low, aim=size["centre_mm"])
+                assert not food_view.cut_off(outline(pose))["clipped"]
+
     def test_unknown_food_gives_no_distance(self):
         limits = capture_limits.limits(SIZE, K, now=1)
         assert limits["distanceLimits"] is None and limits["detectedObstacles"] is None

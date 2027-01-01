@@ -1,4 +1,4 @@
-"""What one photo shows of the food: outline, place, size on the sheet, look (``food-view-v1``).
+"""What one photo shows of the food: outline, place, size on the sheet, look (``food-view-v2``).
 
 Measurements only. Nothing here rates a view or proposes one; what the values mean for the next
 photo is decided by the research provider.
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-VERSION = "food-view-v1"
+VERSION = "food-view-v2"
 LONG_EDGE = 640
 INNER_MM = (143.0, 110.0)  # half width and half height of the area without markers
 CHROMA = 13.0  # CIELAB distance from the paper colour
@@ -281,22 +281,13 @@ class Seen:
     dist: np.ndarray
 
 
-def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: int = 1) -> dict:
-    """Upper limits of the food's place and size on the sheet, from several outlines.
-
-    A point stays when at most ``misses`` photos show it outside the food. Parts beyond the edge of a
-    photo say nothing. This is a visual hull: it is never smaller than the food as far as the
-    outlines are right, and from high cameras it ends in a peak, so ``height`` is an upper limit.
-    """
+def _hull(photos: list[Seen], x, y, heights, misses: int) -> np.ndarray:
+    """Points of the grid (height, y, x) that the outlines leave, largest connected part only."""
     import cv2
+    from scipy import ndimage
 
-    if len(photos) < 3:
-        return {"knowledge": "unknown", "reason": "too_few_photos"}
-    x = np.arange(-150, 150 + step, step)
-    y = np.arange(-150, 150 + step, step)
     flat = np.stack(np.meshgrid(x, y), -1).reshape(-1, 2)
     layers = []
-    heights = np.arange(0, tall + step, step)
     for z in heights:
         points = np.c_[flat, np.full(len(flat), z)]
         against, known = np.zeros(len(points), int), np.zeros(len(points), int)
@@ -313,21 +304,37 @@ def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: in
             known += seen
         layers.append((against <= misses) & (known >= max(3, 0.6 * len(photos))))
     field = np.array(layers).reshape(len(heights), len(y), len(x))
-    if not field.any():
-        return {"knowledge": "unknown", "reason": "outlines_do_not_meet"}
-    from scipy import ndimage
-
     labels, _ = ndimage.label(field)
     sizes = np.bincount(labels.ravel())
     sizes[0] = 0
-    field = labels == sizes.argmax()
-    filled = field.any((1, 2))
+    return labels == sizes.argmax() if sizes.any() else field & False
+
+
+def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: int = 1) -> dict:
+    """Upper limits of the food's place and size on the sheet, from several outlines.
+
+    A point stays when at most ``misses`` photos show it outside the food. Parts beyond the edge of a
+    photo say nothing. This is a visual hull: it is never smaller than the food as far as the
+    outlines are right, and from high cameras it ends in a peak, so ``height`` is an upper limit.
+
+    ``centre_mm`` and ``reach_mm`` are the smallest circle around the food seen from above. There is
+    only one, while a triangular slice has several smallest rectangles whose middles lie apart.
+    """
+    import cv2
+
+    if len(photos) < 3:
+        return {"knowledge": "unknown", "reason": "too_few_photos"}
+    x = y = np.arange(-150, 150 + step, step)
+    heights = np.arange(0, tall + step, step)
+    field = _hull(photos, x, y, heights, misses)
+    if not field.any():
+        return {"knowledge": "unknown", "reason": "outlines_do_not_meet"}
     shadow = field.any(0)
     spots = np.argwhere(shadow)[:, ::-1].astype(np.float32)
-    (cx, cy), sides, _ = cv2.minAreaRect(spots)
+    (cx, cy), reach = cv2.minEnclosingCircle(spots)
+    _, sides, _ = cv2.minAreaRect(spots)
     length, width = sorted((float(v + 1) * step for v in sides), reverse=True)
-    far = np.linalg.norm(spots - [cx, cy], axis=1).max() * step
-    top = float(heights[np.flatnonzero(filled).max()])
+    top = float(heights[np.flatnonzero(field.any((1, 2))).max()])
     return {
         "knowledge": "estimated",
         "photos": len(photos),
@@ -335,6 +342,6 @@ def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: in
         "width_mm": round(width, 1),
         "height_mm_at_most": round(top, 1),
         "centre_mm": [round(float(x[0] + cx * step), 1), round(float(y[0] + cy * step), 1), 0.0],
-        "reach_mm": round(float(far), 1),  # from the centre to the farthest point
+        "reach_mm": round(float((reach + 1) * step), 1),  # one step more: a grid loses thin tips
         "area_mm2": round(float(shadow.sum() * step**2)),
     }
