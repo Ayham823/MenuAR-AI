@@ -1,7 +1,8 @@
 # Start the product on this computer: .\scripts\start_product.ps1
 # For a phone on the same private network: .\scripts\start_product.ps1 -PhoneIP 10.0.0.24
 # For a phone test that opens straight on the capture, add -DirectCapture. Never for a public server.
-param([string]$PhoneIP, [switch]$DirectCapture)
+# To guide the phone with the pinned research release, add -Research. Only for a local experiment.
+param([string]$PhoneIP, [switch]$DirectCapture, [switch]$Research)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -56,7 +57,34 @@ if ($PhoneIP) {
         & $openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 30 -subj "/CN=$PhoneIP" -addext "subjectAltName=IP:$PhoneIP" -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" -keyout $key -out $cert
         if ($LASTEXITCODE) { throw 'TLS certificate creation failed' }
     }
-    & $python -B -m backend.product_server --phone $PhoneIP
-} else {
-    & $python -B -m backend.product_server
+}
+$env:MENUAR_E06 = if ($Research) { '1' } else { '' }
+$helpers = @()
+try {
+    if ($Research) {
+        $logs = Join-Path $repo '.local/product/e06/process'
+        New-Item -ItemType Directory -Force -Path $logs | Out-Null
+        # Both answer only this computer. The phone talks to the product server alone.
+        # A bridge that already runs in another window is used as it is and left running.
+        $running = Get-NetTCPConnection -State Listen -LocalPort 5196 -ErrorAction SilentlyContinue
+        foreach ($name in $(if ($running) { 'observer' } else { 'bridge', 'observer' })) {
+            $helpers += Start-Process -FilePath $python -ArgumentList '-B', "integration/e06/$name.py" -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $logs "$name.txt") -RedirectStandardError (Join-Path $logs "$name.errors.txt")
+        }
+        Start-Sleep -Seconds 3
+        foreach ($helper in $helpers) {
+            if ($helper.HasExited) { Write-Warning "Research guidance did not start. See $logs. Capture works without it." }
+        }
+    }
+    if ($PhoneIP) {
+        Write-Host "On the phone: https://${PhoneIP}:5182"
+        & $python -B -m backend.product_server --phone $PhoneIP
+    } else {
+        & $python -B -m backend.product_server
+    }
+} finally {
+    # Only the helpers that this window started, with the Python that each of them runs in.
+    foreach ($helper in $helpers) {
+        if (!$helper.HasExited) { & taskkill.exe /PID $helper.Id /T /F | Out-Null }
+    }
 }

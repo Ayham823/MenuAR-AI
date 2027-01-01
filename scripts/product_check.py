@@ -114,6 +114,12 @@ def storage(root):
             sha256(jpeg).hexdigest() != digest
             for digest, jpeg in db.execute("SELECT digest,jpeg FROM product_frames")
         )
+        changed = []
+        if "product_log" in tables:
+            from backend.product_log import broken, entries
+
+            captures = [row[0] for row in db.execute("SELECT DISTINCT sid FROM product_log")]
+            changed = [sid for sid in captures if broken(sid, entries(db, sid))]
         waiting = db.execute("SELECT COUNT(*) FROM product_cleanup").fetchone()[0]
         queue = (
             db.execute("SELECT COUNT(*) FROM product_queue").fetchone()[0]
@@ -123,6 +129,8 @@ def storage(root):
     models = {m["id"]: m for s in owners for m in s["models"]}
     if damaged:
         issues.append(f"{damaged} stored photos differ from their checksum")
+    if changed:
+        issues.append(f"The logs of {len(changed)} captures were changed after they were written")
     if set(models) != assets:
         issues.append("The model list and the model files table differ")
     names = {mid + ext for mid in models for ext in (".glb", ".usdz")}

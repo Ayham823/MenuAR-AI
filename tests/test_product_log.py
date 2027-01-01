@@ -95,6 +95,14 @@ class LogTests(Case):
             entries = product_log.entries(db, sid)
             self.assertIsNone(product_log.broken(sid, entries))
             self.assertEqual(product_log.broken(sid, entries[1:]), 1)
+        from scripts.product_check import storage
+
+        self.assertFalse([i for i in storage(self.root)[1] if "logs" in i])
+        with self.database() as db:
+            db.execute("DROP TRIGGER product_log_fixed")
+            db.execute("UPDATE product_log SET body='{}' WHERE seq=1")
+            db.commit()
+            self.assertEqual(len([i for i in storage(self.root)[1] if "logs" in i]), 1)
             entries[0]["body"] = "{}"
             self.assertEqual(product_log.broken(sid, entries), 1)
 
