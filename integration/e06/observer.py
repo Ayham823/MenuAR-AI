@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contract
 import frames
+import perception
 import poses
 from bridge import PIN
 from provider import PinnedRelease, Unavailable
@@ -31,9 +32,9 @@ from provider import PinnedRelease, Unavailable
 from capture import sheet
 
 FORMAT, LIVE, DECISION = "menuar.e06-session.v1", "menuar.e06-live.v1", "menuar.e06-decision.v1"
+FEEDBACK = "menuar.e06-feedback.v1"
 METHOD = "support"
 RENEWALS = 10  # new decisions for the same photos, after a pause or when one got too old
-LOWEST = 22.0  # degrees; below about 18 the sheet is too flat in the photo to be read
 
 
 def apart(a: dict, b: dict) -> float:
@@ -95,6 +96,10 @@ class Observer:
         self.marks: dict[str, tuple] = {}  # digest -> marker corners and photo size
         self.given: dict[str, list] = {}  # sid -> end of the last decision in ms, renewals
         self.done: dict[str, tuple] = {}  # sid -> digests already handled, with or without build
+        self.places: dict[str, dict] = {}  # sid -> digest -> R, t, lens and photo size
+        self.looks: dict[str, perception.Perception] = {}
+        self.reported: set[str] = set()  # jobs
+        self.evidence: dict[str, tuple] = {}  # sid -> job, what its build showed
 
     def connect(self):
         return sqlite3.connect(f"{self.database.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
@@ -108,6 +113,7 @@ class Observer:
             for sid, digest in rows:
                 sessions.setdefault(sid, []).append(digest)
             builds, facts = self.builds(db), self.facts(db)
+            self.feedback(db)
             for sid, digests in sessions.items():
                 revision, status = facts.get(sid, (None, "active"))
                 state = tuple(digests), builds.get(sid), revision, status
@@ -140,6 +146,34 @@ class Observer:
         self.forget(sessions)
         return changed
 
+    def look(self) -> bool:
+        """Examine one photo that has its answer already. False when none is left."""
+        for sid, (digests, *_) in self.done.items():
+            ident = sha256(sid.encode()).hexdigest()
+            seen = self.looks.setdefault(sid, perception.Perception(ident))
+            if (digest := seen.missing(digests)) is None:
+                if seen.written != digests:  # a photo was deleted
+                    self.note(seen, sid, digests)
+                continue
+            with closing(self.connect()) as db:
+                row = db.execute(
+                    "SELECT jpeg FROM product_frames WHERE sid=? AND digest=?", (sid, digest)
+                ).fetchone()
+            if row is None:  # deleted a moment ago
+                continue
+            places = self.places.get(sid, {})
+            jpeg = row[0] if sha256(row[0]).hexdigest() == digest else b""
+            seen.add(digest, jpeg, self.marks.get(digest, ({},))[0], places.get(digest))
+            if seen.missing(digests) is None:
+                self.note(seen, sid, digests)
+            return True
+        return False
+
+    def note(self, seen, sid, digests) -> None:
+        seen.measure(digests, self.places.get(sid, {}))
+        write(self.out / "perception" / f"{seen.ident}.json", seen.record(digests))
+        seen.written = digests
+
     def builds(self, db) -> dict[str, Path]:
         """Session -> trace of its last build. Only the two IDs leave the owner's record."""
         found = {}
@@ -152,6 +186,37 @@ class Observer:
             if traces and sid not in found:
                 found[sid] = traces[0]
         return found
+
+    def feedback(self, db) -> None:
+        """Pass on what each finished build shows, refused builds too. Research may draw on it."""
+        for sid, jid in db.execute(
+            "SELECT json_extract(j.value,'$.sessionId'),json_extract(j.value,'$.id') "
+            "FROM owners,json_each(owners.data,'$.jobs') j "
+            "WHERE json_extract(j.value,'$.status') IN ('succeeded','failed') "
+            "ORDER BY json_extract(j.value,'$.finishedAt')"
+        ).fetchall():
+            if jid in self.reported:
+                continue
+            # the product writes it some seconds after the build
+            file = next((self.database.parent / "runs" / jid).glob("*/defects.json"), None)
+            if file is None:
+                continue
+            try:
+                found = contract.ReconstructionEvidence(**json.loads(file.read_text("utf-8")))
+            except (OSError, ValueError):
+                continue
+            self.reported.add(jid)
+            self.evidence[sid] = jid, found
+            taken = self.provider.submit_reconstruction_evidence(found)
+            ident = sha256(sid.encode()).hexdigest()
+            write(
+                self.out / "feedback" / f"{ident}.json",
+                dict(
+                    format=FEEDBACK, id=ident, pin=PIN, acceptedByResearch=taken,
+                    reason=None if taken else "release_takes_no_feedback",
+                    evidence=found.model_dump(mode="json"),
+                ),
+            )  # fmt: skip
 
     def stale(self, sid: str, status: str) -> bool:
         end, renewals = self.given.get(sid, (None, 0))
@@ -224,7 +289,10 @@ class Observer:
             photo["shadow"] = kept.get(n) or dict(status="not_asked")
             photo["contract"] = camera_pose(found, place, now, self.calibration(sid))
             photos.append(photo)
-        answer, ok = self.decide(ident, photos, revision, now, self.calibration(sid))
+        self.keep(sid, digests, placed)
+        seen = self.looks.get(sid)
+        shown = self.evidence.get(sid, (None, None))[1]
+        answer, ok = self.decide(ident, photos, revision, now, self.calibration(sid), seen, shown)
         fresh, old = answer.pop("shadow"), photos[-1]["shadow"]
         if old["status"] == "observed" and answer["decision"]:
             fresh["before"] = [*old.pop("before", []), old]  # what was given is never lost
@@ -252,7 +320,23 @@ class Observer:
     def calibration(self, sid):
         return self.lenses.get(sid, {}).get("calibration")
 
-    def decide(self, ident, photos, revision, now, lens) -> tuple[dict, bool]:
+    def keep(self, sid, digests, placed) -> None:
+        """Places and lens for the examination of the photos, as they are known now."""
+        known = self.lenses.get(sid, {}).get("known")
+        self.places[sid] = {
+            d: (
+                poses.np.array(p["station"].orientation),
+                -poses.np.array(p["station"].orientation) @ poses.np.array(p["station"].position),
+                known[0].K, known[0].dist, self.marks[d][1],
+            )
+            for d, p in zip(digests, (placed[str(i)] for i in range(len(digests))), strict=True)
+            if known and p.get("station") and p["knowledge"] in ("measured", "estimated")
+            and self.marks[d][1] == self.lenses[sid]["size"]
+        }  # fmt: skip
+
+    def decide(
+        self, ident, photos, revision, now, lens, looked=None, shown=None
+    ) -> tuple[dict, bool]:
         """Research's answer for the photos as they are now. False: worth asking again soon."""
         answer = dict(format=DECISION, decision=None, unavailable=None, calibration=None)
         if lens:
@@ -271,10 +355,9 @@ class Observer:
             sessionId=ident, observationId=f"o{number}-{digest[:12]}", stateRevision=number,
             capturesSha256=digest, timestamp=now, cameraPose=last, calibration=lens,
             acceptedCaptures=captures,
-            physicalConstraints=contract.PhysicalConstraints(
-                coordinateFrame="sheet_z_up_mm", elevationLimits=dict(low=LOWEST, high=90),
-                measuredRestrictions=["sheet_unreadable_when_lower"], timestamp=now,
-            ),
+            physicalConstraints=perception.constraints(now, looked and looked.limits),
+            **(looked.newest([p["digest"] for p in photos]) if looked else {}),
+            reconstructionEvidence=shown,
             operationalStatus=contract.OperationalStatus(
                 status="CAPTURING", mode="RESEARCH_EXPERIMENTAL", tracking="MARKER_BASED",
                 acceptedCount=len(photos), rejectedCount=0,
@@ -336,13 +419,16 @@ class Observer:
     def forget(self, sessions) -> None:
         """Drop the records of captures that the restaurant deleted."""
         known = {sha256(sid.encode()).hexdigest() for sid in sessions}
-        for folder in ("sessions", "live", "decisions"):
+        for folder in ("sessions", "live", "decisions", "perception", "feedback"):
             for path in (self.out / folder).glob("*.json"):
                 if len(path.stem) == 64 and path.stem not in known:
                     path.unlink(missing_ok=True)
         self.done = {sid: s for sid, s in self.done.items() if sid in sessions}
         self.given = {sid: v for sid, v in self.given.items() if sid in sessions}
         self.lenses = {sid: v for sid, v in self.lenses.items() if sid in sessions}
+        self.places = {sid: v for sid, v in self.places.items() if sid in sessions}
+        self.evidence = {sid: v for sid, v in self.evidence.items() if sid in sessions}
+        self.looks = {sid: v for sid, v in self.looks.items() if sid in sessions}
         used = {d for digests in sessions.values() for d in digests}
         self.marks = {d: m for d, m in self.marks.items() if d in used}
 
@@ -362,6 +448,8 @@ def main() -> None:
         try:
             if count := watcher.poll():
                 print("captures updated:", count, flush=True)
+            elif watcher.look():
+                continue  # the next photo at once, unless a new one came in
         except sqlite3.OperationalError as error:  # busy or not created yet: look again
             print("database:", error, flush=True)
         if args.once:

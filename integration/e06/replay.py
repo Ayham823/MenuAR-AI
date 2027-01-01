@@ -43,12 +43,19 @@ def replay(database: Path, start: str, provider=None) -> dict:
             began = time.perf_counter()
             look.poll()
             seconds = round(time.perf_counter() - began, 3)
+            began = time.perf_counter()
+            while look.look():
+                pass
+            looked = round(time.perf_counter() - began, 3)
+            view = json.loads((out / "perception" / f"{ident}.json").read_text("utf-8"))
             answer = json.loads((out / "decisions" / f"{ident}.json").read_text("utf-8"))
             photo = json.loads((out / "sessions" / f"{ident}.json").read_text("utf-8"))["photos"]
             chosen = answer["decision"]
             steps.append(
                 dict(photo=len(photo), digest=row[2], pose=photo[-1]["pose"], seconds=seconds,
-                     target=chosen and chosen["targetPose"], unavailable=answer["unavailable"])
+                     target=chosen and chosen["targetPose"], unavailable=answer["unavailable"],
+                     lookSeconds=looked, quality=view["photos"][-1]["quality"], size=view["size"],
+                     limits=view["limits"] and view["limits"]["distanceLimits"])
             )  # fmt: skip
     return dict(format="menuar.e06-replay.v1", category="OFFLINE_REPLAY", pin=PIN, steps=steps)
 

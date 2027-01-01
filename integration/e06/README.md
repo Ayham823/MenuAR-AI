@@ -21,6 +21,7 @@ Use one terminal for each. The bridge answers `GET /health` and `POST /e06/compa
 | `track.py` | lens and sheet as they really are, solved from the session's own photos |
 | `frames.py` | the only place that converts sheet, display, camera and planner coordinates |
 | `poses.py` | camera poses, measured from the printed sheet or read from a finished build |
+| `perception.py` | food outline, photo quality and the limits that follow, measured by `ai/capture_check.py`, `ai/food_view.py` and `ai/capture_limits.py` |
 | `observer.py` | follows real captures, records what each method would advise, writes the live advice |
 | `experiment.py` | controlled replay on real burger photos |
 | `replay.py` | repeats a recorded capture photo by photo, marked as an offline replay |
@@ -46,6 +47,10 @@ The owner's two pizza sessions of the night of 30 to 31 December, private and re
 | 90 walk photos | 81 | 2.1 degrees median, 8.6 at worst |
 
 The others show too few markers. This is agreement between two calculations on the same photos, not accuracy. Photo by photo the answer took 0.7 s and 1.2 s in the median and 5.1 s at worst. Nobody has checked the print with a ruler, so no size is verified.
+
+## What research is told
+
+Each observation holds the pose, lens and sheet, the accepted photos, and the newest food outline, photo quality and distance limits that are ready. They are measured after the answer for a photo is out, so `imageId` may name the photo before. `e06/perception` keeps the numbers, never the outline. When a build is finished, also a refused one, its measured defects go to the provider and into `e06/feedback`. The published release reads none of this yet: it uses only the directions of the photos, and its answer to feedback is recorded as `release_takes_no_feedback`.
 
 ## Decisions
 
@@ -90,8 +95,8 @@ So the choice of views matters, but these data do not show that Support is bette
 
 ## Limits
 
-- Live tracking on a phone has not been tested. The pizza photos were placed afterwards.
-- The product has no food outline while photos are taken, so Shape equals Support there.
+- Live tracking on a real phone has not been tested. It ran in desktop Chromium with a drawn camera and real decisions of the release. The pizza photos were placed afterwards.
+- The release gets no food outline, so Shape equals Support there.
 - Support often asks for a jump of 90 degrees or more. With the sheet that is fine. Without it, photos so far apart do not link.
 - Scores belong to one method each and are no confidence values.
 

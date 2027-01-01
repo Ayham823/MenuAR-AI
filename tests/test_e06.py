@@ -266,6 +266,60 @@ class ObserverTest(unittest.TestCase):
         known = poses.bent(two, camera.size, None, None, lenses[camera.size])
         self.assertEqual(known["0"]["reason"], "too_few_markers")
 
+    def test_food_quality_and_limits_travel_with_the_next_observation(self):
+        from tests import test_capture_check as drawn
+
+        page, seen = drawn.draw_page(), []
+        submit = self.look.provider.submit_observation
+        self.look.provider.submit_observation = lambda o: (seen.append(o), submit(o))
+        for pos, az in enumerate((0, 40, 80, 120)):
+            jpeg = drawn.jpeg(drawn.photo(page, drawn.camera(az, 50, 420)))
+            row = ("s1", pos, sha256(jpeg).hexdigest(), jpeg)
+            with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+                db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", row)
+            self.look.poll()
+            if pos == 0:
+                self.assertIsNone(seen[0].frameQuality)  # the answer never waits for it
+            while self.look.look():
+                pass
+        last = seen[-1]
+        self.assertTrue(last.frameQuality.accepted)
+        self.assertEqual(last.frameQuality.imageId, last.foodObservation.imageId)
+        self.assertEqual(last.foodObservation.centerFrame, "sheet_z_up_mm")
+        self.assertGreater(last.physicalConstraints.distanceLimits.low, 0)
+        self.assertEqual(last.physicalConstraints.elevationLimits.low, 22)
+        record = self.read("perception")
+        self.assertEqual(len(record["photos"]), 4)
+        self.assertEqual(record["size"]["knowledge"], "estimated")
+        self.assertNotIn("mask", record["photos"][0])
+        self.assertFalse(self.look.look())
+
+    def test_defects_of_a_refused_build_are_passed_on_once(self):
+        self.add(0, 0)
+        self.look.poll()
+        job = dict(id="j1", sessionId="s1", status="failed", finishedAt=1)
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("UPDATE owners SET data=?", (json.dumps(dict(jobs=[job], sessions=[])),))
+        sent = []
+        self.look.provider.submit_reconstruction_evidence = lambda e: sent.append(e) or False
+        self.look.poll()  # the list is not written yet
+        self.assertEqual(sent, [])
+        folder = self.root / "runs/j1/outline-hull-v2"
+        folder.mkdir(parents=True)
+        evidence = dict(
+            modelId="j1", engineVersion="outline-hull-v2", coordinateFrame="display_z_up",
+            geometryMeasurements=dict(holes=1), silhouetteMeasurements={},
+            observedDefects=[dict(kind="hole")], verificationStatus="rejected",
+            sourceCaptureIds=["p0"],
+        )  # fmt: skip
+        (folder / "defects.json").write_text(json.dumps(evidence))
+        self.look.poll()
+        self.look.poll()
+        self.assertEqual([e.verificationStatus for e in sent], ["rejected"])
+        record = self.read("feedback")
+        self.assertFalse(record["acceptedByResearch"])
+        self.assertEqual(record["reason"], "release_takes_no_feedback")
+
     def test_replay_reads_one_recorded_session(self):
         import replay
 
