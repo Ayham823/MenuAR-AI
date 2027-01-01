@@ -22,6 +22,10 @@ FILES = {  # SHA-256 of the Git blobs; views.py and nbv04.py are the same as in 
     "algorithms/nbv04.py": "aefc016efa1c872a5057a82f67ff4a5dad15fc452eecd724f4a8ccd5fc4213b2",
     "algorithms/poc01.py": "b8b28ad5fa8ae470c06025bcd63cd28e5337eeb4efe411beaa44e1d00cd08869",
 }
+GRID = (  # the set of views that the published PoC-01 run chose from
+    "research/fa_monbv/results/poc01/20261230T183944_698006Z/summary.json",
+    "1e7bd99533031ea5d7b8004c6e0abea9601c1d321982d61cf2a7146777cd3645",
+)
 METHODS = ("mad", "support", "shape")
 FRAME = "object_z_up_degrees"
 
@@ -54,6 +58,16 @@ def runtime():
         finally:
             sys.path.remove(tmp)
     return Planner, views, hashes, poc01
+
+
+@lru_cache(maxsize=1)
+def published_views():
+    """The candidate views of the release itself, read from the pinned commit. None are made here."""
+    data = subprocess.check_output(["git", "show", PIN + ":" + GRID[0]], cwd=ROOT)
+    if sha256(data).hexdigest() != GRID[1]:
+        raise RuntimeError("The published set of views is not the pinned file")
+    rows = json.loads(data)["meta"]["grid_deg"]
+    return [dict(id=f"g{i}", az=float(az), el=float(el)) for i, (az, el) in enumerate(rows)]
 
 
 class Strict(BaseModel):
@@ -134,6 +148,15 @@ def create_app():
     @app.get("/health")
     def health():
         return dict(enabled=enabled, pin=PIN, hashes=runtime()[2] if enabled else {})
+
+    @app.get("/e06/capabilities")
+    def capabilities():
+        if not enabled:
+            raise HTTPException(403, "disabled")
+        return dict(
+            provider="fa-monbv-poc01", researchVersion=PIN, strategies=METHODS,
+            candidateSource="published-poc01-grid", views=published_views(),
+        )  # fmt: skip
 
     @app.post("/e06/compare")
     def decide(case: Case):

@@ -1,0 +1,2113 @@
+{
+ "$defs": {
+  "Box": {
+   "additionalProperties": false,
+   "description": "Pixels: left, top, width, height.",
+   "properties": {
+    "height": {
+     "exclusiveMinimum": 0,
+     "title": "Height",
+     "type": "number"
+    },
+    "width": {
+     "exclusiveMinimum": 0,
+     "title": "Width",
+     "type": "number"
+    },
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y",
+    "width",
+    "height"
+   ],
+   "title": "Box",
+   "type": "object"
+  },
+  "Calibration": {
+   "additionalProperties": false,
+   "description": "Lens and sheet. A new ``calibrationId`` means: older targets need a new decision.\n\n``markerCorners`` are in ``sheet_z_up_mm``: top left, then clockwise as printed, by marker number.\nFor a picture of another size with the same field of view, scale fx, fy, cx and cy with it.",
+   "properties": {
+    "calibrationId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Calibrationid",
+     "type": "string"
+    },
+    "createdAt": {
+     "minimum": 0,
+     "title": "Createdat",
+     "type": "integer"
+    },
+    "cx": {
+     "title": "Cx",
+     "type": "number"
+    },
+    "cy": {
+     "title": "Cy",
+     "type": "number"
+    },
+    "distortion": {
+     "default": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "maxItems": 5,
+     "minItems": 5,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Distortion",
+     "type": "array"
+    },
+    "fx": {
+     "exclusiveMinimum": 0,
+     "title": "Fx",
+     "type": "number"
+    },
+    "fy": {
+     "exclusiveMinimum": 0,
+     "title": "Fy",
+     "type": "number"
+    },
+    "imageSize": {
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "integer"
+      }
+     ],
+     "title": "Imagesize",
+     "type": "array"
+    },
+    "layoutKnowledge": {
+     "enum": [
+      "measured",
+      "estimated",
+      "reconstructed",
+      "unknown"
+     ],
+     "title": "Layoutknowledge",
+     "type": "string"
+    },
+    "lensKnowledge": {
+     "enum": [
+      "measured",
+      "estimated",
+      "reconstructed",
+      "unknown"
+     ],
+     "title": "Lensknowledge",
+     "type": "string"
+    },
+    "markerCorners": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "maxItems": 4,
+        "minItems": 4,
+        "prefixItems": [
+         {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           }
+          ],
+          "type": "array"
+         },
+         {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           }
+          ],
+          "type": "array"
+         },
+         {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           }
+          ],
+          "type": "array"
+         },
+         {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           },
+           {
+            "type": "number"
+           }
+          ],
+          "type": "array"
+         }
+        ],
+        "type": "array"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Markercorners"
+    },
+    "metricVerified": {
+     "default": false,
+     "title": "Metricverified",
+     "type": "boolean"
+    },
+    "reprojectionErrorPx": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reprojectionerrorpx"
+    },
+    "sheet": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sheet"
+    }
+   },
+   "required": [
+    "calibrationId",
+    "imageSize",
+    "fx",
+    "fy",
+    "cx",
+    "cy",
+    "lensKnowledge",
+    "layoutKnowledge",
+    "createdAt"
+   ],
+   "title": "Calibration",
+   "type": "object"
+  },
+  "CameraPose": {
+   "additionalProperties": false,
+   "properties": {
+    "azimuth": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 360,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Azimuth"
+    },
+    "calibrationId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Calibrationid"
+    },
+    "captureCentre": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Capturecentre"
+    },
+    "coordinateFrame": {
+     "anyOf": [
+      {
+       "enum": [
+        "sheet_z_up_mm",
+        "display_z_up"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coordinateframe"
+    },
+    "distance": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Distance"
+    },
+    "elevation": {
+     "anyOf": [
+      {
+       "maximum": 90,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Elevation"
+    },
+    "knowledge": {
+     "enum": [
+      "measured",
+      "estimated",
+      "reconstructed",
+      "unknown"
+     ],
+     "title": "Knowledge",
+     "type": "string"
+    },
+    "markers": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Markers"
+    },
+    "measurementSource": {
+     "enum": [
+      "marker",
+      "markerless",
+      "native_ar",
+      "reconstruction",
+      "none"
+     ],
+     "title": "Measurementsource",
+     "type": "string"
+    },
+    "orientation": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "maxItems": 3,
+         "minItems": 3,
+         "prefixItems": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          }
+         ],
+         "type": "array"
+        },
+        {
+         "maxItems": 3,
+         "minItems": 3,
+         "prefixItems": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          }
+         ],
+         "type": "array"
+        },
+        {
+         "maxItems": 3,
+         "minItems": 3,
+         "prefixItems": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          }
+         ],
+         "type": "array"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Orientation"
+    },
+    "position": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Position"
+    },
+    "reason": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reason"
+    },
+    "reprojectionError": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reprojectionerror"
+    },
+    "timestamp": {
+     "minimum": 0,
+     "title": "Timestamp",
+     "type": "integer"
+    },
+    "trackingConfidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Trackingconfidence"
+    },
+    "uncertainty": {
+     "$ref": "#/$defs/Uncertainty",
+     "default": {
+      "angleDeg": null,
+      "distance": null
+     }
+    }
+   },
+   "required": [
+    "knowledge",
+    "measurementSource",
+    "timestamp"
+   ],
+   "title": "CameraPose",
+   "type": "object"
+  },
+  "Capabilities": {
+   "additionalProperties": false,
+   "properties": {
+    "budget": {
+     "default": false,
+     "title": "Budget",
+     "type": "boolean"
+    },
+    "candidateSource": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Candidatesource",
+     "type": "string"
+    },
+    "constraints": {
+     "default": false,
+     "title": "Constraints",
+     "type": "boolean"
+    },
+    "corrective": {
+     "default": false,
+     "title": "Corrective",
+     "type": "boolean"
+    },
+    "coverage": {
+     "default": false,
+     "title": "Coverage",
+     "type": "boolean"
+    },
+    "hybrid": {
+     "default": false,
+     "title": "Hybrid",
+     "type": "boolean"
+    },
+    "multiObjective": {
+     "default": false,
+     "title": "Multiobjective",
+     "type": "boolean"
+    },
+    "multiStep": {
+     "default": false,
+     "title": "Multistep",
+     "type": "boolean"
+    },
+    "neural": {
+     "default": false,
+     "title": "Neural",
+     "type": "boolean"
+    },
+    "provider": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Provider",
+     "type": "string"
+    },
+    "researchVersion": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Researchversion",
+     "type": "string"
+    },
+    "stopping": {
+     "default": false,
+     "title": "Stopping",
+     "type": "boolean"
+    },
+    "strategies": {
+     "items": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "type": "string"
+     },
+     "title": "Strategies",
+     "type": "array"
+    }
+   },
+   "required": [
+    "provider",
+    "researchVersion",
+    "strategies",
+    "candidateSource"
+   ],
+   "title": "Capabilities",
+   "type": "object"
+  },
+  "Capture": {
+   "additionalProperties": false,
+   "properties": {
+    "captureId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Captureid",
+     "type": "string"
+    },
+    "decisionId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Decisionid"
+    },
+    "pose": {
+     "$ref": "#/$defs/CameraPose"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "captureId",
+    "sha256",
+    "pose"
+   ],
+   "title": "Capture",
+   "type": "object"
+  },
+  "Decision": {
+   "additionalProperties": false,
+   "description": "Only values that the provider sent. What it cannot send stays null.",
+   "properties": {
+    "action": {
+     "enum": [
+      "MOVE_TO_TARGET",
+      "STOP"
+     ],
+     "title": "Action",
+     "type": "string"
+    },
+    "budgetStatus": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Budgetstatus"
+    },
+    "calibrationId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Calibrationid"
+    },
+    "capturesSha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Capturessha256",
+     "type": "string"
+    },
+    "coverageEstimate": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coverageestimate"
+    },
+    "decisionId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Decisionid",
+     "type": "string"
+    },
+    "expectedGain": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Expectedgain"
+    },
+    "explanation": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Explanation"
+    },
+    "issuedAt": {
+     "minimum": 0,
+     "title": "Issuedat",
+     "type": "integer"
+    },
+    "observationId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Observationid",
+     "type": "string"
+    },
+    "provider": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Provider",
+     "type": "string"
+    },
+    "researchVersion": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Researchversion",
+     "type": "string"
+    },
+    "schemaVersion": {
+     "const": "1.0",
+     "default": "1.0",
+     "title": "Schemaversion",
+     "type": "string"
+    },
+    "score": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Score"
+    },
+    "sessionId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Sessionid",
+     "type": "string"
+    },
+    "stateRevision": {
+     "minimum": 0,
+     "title": "Staterevision",
+     "type": "integer"
+    },
+    "stoppingReason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Stoppingreason"
+    },
+    "strategy": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Strategy",
+     "type": "string"
+    },
+    "targetId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Targetid"
+    },
+    "targetPose": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/TargetPose"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "unseenRegions": {
+     "anyOf": [
+      {
+       "items": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unseenregions"
+    },
+    "validUntil": {
+     "minimum": 0,
+     "title": "Validuntil",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "sessionId",
+    "decisionId",
+    "observationId",
+    "stateRevision",
+    "capturesSha256",
+    "provider",
+    "researchVersion",
+    "strategy",
+    "action",
+    "issuedAt",
+    "validUntil"
+   ],
+   "title": "Decision",
+   "type": "object"
+  },
+  "DecisionEvent": {
+   "additionalProperties": false,
+   "properties": {
+    "captureId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Captureid"
+    },
+    "decisionId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Decisionid",
+     "type": "string"
+    },
+    "pose": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/CameraPose"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reason": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reason"
+    },
+    "sessionId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Sessionid",
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "REQUESTED",
+      "RECEIVED",
+      "VALIDATED",
+      "ACTIVE",
+      "REACHED",
+      "EXECUTED",
+      "ACKNOWLEDGED",
+      "REJECTED",
+      "EXPIRED",
+      "SUPERSEDED",
+      "CANCELLED",
+      "TRACKING_LOST",
+      "PROVIDER_UNAVAILABLE"
+     ],
+     "title": "State",
+     "type": "string"
+    },
+    "timestamp": {
+     "minimum": 0,
+     "title": "Timestamp",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "sessionId",
+    "decisionId",
+    "state",
+    "timestamp"
+   ],
+   "title": "DecisionEvent",
+   "type": "object"
+  },
+  "Defect": {
+   "additionalProperties": false,
+   "properties": {
+    "confidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    },
+    "extent": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Extent"
+    },
+    "kind": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Kind",
+     "type": "string"
+    },
+    "location": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Location"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "title": "Defect",
+   "type": "object"
+  },
+  "Dimensions": {
+   "additionalProperties": false,
+   "properties": {
+    "height": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height"
+    },
+    "knowledge": {
+     "enum": [
+      "measured",
+      "estimated",
+      "reconstructed",
+      "unknown"
+     ],
+     "title": "Knowledge",
+     "type": "string"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Length"
+    },
+    "unit": {
+     "enum": [
+      "mm",
+      "display"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "width": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Width"
+    }
+   },
+   "required": [
+    "knowledge",
+    "unit"
+   ],
+   "title": "Dimensions",
+   "type": "object"
+  },
+  "FoodObservation": {
+   "additionalProperties": false,
+   "properties": {
+    "boundingBox": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Box"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "category": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Category"
+    },
+    "center": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Center"
+    },
+    "centerFrame": {
+     "anyOf": [
+      {
+       "enum": [
+        "sheet_z_up_mm",
+        "display_z_up"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Centerframe"
+    },
+    "confidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    },
+    "foodId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Foodid",
+     "type": "string"
+    },
+    "imageId": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Imageid"
+    },
+    "measuredDimensions": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Dimensions"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "observedHeight": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Observedheight"
+    },
+    "segmentationMask": {
+     "anyOf": [
+      {
+       "pattern": "^[0-9a-f]{64}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Segmentationmask"
+    },
+    "shapeDescriptors": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Shapedescriptors"
+    },
+    "textureDescriptors": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Texturedescriptors"
+    },
+    "timestamp": {
+     "minimum": 0,
+     "title": "Timestamp",
+     "type": "integer"
+    },
+    "visibleComponents": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Visiblecomponents"
+    }
+   },
+   "required": [
+    "foodId",
+    "timestamp"
+   ],
+   "title": "FoodObservation",
+   "type": "object"
+  },
+  "FrameQuality": {
+   "additionalProperties": false,
+   "properties": {
+    "accepted": {
+     "title": "Accepted",
+     "type": "boolean"
+    },
+    "captureType": {
+     "default": "complete",
+     "enum": [
+      "complete",
+      "close_up"
+     ],
+     "title": "Capturetype",
+     "type": "string"
+    },
+    "clipping": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Clipping"
+    },
+    "duplication": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Duplication"
+    },
+    "exposure": {
+     "anyOf": [
+      {
+       "enum": [
+        "under",
+        "good",
+        "over"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Exposure"
+    },
+    "imageId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Imageid",
+     "type": "string"
+    },
+    "motion": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Motion"
+    },
+    "occlusion": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Occlusion"
+    },
+    "processingTime": {
+     "minimum": 0,
+     "title": "Processingtime",
+     "type": "number"
+    },
+    "rejectionReasons": {
+     "default": [],
+     "items": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "type": "string"
+     },
+     "title": "Rejectionreasons",
+     "type": "array"
+    },
+    "sharpness": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sharpness"
+    },
+    "trackingConfidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Trackingconfidence"
+    },
+    "visibility": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Visibility"
+    },
+    "warnings": {
+     "default": [],
+     "items": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "type": "string"
+     },
+     "title": "Warnings",
+     "type": "array"
+    }
+   },
+   "required": [
+    "imageId",
+    "accepted",
+    "processingTime"
+   ],
+   "title": "FrameQuality",
+   "type": "object"
+  },
+  "Observation": {
+   "additionalProperties": false,
+   "properties": {
+    "acceptedCaptures": {
+     "items": {
+      "$ref": "#/$defs/Capture"
+     },
+     "maxItems": 250,
+     "title": "Acceptedcaptures",
+     "type": "array"
+    },
+    "calibration": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Calibration"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "cameraPose": {
+     "$ref": "#/$defs/CameraPose"
+    },
+    "capturesSha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Capturessha256",
+     "type": "string"
+    },
+    "foodObservation": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/FoodObservation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "frameQuality": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/FrameQuality"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "observationId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Observationid",
+     "type": "string"
+    },
+    "operationalStatus": {
+     "$ref": "#/$defs/OperationalStatus"
+    },
+    "partialGeometry": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/PartialGeometry"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "physicalConstraints": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/PhysicalConstraints"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "reconstructionEvidence": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ReconstructionEvidence"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "schemaVersion": {
+     "const": "1.0",
+     "default": "1.0",
+     "title": "Schemaversion",
+     "type": "string"
+    },
+    "sessionId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Sessionid",
+     "type": "string"
+    },
+    "stateRevision": {
+     "minimum": 0,
+     "title": "Staterevision",
+     "type": "integer"
+    },
+    "timestamp": {
+     "minimum": 0,
+     "title": "Timestamp",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "sessionId",
+    "observationId",
+    "stateRevision",
+    "capturesSha256",
+    "timestamp",
+    "cameraPose",
+    "acceptedCaptures",
+    "operationalStatus"
+   ],
+   "title": "Observation",
+   "type": "object"
+  },
+  "OperationalStatus": {
+   "additionalProperties": false,
+   "properties": {
+    "acceptedCount": {
+     "minimum": 0,
+     "title": "Acceptedcount",
+     "type": "integer"
+    },
+    "elapsedMs": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Elapsedms"
+    },
+    "mode": {
+     "enum": [
+      "MANUAL",
+      "GUIDED_MANUAL",
+      "GUIDED_AUTOMATIC",
+      "CONTINUOUS_WALK",
+      "RESEARCH_EXPERIMENTAL"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "rejectedCount": {
+     "minimum": 0,
+     "title": "Rejectedcount",
+     "type": "integer"
+    },
+    "status": {
+     "enum": [
+      "CAPTURING",
+      "CAPTURE_PAUSED",
+      "RESEARCH_COMPLETE",
+      "USER_FINISHED",
+      "USER_CANCELLED",
+      "OPERATIONAL_LIMIT_REACHED",
+      "DEVICE_UNAVAILABLE",
+      "PROVIDER_UNAVAILABLE"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "tracking": {
+     "enum": [
+      "MARKER_BASED",
+      "MARKERLESS",
+      "RELATIVE_TRACKING",
+      "NATIVE_AR",
+      "MANUAL_FALLBACK",
+      "TRACKING_UNAVAILABLE"
+     ],
+     "title": "Tracking",
+     "type": "string"
+    }
+   },
+   "required": [
+    "status",
+    "mode",
+    "tracking",
+    "acceptedCount",
+    "rejectedCount"
+   ],
+   "title": "OperationalStatus",
+   "type": "object"
+  },
+  "PartialGeometry": {
+   "additionalProperties": false,
+   "properties": {
+    "coordinateFrame": {
+     "enum": [
+      "sheet_z_up_mm",
+      "display_z_up"
+     ],
+     "title": "Coordinateframe",
+     "type": "string"
+    },
+    "points": {
+     "minimum": 0,
+     "title": "Points",
+     "type": "integer"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    },
+    "source": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "coordinateFrame",
+    "source",
+    "points",
+    "sha256"
+   ],
+   "title": "PartialGeometry",
+   "type": "object"
+  },
+  "PhysicalConstraints": {
+   "additionalProperties": false,
+   "description": "What camera, table and room allow. Limits only: it never names a better view.",
+   "properties": {
+    "blockedAzimuths": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Range"
+     },
+     "title": "Blockedazimuths",
+     "type": "array"
+    },
+    "cameraCapabilities": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Cameracapabilities"
+    },
+    "confidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    },
+    "coordinateFrame": {
+     "enum": [
+      "sheet_z_up_mm",
+      "display_z_up"
+     ],
+     "title": "Coordinateframe",
+     "type": "string"
+    },
+    "detectedObstacles": {
+     "anyOf": [
+      {
+       "items": {
+        "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Detectedobstacles"
+    },
+    "distanceLimits": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Range"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "elevationLimits": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Range"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "measuredRestrictions": {
+     "default": [],
+     "items": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "type": "string"
+     },
+     "title": "Measuredrestrictions",
+     "type": "array"
+    },
+    "observableWorkspace": {
+     "anyOf": [
+      {
+       "items": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Observableworkspace"
+    },
+    "operationalLimits": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "default": {},
+     "title": "Operationallimits",
+     "type": "object"
+    },
+    "timestamp": {
+     "minimum": 0,
+     "title": "Timestamp",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "coordinateFrame",
+    "timestamp"
+   ],
+   "title": "PhysicalConstraints",
+   "type": "object"
+  },
+  "Range": {
+   "additionalProperties": false,
+   "properties": {
+    "high": {
+     "title": "High",
+     "type": "number"
+    },
+    "low": {
+     "title": "Low",
+     "type": "number"
+    }
+   },
+   "required": [
+    "low",
+    "high"
+   ],
+   "title": "Range",
+   "type": "object"
+  },
+  "ReconstructionEvidence": {
+   "additionalProperties": false,
+   "properties": {
+    "confidence": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    },
+    "coordinateFrame": {
+     "enum": [
+      "sheet_z_up_mm",
+      "display_z_up"
+     ],
+     "title": "Coordinateframe",
+     "type": "string"
+    },
+    "engineVersion": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Engineversion",
+     "type": "string"
+    },
+    "geometryMeasurements": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Geometrymeasurements",
+     "type": "object"
+    },
+    "modelId": {
+     "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+     "title": "Modelid",
+     "type": "string"
+    },
+    "observedDefects": {
+     "items": {
+      "$ref": "#/$defs/Defect"
+     },
+     "title": "Observeddefects",
+     "type": "array"
+    },
+    "silhouetteMeasurements": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Silhouettemeasurements",
+     "type": "object"
+    },
+    "sourceCaptureIds": {
+     "items": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,80}$",
+      "type": "string"
+     },
+     "title": "Sourcecaptureids",
+     "type": "array"
+    },
+    "textureMeasurements": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "default": {},
+     "title": "Texturemeasurements",
+     "type": "object"
+    },
+    "verificationStatus": {
+     "enum": [
+      "accepted",
+      "rejected",
+      "not_checked"
+     ],
+     "title": "Verificationstatus",
+     "type": "string"
+    }
+   },
+   "required": [
+    "modelId",
+    "engineVersion",
+    "coordinateFrame",
+    "geometryMeasurements",
+    "silhouetteMeasurements",
+    "observedDefects",
+    "verificationStatus",
+    "sourceCaptureIds"
+   ],
+   "title": "ReconstructionEvidence",
+   "type": "object"
+  },
+  "TargetPose": {
+   "additionalProperties": false,
+   "description": "A direction. ``distance`` stays null when research gave none.",
+   "properties": {
+    "azimuth": {
+     "exclusiveMaximum": 360,
+     "minimum": 0,
+     "title": "Azimuth",
+     "type": "number"
+    },
+    "coordinateFrame": {
+     "enum": [
+      "sheet_z_up_mm",
+      "display_z_up"
+     ],
+     "title": "Coordinateframe",
+     "type": "string"
+    },
+    "distance": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Distance"
+    },
+    "elevation": {
+     "maximum": 90,
+     "minimum": 0,
+     "title": "Elevation",
+     "type": "number"
+    }
+   },
+   "required": [
+    "coordinateFrame",
+    "azimuth",
+    "elevation"
+   ],
+   "title": "TargetPose",
+   "type": "object"
+  },
+  "Uncertainty": {
+   "additionalProperties": false,
+   "description": "One standard deviation, or null when nobody measured it.",
+   "properties": {
+    "angleDeg": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Angledeg"
+    },
+    "distance": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Distance"
+    }
+   },
+   "title": "Uncertainty",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "description": "Holder for the schema file, so that every type is in one place.",
+ "properties": {
+  "capabilities": {
+   "$ref": "#/$defs/Capabilities"
+  },
+  "decision": {
+   "$ref": "#/$defs/Decision"
+  },
+  "event": {
+   "$ref": "#/$defs/DecisionEvent"
+  },
+  "observation": {
+   "$ref": "#/$defs/Observation"
+  }
+ },
+ "required": [
+  "observation",
+  "decision",
+  "event",
+  "capabilities"
+ ],
+ "title": "Contract",
+ "type": "object",
+ "x-decision-transitions": {
+  "ACTIVE": [
+   "REACHED",
+   "TRACKING_LOST",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ],
+  "EXECUTED": [
+   "ACKNOWLEDGED"
+  ],
+  "REACHED": [
+   "EXECUTED",
+   "ACTIVE",
+   "TRACKING_LOST",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ],
+  "RECEIVED": [
+   "VALIDATED",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ],
+  "REQUESTED": [
+   "RECEIVED",
+   "PROVIDER_UNAVAILABLE",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ],
+  "TRACKING_LOST": [
+   "ACTIVE",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ],
+  "VALIDATED": [
+   "ACTIVE",
+   "REJECTED",
+   "EXPIRED",
+   "SUPERSEDED",
+   "CANCELLED"
+  ]
+ }
+}

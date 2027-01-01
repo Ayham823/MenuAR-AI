@@ -26,6 +26,8 @@ class Station:
     distance: float
     unit: str  # "mm" or "display"
     off_axis: float  # degrees between the optical axis and the direction to the object
+    position: tuple = ()
+    orientation: tuple = ()  # rows of R, frame to camera
 
     def view(self, ident: str) -> dict:
         return dict(id=ident, az=self.az, el=self.el)
@@ -44,8 +46,9 @@ def station(R, t, *, reference=(0.0, 0.0, 0.0), unit="mm") -> Station | None:
     cosine = np.clip(R[2] @ (-out / distance), -1, 1)
     # a value just below 0 becomes 360.0 after the modulo
     return Station(
-        az % 360 if az < 360 else 0.0, el, distance, unit, float(np.degrees(np.arccos(cosine)))
-    )
+        az % 360 if az < 360 else 0.0, el, distance, unit, float(np.degrees(np.arccos(cosine))),
+        tuple((-R.T @ t).tolist()), tuple(tuple(row) for row in R.tolist()),
+    )  # fmt: skip
 
 
 def from_display(display_to_world, R, t) -> tuple[np.ndarray, np.ndarray]:

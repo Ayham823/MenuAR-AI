@@ -15,24 +15,45 @@ Use one terminal for each. The bridge answers `GET /health` and `POST /e06/compa
 | File | What it does |
 | --- | --- |
 | `bridge.py` | MAD, Support, Shape and the PoC-01 manual target for one set of views |
+| `contract.py` | the shared contract with units and axes, version 1.0; `contract.schema.json` is made from it |
+| `execution.py` | may a decision still be followed: session, release, photos, calibration, age, limits, once only |
+| `provider.py` | the client of a research provider, here of the pinned release |
+| `track.py` | lens and sheet as they really are, solved from the session's own photos |
 | `frames.py` | the only place that converts sheet, display, camera and planner coordinates |
 | `poses.py` | camera poses, measured from the printed sheet or read from a finished build |
 | `observer.py` | follows real captures, records what each method would advise, writes the live advice |
 | `experiment.py` | controlled replay on real burger photos |
+| `replay.py` | repeats a recorded capture photo by photo, marked as an offline replay |
 | `dashboard.py` | one JSON file for the comparison page |
 
 ## Poses
 
 A pose is `measured`, `reconstructed` or `unknown`. It is never assumed, and without one there is no advice.
 
-- **Measured:** `menuar-sheet-v1` ([capture kit](../../scripts/capture_kit.py.md)) lies under the plate. The first five photos share one focal length, later ones also solve the lens distortion. A photo whose markers miss the sheet by more than 0.5 mm (1.5 mm for the first five) gets no pose. Below about 18 degrees the sheet is too flat to read, so the lowest offered view is 22 degrees and not 10 as in PoC-01.
+- **Measured:** `menuar-sheet-v1` ([capture kit](../../scripts/capture_kit.py.md)) lies under the plate. A flat, well-taped sheet is used as printed. Otherwise `track.py` solves the lens and the real place of each marker from the photos.
+- **Estimated:** the same, but the lens is still a typical phone's, photos come from one side only, or some markers were not solved yet. Good enough to guide, not to measure.
 - **Reconstructed:** `trace.npz` of a finished build. Its unit is not a length. It comes too late to guide anybody.
 
 Planner frame: degrees, +Z up, azimuth from +X towards +Y, origin at the middle of the sheet or under the model. A growing azimuth is to the right of a person who faces the food.
 
-## Live advice
+## Real photos
 
-`<product root>/e06/live/<sha256 of the capture ID>.json`, format `menuar.e06-live.v1`. `state` is `advice`, `no_pose`, `no_advice` or `after_build`. Only `advice` has `target` and `move`. Use it only when `acceptedCount` equals the capture's. It holds no photo, name or capture ID, and goes when the capture is deleted.
+The owner's two pizza sessions of the night of 30 to 31 December, private and read only. The pages were taped about 3.6 mm and 1 degree off and some markers curl by up to 14 mm, so the flat sheet of version 1 placed 0 of 12 and 17 of 90 photos. Now:
+
+| Session | Placed | Direction against the cameras of the finished build |
+| --- | --- | --- |
+| 12 guided photos | 12 | 1.4 degrees median, 1.7 at worst |
+| 90 walk photos | 81 | 2.1 degrees median, 8.6 at worst |
+
+The others show too few markers. This is agreement between two calculations on the same photos, not accuracy. Photo by photo the answer took 0.7 s and 1.2 s in the median and 5.1 s at worst. Nobody has checked the print with a ruler, so no size is verified.
+
+## Decisions
+
+`<product root>/e06/decisions/<sha256 of the capture ID>.json`, format `menuar.e06-decision.v1`, holds `decision` or the reason in `unavailable`, and the `calibration` for the phone. The server checks it with `execution.py` before showing it and takes one photo for it. A decision lives 120 seconds; the observer asks anew after a photo, a pause or that time. `e06/live` is the older form for the page of version 1.
+
+- **Views:** the release chooses only from a set it is given. It gets the set it was published with, unchanged. Version 1 of this bridge made its own set; that is gone. A view the phone cannot reach goes back to the release with the reason, and it chooses again.
+- **Missing in research:** own candidate views for a real scene, limits as input, distance, coverage, gain, budget, stopping, feedback. Their fields are null and nothing takes their place.
+- **Older view choosers:** `ai/next_view.py`, `ai/capture_guidance.py` and `ai/view_trial.py` belong to the earlier stages and are reached only from the spatial study and its scripts, not from the product server. They stay as they are and are not extended.
 
 ## Checks
 
@@ -40,10 +61,10 @@ Planner frame: degrees, +Z up, azimuth from +X towards +Y, origin at the middle 
 .venv/Scripts/python.exe -B integration/e06/check.py
 .venv/Scripts/python.exe -B integration/e06/smoke.py
 .venv/Scripts/python.exe -B integration/e06/session_test.py
-.venv/Scripts/python.exe -B -m unittest tests.test_e06
+.venv/Scripts/python.exe -B -m unittest tests.test_e06 tests.test_e06_contract
 ```
 
-`check.py` repeats all decisions of the published PoC-01 run and compares every score, then replays the recorded burger cameras (uCO3D, Meta, CC BY 4.0, https://github.com/facebookresearch/uco3d). `session_test.py` runs the real product server on a throwaway database with drawn photos of known cameras.
+`check.py` repeats all decisions of the published PoC-01 run and compares every score, then replays the recorded burger cameras (uCO3D, Meta, CC BY 4.0, https://github.com/facebookresearch/uco3d). `session_test.py` runs the real product server on a throwaway database with drawn photos of known cameras: decision, arrival, one photo for it, and no second one.
 
 ## First result: view choice on four real burgers
 
@@ -69,7 +90,7 @@ So the choice of views matters, but these data do not show that Support is bette
 
 ## Limits
 
-- No printed sheet, real phone or real capture has been used yet. The pose errors come from drawn photos.
+- Live tracking on a phone has not been tested. The pizza photos were placed afterwards.
 - The product has no food outline while photos are taken, so Shape equals Support there.
 - Support often asks for a jump of 90 degrees or more. With the sheet that is fine. Without it, photos so far apart do not link.
 - Scores belong to one method each and are no confidence values.

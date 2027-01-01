@@ -2,13 +2,16 @@
 
 import importlib.util
 import json
+import os
 import sqlite3
 import sys
+import time
 import unittest
 from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 
@@ -86,15 +89,34 @@ class ObserverTest(unittest.TestCase):
             db.execute("CREATE TABLE owners(email TEXT,data TEXT)")
             db.execute("INSERT INTO owners VALUES('a@example.test','{\"jobs\":[]}')")
         self.calls = []
-        self.look = Observer(self.root / "product.sqlite", self.root / "e06", self.ask)
+        from provider import PinnedRelease
+
+        self.enterContext(patch.dict(os.environ, MENUAR_E06="1"))
+        self.down = False
+        provider = PinnedRelease("x" * 40, self.ask)
+        self.look = Observer(self.root / "product.sqlite", self.root / "e06", provider)
         self.name = sha256(b"s1").hexdigest() + ".json"
 
-    def ask(self, product, *, poses, history, session):
-        self.calls.append((poses, history))
-        free = [p for p in poses if p["id"] not in history]
-        option = dict(target=free[0], score=0.1)
-        result = dict(inputSha256="x", options=dict(support=option, mad=option))
-        return product, dict(status="observed", result=result)
+    def ask(self, method, path, body=None):
+        """A fixture in place of the research service. Its choice means nothing."""
+        from provider import Unavailable
+
+        if self.down:
+            raise Unavailable("provider_unreachable")
+        if method == "GET":
+            rows = [(45.0 * i, el) for el in (10.0, 30.0) for i in range(8)]
+            return dict(
+                provider="fixture", researchVersion="x" * 40, strategies=["mad", "support"],
+                candidateSource="fixture",
+                views=[dict(id=f"g{i}", az=a, el=e) for i, (a, e) in enumerate(rows)],
+            )  # fmt: skip
+        self.calls.append((body["poses"], body["history"]))
+        first = next(p for p in body["poses"] if p["id"] not in body["history"])
+        option = dict(target=first, score=0.1)
+        return dict(
+            pin="x" * 40, advisoryOnly=True, shapeFallback=True, inputSha256="a" * 64,
+            options=dict(support=option, mad=option),
+        )  # fmt: skip
 
     def add(self, pos, az=None, el=30):
         from capture import sheet
@@ -121,13 +143,43 @@ class ObserverTest(unittest.TestCase):
         live = self.read("live")
         self.assertEqual((live["state"], live["knowledge"]), ("advice", "measured"))
         self.assertLess(abs(live["position"]["az"] - 100), 1)
-        poses, history = self.calls[-1]
-        self.assertEqual(history, ["0"])
-        self.assertTrue(all(p["el"] >= 22 for p in poses if p["id"] != "0"))
+        self.assertEqual(self.calls[-1][1], ["p0"])
+        self.assertGreaterEqual(live["target"]["el"], 22)  # the views at 10 went back to research
+        given = self.read("sessions")["photos"][0]["shadow"]
+        file = self.read("decisions")
+        self.assertEqual(file["decision"]["decisionId"], given["decisionId"])
+        self.assertEqual(file["decision"]["sessionId"], self.name[:64])
+        self.assertEqual(file["decision"]["calibrationId"], file["calibration"]["calibrationId"])
         self.add(1, 200)
         self.look.poll()
-        self.assertEqual(len(self.calls), 2)  # earlier advice is not asked for again
+        again = self.read("sessions")["photos"][0]["shadow"]
+        again.pop("nextPhotoApartDeg")
+        self.assertEqual(again, given)  # earlier advice stays as it was given
+        self.assertEqual(self.read("decisions")["decision"]["stateRevision"], 2)
         self.assertIn("support", self.read("sessions")["photos"][0]["shadow"]["nextPhotoApartDeg"])
+
+    def test_new_decision_after_a_pause_and_when_too_old(self):
+        def status(value):
+            data = dict(sessions=[dict(id="s1", status=value, acceptedCount=1, stateRevision=4)])
+            with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+                db.execute("UPDATE owners SET data=?", (json.dumps(data | dict(jobs=[])),))
+            return self.look.poll()
+
+        self.add(0, 100)
+        self.assertEqual(status("active"), 1)
+        first = self.read("decisions")["decision"]
+        self.assertEqual(first["stateRevision"], 4)
+        self.assertEqual(status("paused"), 0)
+        time.sleep(0.002)
+        self.assertEqual(status("active"), 1)
+        second = self.read("decisions")["decision"]
+        self.assertNotEqual(first["decisionId"], second["decisionId"])
+        shadow = self.read("sessions")["photos"][0]["shadow"]
+        self.assertEqual(shadow["decisionId"], second["decisionId"])
+        self.assertEqual([b["decisionId"] for b in shadow["before"]], [first["decisionId"]])
+        self.assertEqual(self.look.poll(), 0)
+        self.look.given["s1"][0] = 0  # too old
+        self.assertEqual((self.look.poll(), self.look.poll()), (1, 0))
 
     def test_no_position_no_advice(self):
         self.add(0)
@@ -138,11 +190,12 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_bridge_off_is_tried_again_and_deleted_captures_leave_nothing(self):
-        working, self.look.ask = self.look.ask, lambda *a, **k: (None, dict(status="unavailable"))
+        self.down = True
         self.add(0, 100)
         self.look.poll()
         self.assertEqual(self.read("live")["state"], "no_advice")
-        self.look.ask = working
+        self.assertEqual(self.read("decisions")["unavailable"], "provider_unreachable")
+        self.down = False
         self.look.poll()
         self.assertEqual(self.read("live")["state"], "advice")
         with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
@@ -175,6 +228,61 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual({p["pose"]["knowledge"] for p in photos}, {"reconstructed"})
         live = self.read("live")
         self.assertEqual((live["state"], live["target"]), ("after_build", None))
+        self.assertIsNone(self.read("decisions")["decision"])
+
+    def test_a_sheet_taped_askew_still_gives_positions(self):
+        import frames
+        import poses
+
+        from capture import sheet
+        from tests import capture_scene as scene
+
+        rng = np.random.default_rng(5)
+        real = {}
+        for m in list(sheet.CENTRES)[:-1]:
+            xyz = np.column_stack([sheet.corners(m), np.zeros(4)])
+            if sheet.CENTRES[m][0] > 0:
+                xyz[:, :2] += [3.6, -2.7]
+            real[m] = xyz + [0, 0, rng.uniform(0, 8)]  # curls
+        found, sizes, truth = {}, {}, {}
+        camera = scene.camera(k1=0, k2=0, focal=1130)
+        for i in range(12):
+            az, el = 30.0 * i, 30.0 + 5 * (i % 4)
+            R, t = scene.look(az, el, 480)
+            found[str(i)] = {
+                m: sheet.project(camera, sheet.Pose(R, t, 0, 0), q) for m, q in real.items()
+            }
+            sizes[str(i)], truth[str(i)] = camera.size, frames.station(R, t)
+        lenses = {}
+        out = poses.solve(found, sizes, lenses)
+        for n, place in truth.items():
+            self.assertEqual(out[n]["method"], "menuar-sheet-v1-as-it-lies")
+            off = frames.direction(place.az, place.el) @ frames.direction(
+                out[n]["station"].az, out[n]["station"].el
+            )
+            self.assertLess(np.degrees(np.arccos(min(1, off))), 2)
+        self.assertTrue(lenses[camera.size][2])
+        two = {"0": {m: found["0"][m] for m in list(found["0"])[:1]}}
+        known = poses.bent(two, camera.size, None, None, lenses[camera.size])
+        self.assertEqual(known["0"]["reason"], "too_few_markers")
+
+    def test_replay_reads_one_recorded_session(self):
+        import replay
+
+        for pos in range(2):
+            self.add(pos)
+        before = (self.root / "product.sqlite").read_bytes()
+        with patch.object(replay.Observer, "__init__", autospec=True) as init:
+            init.side_effect = lambda me, db, out, provider=None: me.__dict__.update(
+                self.look.__dict__ | dict(database=db, out=out)
+            )
+            found = replay.replay(self.root / "product.sqlite", "s1")
+        self.assertEqual(found["category"], "OFFLINE_REPLAY")
+        self.assertEqual([s["unavailable"] for s in found["steps"]], ["sheet_not_visible"] * 2)
+        self.assertNotIn('"s1"', json.dumps(found))
+        self.assertEqual((self.root / "product.sqlite").read_bytes(), before)
+        with self.assertRaises(SystemExit):
+            replay.replay(self.root / "product.sqlite", "other")
 
     def test_the_database_cannot_be_written(self):
         with closing(self.look.connect()) as db, self.assertRaises(sqlite3.OperationalError):

@@ -22,56 +22,23 @@ from hashlib import sha256
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contract
 import frames
 import poses
-from shadow import PIN, observe
+from bridge import PIN
+from provider import PinnedRelease, Unavailable
 
 from capture import sheet
 
-FORMAT, LIVE = "menuar.e06-session.v1", "menuar.e06-live.v1"
+FORMAT, LIVE, DECISION = "menuar.e06-session.v1", "menuar.e06-live.v1", "menuar.e06-decision.v1"
 METHOD = "support"
-LOWEST = 22.0
-NEAR = 8.0  # degrees; a view this close to a photo is not offered again
-
-
-def grid() -> list[dict]:
-    """Views as in the published PoC-01 protocol, but with the lowest ring at 22 and not 10 degrees.
-
-    Below about 18 degrees the printed sheet is too flat in the photo to give a reliable pose.
-    """
-    rows = [(45.0 * i, el) for el in (LOWEST, 30.0, 50.0, 70.0) for i in range(8)] + [(0.0, 90.0)]
-    return [dict(id=f"g{i}", az=az, el=el) for i, (az, el) in enumerate(rows)]
+RENEWALS = 10  # new decisions for the same photos, after a pause or when one got too old
+LOWEST = 22.0  # degrees; below about 18 the sheet is too flat in the photo to be read
 
 
 def apart(a: dict, b: dict) -> float:
     cosine = frames.direction(a["az"], a["el"]) @ frames.direction(b["az"], b["el"])
     return float(poses.np.degrees(poses.np.arccos(min(1.0, max(-1.0, cosine)))))
-
-
-def decide(photos: list[dict], ask=observe) -> dict | None:
-    """The bridge's answer after these photos, or None with the reason in the last photo."""
-    placed = [p["view"] for p in photos if p["view"]]
-    if not placed or not photos[-1]["view"]:
-        return dict(status="no_pose")
-    free = [g for g in grid() if all(apart(g, v) >= NEAR for v in placed)]
-    if not free:
-        return dict(status="no_view_left")
-    started = time.perf_counter()
-    _, record = ask(
-        None, poses=placed + free, history=[v["id"] for v in placed], session=photos[-1]["id"]
-    )
-    if record["status"] != "observed":
-        return dict(status=record["status"])
-    answer = record["result"]
-    return dict(
-        status="observed",
-        inputSha256=answer["inputSha256"],
-        options={
-            name: dict(az=o["target"]["az"], el=o["target"]["el"], score=o["score"])
-            for name, o in answer["options"].items()
-        },
-        milliseconds=round(1000 * (time.perf_counter() - started), 1),
-    )
 
 
 def write(path: Path, value: dict) -> None:
@@ -86,10 +53,47 @@ def write(path: Path, value: dict) -> None:
             time.sleep(0.01)
 
 
+def calibration(size, camera, layout, settled) -> contract.Calibration:
+    values = dict(
+        sheet=sheet.VERSION, imageSize=size, fx=float(camera.K[0, 0]), fy=float(camera.K[1, 1]),
+        cx=float(camera.K[0, 2]), cy=float(camera.K[1, 2]),
+        distortion=[float(v) for v in camera.dist],
+        lensKnowledge="measured" if settled else "estimated",
+        layoutKnowledge="measured" if settled and layout.solved else "estimated",
+        markerCorners={
+            str(m): [[round(float(v), 2) for v in c] for c in q] for m, q in layout.corners.items()
+        },
+        reprojectionErrorPx=layout.rms_px,
+    )  # fmt: skip
+    ident = "c" + sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()[:16]
+    return contract.Calibration(calibrationId=ident, createdAt=int(time.time() * 1000), **values)
+
+
+def camera_pose(found: dict, place, now: int, lens) -> contract.CameraPose:
+    if place is None:
+        return contract.CameraPose(
+            knowledge="unknown", measurementSource="none", timestamp=now, reason=found["reason"]
+        )
+    built = found["knowledge"] == "reconstructed"
+    return contract.CameraPose(
+        knowledge=found["knowledge"],
+        measurementSource="reconstruction" if built else "marker",
+        coordinateFrame="display_z_up" if built else "sheet_z_up_mm",
+        position=tuple(float(v) for v in place.position), orientation=place.orientation,
+        captureCentre=(0, 0, 0), azimuth=place.az, elevation=place.el, distance=place.distance,
+        timestamp=now, calibrationId=None if built or not lens else lens.calibrationId,
+        markers=found.get("markers"),
+        uncertainty=contract.Uncertainty(angleDeg=found.get("angleSdDeg")),
+    )  # fmt: skip
+
+
 class Observer:
-    def __init__(self, database: Path, out: Path, ask=observe):
-        self.database, self.out, self.ask = Path(database), Path(out), ask
+    def __init__(self, database: Path, out: Path, provider=None):
+        self.database, self.out = Path(database), Path(out)
+        self.provider = provider or PinnedRelease(PIN)
+        self.lenses: dict[str, dict] = {}  # sid -> photo count, lens and sheet when last solved
         self.marks: dict[str, tuple] = {}  # digest -> marker corners and photo size
+        self.given: dict[str, list] = {}  # sid -> end of the last decision in ms, renewals
         self.done: dict[str, tuple] = {}  # sid -> digests already handled, with or without build
 
     def connect(self):
@@ -103,11 +107,18 @@ class Observer:
             sessions: dict[str, list] = {}
             for sid, digest in rows:
                 sessions.setdefault(sid, []).append(digest)
-            builds = self.builds(db)
+            builds, facts = self.builds(db), self.facts(db)
             for sid, digests in sessions.items():
-                state = tuple(digests), builds.get(sid)
-                if self.done.get(sid) == state:
+                revision, status = facts.get(sid, (None, "active"))
+                state = tuple(digests), builds.get(sid), revision, status
+                before = self.done.get(sid)
+                if before == state and not self.stale(sid, status):
                     continue
+                if before and before[:2] == state[:2] and status != "active":
+                    self.done[sid] = state  # paused or ended: nothing new to say
+                    continue
+                if before and before[0] != state[0]:
+                    self.given.pop(sid, None)
                 for pos, digest in enumerate(digests):
                     if digest in self.marks:
                         continue
@@ -117,9 +128,13 @@ class Observer:
                     if row is None or sha256(row[0]).hexdigest() != digest:
                         self.marks[digest] = ({}, (0, 0))
                         continue
-                    image = poses.gray(row[0])
+                    try:
+                        image = poses.gray(row[0])
+                    except ValueError:  # one broken photo must not stop the observer
+                        self.marks[digest] = ({}, (0, 0))
+                        continue
                     self.marks[digest] = sheet.detect(image), image.shape[::-1]
-                if self.handle(sid, digests, builds.get(sid)):
+                if self.handle(sid, digests, builds.get(sid), revision):
                     self.done[sid] = state
                 changed += 1
         self.forget(sessions)
@@ -138,10 +153,48 @@ class Observer:
                 found[sid] = traces[0]
         return found
 
-    def handle(self, sid: str, digests: list[str], trace: Path | None) -> bool:
+    def stale(self, sid: str, status: str) -> bool:
+        end, renewals = self.given.get(sid, (None, 0))
+        return (
+            status == "active"
+            and end is not None
+            and renewals < RENEWALS
+            and time.time() * 1000 >= end
+        )
+
+    def facts(self, db) -> dict[str, tuple]:
+        """Session -> (revision of its photos, status)."""
+        rows = db.execute(
+            "SELECT json_extract(s.value,'$.id'),json_extract(s.value,'$.stateRevision'),"
+            "json_extract(s.value,'$.acceptedCount'),json_extract(s.value,'$.status') "
+            "FROM owners,json_each(owners.data,'$.sessions') s"
+        )
+        return {sid: (count if n is None else n, status) for sid, n, count, status in rows}
+
+    def place(self, sid: str, found: dict, sizes: dict) -> dict[str, dict]:
+        """Positions of all photos. Lens and sheet are solved again only now and then."""
+        size = list(sizes.values())[-1]
+        before = self.lenses.get(sid)
+        # a flat sheet is solved in a moment, so it is solved anew for every photo
+        bent = before and before["known"][1].solved
+        if bent and before["size"] == size and len(set(sizes.values())) == 1:
+            count, settled = before["count"], before["known"][2]
+            if count <= len(found) < (1.5 * count if settled else count + 4):
+                return poses.bent(found, size, None, None, before["known"])
+        lenses = {}
+        placed = poses.solve(found, sizes, lenses)
+        if size in lenses:
+            self.lenses[sid] = dict(size=size, count=len(found), known=lenses[size])
+            self.lenses[sid]["calibration"] = calibration(size, *lenses[size])
+        else:
+            self.lenses.pop(sid, None)
+        return placed
+
+    def handle(self, sid: str, digests: list[str], trace: Path | None, revision=None) -> bool:
         ident = sha256(sid.encode()).hexdigest()
         names = [str(i) for i in range(len(digests))]
-        placed = poses.solve(
+        placed = self.place(
+            sid,
             {n: self.marks[d][0] for n, d in zip(names, digests, strict=True)},
             {n: self.marks[d][1] for n, d in zip(names, digests, strict=True)},
         )
@@ -157,7 +210,7 @@ class Observer:
             if p["digest"] == dict(zip(names, digests, strict=True)).get(p["id"])
             and p["shadow"]["status"] == "observed"
         }
-        photos, ok = [], True
+        photos, now = [], int(time.time() * 1000)
         for n, digest in zip(names, digests, strict=True):
             found = dict(placed[n])
             place = found.pop("station", None)
@@ -167,25 +220,93 @@ class Observer:
                     az=round(place.az, 2), el=round(place.el, 2), distance=round(place.distance, 3),
                     unit=place.unit, offAxisDeg=round(place.off_axis, 1),
                 )  # fmt: skip
-            photos.append(photo)
             # advice that was given stays as it was, although later photos sharpen the poses
-            photo["shadow"] = kept.get(n) or decide(photos, self.ask)
-            if photo["shadow"]["status"] in ("unavailable", "disabled"):
-                ok = False  # ask again at the next look
+            photo["shadow"] = kept.get(n) or dict(status="not_asked")
+            photo["contract"] = camera_pose(found, place, now, self.calibration(sid))
+            photos.append(photo)
+        answer, ok = self.decide(ident, photos, revision, now, self.calibration(sid))
+        fresh, old = answer.pop("shadow"), photos[-1]["shadow"]
+        if old["status"] == "observed" and answer["decision"]:
+            fresh["before"] = [*old.pop("before", []), old]  # what was given is never lost
+        if old["status"] != "observed" or answer["decision"]:
+            photos[-1]["shadow"] = fresh
+        if answer["decision"]:
+            renewals = self.given[sid][1] + 1 if sid in self.given else 0
+            self.given[sid] = [answer["decision"]["validUntil"], renewals]
+        for photo in photos:
+            del photo["contract"]
         for before, after in zip(photos, photos[1:], strict=False):
             if before["shadow"]["status"] == "observed" and after["view"]:
                 before["shadow"]["nextPhotoApartDeg"] = {
                     m: round(apart(o, after["view"]), 1)
                     for m, o in before["shadow"]["options"].items()
                 }
-        live = self.live(photos)
+        live = self.live(photos, answer["decision"])
         if live["knowledge"] == "reconstructed":  # known only now, so it guided nobody
             live |= dict(state="after_build", target=None, move=None)
         write(path, dict(format=FORMAT, id=ident, pin=PIN, method=METHOD, photos=photos))
+        write(self.out / "decisions" / f"{ident}.json", answer)
         write(self.out / "live" / f"{ident}.json", live)
         return ok
 
-    def live(self, photos: list[dict]) -> dict:
+    def calibration(self, sid):
+        return self.lenses.get(sid, {}).get("calibration")
+
+    def decide(self, ident, photos, revision, now, lens) -> tuple[dict, bool]:
+        """Research's answer for the photos as they are now. False: worth asking again soon."""
+        answer = dict(format=DECISION, decision=None, unavailable=None, calibration=None)
+        if lens:
+            answer["calibration"] = lens.model_dump(mode="json")
+        last = photos[-1]["contract"]
+        if last.knowledge not in ("measured", "estimated"):
+            reason = last.reason or "no_live_position"  # cameras of a finished build guide nobody
+            return answer | dict(unavailable=reason, shadow=dict(status="no_pose")), True
+        captures = [
+            contract.Capture(captureId=f"p{p['id']}", sha256=p["digest"], pose=p["contract"])
+            for p in photos
+        ]
+        digest = contract.captures_sha256(p["digest"] for p in photos)
+        number = len(photos) if revision is None else revision
+        seen = contract.Observation(
+            sessionId=ident, observationId=f"o{number}-{digest[:12]}", stateRevision=number,
+            capturesSha256=digest, timestamp=now, cameraPose=last, calibration=lens,
+            acceptedCaptures=captures,
+            physicalConstraints=contract.PhysicalConstraints(
+                coordinateFrame="sheet_z_up_mm", elevationLimits=dict(low=LOWEST, high=90),
+                measuredRestrictions=["sheet_unreadable_when_lower"], timestamp=now,
+            ),
+            operationalStatus=contract.OperationalStatus(
+                status="CAPTURING", mode="RESEARCH_EXPERIMENTAL", tracking="MARKER_BASED",
+                acceptedCount=len(photos), rejectedCount=0,
+            ),
+        )  # fmt: skip
+        try:
+            started = time.perf_counter()
+            self.provider.submit_observation(seen)
+            chosen = {
+                m: self.provider.request_decision(ident, m)
+                for m in self.provider.capabilities().strategies
+            }
+        except Unavailable as error:
+            again = str(error).startswith(("provider_", "research_"))
+            return answer | dict(
+                unavailable=str(error), shadow=dict(status="unavailable", reason=str(error))
+            ), not again
+        finally:
+            self.provider.close_session(ident)
+        shadow = dict(
+            status="observed",
+            decisionId=chosen[METHOD].decisionId,
+            stateRevision=number,
+            options={
+                m: dict(az=d.targetPose.azimuth, el=d.targetPose.elevation, score=d.score)
+                for m, d in chosen.items()
+            },
+            milliseconds=round(1000 * (time.perf_counter() - started), 1),
+        )
+        return answer | dict(decision=chosen[METHOD].model_dump(mode="json"), shadow=shadow), True
+
+    def live(self, photos: list[dict], decision: dict | None) -> dict:
         """Experimental advice for the next photo. Without a measured pose there is none."""
         last = photos[-1]
         pose, answer = last["pose"], last["shadow"]
@@ -199,24 +320,29 @@ class Observer:
         if last["view"] is None:
             return event
         event["position"] = {k: pose[k] for k in ("az", "el", "distance", "unit")}
-        if answer["status"] != "observed":
-            return event | dict(state="no_advice", reason=answer["status"])
-        target = answer["options"][METHOD]
+        if decision is None:
+            reason = answer.get("reason") or answer["status"]
+            return event | dict(state="no_advice", reason=reason)
+        target = decision["targetPose"]
         now = frames.Station(pose["az"], pose["el"], pose["distance"], pose["unit"], 0)
         return event | dict(
             state="advice",
-            target=dict(az=target["az"], el=target["el"], gain=round(target["score"], 4)),
-            move=frames.move(now, target["az"], target["el"]),
+            target=dict(
+                az=target["azimuth"], el=target["elevation"], gain=round(decision["score"], 4)
+            ),
+            move=frames.move(now, target["azimuth"], target["elevation"]),
         )
 
     def forget(self, sessions) -> None:
         """Drop the records of captures that the restaurant deleted."""
         known = {sha256(sid.encode()).hexdigest() for sid in sessions}
-        for folder in ("sessions", "live"):
+        for folder in ("sessions", "live", "decisions"):
             for path in (self.out / folder).glob("*.json"):
                 if len(path.stem) == 64 and path.stem not in known:
                     path.unlink(missing_ok=True)
         self.done = {sid: s for sid, s in self.done.items() if sid in sessions}
+        self.given = {sid: v for sid, v in self.given.items() if sid in sessions}
+        self.lenses = {sid: v for sid, v in self.lenses.items() if sid in sessions}
         used = {d for digests in sessions.values() for d in digests}
         self.marks = {d: m for d, m in self.marks.items() if d in used}
 

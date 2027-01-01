@@ -17,6 +17,7 @@ for folder in (str(ROOT), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, folder)
 
 import frames  # noqa: E402
+import track  # noqa: E402
 
 from capture import sheet  # noqa: E402
 
@@ -24,6 +25,7 @@ LENS_PHOTOS = 24  # a walk has up to 100 photos; these many, spread over it, giv
 FULL_LENS = 6  # photos; from here on the lens distortion is solved too
 MISFIT_MM = {"photos": 0.5, "first_photos": 1.5}  # of the marker corners on the sheet
 FOCAL_SD = 0.02  # of the focal length
+FLAT_SHARE = 0.9  # of the photos; if fewer fit the flat sheet, its real shape is solved
 MIN_TILT = 12.0  # degrees between photos and the sheet's normal that show the focal length
 
 
@@ -65,8 +67,12 @@ def first_lens(seen: dict, size) -> sheet.Camera | None:
     return sheet.Camera(tuple(size), K, dist.ravel()[:5])
 
 
-def solve(photos: dict[str, dict], sizes: dict[str, tuple]) -> dict[str, dict]:
-    """Marker corners of each photo to a station or a reason, photos of one size together."""
+def solve(photos: dict[str, dict], sizes: dict[str, tuple], lenses=None) -> dict[str, dict]:
+    """Marker corners of each photo to a station or a reason, photos of one size together.
+
+    A flat, well-taped sheet is used as printed. Otherwise ``track`` solves how it really lies.
+    ``lenses`` receives, for each photo size, the camera, the layout and how they were found.
+    """
     out = {}
     for size in set(sizes.values()):
         group = {n: photos[n] for n in photos if sizes[n] == size}
@@ -80,6 +86,7 @@ def solve(photos: dict[str, dict], sizes: dict[str, tuple]) -> dict[str, dict]:
             for n in group
             if n not in shown
         }
+        visible = [n for n, f in group.items() if sum(m in sheet.CENTRES for m in f) >= 2]
         solution, lens = None, "photos"
         if len(shown) >= FULL_LENS:
             some = np.linspace(0, len(shown) - 1, min(len(shown), LENS_PHOTOS)).astype(int)
@@ -93,17 +100,18 @@ def solve(photos: dict[str, dict], sizes: dict[str, tuple]) -> dict[str, dict]:
             lens = "first_photos"
             camera = first_lens(shown, size)
             solution = camera and sheet.solve(shown, size, camera)
+        flat = {}
         for name in shown:
             pose = solution and solution.poses.get(name)
             if not pose:
-                out[name] = dict(knowledge="unknown", reason="lens_not_known")
+                flat[name] = dict(knowledge="unknown", reason="lens_not_known")
                 continue
             misfit = pose.rms_px * pose.distance / float(solution.camera.K[0, 0])
             place = frames.station(pose.R, pose.t)
             if misfit > MISFIT_MM[lens] or place is None:
-                out[name] = dict(knowledge="unknown", reason="sheet_does_not_fit")
+                flat[name] = dict(knowledge="unknown", reason="sheet_does_not_fit")
                 continue
-            out[name] = dict(
+            flat[name] = dict(
                 knowledge="measured",
                 method=sheet.VERSION,
                 lens=lens,
@@ -111,7 +119,55 @@ def solve(photos: dict[str, dict], sizes: dict[str, tuple]) -> dict[str, dict]:
                 markers=pose.markers,
                 misfitMm=round(misfit, 3),
             )
+        fits = [n for n, p in flat.items() if p["knowledge"] == "measured"]
+        if visible and len(fits) < FLAT_SHARE * len(visible):
+            flat = bent(group, size, solution.camera if fits else None, lenses)
+        elif fits and lenses is not None:
+            lenses[size] = solution.camera, track.Layout(), lens == "photos"
+        out |= flat
     return out
+
+
+def bent(group: dict, size, camera, lenses, known=None) -> dict[str, dict]:
+    """The same for a sheet that is taped askew, curls or is half hidden.
+
+    ``known`` is an earlier entry of ``lenses``. It is used as it is, which is fast.
+    """
+    got = known[:2] if known else track.refine(group, size, camera)
+    camera, layout = got or (camera or track.first_camera(size), track.Layout())
+    out, places = {}, {}
+    for name, found in group.items():
+        place = track.locate(found, camera, layout)
+        seat = None if isinstance(place, str) else frames.station(place.R, place.t)
+        if seat is None:
+            reason = place if isinstance(place, str) else "below_the_table"
+            out[name] = dict(knowledge="unknown", reason=reason)
+            continue
+        places[name] = place
+        out[name] = dict(
+            knowledge=place.knowledge,
+            method="menuar-sheet-v1-as-it-lies",
+            lens="photos" if got else "typical_phone",
+            station=seat,
+            markers=place.markers,
+            misfitMm=round(place.misfit_mm, 3),
+            angleSdDeg=round(place.angle_sd, 2),
+        )
+    # from one side only, lens and distance are not yet settled
+    seats = [p["station"].az for p in out.values() if "station" in p]
+    round_trip = known[2] if known else got is not None and around(seats)
+    if lenses is not None and places:
+        lenses[size] = camera, layout, round_trip
+    for name in places:
+        if not round_trip:
+            out[name]["knowledge"] = "estimated"
+    return out
+
+
+def around(azimuths: list[float]) -> bool:
+    """Photos from more than half a circle: their largest gap is below 180 degrees."""
+    a = np.sort(np.asarray(azimuths, float))
+    return len(a) > 2 and float(np.max(np.diff(np.r_[a, a[0] + 360]))) < 180
 
 
 def measured(jpegs: dict[str, bytes]) -> dict[str, dict]:

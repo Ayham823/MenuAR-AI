@@ -20,9 +20,10 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / ".local/product/deps"), str(Path(__file__).resolve().parent)]
 
+import contract  # noqa: E402
 import frames  # noqa: E402
 import numpy as np  # noqa: E402
-from observer import LIVE, Observer  # noqa: E402
+from observer import LIVE, Observer, camera_pose  # noqa: E402
 
 BRIDGE = [sys.executable, "-B", str(Path(__file__).with_name("bridge.py"))]
 ORIGIN = "http://127.0.0.1:5181"
@@ -91,11 +92,27 @@ def run() -> None:
             look = Observer(root / "product.sqlite", root / "e06")
             assert look.poll() == 0
 
-            def upload(data):
+            here = f"{API}/capture-sessions/{sid}"
+
+            def upload(data, **guided):
                 answer = client.post(
-                    f"{API}/capture-sessions/{sid}/frames", files={"image": ("a.jpg", data)}
+                    here + "/frames", files={"image": ("a.jpg", data)}, data=guided
                 )
-                return answer.raise_for_status().json()
+                return answer if guided else answer.raise_for_status().json()
+
+            def told():
+                """What an open page hears: the decision the server found valid."""
+                with client.websocket_connect(
+                    ORIGIN.replace("http", "ws") + here + "/guidance", headers={"Origin": ORIGIN}
+                ) as ws:
+                    return ws.receive_json()
+
+            def phone_pose(place, event):
+                """The pose a phone would send. Here it is the known camera, not a tracker."""
+                now = event["serverTime"]
+                lens = contract.Calibration(**event["research"]["calibration"])
+                found = dict(knowledge="measured")
+                return camera_pose(found, place, now, lens).model_dump(mode="json")
 
             with subprocess.Popen(BRIDGE) as bridge:
                 try:
@@ -103,7 +120,24 @@ def run() -> None:
                     truth, off, late, az, el = [], [], [], 262.0, 32.0
                     for count in range(1, 11):  # a person who follows the advice, not exactly
                         real, data = take(az, el)
-                        session = upload(data)
+                        _, extra = take((az + 2) % 360, el)
+                        if count == 1:
+                            session = upload(data)
+                        else:  # arrive, take the photo for this decision, and never a second one
+                            event = told()
+                            ident = event["research"]["decision"]["decisionId"]
+                            pose = phone_pose(real, event)
+                            early = upload(data, decisionId=ident, pose=json.dumps(pose))
+                            assert early.status_code == 409, early.text
+                            answer = client.post(
+                                here + "/decision-events",
+                                json=dict(decisionId=ident, event="REACHED", pose=pose),
+                            ).raise_for_status()
+                            assert answer.json()["accepted"], answer.text
+                            answer = upload(data, decisionId=ident, pose=json.dumps(pose))
+                            session = answer.raise_for_status().json()
+                            again = upload(extra, decisionId=ident, pose=json.dumps(pose))
+                            assert again.status_code == 409, again.text
                         assert session["acceptedCount"] == count, session
                         began = time.perf_counter()
                         assert look.poll() == 1 and look.poll() == 0
@@ -163,7 +197,7 @@ def run() -> None:
             upload(data)
             look.poll()  # bridge is off now: the product goes on and nothing is advised
             live = json.loads((root / "e06/live" / name).read_text())
-            assert live["state"] == "no_advice" and live["reason"] == "unavailable", live
+            assert live["state"] == "no_advice" and live["reason"] == "provider_unreachable", live
             record = json.loads((root / "e06/sessions" / name).read_text())
             with closing(sqlite3.connect(root / "product.sqlite")) as db:
                 actions = {r[0] for r in db.execute("SELECT action FROM product_events")}
