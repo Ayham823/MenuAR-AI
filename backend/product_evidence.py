@@ -5,8 +5,10 @@ is a research decision. The report of the geometry check is passed on complete a
 """
 
 import json
+import logging
+from pathlib import Path
 
-from backend.atomic import read_json
+from backend.atomic import read_json, write_json
 from backend.product_engines import verification_of
 from backend.product_server import check
 
@@ -20,6 +22,26 @@ def optional(path):
         return None
 
 
+def accepted(db, sid):
+    rows = db.execute("SELECT photo FROM product_events WHERE sid=? ORDER BY pos", (sid,))
+    photos = [json.loads(row[0]) for row in rows]
+    return [p["id"] for p in photos if p["disposition"] == "accepted"]
+
+
+def measure(db, folder, engine, job):
+    """List the defects of a finished build. It decides nothing, so a failure here changes nothing."""
+    try:
+        from ai.model_evidence import evidence as defects
+
+        ids = accepted(db, job["sessionId"])
+        found = defects(folder, engine, job["modelId"] or job["id"])
+        # The engines name their photos 00.jpg, 01.jpg ... in capture order.
+        found["sourceCaptureIds"] = [ids[int(Path(n).stem)] for n in found["sourceCaptureIds"]]
+        write_json(folder / engine / "defects.json", found)
+    except Exception:
+        logging.getLogger(__name__).warning("No defect list for %s", job["id"], exc_info=True)
+
+
 def evidence(db, root, state, job):
     check(job["status"] in ("succeeded", "failed"), 409, "build_not_finished")
     folder = root / "runs" / job["id"]
@@ -27,12 +49,6 @@ def evidence(db, root, state, job):
     check(receipt, 404, "no_evidence")
     model = next((m for m in state["models"] if m["id"] == job["modelId"]), None)
     trial, engine = receipt["trial"], receipt["engine"]
-    photos = [
-        json.loads(row[0])
-        for row in db.execute(
-            "SELECT photo FROM product_events WHERE sid=? ORDER BY pos", (job["sessionId"],)
-        )
-    ]
     verdict = verification_of(dict(verification=receipt["verification"]))
     return dict(
         format=FORMAT,
@@ -50,9 +66,9 @@ def evidence(db, root, state, job):
         reasons=verdict["reasons"],
         warnings=verdict["warnings"],
         geometryCheck=optional(folder / engine / "geometry-check.json"),
-        # Places of defects, once the reconstruction side writes them. Unknown until then.
+        # ReconstructionEvidence of the E06 contract. It follows some seconds after the build.
         defects=optional(folder / engine / "defects.json"),
-        sourceCaptureIds=[p["id"] for p in photos if p["disposition"] == "accepted"],
+        sourceCaptureIds=accepted(db, job["sessionId"]),
         buildError=job["error"],
         createdAt=job["finishedAt"],
     )

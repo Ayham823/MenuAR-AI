@@ -551,7 +551,7 @@ def protect_account(db, req, s, path, b, token):
     return Response(status_code=204)
 
 
-def prepare_upload(database, req, payload):
+def prepare_upload(database, req, path, payload):
     """Check the sign-in before spending time on a photo, and decode it before any write lock."""
     from backend.product_capture import prepare_photo
 
@@ -561,7 +561,7 @@ def prepare_upload(database, req, payload):
             (token_hash(req.cookies.get("product_session", "")), time.time()),
         ).fetchone()
     check(known, 401, "signed_out")
-    prepare_photo(payload)
+    prepare_photo(payload, path.startswith("capture-sessions/"))
 
 
 def error(code, reason=None):
@@ -670,7 +670,7 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
                 return health(database, worker)
             payload = getattr(request.state, "payload", {})
             if isinstance(payload.get("image"), bytes):
-                prepare_upload(database, request, payload)
+                prepare_upload(database, request, path, payload)
             with closing(store.connect(database)) as db, db:
                 # A password check takes a moment, so it must not hold the write lock.
                 if request.method != "GET" and not path.startswith("account/"):

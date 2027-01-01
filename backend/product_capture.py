@@ -125,8 +125,16 @@ def screen(db, session, body, provider=None):
         measured.update(movement=moved, overlap=overlap)
         if repeat:
             code = "extra_view"
+    view = measured["foodView"]
+    if not code and answers and view["state"] == "cut_off":
+        # Research asked for a view of the dish. An ordinary photo is kept and carries the finding.
+        code = "farther"
     accepted = not code
     iid = uid()
+    if view["quality"]:
+        view["quality"]["imageId"] = iid
+    if view["food"]:
+        view["food"].update(imageId=iid, foodId=session["dishId"])
     index = session["acceptedCount"] + session["rejectedCount"] + 1
     event = CaptureEvent(
         sid, iid, index, datetime.now(UTC), ArtifactRef(iid, digest), ImageGrid(*size)
@@ -213,7 +221,7 @@ def keep_original(db, sid, pos, body, measured):
         )
 
 
-def prepare_photo(body):
+def prepare_photo(body, capture=False):
     """Decode and measure an upload. This takes time, so it runs outside any transaction."""
     jpeg, image = normalize(body)
     stat = ImageStat.Stat(image.convert("L"))
@@ -222,6 +230,8 @@ def prepare_photo(body):
         image.size,
         quality.measure(jpeg, stat.mean[0], stat.stddev[0]),
     )
+    if capture:
+        body["prepared"][2]["foodView"] = quality.food_view(jpeg)
 
 
 def add_image(db, s, body):

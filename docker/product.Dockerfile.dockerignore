@@ -10,6 +10,9 @@
 !backend
 !backend/**/
 !backend/**/*.py
+!capture
+!capture/**/
+!capture/**/*.py
 !training
 !training/**/
 !training/**/*.py

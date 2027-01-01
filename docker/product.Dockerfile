@@ -25,6 +25,7 @@ RUN --mount=type=cache,target=/root/.cache/uv python -m pip install --no-cache-d
     && uv pip install --require-hashes --no-deps -r requirements/product-http.txt
 COPY ai ai
 COPY backend backend
+COPY capture capture
 COPY training training
 COPY scripts scripts
 COPY configs/engines configs/engines

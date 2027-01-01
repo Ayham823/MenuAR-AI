@@ -152,6 +152,21 @@ class LogTests(Case):
         self.assertEqual((found["same"], found["changedFiles"]), (False, ["photos/002.jpg"]))
         self.assertFalse(found["photosMatchLog"])
 
+    def test_a_failing_defect_list_changes_nothing_and_a_written_one_is_passed_on(self):
+        from unittest.mock import patch as replace
+
+        from tests.test_product_reliability import PASSED
+
+        made = dict(modelId="m", observedDefects=[], sourceCaptureIds=[])
+        url = API + "/jobs/{}/evidence"
+        with replace("ai.model_evidence.evidence", return_value=made):
+            job = self.build(self.a, self.dish_a, PASSED)
+        self.assertEqual(self.a.get(url.format(job["id"])).json()["defects"], made)
+        with replace("ai.model_evidence.evidence", side_effect=ValueError("broken")):
+            job = self.build(self.a, self.dish_a, PASSED)
+        self.assertEqual(job["status"], "succeeded")
+        self.assertIsNone(self.a.get(url.format(job["id"])).json()["defects"])
+
     def test_a_refused_build_still_gives_its_measured_evidence_to_its_owner_only(self):
         from tests.test_product_reliability import FAILED, PASSED
 

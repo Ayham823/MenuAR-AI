@@ -65,6 +65,28 @@ def measure(jpeg, mean, contrast):
     return result
 
 
+def food_view(jpeg):
+    """Whether the whole dish is in the photo. Only the printed sheet makes that measurable."""
+    result = dict(state="unknown", markers=None, quality=None, food=None)
+    try:
+        import cv2
+        import numpy as np
+
+        from ai.capture_check import observe
+        from capture import sheet
+    except ImportError:
+        return result
+    grey = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_GRAYSCALE)
+    markers = sheet.detect(grey)
+    result["markers"] = len(markers)
+    if len(markers) >= 2:  # without the sheet the outline takes seconds and is often only a part
+        found = observe(jpeg, "photo", "dish", markers=markers)
+        cut = found["frameQuality"]["clipping"]
+        state = "unknown" if cut is None else "cut_off" if cut else "whole"
+        result.update(state=state, quality=found["frameQuality"], food=found["foodObservation"])
+    return result
+
+
 def compare(before, after, walk=False):
     """(movement, overlap, repeat) against an earlier photo. Movement None means not measurable."""
     first, second = working(before), working(after)

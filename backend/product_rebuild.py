@@ -336,6 +336,10 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
         discard(root, mid)
         (folder / "record.json").unlink(missing_ok=True)
         raise
+    if built and not progress.stopping():
+        from backend.product_evidence import measure
+
+        measure(db, folder, level, job)  # the result is already shown; nobody waits for this
     return job
 
 

@@ -111,6 +111,27 @@ class ExecutionTests(Case):
         self.assertEqual(photos[-1]["answers"]["decisionId"], "d1")
         self.assertEqual(photos[-1]["answers"]["deviation"]["elevationDeg"], 1.0)
 
+    def test_a_target_photo_shows_the_whole_dish_and_an_ordinary_one_is_marked(self):
+        from tests.test_capture_check import camera, draw_page, jpeg, photo
+
+        page = draw_page()
+        cut = jpeg(photo(page, camera(-90, 60, 420, aim=(140, 0, 0))))
+        whole = jpeg(photo(page, camera(-60, 60, 420)))
+        self.decide("d1")
+        self.assertTrue(self.tell("d1", "REACHED", pose=self.pose()).json()["accepted"])
+        self.assertEqual(self.send(0, "d1", cut).raise_for_status().json()["acceptedCount"], 1)
+        rows = self.a.get(self.url + "/log").json()["entries"]
+        photos = [json.loads(r["body"]) for r in rows if r["kind"] == "LIVE_MEASUREMENT"]
+        self.assertEqual(photos[-1]["code"], "farther")
+        self.assertEqual(self.watch()["research"]["state"], "REACHED")
+        self.assertEqual(self.send(0, "d1", whole).raise_for_status().json()["acceptedCount"], 2)
+        self.assertEqual(self.send(0, None, cut).raise_for_status().json()["acceptedCount"], 3)
+        views = [p["quality"]["foodView"] for p in self.a.get(self.url + "/frames").json()]
+        self.assertEqual([v["state"] for v in views], ["unknown", "whole", "cut_off"])
+        self.assertEqual(views[1]["food"]["foodId"], self.dish_a)
+        execution.RULES["contract"].FoodObservation(**views[1]["food"])
+        execution.RULES["contract"].FrameQuality(**views[1]["quality"])
+
     def test_stale_foreign_and_unreadable_decisions_are_never_shown(self):
         now = execution.clock()
         cases = dict(
