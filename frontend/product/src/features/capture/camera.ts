@@ -30,6 +30,9 @@ export function useCamera(enabled: boolean) {
       stream = media;
       const track = media.getVideoTracks()[0];
       track?.addEventListener("ended", () => live && setState("busy"));
+      // A phone call mutes the picture for a while. The browser gives it back by itself.
+      track?.addEventListener("mute", () => live && setState("busy"));
+      track?.addEventListener("unmute", () => live && setState("live"));
       setFront(track?.getSettings().facingMode === "user");
       if (video.current) { video.current.srcObject = media; await video.current.play().catch(() => {}); }
       setState("live");
@@ -44,7 +47,14 @@ export function useCamera(enabled: boolean) {
     if (!element?.videoWidth || !element.srcObject) throw new ServiceError("invalid", "camera");
     return encode(element, element.videoWidth, element.videoHeight, side, FRAME.type, FRAME.quality);
   }, []);
-  return { video, state, front, shoot, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
+  /** What the browser tells about the running camera, for the report. Device and group numbers are left out. */
+  const details = useCallback(() => {
+    const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0];
+    if (!track) return null;
+    const plain = (all: object) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== "deviceId" && name !== "groupId"));
+    return { picture: { width: video.current!.videoWidth, height: video.current!.videoHeight }, settings: plain(track.getSettings()), capabilities: track.getCapabilities ? plain(track.getCapabilities()) : null };
+  }, []);
+  return { video, state, front, shoot, details, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** Another app is in front, or the connection is gone. */

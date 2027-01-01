@@ -1,3 +1,4 @@
+import type { DecisionAnswer, DecisionReport, SheetPose } from "./e06";
 import type { ResearchResults,
   Account, CapturePhoto, CaptureSession, Category, Defect, Dish, DishImage, DishInput, GuidanceConnection, GuidanceEvent, Id,
   ModelVersion, PublicationState, PublicMenu, ReconstructionJob, Restaurant, RestaurantInput,
@@ -63,10 +64,14 @@ export interface CaptureSessionService {
   /** Deletes the capture with its photos, builds and 3D models. Fails with `conflict` while a model is being built. */
   remove(id: Id): Promise<void>;
   /** Stores one photo on the server and returns the new counts. Absent in the simulator, which never reads a frame. */
-  addFrame?(id: Id, image: Blob): Promise<CaptureSession>;
+  addFrame?(id: Id, image: Blob, answers?: FrameAnswer): Promise<CaptureSession>;
+  /** Tells the server what became of a research decision on this phone. The server checks it again. */
+  report?(id: Id, event: DecisionReport): Promise<DecisionAnswer>;
   /** The photos the capture kept, for its owner. Absent in the simulator. */
   photos?(id: Id): Promise<CapturePhoto[]>;
 }
+/** The research decision that a photo carries out, and where the phone was at that moment. */
+export interface FrameAnswer { decisionId: string; pose: SheetPose }
 /** Commands the interface may send. None of them chooses a viewpoint. */
 export type GuidanceCommand =
   | { type: "shutter" }

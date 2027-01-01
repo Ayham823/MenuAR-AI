@@ -30,7 +30,13 @@ async function begin(page: Page, id: string) {
   await page.goto(`/capture/${id}`);
   await page.getByLabel("I agree to save my photos of this dish").check();
   await page.getByRole("button", { name: /Start capture|Resume/ }).click();
+  await unguided(page);
+}
+/** This server runs with research, so the guided page comes first. These tests are about the plain one. */
+async function unguided(page: Page) {
   await expect(page.locator(".photos")).toBeVisible();
+  if (await page.locator(".guided").count()) await page.getByRole("button", { name: "Go on without guidance" }).click();
+  await expect(page.locator(".photos:not(.guided)")).toBeVisible();
 }
 const accepted = (page: Page, done: number, total = 12) => expect(page.getByText(`${done} of ${total} photos accepted`, { exact: true })).toBeVisible();
 const cameraLive = (page: Page) => expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
@@ -71,6 +77,7 @@ test("from sign-up to a dish that guests can turn around", async ({ page, browse
   await expect(page.getByRole("button", { name: "Start capture" })).toBeDisabled(); // No photo without consent.
   await page.getByLabel("I agree to save my photos of this dish").check();
   await page.getByRole("button", { name: "Start capture" }).click();
+  await unguided(page);
   await cameraLive(page);
   await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
   await page.getByRole("button", { name: "Take photo" }).click();
@@ -150,6 +157,7 @@ test("leave, reload and resume keep the photos, and a full capture ends by itsel
   await page.reload();
   await page.getByRole("link", { name: "Resume" }).click();
   await page.getByRole("button", { name: "Resume" }).click(); // The same visit, so consent is remembered.
+  await unguided(page);
   await accepted(page, 3);
   await page.getByTestId("frame-input").setInputFiles(await pictures(page, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]));
   await expect(page.getByRole("heading", { name: "Ready to build" })).toBeVisible({ timeout: 30_000 });
@@ -717,7 +725,7 @@ test.describe("research", () => {
   test("experimental advice is only a line of text", async ({ page }) => {
     const { dish } = await restaurant(page), { id } = await session(page, dish), sent = uploads(page), advice = (state: string, move: object | null) => ({ format: "menuar.e06-live.v1", experimental: true, state, reason: null, move });
     let next = advice("no_pose", null);
-    await page.routeWebSocket(/guidance$/, (socket) => { const server = socket.connectToServer(); server.onMessage((message) => socket.send(JSON.stringify({ ...JSON.parse(String(message)), experimental: next }))); });
+    await page.routeWebSocket(/guidance$/, (socket) => { const server = socket.connectToServer(); server.onMessage((message) => socket.send(JSON.stringify({ ...JSON.parse(String(message)), research: null, experimental: next }))); });
     await begin(page, id);
     await cameraLive(page);
     await expect(page.getByText("the measurement sheet couldn't be read")).toBeVisible();

@@ -10,7 +10,7 @@ JSON over HTTPS, camelCase fields, 32-character hex ids, prices in whole cents, 
 | RestaurantService | `GET`, `PUT /restaurant` · `POST /restaurant/cover` (multipart `image`) · `GET /storage` |
 | MenuService | `GET`, `POST /categories` · `PATCH`, `DELETE /categories/{id}` (409 while in use) · `PUT /categories/order` |
 | DishService | `GET`, `POST /dishes` · `PATCH /dishes` with `ids` and any of `available`, `published`, `categoryId` (all change, or none) · `GET`, `PATCH`, `DELETE /dishes/{id}` · `POST /dishes/{id}/images` (multipart `image`, `alt`) · `DELETE /dishes/{id}/images/{imageId}` · `PUT /dishes/{id}/cover` |
-| CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH`, `DELETE /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts; the same `Idempotency-Key` never stores a photo twice) · `GET /capture-sessions/{id}/frames` (owner only) |
+| CaptureSessionService | `GET`, `POST /capture-sessions` · `GET`, `PATCH`, `DELETE /capture-sessions/{id}` · `POST /capture-sessions/{id}/frames` (multipart `image`, returns the session with its new counts; `decisionId` and `pose` say that it carries out a research decision; the same `Idempotency-Key` never stores a photo twice) · `POST /capture-sessions/{id}/decision-events` (what became of a decision) · `GET /capture-sessions/{id}/frames` (owner only) |
 | CaptureGuidanceService | WebSocket `/capture-sessions/{id}/guidance` |
 | ReconstructionService | `GET`, `POST /jobs` · `GET /jobs/{id}` · `POST /jobs/{id}/retry`, `/cancel` · `GET /engines` |
 | ModelService | `GET /models?dishId=` · `GET /models/{id}` · `POST /models/{id}/review` with `approve`, `note` and `defects` (409 unless the check passed) · `POST /models/{id}/poster` (multipart `image`) · `PUT /models/{id}/measurement` with `lengthM` (422 `length_range`, 409 `no_size_card`), returns the model with new file addresses |
@@ -21,6 +21,6 @@ JSON over HTTPS, camelCase fields, 32-character hex ids, prices in whole cents, 
 
 ## Guidance socket
 
-One `GuidanceEvent` for each change. `sequence` grows for the whole session, also after a reconnect: the app drops anything not newer than the last event. `photo` is the answer to the newest photo and explains a refusal. The app can send a `GuidanceCommand`; a real capture needs none, since photos go through `/frames`.
+One `GuidanceEvent` for each change. `sequence` grows for the whole session, also after a reconnect: the app drops anything not newer than the last event. `photo` is the answer to the newest photo and explains a refusal. The app can send a `GuidanceCommand`; a real capture needs none, since photos go through `/frames`. With research on, `research`, `stateRevision`, `capturesSha256` and `serverTime` follow [integration/e06/contract.py](../../../../integration/e06/contract.py); `e06.ts` holds the parts this app uses.
 
 After a break the app first asks `GET /capture-sessions/{id}`. It reconnects (0.5 to 8 seconds apart) unless the session is gone, cancelled or signed out. Photos can still be sent while the socket is away.

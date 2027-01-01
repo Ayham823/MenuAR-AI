@@ -45,6 +45,19 @@ Size cannot be judged yet: no model has a verified measurement. To get one: prin
 2. Press **Start walking** and go once around the dish in about 45 seconds, part of the way with the phone held low.
 3. Note: did the screen stay on, did the photos keep counting, were any refused, and did the walk pause when you left the page?
 
+## Guided capture
+
+Needs the printed sheet, a plate of food and light from more than one side. On the computer: `scripts/start_product.ps1 -PhoneIP <this computer's private address> -DirectCapture -Research`
+
+1. Lay the sheet flat and put the plate on its middle.
+2. Open `https://<address>:5182/start?guided` on the phone, accept the certificate, press **Agree and start** and allow the camera.
+3. Wait until **Position** says "Found", then take the first photo with the round button.
+4. Follow the one instruction. The photo is taken by itself when you are there and still.
+5. On the way, once each: cover the camera for three seconds, move fast, look away from the sheet, lock the phone, turn Wi-Fi off and on.
+6. Press **Phone report** and send the file.
+
+Note: did right and left match, did a photo come at a wrong place or while moving, and did an instruction jump back and forth?
+
 ## Results
 
 | Date | Phone and system | Path | Result | Report |

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { EngineOption } from "../../contracts/services";
 import type { CaptureSession, Id, ModelVersion } from "../../contracts/types";
 import { Button, Confirm, IconButton, LinkButton, Loaded, Notice, useAction, usePageTitle, useToast } from "../../design";
 import { t } from "../../i18n";
-import { beginCapture, returnTo } from "../../lib/direct";
+import { beginCapture, engineFor, returnTo } from "../../lib/direct";
 import { canBuild } from "../../lib/engines";
 import { dateTime } from "../../lib/format";
 import { useAccountChange, useRefresh, useServices } from "../../services";
@@ -28,9 +28,9 @@ export function StartPage() {
     <Loaded of={[state]}>{(now) => <Begin {...now} />}</Loaded></main></div>;
 }
 function Begin({ known, engines }: { known: boolean; engines: readonly EngineOption[] }) {
-  const services = useServices(), change = useAccountChange(), go = useNavigate(), { busy, run } = useAction(), engine = engines.find((item) => item.walk);
-  const start = () => run(() => beginCapture(services), async (session) => { giveConsent(session.id); await change(); go(`/start/${session.id}`, { state: { agreed: true } }); }, { unavailable: "direct.unavailable", conflict: "direct.full" });
-  return <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><Intro walk={engine?.walk} photos={engine?.photos ?? 0} real={services.kind === "http"} />
+  const services = useServices(), change = useAccountChange(), go = useNavigate(), { busy, run } = useAction(), guided = useSearchParams()[0].has("guided"), engine = engineFor(engines, guided);
+  const start = () => run(() => beginCapture(services, guided), async (session) => { giveConsent(session.id); await change(); go(`/start/${session.id}`, { state: { agreed: true } }); }, { unavailable: "direct.unavailable", conflict: "direct.full" });
+  return <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><Intro walk={engine?.walk} photos={engine?.photos ?? 0} real={services.kind === "http"} guided={guided} />
     {services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}
     <AgreeStart walk={engine?.walk} busy={busy} onStart={start} />
     {known && <Earlier />}</section>;
@@ -45,9 +45,9 @@ function Earlier() {
 }
 
 /** Starts another capture without asking anything, except to agree to save its photos. */
-export function Another({ look = "night" }: { look?: "night" | "lime" }) {
+export function Another({ look = "night", guided }: { look?: "night" | "lime"; guided: boolean }) {
   const services = useServices(), refresh = useRefresh(), go = useNavigate(), { busy, run } = useAction();
-  return <Button look={look} busy={busy} onClick={() => run(() => beginCapture(services), async (session) => { await refresh(); go(`/start/${session.id}`); }, { unavailable: "direct.unavailable", conflict: "direct.full" })}>{t("direct.another")}</Button>;
+  return <Button look={look} busy={busy} onClick={() => run(() => beginCapture(services, guided), async (session) => { await refresh(); go(`/start/${session.id}`); }, { unavailable: "direct.unavailable", conflict: "direct.full" })}>{t("direct.another")}</Button>;
 }
 export const AllCaptures = () => <LinkButton look="night" to="/start">{t("direct.all")}</LinkButton>;
 

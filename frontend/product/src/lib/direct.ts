@@ -1,4 +1,4 @@
-import { ServiceError, type Services } from "../contracts/services";
+import { ServiceError, type EngineOption, type Services } from "../contracts/services";
 import type { Account, CaptureSession } from "../contracts/types";
 import { t } from "../i18n";
 
@@ -30,14 +30,17 @@ export async function returnTo(services: Services): Promise<Account | null> {
   }
 }
 
+/** `/start` leads to the walk, and `/start?guided` to the photos that research guides with the printed sheet. Nobody has to choose an engine. */
+export const engineFor = <T extends EngineOption>(engines: readonly T[], guided: boolean) => engines.find((item) => (guided ? !item.walk && !item.rounds : item.walk) && (item as { available?: boolean }).available !== false);
+
 /** A capture that is ready for photos. An empty one from before is used again. */
-export async function beginCapture(services: Services): Promise<CaptureSession> {
+export async function beginCapture(services: Services, guided = false): Promise<CaptureSession> {
   if (!(await returnTo(services))) {
     const pass: Pass = { email: `${random()}@capture.invalid`, password: random() };
     await services.account.signUp({ name: t("direct.title"), ...pass });
     try { localStorage.setItem(KEY, JSON.stringify(pass)); } catch { /* A private window: the workspace lasts as long as the sign-in. */ }
   }
-  const engines = await services.reconstruction.engines?.(), engine = engines?.find((item) => item.walk && item.available);
+  const engines = await services.reconstruction.engines?.(), engine = engines && engineFor(engines, guided);
   if (engines && !engine) throw new ServiceError("unavailable", "engine");
   const name = t("direct.dish"), dishes = await services.dishes.list();
   let dish = dishes.find((item) => item.name === name);

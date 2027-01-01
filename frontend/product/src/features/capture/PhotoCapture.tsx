@@ -1,6 +1,6 @@
 import { Camera, Check, CircleAlert, ImagePlus, Layers, Pause, Play, SwitchCamera, VideoOff, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CaptureSession, Dish, ExperimentalAdvice, GuidanceCode } from "../../contracts/types";
+import type { CaptureSession, Dish, ExperimentalAdvice, GuidanceCode, GuidanceConnection, GuidanceEvent } from "../../contracts/types";
 import { Button, Checkbox, Confirm, Dialog, IconButton, Notice, Progress, errorText, useAction } from "../../design";
 import { t, type TextKey } from "../../i18n";
 import { engineOf, engineText, nextInRound } from "../../lib/engines";
@@ -10,7 +10,8 @@ import { useServices } from "../../services";
 import { useFeatures } from "../../services/hooks";
 import { PROBLEM, useCamera, usePresence, useWakeLock } from "./camera";
 import { useGuidance } from "./guidance";
-import { giveConsent, hasConsent, usePhotos, type Shot } from "./photos";
+import { GuidedCapture } from "./GuidedCapture";
+import { giveConsent, hasConsent, usePhotos, type Photos, type Shot } from "./photos";
 import { Plan } from "./Plan";
 
 /** Asked once for each capture, before any photo leaves this device. */
@@ -41,9 +42,18 @@ function Advice({ advice: { state, move } }: { advice: ExperimentalAdvice }) {
   return <div className="engine-note" role="note"><strong>{t("advice.title")}</strong><p>{state === "advice" && where ? t("advice.next", { where }) : t(state === "no_pose" ? "advice.no_pose" : "advice.none")}</p><p className="small">{t("advice.meaning")}</p></div>;
 }
 
+interface Parts { session: CaptureSession; dish: Dish; held: boolean; onDone(): void }
+/** With research on the server and the camera of this device, the page leads from view to view. A fixed order of rounds or a walk leads by itself, so there is never a second instruction. */
+export function PhotoCapture(parts: Parts) {
+  const { event, connection } = useGuidance(parts.session.id, true), photos = usePhotos(parts.session, event), rounds = engineOf(useFeatures(), parts.session)?.rounds, [plain, setPlain] = useState(false), can = Boolean(event?.research) && !rounds;
+  // Which page it is stands in the first message. Without a connection the plain page works as well.
+  if (!event && connection === "connecting" && !rounds) return <section className="capture-panel" role="status">{t("common.loading")}</section>;
+  return can && !plain ? <GuidedCapture {...parts} event={event!} connection={connection} photos={photos} onPlain={() => setPlain(true)} /> : <PlainCapture {...parts} event={event} connection={connection} photos={photos} onGuided={can ? () => setPlain(false) : null} />;
+}
+
 /** Real photos: this device's camera or picture files, sent to the server one at a time. Nothing is taken automatically. */
-export function PhotoCapture({ session, dish, held, onDone }: { session: CaptureSession; dish: Dish; held: boolean; onDone(): void }) {
-  const services = useServices(), features = useFeatures(), { event, connection } = useGuidance(session.id, true), photos = usePhotos(session, event), { busy, run } = useAction(), { asleep, offline } = usePresence();
+function PlainCapture({ session, dish, held, onDone, event, connection, photos, onGuided }: Parts & { event: GuidanceEvent | null; connection: GuidanceConnection; photos: Photos; onGuided: (() => void) | null }) {
+  const services = useServices(), features = useFeatures(), { busy, run } = useAction(), { asleep, offline } = usePresence();
   const [paused, setPaused] = useState(false), [ending, setEnding] = useState(false), [queue, setQueue] = useState<{ done: number; of: number } | null>(null), [fileError, setFileError] = useState<string | null>(null);
   const camera = useCamera(!paused && !asleep && !held), files = useRef<HTMLInputElement>(null), alive = useRef(true);
   const engine = engineOf(features, session), taken = Math.max(photos.counts.acceptedCount, event?.viewpoints.filter((point) => point.state === "accepted").length ?? 0), total = session.plannedCount, minimum = engine?.minimum ?? 1, place = nextInRound(engine, taken);
@@ -81,18 +91,19 @@ export function PhotoCapture({ session, dish, held, onDone }: { session: Capture
       {camera.state === "live" && !camera.front && <i className="frame-guide" aria-hidden />}{ghost && before && camera.state === "live" && <img className="ghost" src={before.url} alt="" />}
       <CameraCover camera={camera} offline={offline} paused={paused} files />
       {!offline && paused && <div className="cover"><strong>{t("capture.paused")}</strong><p className="small">{t("photos.pausedDetail")}</p><Button look="lime" onClick={() => setPaused(false)}><Play size={18} aria-hidden />{t("capture.resume")}</Button></div>}
-      {photos.failed && <NotSent code={photos.failed.code} onAgain={() => void photos.send(photos.failed!.blob)} onDiscard={photos.discard} />}
+      {photos.failed && <NotSent code={photos.failed.code} onAgain={() => void photos.send(photos.failed!.blob, photos.failed!.answers)} onDiscard={photos.discard} />}
     </div>
     <div className="plan-row"><Plan taken={taken} total={total} round={place} />
     <div className="tally wide"><div className="row between"><strong className="num">{t("photos.count", { done: taken, total })}</strong>{photos.counts.rejectedCount > 0 && <span className="small num">{t("photos.refused", { count: photos.counts.rejectedCount })}</span>}</div><Progress value={taken / total} label={t("photos.count", { done: taken, total })} />
       <p className="small">{place ? t(place.round === 1 ? "photos.round1" : "photos.round2", { place: place.place, of: place.of }) : t(taken ? "photos.next" : "photos.walk")} {t("photos.untracked")}</p></div></div>
-    {event?.experimental && !engine?.rounds && !over && <Advice advice={event.experimental} />}
+    {event?.experimental && !event.research && !engine?.rounds && !over && <Advice advice={event.experimental} />}
     {photos.shots.length > 0 && <ul className="shots" aria-label={t("photos.recent")}>{photos.shots.slice(-8).reverse().map((shot) => <li key={shot.key} className={shot.accepted ? "accepted" : "rejected"}><button type="button" onClick={() => setOpen(shot)}><img src={shot.url} alt="" /><span>{shot.accepted ? <Check size={14} aria-hidden /> : <X size={14} aria-hidden />}<span className="sr">{t("photos.open", { result: shot.accepted ? t("capture.accepted") : refusedText(shot.code) })}</span></span></button></li>)}</ul>}
     <div className="shutter-row"><Button look="night" onClick={() => setPaused(!paused)}>{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}{t(paused ? "capture.resume" : "capture.pause")}</Button>
       <button type="button" className="shutter" aria-label={t("capture.shutter")} disabled={!ready} onClick={shoot}><Camera size={26} aria-hidden /></button>
       <Button look="night" disabled={taken < minimum || blocked} onClick={() => setEnding(true)}>{t("photos.finish")}</Button></div>
     <div className="source">{taken < minimum && <p className="small">{t("photos.minimum", { count: minimum })}</p>}
       <div className="row"><input ref={files} type="file" hidden multiple data-testid="frame-input" accept={IMAGE_TYPES.join(",")} onChange={(event) => void addFiles(event.target.files)} /><Button look="night" disabled={blocked} onClick={() => files.current?.click()}><ImagePlus size={18} aria-hidden />{t("photos.files")}</Button>{before && camera.state === "live" && <Button look="night" aria-pressed={ghost} onClick={() => setGhost(!ghost)}><Layers size={18} aria-hidden />{t(ghost ? "photos.ghostOff" : "photos.ghostOn")}</Button>}{camera.canSwitch && <IconButton look="night" label={t("capture.switch")} icon={SwitchCamera} onClick={camera.next} />}</div>
+      {onGuided && <Button look="night" disabled={photos.sending || Boolean(queue)} onClick={onGuided}>{t("guided.back")}</Button>}
       {fileError && <Notice tone="bad" role="alert">{fileError}</Notice>}
       {connection === "interrupted" && !offline && <p className="small" role="status">{t("photos.reconnecting")}</p>}
       <p className="small">{t(camera.front && camera.state === "live" ? "capture.front" : "photos.note")}</p></div>

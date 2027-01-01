@@ -24,6 +24,7 @@ test("the app works under the documented headers and loads nothing from other ho
   if (browserName !== "webkit") { // Playwright's WebKit has no camera interface.
     await page.goto(`/capture/${id(773)}`);
     await page.getByRole("button", { name: "Resume" }).click();
+    await page.getByText("Manual", { exact: true }).click(); // One view is left. By itself the demo would take it and close the camera.
     await page.getByText("This device's camera").click();
     await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
   }

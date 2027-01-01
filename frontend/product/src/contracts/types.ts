@@ -1,3 +1,5 @@
+import type { Research } from "./e06";
+
 /**
  * Proposed product API types. Names and values are shared with the Python contracts where one
  * exists: Knowledge and Observation (ai/contracts/core.py), MetricStatus
@@ -161,6 +163,13 @@ export interface GuidanceEvent {
   photo: { id: string; viewpointId: string; disposition: "accepted" | "rejected"; code: GuidanceCode | null } | null;
   /** Advice of the E06 research method. Null or absent unless the server was started for it. It decides nothing. */
   experimental?: ExperimentalAdvice | null;
+  /** The research decision that may be followed now. Null or absent when the server runs without research. */
+  research?: Research | null;
+  /** Of the accepted photos. A decision names the state it was made for. */
+  stateRevision?: number;
+  capturesSha256?: string;
+  /** Unix milliseconds of the server when it sent this. */
+  serverTime?: number;
 }
 /** Written by integration/e06/observer.py. Right and left are meant for a person who faces the food. */
 export interface ExperimentalAdvice {
