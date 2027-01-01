@@ -9,11 +9,13 @@ from datetime import UTC, datetime
 from hashlib import sha256
 
 FORMAT = "menuar.capture-log.v1"
-# Operational ends, the product's own. RESEARCH_COMPLETE is not among them: only a validated
-# decision of a published research release may give it, and no release offers one yet.
+# Only a valid decision of a research release that offers stopping gives this. None does yet.
+RESEARCH = "RESEARCH_COMPLETE"
+# Operational ends, the product's own.
 FINISHED, CANCELLED, LIMIT = "USER_FINISHED", "USER_CANCELLED", "OPERATIONAL_LIMIT_REACHED"
 # What an entry is. A later calculation is OFFLINE_REPLAY and never enters this log.
 STATE, MEASUREMENT, DECISION = "STATE", "LIVE_MEASUREMENT", "LIVE_DECISION"
+REFUSED, EVENT = "REFUSED_DECISION", "DECISION_EVENT"  # never shown; what became of one
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS product_log(sid TEXT,seq INTEGER,stamp TEXT,kind TEXT,body TEXT,sha256 TEXT,PRIMARY KEY(sid,seq));
 CREATE TRIGGER IF NOT EXISTS product_log_fixed BEFORE UPDATE ON product_log
@@ -44,11 +46,12 @@ def append(db, sid, kind, **values):
 def decision(db, sid, raw, shown):
     """Keep a live decision exactly as it arrived, once for each time it changed."""
     row = db.execute(
-        "SELECT body FROM product_log WHERE sid=? AND kind='LIVE_DECISION' ORDER BY seq DESC LIMIT 1",
+        "SELECT body FROM product_log WHERE sid=? AND kind='LIVE_DECISION' "
+        "AND json_extract(body,'$.source')='advice' ORDER BY seq DESC LIMIT 1",
         (sid,),
     ).fetchone()
     if row is None or json.loads(row[0])["raw"] != raw:
-        append(db, sid, DECISION, raw=raw, **shown)
+        append(db, sid, DECISION, source="advice", raw=raw, **shown)
 
 
 def entries(db, sid):

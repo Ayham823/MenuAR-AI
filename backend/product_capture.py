@@ -27,6 +27,7 @@ from ai.contracts.capture import (
 )
 from ai.contracts.core import ArtifactRef
 from ai.contracts.decision import DecisionInput
+from backend import product_execution as execution
 from backend import product_log as log
 from backend import product_quality as quality
 from backend import product_size as size
@@ -58,14 +59,14 @@ def session_view(session):
     )
 
 
-def move(db, session, status, reason=None):
-    """Change the state of a capture and log it. Only a person or the photo plan ends one."""
+def move(db, session, status, reason=None, owner="product"):
+    """Change the state of a capture and log it, and end a decision that waited for it."""
     if status == session["status"]:
         return
     before, stamp = session["status"], now()
     session.update(status=status, updatedAt=stamp)
     if reason:
-        session["stop"] = dict(owner="product", status=reason, at=stamp)
+        session["stop"] = dict(owner=owner, status=reason, at=stamp)
     log.append(
         db,
         session["id"],
@@ -75,6 +76,7 @@ def move(db, session, status, reason=None):
         reason=reason,
         acceptedCount=session["acceptedCount"],
     )
+    execution.settle(db, session)
 
 
 def normalize(body):
@@ -99,6 +101,7 @@ def screen(db, session, body, provider=None):
     jpeg, size, measured = body["prepared"]
     sid = session["id"]
     digest = sha256(jpeg).hexdigest()
+    answers = execution.claim(db, session, body.get("decisionId"), body.get("pose"))
     rows = db.execute(
         "SELECT digest,length(jpeg) FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
     ).fetchall()
@@ -139,6 +142,7 @@ def screen(db, session, body, provider=None):
     if accepted:
         db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", (sid, len(rows), digest, jpeg))
         keep_original(db, sid, len(rows), body, measured)
+        session["stateRevision"] = session.get("stateRevision", session["acceptedCount"]) + 1
         session["acceptedCount"] += 1
     else:
         session["rejectedCount"] += 1
@@ -149,6 +153,7 @@ def screen(db, session, body, provider=None):
         disposition=assessment.disposition.value,
         code=code,
         quality=measured,
+        answers=answers,
     )
     db.execute(
         "INSERT INTO product_events VALUES(?,?,?,?,?,?,?)",
@@ -175,7 +180,11 @@ def screen(db, session, body, provider=None):
         code=code,
         provider=record["provider"],
         quality=measured,
+        answers=answers,
     )
+    if accepted and answers:
+        execution.event(db, sid, answers["decisionId"], "EXECUTED", captureId=iid)
+    execution.settle(db, session)  # a photo that no decision asked for ends the open one
     if last:
         # The photo plan of the engine is full. This says nothing about the coverage.
         move(db, session, "incomplete", log.LIMIT)
@@ -385,6 +394,7 @@ def process(db, req, s, method, path, b, root):
             plannedCount=PRODUCT[level]["recommendedPhotos"],
             acceptedCount=0,
             rejectedCount=0,
+            stateRevision=0,  # grows with every change of the accepted photos
             createdAt=stamp,
             updatedAt=stamp,
             jobId=None,
@@ -400,6 +410,8 @@ def process(db, req, s, method, path, b, root):
         session = find(s["sessions"], key)
         check(store.room(db, s, len(b["prepared"][0])), 413, "storage_full")
         return screen(db, session, b, req.app.state.decision_provider)
+    if method == "POST" and path == f"capture-sessions/{key}/decision-events":
+        return execution.report(db, find(s["sessions"], key), b)
     if method == "GET" and path == f"jobs/{key}/evidence":
         from backend.product_evidence import evidence
 
@@ -560,9 +572,10 @@ def snapshot(database, token, sid, previous, command):
         session = s and next((x for x in s["sessions"] if x["id"] == sid), None)
         return (s, session) if session and session["status"] != "cancelled" else (None, None)
 
-    def state(session):
+    def state(db, session):
         count = session["acceptedCount"] + session["rejectedCount"]
-        return count, session["status"], advice_time(file)
+        mark = execution.mark(db, database, sid)
+        return count, session["status"], advice_time(file), mark
 
     file = advice_file(database, sid)
 
@@ -571,7 +584,7 @@ def snapshot(database, token, sid, previous, command):
         s, session = current(db)
         if session is None:
             return False
-        if previous == state(session) and not command:
+        if previous == state(db, session) and not command:
             return None
         db.commit()
         db.execute("BEGIN IMMEDIATE")
@@ -581,8 +594,12 @@ def snapshot(database, token, sid, previous, command):
         if command in ("pause", "resume") and session["status"] in ("active", "paused"):
             move(db, session, "paused" if command == "pause" else "active")
             save(db, s)
+        if execution.receive(db, session, database):
+            move(db, session, "incomplete", log.RESEARCH, "research")
+            save(db, s)
+        revision, digest = execution.captures(db, session)
         n = session["acceptedCount"]
-        marker = count, *_ = state(session)
+        marker = count, *_ = state(db, session)
         row = db.execute(
             "SELECT action,photo FROM product_events WHERE sid=? ORDER BY pos DESC LIMIT 1", (sid,)
         ).fetchone()
@@ -631,6 +648,11 @@ def snapshot(database, token, sid, previous, command):
             countdown=None,
             automaticCapture=automatic_capture(pose, action, None),
             experimental=experimental,
+            # A research decision names these two, so an answer about older photos is not followed.
+            stateRevision=revision,
+            capturesSha256=digest,
+            serverTime=execution.clock(),
+            research=execution.shown(db, session, database),
         )
 
 

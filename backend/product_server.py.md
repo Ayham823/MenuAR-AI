@@ -38,6 +38,8 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Who stops a capture.** `stop` names the product's own ends: `USER_FINISHED`, `USER_CANCELLED` or `OPERATIONAL_LIMIT_REACHED` (the photo plan is full). None of them says anything about coverage. Advice to stop is logged and ends nothing. `RESEARCH_COMPLETE` is not offered, because no research release gives a validated stop yet.
 
+**Live research decisions.** With `MENUAR_E06=1` the server reads the newest decision for a capture, checks it with the rule in `integration/e06/execution.py`, and shows it in the guidance only while it is valid. Each decision can be followed by one accepted photo. Arrival counts within 10 degrees of the target. Refused decisions stay in the log with their reason and are never shown. Without the E06 files or a provider, capture works as before.
+
 **Export and evidence.** `GET capture-sessions/{id}/export` gives one private ZIP with photos, log and decisions, and `python -m backend.product_export FILE.zip` checks it and judges the photos again. `GET jobs/{id}/evidence` gives the measurements of a finished build, also of a refused one, with the complete report of the geometry check. Both answer only the restaurant that owns the capture.
 
 **Checker version.** The geometry check runs from the commit in `checker` of `configs/product-engines.json`, never from the working tree. Each receipt names that commit in `trial.checked_by`. After a change in the check or in `ai/engine_trace.py`, commit it and pin the new commit there. A test fails if the file list or the trace no longer fits.

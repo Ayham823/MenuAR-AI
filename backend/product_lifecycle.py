@@ -34,7 +34,7 @@ def remove(db, s, key, whole_dish):
     for ident in ids | {j["id"] for j in jobs}:
         db.execute("INSERT OR IGNORE INTO product_cleanup VALUES('run',?)", (ident,))
     for sid in ids:  # the log allows this only for a capture that is on the cleanup list
-        for table in ("frames", "originals", "sequence", "events", "decisions", "log"):
+        for table in ("frames", "originals", "sequence", "events", "decisions", "log", "execution"):
             db.execute(f"DELETE FROM product_{table} WHERE sid=?", (sid,))
     for model in models:
         drop_model(db, s, model)

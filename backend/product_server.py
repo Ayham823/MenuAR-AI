@@ -625,7 +625,7 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
 
                     try:
                         form = await MultiPartParser(
-                            req.headers, chunks(), max_files=1, max_fields=2, max_part_size=4096
+                            req.headers, chunks(), max_files=1, max_fields=3, max_part_size=4096
                         ).parse()
                         try:
                             file = form.get("image")
@@ -635,6 +635,9 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
                                 "image": await file.read(),
                                 "alt": form.get("alt", ""),
                             }
+                            if "decisionId" in form:
+                                req.state.payload["decisionId"] = form["decisionId"]
+                                req.state.payload["pose"] = json.loads(form.get("pose", "null"))
                         finally:
                             await form.close()
                     except MultiPartException:
