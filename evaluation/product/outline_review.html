@@ -1,0 +1,48 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>مراجعة حدود الطعام</title>
+<style>
+body{margin:0;font:17px/1.6 "Segoe UI",Tahoma,sans-serif;background:#f6f5f2;color:#1d1d1b}
+header{padding:12px 20px;background:#fff;border-bottom:1px solid #ddd}h1{font-size:20px;margin:0}
+p{margin:4px 0}nav button{margin-inline-end:8px}main{display:flex;gap:20px;padding:16px 20px;align-items:flex-start}
+#stage{overflow:auto;max-height:calc(100vh - 150px);max-width:calc(100vw - 400px);background:#ccc;direction:ltr}
+canvas{display:block}aside{width:320px;flex:none}button{font:inherit;padding:9px 16px;border:1px solid #888;border-radius:8px;background:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #1665c0}.main{background:#14632f;color:#fff;border-color:#14632f}.on{background:#1d1d1b;color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#state{font-weight:600;min-height:1.6em}#error{color:#a11}
+</style>
+<header><h1>مراجعة حدود الطعام في صور البيتزا</h1>
+<nav class="row"><button id="tab0">1. الحدود (<span id="n0"></span>)</button><button id="tab1">2. هل الطعام مقصوص؟ (<span id="n1"></span>)</button></nav></header>
+<main><div id="stage"><canvas id="c"></canvas></div><aside>
+<p id="title"></p><p id="help"></p><div class="row" id="answers"></div><div class="row" id="tools"></div>
+<div class="row"><button id="prev">السابقة</button><button id="next">التالية</button></div><p id="state" role="status"></p><p id="error" role="alert"></p></aside></main>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');let D,R,E=[],tab=0,at=[0,0],img=new Image,P=[],zoom=1,show=true,drag=-1,dirty=false
+const list=()=>tab?D.photos:D.outlines,key=()=>list()[at[tab]].key,store=()=>tab?R.cut:R.outlines
+const words={accepted:'مقبولة',corrected:'مصححة',unsure:'غير متأكد',cut:'مقصوص',whole:'كامل'}
+function button(where,text,fn,cls){const b=document.createElement('button');b.textContent=text;b.onclick=fn;if(cls)b.className=cls;$(where).append(b)}
+function frame(){if(tab)return[0,0,img.width,img.height];const x=E.map(p=>p[0]),y=E.map(p=>p[1]),a=Math.max(0,Math.min(...x)-45),b=Math.max(0,Math.min(...y)-45);return[a,b,Math.min(img.width,Math.max(...x)+45)-a,Math.min(img.height,Math.max(...y)+45)-b]}
+function draw(){const[x0,y0,w,h]=frame(),s=zoom*Math.min((innerWidth-420)/w,(innerHeight-160)/h);c.width=w*s;c.height=h*s;c.s=s;c.x=x0;c.y=y0;g.drawImage(img,x0,y0,w,h,0,0,c.width,c.height);g.translate(-x0*s,-y0*s)
+ if(tab||!show)return;g.beginPath();P.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0]*s,p[1]*s));g.closePath();g.lineWidth=2;g.strokeStyle='#00e05a';g.stroke()
+ g.fillStyle='#fff';g.strokeStyle='#064';g.lineWidth=1;for(const p of P){g.beginPath();g.arc(p[0]*s,p[1]*s,3.5,0,7);g.fill();g.stroke()}}
+function open(){const L=list(),e=L[at[tab]],r=store()[e.key];dirty=false
+ $('tab0').classList.toggle('on',!tab);$('tab1').classList.toggle('on',!!tab)
+ $('n0').textContent=Object.keys(R.outlines).length+' من '+D.outlines.length;$('n1').textContent=Object.keys(R.cut).length+' من '+D.photos.length
+ $('title').textContent='الصورة '+(at[tab]+1)+' من '+L.length
+ $('help').textContent=tab?'هل يخرج جزء من قطعة البيتزا خارج إطار الصورة؟ لا تحسب الصحن.':'هل يتبع الخط الأخضر حافة الطعام وحده، بلا صحن ولا ظل؟ إن أخطأ فاسحب النقاط ثم احفظ التصحيح. النقر على الخط يضيف نقطة، والنقر المزدوج على نقطة يحذفها.'
+ $('state').textContent=r?'المحفوظ: '+words[r.answer]:'لم تراجع بعد'
+ $('answers').replaceChildren();$('tools').replaceChildren()
+ if(tab){button('answers','مقصوص',()=>save('cut'));button('answers','كامل',()=>save('whole'));button('answers','غير متأكد',()=>save('unsure'))}
+ else{button('answers','الحدود صحيحة',()=>save('accepted'),'main');button('answers','حفظ التصحيح',()=>save('corrected'));button('answers','غير متأكد',()=>save('unsure'))
+  button('tools','إخفاء الخط أو إظهاره',()=>{show=!show;draw()});button('tools','تكبير',()=>{zoom=Math.min(4,zoom*1.5);draw()});button('tools','تصغير',()=>{zoom=Math.max(1,zoom/1.5);draw()});button('tools','إلغاء التعديل',()=>{P=e.food.map(p=>[...p]);dirty=false;draw()})}
+ if(!tab)E=e.food;if(!tab)P=(r&&r.food||e.food).map(p=>[...p]);img.onload=draw;img.src='/photo/'+e.key}
+async function save(answer){$('error').textContent='';if(!tab&&answer=='accepted'&&dirty){$('error').textContent='عدّلت النقاط. اختر «حفظ التصحيح» أو «إلغاء التعديل».';return}
+ const body={kind:tab?'cut':'outlines',key:key(),answer};if(!tab&&answer=='corrected')body.food=P
+ try{const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw 0;R=await r.json()}catch{$('error').textContent='لم يُحفظ. تأكد من أن البرنامج ما زال يعمل ثم أعد المحاولة.';return}
+ const L=list(),n=L.findIndex(e=>!store()[e.key]);if(n<0){open();$('state').textContent='اكتمل هذا الجزء. شكرًا لك.'}else{at[tab]=at[tab]+1<L.length&&!store()[L[at[tab]+1].key]?at[tab]+1:n;open()}}
+const spot=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)/c.s+c.x,(e.clientY-b.top)/c.s+c.y]},near=p=>{const d=P.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1])*c.s),i=d.indexOf(Math.min(...d));return d[i]<10?i:-1}
+c.onpointerdown=e=>{if(tab)return;const p=spot(e);drag=near(p);if(drag<0){let best=10,k=-1;P.forEach((a,i)=>{const b=P[(i+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1])*c.s;if(d<best){best=d;k=i}});if(k>=0){P.splice(k+1,0,p);drag=k+1;dirty=true}}if(drag>=0)c.setPointerCapture(e.pointerId);draw()}
+c.onpointermove=e=>{if(drag<0)return;const p=spot(e);P[drag]=[Math.max(0,Math.min(img.width-1,p[0])),Math.max(0,Math.min(img.height-1,p[1]))];dirty=true;draw()}
+c.onpointerup=c.onpointercancel=()=>drag=-1
+c.ondblclick=e=>{const i=near(spot(e));if(!tab&&i>=0&&P.length>4){P.splice(i,1);dirty=true;draw()}}
+const go=d=>{at[tab]=(at[tab]+d+list().length)%list().length;open()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1)
+$('tab0').onclick=()=>{tab=0;open()};$('tab1').onclick=()=>{tab=1;open()};onresize=draw
+fetch('/data').then(r=>r.json()).then(d=>{D=d.task;R=d.review;[0,1].forEach(t=>{tab=t;at[t]=Math.max(0,list().findIndex(e=>!store()[e.key]))});tab=0;open()})
+</script></html>
