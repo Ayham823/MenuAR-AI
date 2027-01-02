@@ -439,6 +439,7 @@ class Observer:
                 {} if fact.get("planned") is None else dict(maximumPhotos=fact["planned"]),
             ),
             **(looked.newest([p["digest"] for p in photos]) if looked else {}),
+            partialGeometry=looked and looked.geometry(),
             reconstructionEvidence=shown,
             operationalStatus=contract.OperationalStatus(
                 status=STATUS.get(fact.get("status", "active"), "USER_FINISHED"),

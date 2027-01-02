@@ -50,7 +50,7 @@ The others show too few markers. This is agreement between two calculations on t
 
 ## What research is told
 
-Each observation holds the pose, lens and sheet, the accepted photos, and the newest food outline, photo quality and distance limits that are ready. They are measured after the answer for a photo is out, so `imageId` may name the photo before. `e06/perception` keeps the numbers, never the outline. When a build is finished, also a refused one, its measured defects go to the provider and into `e06/feedback`. The published release reads none of this yet: it uses only the directions of the photos, and its answer to feedback is recorded as `release_takes_no_feedback`.
+Each observation holds the pose, lens and sheet, the accepted photos, and the newest food outline, photo quality and distance limits that are ready. They are measured after the answer for a photo is out, so `imageId` may name the photo before. `e06/perception` keeps the numbers, never the outline. From three photos on, `partialGeometry` names an estimated shape: the largest one the outlines allow, not a measured surface. Its points stay in memory. When a build is finished, also a refused one, its measured defects go to the provider and into `e06/feedback`. The published release reads none of this yet: it uses only the directions of the photos, and its answer to feedback is recorded as `release_takes_no_feedback`.
 
 What became of each decision goes back too: shown, photo taken, expired, cancelled. When the person presses "I can't get there", the release gets that view as refused and chooses again; the view stays out until the capture ends.
 

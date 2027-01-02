@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 import time
+from hashlib import sha256
 from pathlib import Path
 
 import contract
@@ -45,6 +46,7 @@ class Perception:
         self.ident = ident
         self.photos: dict[str, dict] = {}
         self.size: dict = dict(knowledge="unknown", reason="too_few_photos")
+        self.points = None  # (n, 3) float32, sheet_z_up_mm: skin of the largest shape allowed
         self.limits: dict | None = None
         self.seconds: float | None = None  # for the size
         self.written: tuple = ()  # the photos that the stored record is about
@@ -80,11 +82,23 @@ class Perception:
         if len(good) > MOST:
             good = [good[round(i)] for i in np.linspace(0, len(good) - 1, MOST)]
         seen = [food_view.Seen(self.photos[d]["mask"], *places[d][:4]) for d in good]
-        self.size = food_view.solid(seen, step=STEP)
+        self.size = food_view.solid(seen, step=STEP, points=True)
+        self.points = self.size.pop("points_mm", None)
         _, _, K, _, size = places[ready[-1]]
         stands = [tuple(-places[d][0].T @ places[d][1]) for d in ready]
         self.limits = capture_limits.limits(size, K, food=self.size, positions=stands)
         self.seconds = round(time.perf_counter() - began, 3)
+
+    def geometry(self) -> contract.PartialGeometry | None:
+        """Names the estimated shape. The points stay in memory and are not written."""
+        if self.points is None:
+            return None
+        return contract.PartialGeometry(
+            coordinateFrame="sheet_z_up_mm",
+            source="estimated_from_food_outlines",
+            points=len(self.points),
+            sha256=sha256(self.points.astype("<f4").tobytes()).hexdigest(),
+        )
 
     def newest(self, digests: list[str]) -> dict:
         """The last photo that was looked at. ``imageId`` in it names the photo."""

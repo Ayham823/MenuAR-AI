@@ -286,6 +286,10 @@ class ObserverTest(unittest.TestCase):
         self.assertTrue(last.frameQuality.accepted)
         self.assertEqual(last.frameQuality.imageId, last.foodObservation.imageId)
         self.assertEqual(last.foodObservation.centerFrame, "sheet_z_up_mm")
+        shape = last.partialGeometry
+        self.assertEqual(shape.source, "estimated_from_food_outlines")
+        self.assertEqual(shape.coordinateFrame, "sheet_z_up_mm")
+        self.assertGreater(shape.points, 0)
         self.assertGreater(last.physicalConstraints.distanceLimits.low, 0)
         self.assertEqual(last.physicalConstraints.elevationLimits.low, 22)
         record = self.read("perception")
