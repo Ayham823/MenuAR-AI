@@ -44,7 +44,8 @@ explicit = true
 
 [tool.ruff]
 # The research lab has its own project file and is read-only for product work.
-extend-exclude = ["research"]
+# Preserve the byte-verified historical replay scripts.
+extend-exclude = ["research", "evaluation/product/evidence/pizza-01/replay"]
 target-version = "py312"
 line-length = 100
 

@@ -4,3 +4,8 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.docx binary
+
+# Preserve signed-off byte inventories on Windows.
+evaluation/product/evidence/pizza-01/** -text
+scripts/portable/*.npz binary
+*.cmd text eol=crlf

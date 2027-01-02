@@ -1,5 +1,34 @@
 # MenuAR AI
 
+## Windows x64 quick start | Product and FA-MONBV
+
+Install Git for Windows, Node.js 22.12+ (tested with 22.17.1) and either Python 3 with pip and venv on PATH or uv 0.13.0. Use a short writable folder. Network access is needed for setup. A full Git clone supplies historical engine and research revisions. GitHub ZIP lacks these objects.
+
+```powershell
+git clone -c core.longpaths=true https://github.com/Ayham823/MenuAR-AI.git
+cd MenuAR-AI
+.\MenuAR.cmd setup
+```
+
+Setup creates local Python environments, installs the frontend with npm ci, builds it, checks the four product engines and E06, tests an isolated API, runs the research tests and reproduces the matched PoC-02 report. It installs uv locally if needed. Use a fresh clone, not an existing development checkout with unsaved changes.
+
+| Command | Purpose |
+|---|---|
+| `MenuAR.cmd product` | Product with E06 at http://127.0.0.1:5182/start?guided |
+| `MenuAR.cmd phone` | Private LAN HTTPS with automatic IP detection. Open the printed URL followed by /start?guided. The local certificate is self-signed. |
+| `MenuAR.cmd lab` | Interactive PoC-01 lab |
+| `MenuAR.cmd all` | NBV-00 through NBV-06, PoC-01 snapshots, NBV-05.2 archive audit and replay, matched PoC-02 |
+| `MenuAR.cmd plan` | Recompute camera angles and check the seven historical selections from pizza inputs |
+| `MenuAR.cmd poc02` | Re-evaluate the 22 matched paths using verified stored meshes and measurements |
+| `MenuAR.cmd rebuild` | Expensive optional fresh CPU builds across seven budgets and matched PoC-02, in a new .local/portable/fresh-* folder |
+| `MenuAR.cmd verify` | Repeat readiness checks and tests without reinstalling dependencies |
+
+In PowerShell prefix commands with `.\`. Run one research command at a time. Reports are under `.local/portable/lab/results`. For PoC-02 open the newest `poc02/runs/*/scene.html`. The public [archive](evaluation/product/evidence/pizza-01) contains the original measurements. The generated working copy maps sanitized plan identifiers to local cache identifiers and records the mapping in relocation.json. It retains original fingerprints, verifies mesh hashes and compares paired.csv and per_view.csv against the archived run. It never writes into research/. The experiments share camera calibration and geometry.
+
+The additional pancake simulation pack under scripts/portable is derived from Kenney Food Kit (CC0), checked against the digest in nbv05_viewer.py. Local accounts, TLS keys, private databases and unrelated optional training datasets are not transferred. No phone is needed for offline replay.
+
+
+
 Research project: reconstruct real food from multiple images, guide the next camera view, learn food-specific reconstruction and scale, and eventually provide true-scale AR.
 
 **Development resumed on 25 December 2026 on the whole project.** [CR-019](docs/00-project/CR-019-PARALLEL-FRAMEWORK.md) is the approved framework and [NEXT_WORK](NEXT_WORK.md) lists the tasks. [PROJECT_STATUS](PROJECT_STATUS.md) says what works and what does not. The last stable version is v0.1.0 of 24 December. All levels, experiments and results are kept. [Project Home #189](https://github.com/Ayham823/MenuAR-AI/issues/189) is the live authority. Data acquisition, weight use, real capture, training, publication and stage changes each need a recorded release.
