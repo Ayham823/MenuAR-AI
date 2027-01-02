@@ -4,17 +4,18 @@ import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { EngineOption } from "../../contracts/services";
 import type { CaptureSession, Id, ModelVersion } from "../../contracts/types";
-import { Button, Confirm, IconButton, LinkButton, Loaded, Notice, useAction, usePageTitle, useToast } from "../../design";
+import { Button, Checkbox, Confirm, IconButton, LinkButton, Loaded, Notice, useAction, usePageTitle, useToast } from "../../design";
 import { t } from "../../i18n";
 import { beginCapture, engineFor, returnTo } from "../../lib/direct";
 import { canBuild } from "../../lib/engines";
 import { dateTime } from "../../lib/format";
 import { useAccountChange, useRefresh, useServices } from "../../services";
-import { useFeatures, useModel, useSessions } from "../../services/hooks";
+import { useFeatures, useJob, useModel, useSessions } from "../../services/hooks";
 import { ArLauncher, SizeStatement, useArCapability } from "../viewer/ArLauncher";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
 import { AgreeStart, Intro } from "./intro";
 import { giveConsent } from "./photos";
+import { keepRecord } from "./recorder";
 import "./capture.css";
 
 /** The first screen says everything a person has to know. Nothing is made or saved before they agree. */
@@ -28,10 +29,11 @@ export function StartPage() {
     <Loaded of={[state]}>{(now) => <Begin {...now} />}</Loaded></main></div>;
 }
 function Begin({ known, engines }: { known: boolean; engines: readonly EngineOption[] }) {
-  const services = useServices(), change = useAccountChange(), go = useNavigate(), { busy, run } = useAction(), guided = useSearchParams()[0].has("guided"), engine = engineFor(engines, guided);
-  const start = () => run(() => beginCapture(services, guided), async (session) => { giveConsent(session.id); await change(); go(`/start/${session.id}`, { state: { agreed: true } }); }, { unavailable: "direct.unavailable", conflict: "direct.full" });
+  const services = useServices(), change = useAccountChange(), go = useNavigate(), { busy, run } = useAction(), guided = useSearchParams()[0].has("guided"), engine = engineFor(engines, guided), [recording, setRecording] = useState(false);
+  const start = () => run(() => beginCapture(services, guided), async (session) => { giveConsent(session.id); if (guided) keepRecord(session.id, recording); await change(); go(`/start/${session.id}`, { state: { agreed: true } }); }, { unavailable: "direct.unavailable", conflict: "direct.full" });
   return <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><Intro walk={engine?.walk} photos={engine?.photos ?? 0} real={services.kind === "http"} guided={guided} />
     {services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}
+    {guided && services.captureSessions.experiment && <div className="consent"><Checkbox label={t("record.label")} hint={t("record.detail")} checked={recording} onChange={(event) => setRecording(event.target.checked)} /></div>}
     <AgreeStart walk={engine?.walk} busy={busy} onStart={start} />
     {known && <Earlier />}</section>;
 }
@@ -55,6 +57,12 @@ export const AllCaptures = () => <LinkButton look="night" to="/start">{t("direct
 export function DirectModel({ modelId }: { modelId: Id }) {
   const model = useModel(modelId);
   return <Loaded of={[model]}>{(item) => <Shown model={item} />}</Loaded>;
+}
+/** The models of this capture from before more photos were added, to look at beside the new one. */
+export function EarlierModels({ jobs }: { jobs: Id[] }) {
+  const [shown, setShown] = useState<Id | null>(null), job = useJob(shown);
+  return <div className="stack"><h3>{t("result.earlier")}</h3><div className="row">{jobs.map((id, i) => <Button key={id} look="night" aria-pressed={shown === id} onClick={() => setShown(shown === id ? null : id)}>{t("result.version", { number: i + 1 })}</Button>)}</div>
+    {shown && job.data && (job.data.modelId ? <DirectModel modelId={job.data.modelId} /> : <p className="small">{t("result.versionFailed")}</p>)}</div>;
 }
 function Shown({ model }: { model: ModelVersion }) {
   const viewer = useRef<ViewerHandle>(null), [status, setStatus] = useState<string | null>(null), able = useArCapability(model);

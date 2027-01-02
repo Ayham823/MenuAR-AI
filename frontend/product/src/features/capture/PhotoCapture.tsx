@@ -1,4 +1,4 @@
-import { Camera, Check, CircleAlert, ImagePlus, Layers, Pause, Play, SwitchCamera, VideoOff, WifiOff, X } from "lucide-react";
+import { Camera, Check, CircleAlert, ImagePlus, Layers, Pause, Play, SwitchCamera, Undo2, VideoOff, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CaptureSession, Dish, ExperimentalAdvice, GuidanceCode, GuidanceConnection, GuidanceEvent } from "../../contracts/types";
 import { Button, Checkbox, Confirm, Dialog, IconButton, Notice, Progress, errorText, useAction } from "../../design";
@@ -21,7 +21,7 @@ export function Consent({ session, detail, children }: { session: CaptureSession
 }
 
 /** What a refused photo needs. The server checks brightness, detail and exact repeats, nothing else. */
-const REASON: Partial<Record<GuidanceCode, TextKey>> = { improve_light: "refused.light", tracking_lost: "refused.detail", extra_view: "refused.repeat", too_blurry: "guide.too_blurry" };
+const REASON: Partial<Record<GuidanceCode, TextKey>> = { improve_light: "refused.light", tracking_lost: "refused.detail", extra_view: "refused.repeat", too_blurry: "guide.too_blurry", farther: "guided.farther" };
 export const refusedText = (code: GuidanceCode | null) => t((code && REASON[code]) || "refused.other");
 
 /** Why there is no picture from the camera. `files` says that picture files can be chosen instead. */
@@ -56,7 +56,7 @@ function PlainCapture({ session, dish, held, onDone, event, connection, photos, 
   const services = useServices(), features = useFeatures(), { busy, run } = useAction(), { asleep, offline } = usePresence();
   const [paused, setPaused] = useState(false), [ending, setEnding] = useState(false), [queue, setQueue] = useState<{ done: number; of: number } | null>(null), [fileError, setFileError] = useState<string | null>(null);
   const camera = useCamera(!paused && !asleep && !held), files = useRef<HTMLInputElement>(null), alive = useRef(true);
-  const engine = engineOf(features, session), taken = Math.max(photos.counts.acceptedCount, event?.viewpoints.filter((point) => point.state === "accepted").length ?? 0), total = session.plannedCount, minimum = engine?.minimum ?? 1, place = nextInRound(engine, taken);
+  const engine = engineOf(features, session), taken = photos.counts.acceptedCount, total = session.plannedCount, minimum = engine?.minimum ?? 1, place = nextInRound(engine, taken);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const over = photos.counts.status === "incomplete" || event?.action === "stop_incomplete" || event?.action === "stop_complete";
   useEffect(() => { if (!over) return; const timer = setTimeout(onDone, 900); return () => clearTimeout(timer); }, [over, onDone]); // Long enough to see the last answer.
@@ -103,6 +103,8 @@ function PlainCapture({ session, dish, held, onDone, event, connection, photos, 
       <Button look="night" disabled={taken < minimum || blocked} onClick={() => setEnding(true)}>{t("photos.finish")}</Button></div>
     <div className="source">{taken < minimum && <p className="small">{t("photos.minimum", { count: minimum })}</p>}
       <div className="row"><input ref={files} type="file" hidden multiple data-testid="frame-input" accept={IMAGE_TYPES.join(",")} onChange={(event) => void addFiles(event.target.files)} /><Button look="night" disabled={blocked} onClick={() => files.current?.click()}><ImagePlus size={18} aria-hidden />{t("photos.files")}</Button>{before && camera.state === "live" && <Button look="night" aria-pressed={ghost} onClick={() => setGhost(!ghost)}><Layers size={18} aria-hidden />{t(ghost ? "photos.ghostOff" : "photos.ghostOn")}</Button>}{camera.canSwitch && <IconButton look="night" label={t("capture.switch")} icon={SwitchCamera} onClick={camera.next} />}</div>
+      {photos.undo && taken > 0 && <Button look="night" disabled={blocked} onClick={() => run(photos.undo!, undefined, { conflict: "photos.undoFailed" })}><Undo2 size={18} aria-hidden />{t("photos.undo")}</Button>}
+      {onGuided && <p className="small">{t("guided.off")}</p>}
       {onGuided && <Button look="night" disabled={photos.sending || Boolean(queue)} onClick={onGuided}>{t("guided.back")}</Button>}
       {fileError && <Notice tone="bad" role="alert">{fileError}</Notice>}
       {connection === "interrupted" && !offline && <p className="small" role="status">{t("photos.reconnecting")}</p>}

@@ -1,4 +1,4 @@
-import type { DecisionAnswer, DecisionReport, SheetPose } from "./e06";
+import type { DecisionAnswer, DecisionReport, SheetPose, Experiment, ExperimentRecord } from "./e06";
 import type { ResearchResults,
   Account, CapturePhoto, CaptureSession, Category, Defect, Dish, DishImage, DishInput, GuidanceConnection, GuidanceEvent, Id,
   ModelVersion, PublicationState, PublicMenu, ReconstructionJob, Restaurant, RestaurantInput,
@@ -67,11 +67,18 @@ export interface CaptureSessionService {
   addFrame?(id: Id, image: Blob, answers?: FrameAnswer): Promise<CaptureSession>;
   /** Tells the server what became of a research decision on this phone. The server checks it again. */
   report?(id: Id, event: DecisionReport): Promise<DecisionAnswer>;
+  /** Takes one accepted photo back while the capture is open. The server keeps the file but uses it no more. `position` comes from `photos`. */
+  withdraw?(id: Id, position: number): Promise<CaptureSession>;
+  /** Opens an ended capture for more photos. What was built before stays as it is. */
+  resume?(id: Id): Promise<CaptureSession>;
+  /** Starts or stops the record of an experiment, which needs the person's own agreement. */
+  experiment?(id: Id, setup: Experiment): Promise<unknown>;
+  records?(id: Id, records: ExperimentRecord[]): Promise<unknown>;
   /** The photos the capture kept, for its owner. Absent in the simulator. */
   photos?(id: Id): Promise<CapturePhoto[]>;
 }
-/** The research decision that a photo carries out, and where the phone was at that moment. */
-export interface FrameAnswer { decisionId: string; pose: SheetPose }
+/** Where the phone was at that moment, and the research decision that the photo carries out, if any. */
+export interface FrameAnswer { decisionId?: string; pose: SheetPose }
 /** Commands the interface may send. None of them chooses a viewpoint. */
 export type GuidanceCommand =
   | { type: "shutter" }

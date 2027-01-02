@@ -113,6 +113,40 @@ describe("guidance socket", () => {
     expect(seen).toEqual([1, 3, 5]);
     expect(links).toEqual(["connecting", "live", "interrupted", "live", "closed"]);
   });
+  it("asks over plain requests when the server answers but its socket never opens, as Safari on an iPhone may do", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const asked: string[] = [], seen: number[] = [], links: string[] = [], waiting: ((response: Response) => void)[] = [];
+    const channel = createHttpServices("https://api.example/product/", (async (url: string) => {
+      const path = url.split("/capture-sessions/")[1]!;
+      if (!path.includes("guidance")) return reply(200, { status: "active" });
+      asked.push(path);
+      return new Promise<Response>((done) => waiting.push(done));
+    }) as typeof fetch).guidance.connect("s1", { event: (event) => seen.push(event.sequence), connection: (state) => links.push(state) });
+    FakeSocket.all[0]!.onclose!();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(FakeSocket.all.length).toBe(1);
+    expect(asked).toEqual(["s1/guidance"]);
+    waiting[0]!(await reply(200, { mark: "a b", event: { sessionId: "s1", sequence: 4 } }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked[1]).toBe("s1/guidance?after=a%20b");
+    waiting[1]!(new Response(null, { status: 204 })); // At once, so the next question waits a little.
+    await vi.advanceTimersByTimeAsync(900);
+    expect(asked.length).toBe(2);
+    await vi.advanceTimersByTimeAsync(200);
+    waiting[2]!(await reply(200, { mark: "c", event: { sessionId: "s1", sequence: 3 } })); // Late.
+    await vi.advanceTimersByTimeAsync(0);
+    waiting[3]!(await reply(503));
+    await vi.advanceTimersByTimeAsync(600);
+    waiting[4]!(await reply(200, { mark: "d", event: { sessionId: "s1", sequence: 5 } }));
+    await vi.advanceTimersByTimeAsync(0);
+    channel.close();
+    waiting[5]!(await reply(200, { mark: "e", event: { sessionId: "s1", sequence: 6 } }));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(seen).toEqual([4, 5]);
+    expect(asked.length).toBe(6);
+    expect(links).toEqual(["connecting", "interrupted", "live", "interrupted", "live", "closed"]);
+  });
   it.each([[() => reply(404), "gone"], [() => reply(200, { status: "cancelled" }), "cancelled"]])("stops asking when the capture is %s", async (response) => {
     vi.useFakeTimers();
     vi.stubGlobal("WebSocket", FakeSocket);

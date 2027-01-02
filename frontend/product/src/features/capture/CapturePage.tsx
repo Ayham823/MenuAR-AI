@@ -11,7 +11,7 @@ import { useAccount, useDish, useEngines, useFeatures, useJob, useSession } from
 import { StartCapture } from "../studio/work";
 import { ModelViewer, type ViewerHandle } from "../viewer/ModelViewer";
 import { PROBLEM, useCamera } from "./camera";
-import { AllCaptures, Another, DirectModel } from "./direct";
+import { AllCaptures, Another, DirectModel, EarlierModels } from "./direct";
 import { useGuidance } from "./guidance";
 import { AgreeStart, consentText, Intro } from "./intro";
 import { Consent, PhotoCapture } from "./PhotoCapture";
@@ -48,7 +48,7 @@ function Flow({ session, dish, direct }: { session: CaptureSession; dish: Dish; 
     <header className="capture-top"><IconButton look="night" label={t("capture.exit")} icon={X} onClick={() => (stage === "live" ? setLeaving(true) : void leave())} /><h1 className="truncate">{direct ? t("direct.title") : dish.name}</h1><span style={{ width: 44 }} /></header>
     {stage === "intro" && <section className="capture-panel"><h2>{t("capture.introTitle")}</h2><Intro walk={walk} photos={session.plannedCount} card={Boolean(session.sizeCardMm)} real={real} />{real && !direct && <div className="engine-note"><strong>{engineTitle(session.scenario)}</strong><p className="small">{engineText(session.scenario)?.limits}</p></div>}{services.simulator && <Notice tone="warn">{t("capture.simulatedNote")}</Notice>}{session.acceptedCount > 0 && <p>{t("sessions.photos", { done: session.acceptedCount, total: session.plannedCount })}</p>}{direct && !hasConsent(session.id) ? <AgreeStart walk={walk} busy={busy} onStart={() => { giveConsent(session.id); void start(); }} /> : real && !direct ? <Consent session={session} detail={consentText(walk)}>{(ready, agree) => <Button look="lime" busy={busy} disabled={!ready} onClick={() => { agree(); void start(); }}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</Consent> : <Button look="lime" busy={busy} onClick={start}>{t(session.acceptedCount ? "capture.resume" : "capture.start")}</Button>}</section>}
     {stage === "live" && (real && walk ? <WalkCapture session={session} dish={dish} plan={walk} held={leaving} onDone={finishPhotos} /> : real ? <PhotoCapture session={session} dish={dish} held={leaving} onDone={finishPhotos} /> : <Live session={session} dish={dish} held={leaving} onDone={finish} />)}
-    {stage === "done" && <Result session={session} dish={dish} direct={direct} fresh={fresh} complete={last ? last.action === "stop_complete" : session.status === "completed"} />}
+    {stage === "done" && <Result session={session} dish={dish} direct={direct} fresh={fresh} onMore={() => void refresh().then(() => setStage("live"))} complete={last ? last.action === "stop_complete" : session.status === "completed"} />}
     <Confirm open={leaving} danger={false} busy={busy} title={t("capture.exitTitle")} detail={t("capture.exitDetail")} confirm={t("capture.exitConfirm")} onClose={() => setLeaving(false)} onConfirm={leave} />
   </>;
 }
@@ -111,7 +111,7 @@ function SimulatedView({ dish, event }: { dish: Dish; event: GuidanceEvent }) {
   return <div className="simulated" inert><ModelViewer ref={viewer} model={model} name={dish.name} /></div>;
 }
 
-function Result({ session, dish, direct, fresh, complete }: { session: CaptureSession; dish: Dish; direct: boolean; fresh: boolean; complete: boolean }) {
+function Result({ session, dish, direct, fresh, complete, onMore }: { session: CaptureSession; dish: Dish; direct: boolean; fresh: boolean; complete: boolean; onMore(): void }) {
   const services = useServices(), refresh = useRefresh(), { busy, run } = useAction(), [started, setStarted] = useState<string | null>(null), jobId = started ?? session.jobId, job = useJob(jobId), [again, setAgain] = useState(false), current = job.data, title = useRef<HTMLHeadingElement>(null);
   const features = useFeatures(), engine = engineOf(features, session), enough = canBuild(features, session);
   const phase = session.status === "cancelled" && !jobId ? "discarded" : !jobId ? (complete ? "complete" : engine && enough ? "ready" : "incomplete") : (current?.status ?? "queued");
@@ -120,8 +120,12 @@ function Result({ session, dish, direct, fresh, complete }: { session: CaptureSe
   const retry = () => run(() => services.reconstruction.retry(current!.id), (next) => { setStarted(next.id); void refresh(); }), problem = current?.error && jobProblem(current.error);
   const begun = useRef(false), beginBuild = useEffectEvent(() => { if (direct && fresh && !begun.current) { begun.current = true; void build(); } });
   useEffect(() => { if (phase === "ready" || phase === "complete") beginBuild(); }, [phase]); // Without the restaurant around it, a capture has only one next step.
+  const further = services.captureSessions.resume && session.status !== "cancelled" && session.acceptedCount > 0 && session.acceptedCount < (session.maximumPhotos ?? 0) && phase !== "queued" && phase !== "running", earlier = [...new Set((session.corrections ?? []).map((item) => item.after).filter((id): id is string => id !== null && id !== jobId))];
+  const more = () => run(() => services.captureSessions.resume!(session.id), onMore, { conflict: "result.moreBusy" });
   const repeat = DIRECT && direct ? <Another guided={!engine?.walk} /> : <Button look="night" onClick={() => setAgain(true)}>{t("result.again")}</Button>, h = (key: TextKey) => <h2 ref={title} tabIndex={-1}>{t(key)}</h2>;
+  const end = session.operationalStatus === "RESEARCH_COMPLETE" ? "result.byResearch" : session.operationalStatus === "OPERATIONAL_LIMIT_REACHED" ? (session.stop?.detail && session.stop.detail !== "photo_plan_full" ? "result.byTechnical" : "result.byLimit") : session.operationalStatus === "USER_FINISHED" ? "result.byYou" : null;
   return <section className="capture-panel result">
+    {end && (phase === "ready" || phase === "incomplete" || phase === "complete") && <p className="small" data-end={session.operationalStatus}>{t(end)}</p>}
     {phase === "complete" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("guide.complete")}<p>{t("result.completeDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button></>}
     {phase === "discarded" && <>{h("result.discarded")}<p>{t("result.discardedDetail")}</p>{repeat}</>}
     {phase === "ready" && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.enough")}<p>{t("result.enoughDetail", { count: session.acceptedCount })}</p><Button look="lime" busy={busy} onClick={build}>{t("result.build")}</Button>{repeat}</>}
@@ -131,6 +135,8 @@ function Result({ session, dish, direct, fresh, complete }: { session: CaptureSe
     {phase === "succeeded" && !direct && <><CircleCheckBig size={64} className="good" aria-hidden />{h("result.ready")}<p>{t("result.readyDetail")}</p><LinkButton look="lime" to={`/studio/models/${current!.modelId}`}>{t("result.review")}</LinkButton></>}
     {phase === "failed" && <><CircleAlert size={64} className="poor" aria-hidden />{h("result.failed")}<p>{problem!.what} {direct ? t("direct.failed") : problem!.fix}</p>{current!.error!.retryable ? <Button look="lime" busy={busy} onClick={retry}>{t("common.retry")}</Button> : null}{repeat}</>}
     {phase === "cancelled" && <>{h("result.cancelled")}<Button look="lime" busy={busy} onClick={retry}>{t("result.build")}</Button>{repeat}</>}
+    {further && <><Button look="night" busy={busy} onClick={more}>{t("result.more")}</Button><p className="small">{t("result.moreDetail", { done: session.acceptedCount, most: session.maximumPhotos! })}</p></>}
+    {phase === "succeeded" && earlier.length > 0 && (DIRECT && direct ? <EarlierModels jobs={earlier} /> : <LinkButton look="night" to={`/studio/models/compare/${dish.id}`}>{t("result.compare")}</LinkButton>)}
     {again && <StartCapture open dishId={dish.id} onClose={() => setAgain(false)} />}
   </section>;
 }

@@ -60,17 +60,17 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
     connect(sessionId, listener) {
       const url = new URL(`${root}/capture-sessions/${e(sessionId)}/guidance`, window.location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      let socket: WebSocket, closed = false, wait = 500, timer: ReturnType<typeof setTimeout>, last = 0;
+      let socket: WebSocket, closed = false, wait = 500, timer: ReturnType<typeof setTimeout>, last = 0, opened = false, refused = false, asking = false;
       const stop = () => { closed = true; clearTimeout(timer); window.removeEventListener("offline", drop); window.removeEventListener("online", again); };
       const lose = () => { clearTimeout(timer); listener.connection("interrupted"); timer = setTimeout(again, wait); wait = Math.min(wait * 2, 8000); };
       // A socket that lost its network can stay "open" for minutes.
-      const drop = () => { socket.onclose = null; socket.close(); lose(); };
+      const drop = () => { if (asking) return; socket.onclose = null; socket.close(); lose(); };
       /** The browser hides why a socket was refused, so ask before trying again. */
       const again = async () => {
         clearTimeout(timer);
-        if (closed || socket.readyState <= 1 && socket.onclose) return;
+        if (closed || asking || socket.readyState <= 1 && socket.onclose) return;
         try {
-          if ((await get<CaptureSession>(`/capture-sessions/${e(sessionId)}`)).status !== "cancelled") { if (!closed) open(); return; }
+          if ((await get<CaptureSession>(`/capture-sessions/${e(sessionId)}`)).status !== "cancelled") { if (!closed) { if (refused) void ask(); else open(); } return; }
         } catch (error) {
           if (closed) return;
           if (error instanceof ServiceError && error.code === "unavailable") return lose();
@@ -78,17 +78,47 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
         stop();
         listener.connection("closed");
       };
+      const hear = (event: GuidanceEvent) => {
+        if (event.sessionId !== sessionId || event.sequence <= last) return; // Late or foreign event.
+        last = event.sequence;
+        listener.event(event);
+      };
+      /**
+       * Safari on an iPhone refuses a socket to a server with a self-signed certificate, although the person accepted the page.
+       * When the server answers but its socket never opened, the same events come over plain requests: each waits until something is new.
+       */
+      const ask = async () => {
+        if (asking || closed) return;
+        asking = true;
+        let mark = "", live = false;
+        while (!closed) {
+          const begun = performance.now();
+          try {
+            const answer = await get<{ mark: string; event: GuidanceEvent } | undefined>(`/capture-sessions/${e(sessionId)}/guidance${mark ? `?after=${e(mark)}` : ""}`);
+            if (closed) return;
+            if (!live) { live = true; wait = 500; listener.connection("live"); }
+            if (answer) { mark = answer.mark; hear(answer.event); } else if (performance.now() - begun < 1000) await new Promise((done) => setTimeout(done, 1000)); // A server that does not wait is not asked without end.
+          } catch (error) {
+            if (closed) return;
+            if (!(error instanceof ServiceError) || !["unavailable", "busy"].includes(error.code)) { stop(); listener.connection("closed"); return; }
+            live = false;
+            listener.connection("interrupted");
+            await new Promise((done) => setTimeout(done, wait));
+            wait = Math.min(wait * 2, 8000);
+          }
+        }
+      };
       const open = () => {
         socket = new WebSocket(url);
-        socket.onopen = () => { wait = 500; listener.connection("live"); };
+        const own = socket, late = setTimeout(() => { if (own.readyState === 0 && own.onclose) { refused = !opened; own.onclose = null; own.close(); if (!closed) lose(); } }, 4000);
+        socket.onopen = () => { clearTimeout(late); opened = true; wait = 500; listener.connection("live"); };
         socket.onmessage = (message) => {
-          const event = JSON.parse(String(message.data)) as GuidanceEvent;
-          if (event.sessionId !== sessionId || event.sequence <= last) return; // Late or foreign event.
-          last = event.sequence;
-          listener.event(event);
+          hear(JSON.parse(String(message.data)) as GuidanceEvent);
         };
         socket.onclose = () => {
-          socket.onclose = null;
+          clearTimeout(late);
+          own.onclose = null;
+          refused = !opened;
           if (!closed) lose();
         };
       };
@@ -122,7 +152,7 @@ export function createHttpServices(baseUrl: string, fetcher: typeof fetch = fetc
       removeImage: (id, imageId) => request("DELETE", `/dishes/${e(id)}/images/${e(imageId)}`),
       setCover: (id, imageId) => request("PUT", `/dishes/${e(id)}/cover`, { imageId }),
     },
-    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine, sizeCardMm }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}), ...(sizeCardMm ? { sizeCardMm } : {}) }), addFrame: (id, image, answers) => { const form = picture(image, "photo.jpg"); if (answers) { form.set("decisionId", answers.decisionId); form.set("pose", JSON.stringify(answers.pose)); } return request("POST", `/capture-sessions/${e(id)}/frames`, form, keyOf(image)); }, report: (id, event) => post(`/capture-sessions/${e(id)}/decision-events`, event), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
+    captureSessions: { list: () => get("/capture-sessions"), get: (id) => get(`/capture-sessions/${e(id)}`), create: ({ dishId, engine, sizeCardMm }) => post("/capture-sessions", { dishId, ...(engine ? { engine } : {}), ...(sizeCardMm ? { sizeCardMm } : {}) }), addFrame: (id, image, answers) => { const form = picture(image, "photo.jpg"); if (answers) { if (answers.decisionId) form.set("decisionId", answers.decisionId); form.set("pose", JSON.stringify(answers.pose)); } return request("POST", `/capture-sessions/${e(id)}/frames`, form, keyOf(image)); }, withdraw: (id, position) => post(`/capture-sessions/${e(id)}/frames/${position}/withdraw`), resume: (id) => post(`/capture-sessions/${e(id)}/continue`), experiment: (id, setup) => post(`/capture-sessions/${e(id)}/experiment`, setup), records: (id, records) => post(`/capture-sessions/${e(id)}/records`, { records }), report: (id, event) => post(`/capture-sessions/${e(id)}/decision-events`, event), remove: (id) => drop(`/capture-sessions/${e(id)}`), photos: (id) => get(`/capture-sessions/${e(id)}/frames`), setStatus: (id, status) => request("PATCH", `/capture-sessions/${e(id)}`, { status }) },
     guidance,
     research: { e06: () => get("/research/e06") },
     reconstruction: { list: () => get("/jobs"), get: (id) => get(`/jobs/${e(id)}`), start: (sessionId) => post("/jobs", { sessionId }), retry: (id) => post(`/jobs/${e(id)}/retry`), cancel: (id) => post(`/jobs/${e(id)}/cancel`), engines: async () => (await get<ServerEngine[]>("/engines")).toSorted((a, b) => Number(b.default) - Number(a.default)).map(engine) },

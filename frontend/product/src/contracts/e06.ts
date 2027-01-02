@@ -1,4 +1,4 @@
-/** The parts of integration/e06/contract.py (version 1.0) that the phone reads or sends. tests/product_ui/unit/e06.test.ts checks the names against contract.schema.json. */
+/** The parts of integration/e06/contract.py (version 1.0) that the phone reads or sends. tests/product_ui/unit/follow.test.ts checks the names against contract.schema.json. */
 export type Knowledge = "measured" | "estimated" | "reconstructed" | "unknown";
 export type Frame = "sheet_z_up_mm" | "display_z_up";
 export type Vector = [number, number, number];
@@ -44,7 +44,12 @@ export interface Decision {
   strategy: string;
   action: "MOVE_TO_TARGET" | "STOP";
   targetPose: { coordinateFrame: Frame; azimuth: number; elevation: number; distance: number | null } | null;
+  /** The next five are shown as research sent them and never worked out here. Today's release sends none of them. */
   coverageEstimate: number | null;
+  unseenRegions?: Vector[] | null;
+  expectedGain?: number | null;
+  stoppingReason?: string | null;
+  explanation?: string | null;
   issuedAt: number;
   validUntil: number;
 }
@@ -57,5 +62,13 @@ export interface Research {
   unavailable: string | null;
   calibration: Calibration | null;
 }
+/** Names of contract.py for a capture's state as the product sees it. */
+export type OperationalStatus = "CAPTURING" | "CAPTURE_PAUSED" | "RESEARCH_COMPLETE" | "USER_FINISHED" | "USER_CANCELLED" | "OPERATIONAL_LIMIT_REACHED" | "DEVICE_UNAVAILABLE" | "PROVIDER_UNAVAILABLE";
+export type ExperimentMode = "MANUAL" | "GUIDED_MANUAL" | "GUIDED_AUTOMATIC" | "CONTINUOUS_WALK" | "RESEARCH_EXPERIMENTAL";
+/** What the phone tells about itself once the person agreed to the experiment record. */
+export type Experiment = { consent: true; mode: ExperimentMode; tracking: TrackingMode; device: Record<string, number | boolean | string> } | { consent: false };
+export type ExperimentRecord =
+  | ({ kind: "pose"; at: number } & Pick<SheetPose, "knowledge" | "coordinateFrame" | "azimuth" | "elevation" | "distance" | "trackingConfidence" | "markers" | "reprojectionError" | "calibrationId" | "reason">)
+  | { kind: "instruction" | "camera"; at: number; code: string };
 export interface DecisionReport { decisionId: string; event: DecisionState | "CANCELLED"; pose?: SheetPose }
 export interface DecisionAnswer { decisionId: string; accepted: boolean; state: string; reason: string | null }

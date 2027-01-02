@@ -10,8 +10,8 @@ export const TRACK_SIDE = 720;
  * Sends small grey-ready pictures of the live camera to the tracker, one at a time: while one is being read, new ones are skipped.
  * They never leave this device and are not kept. `onResult` gets each answer with its age in milliseconds.
  */
-export function useTracking(video: RefObject<HTMLVideoElement | null>, on: boolean, calibration: Calibration | null, clock: () => number, onResult: (result: Tracked, age: number) => void) {
-  const [broken, setBroken] = useState(false), worker = useRef<Worker | null>(null), told = useEffectEvent(onResult), serverTime = useEffectEvent(clock), name = calibration?.calibrationId, given = useRef(calibration);
+export function useTracking(video: RefObject<HTMLVideoElement | null>, on: boolean, calibration: Calibration | null, clock: () => number, onResult: (result: Tracked, age: number) => void, onShown: (total: number) => void) {
+  const [broken, setBroken] = useState(false), worker = useRef<Worker | null>(null), told = useEffectEvent(onResult), count = useEffectEvent(onShown), serverTime = useEffectEvent(clock), name = calibration?.calibrationId, given = useRef(calibration);
   given.current = calibration;
   useEffect(() => {
     if (!on) return;
@@ -36,6 +36,8 @@ export function useTracking(video: RefObject<HTMLVideoElement | null>, on: boole
       }
       if (live) next = requestAnimationFrame(look);
     };
+    const counted = video.current, shown = (_: number, { presentedFrames }: { presentedFrames: number }) => { if (!live) return; count(presentedFrames); counted!.requestVideoFrameCallback(shown); };
+    if (counted && "requestVideoFrameCallback" in counted) counted.requestVideoFrameCallback(shown);
     next = requestAnimationFrame(look);
     return () => { live = false; cancelAnimationFrame(next); own.terminate(); worker.current = null; canvas.width = canvas.height = 0; };
   }, [on, video]);

@@ -9,6 +9,8 @@ import type { Tracked } from "./sheet/tracker";
 export const LIMITS = {
   /** Degrees between the phone and the target. The server refuses more than ten. */
   arriveDeg: 7, leaveDeg: 9,
+  /** Share of the asked distance. Only used when research names one. */
+  arriveShare: 0.12, leaveShare: 0.16,
   /** Below this the place is too unsure to claim an arrival. */
   confidence: 0.5,
   /** Share of the picture that may pass in a second, and how long the phone must be that still. */
@@ -25,9 +27,9 @@ export const LIMITS = {
 export type Instruction =
   | "waiting" | "unavailable" | "other_frame" | "find_sheet" | "unsure" | "dark" | "bright"
   | "right" | "right_little" | "left" | "left_little" | "raise" | "lower"
-  | "closer" | "farther" | "whole_dish" | "hold_still" | "reached";
+  | "closer" | "farther" | "back_off" | "whole_dish" | "hold_still" | "reached";
 export type Tone = "ready" | "adjust" | "invalid" | "unknown";
-export const TONE: Record<Instruction, Tone> = { waiting: "unknown", unavailable: "unknown", other_frame: "unknown", find_sheet: "invalid", unsure: "adjust", dark: "invalid", bright: "invalid", right: "adjust", right_little: "adjust", left: "adjust", left_little: "adjust", raise: "adjust", lower: "adjust", closer: "adjust", farther: "invalid", whole_dish: "invalid", hold_still: "adjust", reached: "ready" };
+export const TONE: Record<Instruction, Tone> = { waiting: "unknown", unavailable: "unknown", other_frame: "unknown", find_sheet: "invalid", unsure: "adjust", dark: "invalid", bright: "invalid", right: "adjust", right_little: "adjust", left: "adjust", left_little: "adjust", raise: "adjust", lower: "adjust", closer: "adjust", back_off: "adjust", farther: "invalid", whole_dish: "invalid", hold_still: "adjust", reached: "ready" };
 
 /** What the capture looks like now, as the last guidance event told it. */
 export interface Now { stateRevision: number; capturesSha256: string; clock: number }
@@ -42,6 +44,8 @@ export function refusal(decision: Decision, calibration: Calibration | null, now
 export const followed = (research: Research | null | undefined, now: Now) => { const found = research?.decision; return found && found.action === "MOVE_TO_TARGET" && !refusal(found, research.calibration, now) ? found : null; };
 
 export interface Offset { /** Degrees along the circle around the food. To the person's right is positive. */ turn: number; /** Degrees up. */ rise: number; /** Degrees between both directions. */ total: number }
+/** Share by which the phone is too far away (positive) or too near. Null when research named no distance. */
+export const distanceOff = (target: { distance: number | null }, place: { distance: number | null }) => (target.distance && place.distance ? place.distance / target.distance - 1 : null);
 export function offsetTo(target: { azimuth: number; elevation: number }, place: { azimuth: number; elevation: number }): Offset {
   const r = Math.PI / 180, turn = ((target.azimuth - place.azimuth + 540) % 360) - 180, rise = target.elevation - place.elevation;
   const cosine = Math.sin(target.elevation * r) * Math.sin(place.elevation * r) + Math.cos(target.elevation * r) * Math.cos(place.elevation * r) * Math.cos(turn * r);
@@ -58,7 +62,10 @@ export function instructionFor({ decision, unavailable, tracked, lost, arrived, 
   if (!pose || pose.azimuth === null || pose.elevation === null) return lost || !before ? "find_sheet" : before === "reached" ? "hold_still" : before;
   if (!arrived) {
     const off = offsetTo(decision.targetPose, { azimuth: pose.azimuth, elevation: pose.elevation }), flat = Math.cos((Math.min(Math.max(pose.elevation, 0), 90) * Math.PI) / 180);
-    if (off.total <= LIMITS.arriveDeg) return "unsure"; // Near enough, but the place is not sure enough to say so.
+    if (off.total <= LIMITS.arriveDeg) {
+      const far = distanceOff(decision.targetPose, pose);
+      return far !== null && Math.abs(far) > LIMITS.arriveShare ? (far > 0 ? "closer" : "back_off") : "unsure"; // Near enough, but the place is not sure enough to say so.
+    }
     const across = Math.abs(off.turn) * flat, up = Math.abs(off.rise), rising = before === "raise" || before === "lower";
     // Nearly above the food the way around it means little, so the height comes first.
     if (up > LIMITS.arriveDeg / 2 && (up * (rising ? 1.4 : 1) > across * (rising ? 1 : 1.4) || across < LIMITS.arriveDeg / 2)) return off.rise > 0 ? "raise" : "lower";
@@ -90,7 +97,8 @@ export class Follower {
     if (known && tracked.speed !== null && tracked.speed <= LIMITS.still) this.#stillSince ??= time; else this.#stillSince = null;
     this.still = this.#stillSince !== null && time - this.#stillSince >= LIMITS.stillMs;
     this.offset = target && known && target.coordinateFrame === pose.coordinateFrame ? offsetTo(target, { azimuth: pose.azimuth!, elevation: pose.elevation! }) : null;
-    if (this.offset) this.arrived = this.offset.total <= (this.arrived ? LIMITS.leaveDeg : LIMITS.arriveDeg) && (pose!.trackingConfidence ?? 0) >= LIMITS.confidence;
+    const far = this.offset && distanceOff(target!, pose!);
+    if (this.offset) this.arrived = Math.abs(far ?? 0) <= (this.arrived ? LIMITS.leaveShare : LIMITS.arriveShare) && this.offset.total <= (this.arrived ? LIMITS.leaveDeg : LIMITS.arriveDeg) && (pose!.trackingConfidence ?? 0) >= LIMITS.confidence;
     else if (this.lost) this.arrived = false;
     return (this.instruction = instructionFor({ decision, unavailable: Boolean(research?.unavailable), tracked, lost: this.lost, arrived: this.arrived && Boolean(known), still: this.still, before: this.instruction }));
   }

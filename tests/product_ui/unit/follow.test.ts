@@ -3,8 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "../../../frontend/product/testing/unit";
 import type { Decision, Research } from "../../../frontend/product/src/contracts/e06";
 import { findCapability } from "../../../frontend/product/src/lib/capability";
-import { Follower, followed, holdOf, LIMITS, offsetTo, refusal, type Now } from "../../../frontend/product/src/lib/follow";
+import { distanceOff, Follower, followed, holdOf, LIMITS, offsetTo, refusal, type Now } from "../../../frontend/product/src/lib/follow";
 import { Meter, summary } from "../../../frontend/product/src/lib/meter";
+import { TurnCheck, turned, turnOf } from "../../../frontend/product/src/lib/motion";
 import { unknownPose, type Tracked } from "../../../frontend/product/src/lib/sheet/tracker";
 
 /** FIXTURES: made-up decisions and places. None of them is an answer of FA-MONBV. */
@@ -36,6 +37,15 @@ describe("the way to the target", () => {
     expect(say(decision(90, 40), seen(0, 40, { light: 10 }))).toBe("dark");
     expect(say(decision(90, 40), nothing())).toBe("find_sheet");
     expect(say(decision(90, 40, { targetPose: { coordinateFrame: "display_z_up", azimuth: 90, elevation: 40, distance: null } }), seen(0, 40))).toBe("other_frame");
+  });
+  it("leads to a distance only when research names one", () => {
+    const far = (distance: number | null, more = {}) => decision(0, 40, { decisionId: `far-${distance}`, targetPose: { coordinateFrame: "sheet_z_up_mm", azimuth: 0, elevation: 40, distance }, ...more }), say = (target: Decision) => { const follower = new Follower(); follower.next(research(target), now, seen(0, 40), 0); return follower.next(research(target), now, seen(0, 40), 600); }; // The phone is 400 mm away.
+    expect(say(far(null))).toBe("reached");
+    expect(say(far(420))).toBe("reached");
+    expect(say(far(300))).toBe("closer");
+    expect(say(far(600))).toBe("back_off");
+    expect(distanceOff({ distance: null }, { distance: 400 })).toBeNull();
+    expect(distanceOff({ distance: 400 }, { distance: 440 })).toBeCloseTo(0.1);
   });
   it("names no direction without a decision", () => {
     const follower = new Follower();
@@ -104,8 +114,27 @@ describe("the contract", () => {
     expect(Object.keys(unknownPose("x", 1)).sort()).toEqual(Object.keys(schema.$defs.CameraPose!.properties).sort());
   });
   it("has the fields that the page reads", () => {
-    for (const name of ["decisionId", "stateRevision", "capturesSha256", "calibrationId", "action", "targetPose", "coverageEstimate", "issuedAt", "validUntil"]) expect(schema.$defs.Decision!.properties).toHaveProperty(name);
+    for (const name of ["decisionId", "stateRevision", "capturesSha256", "calibrationId", "action", "targetPose", "coverageEstimate", "unseenRegions", "expectedGain", "stoppingReason", "explanation", "issuedAt", "validUntil"]) expect(schema.$defs.Decision!.properties).toHaveProperty(name);
     for (const name of ["calibrationId", "imageSize", "fx", "fy", "cx", "cy", "distortion", "lensKnowledge", "layoutKnowledge", "markerCorners"]) expect(schema.$defs.Calibration!.properties).toHaveProperty(name);
+  });
+});
+
+describe("the motion sensors", () => {
+  it("are only compared with the sheet, by the size of the turn", () => {
+    expect(turned(turnOf(0, 0, 0), turnOf(0, 0, 0))).toBeCloseTo(0);
+    expect(turned(turnOf(10, 60, 5), turnOf(100, 60, 5))).toBeCloseTo(90);
+    expect(turned(turnOf(0, 20, 0), turnOf(0, 50, 0))).toBeCloseTo(30);
+    const check = new TurnCheck();
+    check.sheet(turnOf(0, 0, 0), 0); // Nothing heard from the sensors yet.
+    for (const [time, sensors, sheet] of [[0, 0, 40], [5000, 30, 72], [20_000, 30, 75]] as const) { check.sensors(turnOf(sensors, 50, 0), time); check.sheet(turnOf(sheet, 0, 0), time + 50); }
+    const { degreesApart } = check.report();
+    const size = turned(turnOf(0, 50, 0), turnOf(30, 50, 0));
+    expect(degreesApart.within10s!.most).toBeCloseTo(Math.abs(size - 32), 1);
+    expect(degreesApart.within30s!.most).toBeCloseTo(Math.abs(size - 35), 1);
+  });
+  it("say when the phone refuses them", async () => {
+    expect(await new TurnCheck().start({} as never)).toBe(false);
+    expect(await new TurnCheck().start({ DeviceOrientationEvent: { requestPermission: async () => "denied" } } as never)).toBe(false);
   });
 });
 
@@ -119,7 +148,11 @@ describe("the phone report", () => {
     meter.target("d", 0);
     for (let i = 0; i <= 10; i++) meter.frame(i >= 3 && i < 6 ? nothing() : seen(0, 40), 20, i * 500);
     meter.photo("accepted", "automatic", 300, 4, 6000);
+    meter.shown(8); meter.shown(20); meter.shown(3); // The stream began again.
+    meter.target("e", 7500);
     const made = meter.report({ capability, camera: null });
+    expect(made.tracking).toMatchObject({ cameraPictures: 23, picturesNotRead: 12 });
+    expect(made.guidance.secondsFromPhotoToNextView).toMatchObject({ count: 1, middle: 1.5 });
     expect(made.tracking).toMatchObject({ pictures: 11, perSecond: 2.2, withPlace: 8, withoutPlace: { sheet_not_visible: 3 }, secondsWithoutPlace: { count: 1, middle: 1.5 } });
     expect(made.guidance).toMatchObject({ secondsToTarget: { middle: 6 }, degreesFromTargetAtPhoto: { middle: 4 } });
     expect(made.photos).toMatchObject({ automatic_accepted: 1 });

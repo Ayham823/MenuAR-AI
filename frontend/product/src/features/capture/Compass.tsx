@@ -1,7 +1,7 @@
 import type { Decision, SheetPose } from "../../contracts/e06";
 import { t } from "../../i18n";
+import type { Taken } from "./photos";
 
-export interface Taken { azimuth: number; elevation: number }
 const C = 60, R = 50;
 /** Seen from above, with the person at the bottom. Nearer to the middle means higher up. */
 function place(at: Taken, facing: number): [number, number] {

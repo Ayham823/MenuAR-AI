@@ -1,4 +1,4 @@
-import type { Research } from "./e06";
+import type { Research, OperationalStatus } from "./e06";
 
 /**
  * Proposed product API types. Names and values are shared with the Python contracts where one
@@ -120,6 +120,16 @@ export interface CaptureSession {
   jobId: Id | null;
   /** The black square of a printed size card beside the plate, as a person measured it. Null or absent when there is no card. */
   sizeCardMm?: number | null;
+  /** The most photos its engine takes, also when the capture goes on after a build. */
+  maximumPhotos?: number | null;
+  /** Each time a person went on after the end, with the build before it. */
+  corrections?: { after: Id | null; acceptedCount: number; at: IsoTime }[];
+  /** Grows with every change of the accepted photos. */
+  stateRevision?: number;
+  /** What ended the capture, in the server's words. */
+  stop?: { status: OperationalStatus; detail?: string | null } | null;
+  /** Who or what ended or paused the capture. Absent for older ones. */
+  operationalStatus?: OperationalStatus | null;
 }
 
 /** Same values as E06 `Action`. */

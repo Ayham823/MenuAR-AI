@@ -35,7 +35,8 @@ export function useCamera(enabled: boolean) {
       track?.addEventListener("unmute", () => live && setState("live"));
       setFront(track?.getSettings().facingMode === "user");
       if (video.current) { video.current.srcObject = media; await video.current.play().catch(() => {}); }
-      setState("live");
+      if (!live) return;
+      setState(track && (track.readyState === "ended" || track.muted) ? "busy" : "live"); // It may have been taken away while the picture started.
       const all = await navigator.mediaDevices.enumerateDevices();
       if (live) setDevices(all.filter((item) => item.kind === "videoinput").map((item) => item.deviceId));
     }).catch((error: unknown) => { if (live) setState(cameraFailure(error)); });
@@ -52,7 +53,8 @@ export function useCamera(enabled: boolean) {
     const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0];
     if (!track) return null;
     const plain = (all: object) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== "deviceId" && name !== "groupId"));
-    return { picture: { width: video.current!.videoWidth, height: video.current!.videoHeight }, settings: plain(track.getSettings()), capabilities: track.getCapabilities ? plain(track.getCapabilities()) : null };
+    const shown = video.current!.getVideoPlaybackQuality?.();
+    return { browserDropped: shown ? { pictures: shown.totalVideoFrames, dropped: shown.droppedVideoFrames } : null, picture: { width: video.current!.videoWidth, height: video.current!.videoHeight }, settings: plain(track.getSettings()) as Record<string, unknown>, capabilities: track.getCapabilities ? plain(track.getCapabilities()) : null };
   }, []);
   return { video, state, front, shoot, details, canSwitch: devices.length > 1, next, retry: () => setAttempt((n) => n + 1) };
 }
