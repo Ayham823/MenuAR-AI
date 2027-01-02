@@ -310,7 +310,13 @@ def _hull(photos: list[Seen], x, y, heights, misses: int) -> np.ndarray:
     return labels == sizes.argmax() if sizes.any() else field & False
 
 
-def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: int = 1) -> dict:
+def solid(
+    photos: list[Seen],
+    step: float = 2.0,
+    tall: float = 120.0,
+    misses: int = 1,
+    points: bool = False,
+) -> dict:
     """Upper limits of the food's place and size on the sheet, from several outlines.
 
     A point stays when at most ``misses`` photos show it outside the food. Parts beyond the edge of a
@@ -319,6 +325,9 @@ def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: in
 
     ``centre_mm`` and ``reach_mm`` are the smallest circle around the food seen from above. There is
     only one, while a triangular slice has several smallest rectangles whose middles lie apart.
+
+    With ``points`` the result also holds ``points_mm``: the skin of the hull as an (n, 3) float32
+    array in the frame of the sheet. It is the largest shape the outlines allow, no measured surface.
     """
     import cv2
 
@@ -335,7 +344,13 @@ def solid(photos: list[Seen], step: float = 2.0, tall: float = 120.0, misses: in
     _, sides, _ = cv2.minAreaRect(spots)
     length, width = sorted((float(v + 1) * step for v in sides), reverse=True)
     top = float(heights[np.flatnonzero(field.any((1, 2))).max()])
-    return {
+    skin = {}
+    if points:
+        from scipy.ndimage import binary_erosion
+
+        level, row, col = np.nonzero(field & ~binary_erosion(field))
+        skin["points_mm"] = np.c_[x[col], y[row], heights[level]].astype(np.float32)
+    return skin | {
         "knowledge": "estimated",
         "photos": len(photos),
         "length_mm": round(length, 1),

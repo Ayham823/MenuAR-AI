@@ -185,6 +185,14 @@ class CaptureCheckTest(unittest.TestCase):
         poses = [camera(a, 55, 420) for a in range(0, 360, 30)]
         seen = [food_view.Seen(outline(p), *p, K, np.zeros(5)) for p in poses]
         found = [food_view.solid(seen, step=step) for step in (4, 5, 6)]
+        whole = food_view.solid(seen, step=5, points=True)
+        skin = whole.pop("points_mm")
+        assert whole == found[1]
+        assert skin.shape[1] == 3 and skin[:, 2].min() == 0
+        assert skin[:, 2].max() == whole["height_mm_at_most"]
+        assert np.linalg.norm(skin[:, :2] - whole["centre_mm"][:2], axis=1).max() <= (
+            whole["reach_mm"] + 0.1
+        )
         for size in found:
             assert near(size["centre_mm"], found[0]["centre_mm"], 5)
             far = np.linalg.norm(corners - size["centre_mm"], axis=1).max()
