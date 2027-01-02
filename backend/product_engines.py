@@ -16,6 +16,7 @@ FORMAT = "menuar.product-engines.v1"
 CHECK_FORMAT = "menuar.geometry-check.v1"
 BASE_PACKAGES = ("pycolmap", "numpy", "scipy", "opencv-python-headless", "scikit-image", "pillow")
 # An engine with "walk" takes one ordered series from a slow walk around the dish.
+# A hundred at most: the engines sort their inputs by names of two digits.
 MOST_PHOTOS, MOST_WALK = 24, 100
 CODE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
@@ -30,23 +31,31 @@ def load(path=CONFIG, catalog=None):
         low, best, rounds = item["minimumPhotos"], item["recommendedPhotos"], item["rounds"]
         walk = item.setdefault("walk", None)
         item.setdefault("sizeCard", None)
-        most = MOST_WALK if walk else MOST_PHOTOS
-        if ident not in catalog or not 4 <= low <= best <= most:
+        # How many a build takes after the person added photos to an earlier capture.
+        most = item.setdefault("maximumPhotos", best)
+        limit = MOST_WALK if walk else MOST_PHOTOS
+        if ident not in catalog or not 4 <= low <= best <= most <= limit:
             raise ValueError(f"Invalid product engine {ident}")
         if walk and not (walk["secondsBetweenPhotos"] > 0 and 640 <= walk["longestSide"] <= 1600):
             raise ValueError(f"Invalid walk of {ident}")
-        if rounds is not None and (sum(rounds) != best or low != best):
+        if rounds is not None and (sum(rounds) != best or low != best or most != best):
             raise ValueError(f"The rounds of {ident} do not match its photo count")
     return data["default"], engines, catalog
 
 
-def load_checker(path=CONFIG):
-    """The commit and files of the geometry check. To change the check, pin a new commit."""
-    checker = json.loads(path.read_text("utf-8"))["checker"]
+def load_checker(path=CONFIG, name="checker", module="ai.geometry_check"):
+    """The commit and files of the geometry check. To change the check, pin a new commit.
+
+    ``experimentalChecker`` has a ``module`` of its own. Its result never decides anything.
+    """
+    checker = json.loads(path.read_text("utf-8")).get(name)
+    if checker is None and name != "checker":
+        return None
+    module = checker.setdefault("module", module)
     names = checker["sources"]
     if (
         not engine_catalog.COMMIT.fullmatch(checker["commit"])
-        or "ai/geometry_check.py" not in names
+        or module.replace(".", "/") + ".py" not in names
         or len(set(names)) != len(names)
         or not all(engine_catalog.SOURCE.fullmatch(name) for name in names)
     ):
@@ -56,6 +65,7 @@ def load_checker(path=CONFIG):
 
 DEFAULT, PRODUCT, CATALOG = load()
 CHECKER = load_checker()
+TRIAL_CHECKER = load_checker(name="experimentalChecker")
 ENGINES = tuple(PRODUCT)
 
 
@@ -93,6 +103,7 @@ def describe(ident):
         capabilities=item["capabilities"],
         minimumPhotos=item["minimumPhotos"],
         recommendedPhotos=item["recommendedPhotos"],
+        maximumPhotos=item["maximumPhotos"],
         rounds=item["rounds"],
         walk=item["walk"],
         sizeCard=item["sizeCard"],

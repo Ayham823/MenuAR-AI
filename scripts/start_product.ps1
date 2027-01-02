@@ -2,7 +2,8 @@
 # For a phone on the same private network: .\scripts\start_product.ps1 -PhoneIP 10.0.0.24
 # For a phone test that opens straight on the capture, add -DirectCapture. Never for a public server.
 # To guide the phone with the pinned research release, add -Research. Only for a local experiment.
-param([string]$PhoneIP, [switch]$DirectCapture, [switch]$Research)
+# -Strategy names one of the published strategies. Research makes every decision itself.
+param([string]$PhoneIP, [switch]$DirectCapture, [switch]$Research, [ValidateSet('support', 'mad', 'shape')][string]$Strategy)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -59,6 +60,7 @@ if ($PhoneIP) {
     }
 }
 $env:MENUAR_E06 = if ($Research) { '1' } else { '' }
+$env:MENUAR_E06_STRATEGY = $Strategy
 $helpers = @()
 try {
     if ($Research) {
@@ -67,6 +69,7 @@ try {
         # Both answer only this computer. The phone talks to the product server alone.
         # A bridge that already runs in another window is used as it is and left running.
         $running = Get-NetTCPConnection -State Listen -LocalPort 5196 -ErrorAction SilentlyContinue
+        if ($running -and $Strategy) { Write-Warning 'The research bridge that already runs keeps its own strategy.' }
         foreach ($name in $(if ($running) { 'observer' } else { 'bridge', 'observer' })) {
             $helpers += Start-Process -FilePath $python -ArgumentList '-B', "integration/e06/$name.py" -PassThru -WindowStyle Hidden `
                 -RedirectStandardOutput (Join-Path $logs "$name.txt") -RedirectStandardError (Join-Path $logs "$name.errors.txt")

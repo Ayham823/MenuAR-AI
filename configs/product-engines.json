@@ -49,6 +49,7 @@
     "outline-hull-v2": {
       "minimumPhotos": 90,
       "recommendedPhotos": 90,
+      "maximumPhotos": 100,
       "rounds": null,
       "walk": {"secondsBetweenPhotos": 0.5, "longestSide": 1280},
       "sizeCard": {"markerId": 0, "sideMm": 50},

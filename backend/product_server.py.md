@@ -46,6 +46,16 @@ One process serves the interface, the API under `/product/v1`, photos, models an
 
 **Checker version.** The geometry check runs from the commit in `checker` of `configs/product-engines.json`, never from the working tree. Each receipt names that commit in `trial.checked_by`. After a change in the check or in `ai/engine_trace.py`, commit it and pin the new commit there. A test fails if the file list or the trace no longer fits.
 
+**Experiment record.** `POST capture-sessions/{id}/experiment` starts or stops a recording that needs its own consent, and `.../records` adds positions, instructions and interruptions of the phone. `product_field.py` keeps only the fields it names. `python -m backend.product_export FILE.zip --timeline` compares each target with where the phone was.
+
+**More photos after a build.** `POST capture-sessions/{id}/continue` opens an ended capture again. The person starts it; the server never says that more photos are needed. Each build stays a version of its own. An engine takes at most `maximumPhotos` in all.
+
+**Operational ends.** `operationalStatus` and `stop` tell a person's finish from a limit (`photo_plan_full`, `capture_too_large`, `storage_full`, or `time_limit` after a day without a touch). Only research can give `RESEARCH_COMPLETE`.
+
+**Guidance without a socket.** `GET capture-sessions/{id}/guidance?after=MARK` gives the same events over HTTP and waits up to 15 seconds for a change.
+
+**Experimental check.** With `experimentalChecker` in `configs/product-engines.json`, a second pinned check runs after the build has ended. Its report stands beside the other one in the evidence and decides nothing.
+
 **E06 advice.** With `MENUAR_E06=1` the guidance event carries the file of the separate observer in `integration/e06` as `experimental`, if it is about the current photos. It changes no other field. Without the variable it is always `null`.
 
 **Private data.** Restaurant photos cannot be assigned to training, validation or testing. A photo with a stored location is not kept as sent.

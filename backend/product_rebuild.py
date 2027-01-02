@@ -4,6 +4,7 @@ import argparse
 import base64
 import gzip
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from backend import product_records, product_size
+from backend import product_log, product_records, product_size
 from backend.atomic import read_json, write_json
 from backend.playground import (
     VERSIONS,
@@ -27,6 +28,7 @@ from backend.product_engines import (
     DEFAULT,
     ENGINES,
     PRODUCT,
+    TRIAL_CHECKER,
     diagnostics,
     unverified,
     verification,
@@ -35,6 +37,7 @@ from backend.product_server import API, ROOT, find, now, save, uid
 from backend.product_store import connect
 
 CHECK_SECONDS = 300
+logger = logging.getLogger(__name__)
 STAGES = ("prepare", "align", "shape", "texture", "verify", "package")
 LINKING = {
     "insufficient_linked_views",
@@ -123,7 +126,7 @@ def rebuild(email, dish, photos, level=DEFAULT, root=ROOT):
     if level not in ENGINES:
         raise ValueError("Unsupported engine")
     low, walk = PRODUCT[level]["minimumPhotos"], PRODUCT[level]["walk"]
-    most = max(24, PRODUCT[level]["recommendedPhotos"])
+    most = max(24, PRODUCT[level]["maximumPhotos"])
     with closing(connect(root / "product.sqlite")) as db:
         owner(db, email, dish)
         files = sorted(p for p in photos.iterdir() if p.suffix.lower() in {".jpeg", ".jpg"})
@@ -205,6 +208,50 @@ def verify_geometry(folder, level, trial):
         return verification(read_json(target), code, sha256(model.read_bytes()).hexdigest())
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
         return unverified("check_error")
+
+
+def try_checker(db, root, folder, level, trial, job, progress):
+    """Record what the experimental checker says. No model, job or review ever depends on it."""
+    home, file = folder / level / "trial-checker", folder / level / "experimental-check.json"
+    token = cancelled.set(progress.stopping)  # the job has ended, so only the server can stop this
+    try:
+        materialize(TRIAL_CHECKER["commit"], TRIAL_CHECKER["sources"], home)
+        with (folder / level / "experimental-check.log").open("wb") as out:
+            code = run_measured(
+                [sys.executable, "-m", TRIAL_CHECKER["module"], str(folder.resolve()), level],
+                cwd=home,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                timeout=CHECK_SECONDS,
+                env={**os.environ, "PYTHONPATH": "", "OMP_NUM_THREADS": "2"},
+            ).returncode
+        report = read_json(file)
+        status = {0: "passed", 2: "failed", 3: "unverified"}[code]
+        glb = (folder / level / "output" / (trial["model"] + ".glb")).read_bytes()
+        if report["status"] != status or report.get("glb_sha256") != sha256(glb).hexdigest():
+            raise ValueError("The experimental report does not belong to this model")
+        found = dict(status=status, reasons=report.get("reasons"), checker=report.get("checker"))
+    except Exception as problem:
+        logger.warning("No experimental check for %s", job["id"], exc_info=True)
+        # A report that does not fit is set aside, so that nobody reads it as a result.
+        if file.is_file():
+            file.replace(file.with_suffix(".invalid"))
+        found = dict(status="unverified", reasons=[type(problem).__name__.lower()], checker=None)
+    finally:
+        cancelled.reset(token)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if progress.known():  # the capture may have been deleted meanwhile
+            product_log.append(
+                db,
+                job["sessionId"],
+                product_log.TRIAL_CHECK,
+                jobId=job["id"],
+                checkerCommit=TRIAL_CHECKER["commit"],
+                decides=False,
+                **found,
+            )
 
 
 def ran_out_of_memory(folder, level):
@@ -327,6 +374,20 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
                 job.update(status="succeeded", modelId=mid, stage="package", error=None)
             else:
                 job.update(status="failed", error=failure(trial, check, folder, level))
+            product_log.append(
+                db,
+                sid,
+                product_log.BUILD,
+                jobId=jid,
+                modelId=job["modelId"],
+                engine=level,
+                engineCommit=trial["commit"],
+                photoCount=len(images),
+                status=job["status"],
+                error=job["error"],
+                verification=check and dict(status=check["status"], reasons=check["reasons"]),
+                checkerCommit=(trial.get("checked_by") or {}).get("commit"),
+            )
             # Before the commit: once the job shows as ended, its record exists.
             product_records.write(
                 db, folder, level, state, sid, job, images, trial, check, measured
@@ -340,6 +401,8 @@ def finish(db, root, email, dish, sid, jid, mid, folder, level, images, progress
         from backend.product_evidence import measure
 
         measure(db, folder, level, job)  # the result is already shown; nobody waits for this
+        if TRIAL_CHECKER and not progress.stopping():
+            try_checker(db, root, folder, level, trial, job, progress)
     return job
 
 

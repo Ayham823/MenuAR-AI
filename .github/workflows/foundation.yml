@@ -183,7 +183,7 @@ jobs:
       - name: Verify live decisions and the capture log with engines and HTTP packages
         run: |
           uv pip install --target .local/product/deps --only-binary :all: --require-hashes --no-deps -r requirements/product-http.txt
-          PYTHONPATH=.local/product/deps uv run --locked --no-sync python -m unittest -v tests.test_product_execution tests.test_product_log
+          PYTHONPATH=.local/product/deps uv run --locked --no-sync python -m unittest -v tests.test_product_execution tests.test_product_log tests.test_product_field
 
   container-smoke:
     if: github.event_name != 'push'

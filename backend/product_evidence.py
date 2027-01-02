@@ -49,6 +49,7 @@ def evidence(db, root, state, job):
     check(receipt, 404, "no_evidence")
     model = next((m for m in state["models"] if m["id"] == job["modelId"]), None)
     trial, engine = receipt["trial"], receipt["engine"]
+    tried = optional(folder / engine / "experimental-check.json")
     verdict = verification_of(dict(verification=receipt["verification"]))
     return dict(
         format=FORMAT,
@@ -66,9 +67,12 @@ def evidence(db, root, state, job):
         reasons=verdict["reasons"],
         warnings=verdict["warnings"],
         geometryCheck=optional(folder / engine / "geometry-check.json"),
+        # Recorded beside the check above for comparison. It never changes a status.
+        experimentalCheck=tried and dict(decides=False, report=tried),
         # ReconstructionEvidence of the E06 contract. It follows some seconds after the build.
         defects=optional(folder / engine / "defects.json"),
-        sourceCaptureIds=accepted(db, job["sessionId"]),
+        # Photos that were added after this build are not part of it.
+        sourceCaptureIds=accepted(db, job["sessionId"])[: len(receipt["photos"])],
         buildError=job["error"],
         createdAt=job["finishedAt"],
     )

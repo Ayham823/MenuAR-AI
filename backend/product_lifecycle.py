@@ -4,9 +4,11 @@ import logging
 import re
 import shutil
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from threading import Lock
 
+from backend import product_log as log
 from backend.product_server import check, find, now, save
 from backend.product_store import connect
 
@@ -14,6 +16,7 @@ logger = logging.getLogger(__name__)
 IDENT = re.compile("[0-9a-f]{32}")
 # A request and the build worker may clean up at the same moment.
 CLEANING = Lock()
+IDLE_HOURS = 24
 
 
 def remove(db, s, key, whole_dish):
@@ -121,6 +124,36 @@ def cleanup(database, root):
             with db:
                 db.execute("DELETE FROM product_cleanup WHERE kind=? AND id=?", (kind, key))
         return left
+
+
+def end_forgotten(database):
+    """End captures that nobody touched for a day. Their photos stay, and they can be continued."""
+    from backend.product_capture import move
+    from backend.product_queue import states
+
+    limit = (datetime.now(UTC) - timedelta(hours=IDLE_HOURS)).isoformat()
+
+    def forgotten(state):
+        # Captures from before this rule existed have no such field and stay as they are.
+        return [
+            row
+            for row in state["sessions"]
+            if row["status"] in ("active", "paused")
+            and "activeMs" in row
+            and datetime.fromisoformat(row["updatedAt"]) < datetime.fromisoformat(limit)
+        ]
+
+    with closing(connect(database)) as db, db:
+        if not any(forgotten(state) for state in states(db)):
+            return
+        db.commit()
+        db.execute("BEGIN IMMEDIATE")
+        for state in states(db):
+            rows = forgotten(state)
+            for session in rows:
+                move(db, session, "incomplete", log.LIMIT, detail="time_limit")
+            if rows:
+                save(db, state)
 
 
 def recover(root):

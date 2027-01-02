@@ -450,8 +450,10 @@ class PlatformTests(Case):
             self.assertEqual(client.get(photos[0]["url"]).status_code, status)
         self.assertGreater(self.a.get(API + "/storage").json()["captureBytes"], 0)
         with patch.object(product_store, "RESTAURANT_BYTES", 10):
-            full = self.a.post(path, files=picture(3))
-        self.assertEqual((full.status_code, full.json()["error"]["reason"]), (413, "storage_full"))
+            full = self.a.post(path, files=picture(3)).raise_for_status().json()
+        self.assertEqual((full["acceptedCount"], full["status"]), (1, "incomplete"))
+        self.assertEqual(full["stop"]["detail"], "storage_full")
+        self.assertEqual(full["operationalStatus"], "OPERATIONAL_LIMIT_REACHED")
 
     @unittest.skipUnless(find_spec("python_multipart"), "requires product HTTP extras")
     def test_a_photo_with_a_location_is_not_kept_as_sent(self):
@@ -721,6 +723,7 @@ class RepeatTests(unittest.TestCase):
 WALK = dict(
     minimumPhotos=30,
     recommendedPhotos=40,
+    maximumPhotos=40,
     rounds=None,
     walk=dict(secondsBetweenPhotos=0.5, longestSide=640),
 )

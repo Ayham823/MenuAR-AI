@@ -551,16 +551,20 @@ def protect_account(db, req, s, path, b, token):
     return Response(status_code=204)
 
 
+def signed_in(database, token):
+    with closing(store.connect(database)) as db:
+        return db.execute(
+            "SELECT 1 FROM sessions WHERE token=? AND expires>?", (token, time.time())
+        ).fetchone()
+
+
 def prepare_upload(database, req, path, payload):
     """Check the sign-in before spending time on a photo, and decode it before any write lock."""
     from backend.product_capture import prepare_photo
 
-    with closing(store.connect(database)) as db:
-        known = db.execute(
-            "SELECT 1 FROM sessions WHERE token=? AND expires>?",
-            (token_hash(req.cookies.get("product_session", "")), time.time()),
-        ).fetchone()
-    check(known, 401, "signed_out")
+    check(
+        signed_in(database, token_hash(req.cookies.get("product_session", ""))), 401, "signed_out"
+    )
     prepare_photo(payload, path.startswith("capture-sessions/"))
 
 
@@ -637,7 +641,8 @@ def create_app(root=ROOT, *, host=None, decision_provider=None):
                             }
                             if "decisionId" in form:
                                 req.state.payload["decisionId"] = form["decisionId"]
-                                req.state.payload["pose"] = json.loads(form.get("pose", "null"))
+                            if "pose" in form:
+                                req.state.payload["pose"] = json.loads(form["pose"])
                         finally:
                             await form.close()
                     except MultiPartException:

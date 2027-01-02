@@ -12,9 +12,12 @@ FORMAT = "menuar.capture-log.v1"
 # Only a valid decision of a research release that offers stopping gives this. None does yet.
 RESEARCH = "RESEARCH_COMPLETE"
 # Operational ends, the product's own.
+PAUSED, PAUSES = "CAPTURE_PAUSED", ("DEVICE_UNAVAILABLE", "PROVIDER_UNAVAILABLE")
 FINISHED, CANCELLED, LIMIT = "USER_FINISHED", "USER_CANCELLED", "OPERATIONAL_LIMIT_REACHED"
 # What an entry is. A later calculation is OFFLINE_REPLAY and never enters this log.
 STATE, MEASUREMENT, DECISION = "STATE", "LIVE_MEASUREMENT", "LIVE_DECISION"
+EXPERIMENT, TRACK, BUILD = "EXPERIMENT", "LIVE_TRACK", "RECONSTRUCTION"
+CORRECTION, TRIAL_CHECK = "CAPTURE_CONTINUED", "EXPERIMENTAL_CHECK"
 REFUSED, EVENT = "REFUSED_DECISION", "DECISION_EVENT"  # never shown; what became of one
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS product_log(sid TEXT,seq INTEGER,stamp TEXT,kind TEXT,body TEXT,sha256 TEXT,PRIMARY KEY(sid,seq));

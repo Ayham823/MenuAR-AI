@@ -62,7 +62,7 @@ class Worker:
 
     def run(self):
         from backend.product_capture import execute
-        from backend.product_lifecycle import cleanup
+        from backend.product_lifecycle import cleanup, end_forgotten
 
         while not self.stopping.is_set():
             self.wake.clear()
@@ -82,6 +82,7 @@ class Worker:
                 if row:
                     release(self.database, row[0])
                 cleanup(self.database, self.root)
+                end_forgotten(self.database)
             except Exception:
                 logger.exception("Build worker: housekeeping failed")
                 self.stopping.wait(1)

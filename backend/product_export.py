@@ -1,11 +1,13 @@
-"""One capture as a file: its photos, log and decisions, and a replay that checks them.
+"""One capture as a file: its photos, log, decisions and builds, and a replay that checks them.
 
 The file is private like the capture. It names no person, account or restaurant.
-Replay: python -m backend.product_export CAPTURE.zip
+Replay:   python -m backend.product_export CAPTURE.zip
+Timeline: python -m backend.product_export CAPTURE.zip --timeline
 """
 
 import argparse
 import json
+from datetime import datetime
 from hashlib import sha256
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_STORED, ZipFile
@@ -17,7 +19,41 @@ EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 MOST_BYTES = 256 * 1024**2
 
 
-def write(db, session, root):
+# What each part is, so that a later reader never takes one kind of position for another.
+CONTENTS = {
+    "photos/": "Accepted photos in order, turned upright and without metadata",
+    "originals/": "The same photos as the phone sent them, where they were kept",
+    "events.json": "Every photo with its measured quality, refused ones too",
+    "decisions.json": "The product's own screening of each photo, no research decision",
+    "log.json": "States, live decisions with their exact text, positions of the phone and builds",
+    "session.json": "The capture at the time of the export",
+    "notes/sessions.json": "ESTIMATED_POSE: positions computed from the stored photos",
+    "notes/decisions.json": "The last answer of the research provider, with the calibration",
+    "notes/perception.json": "Food, photo quality and limits measured from the stored photos",
+    "notes/feedback.json": "What was offered to research about the build",
+    "builds/": "RECONSTRUCTED_POSE: models and their geometry checks, refused ones too",
+}
+
+
+def builds(db, root, state, sid):
+    from fastapi import HTTPException
+
+    from backend.product_evidence import evidence
+
+    for job in state["jobs"] if state else ():
+        if job["sessionId"] != sid:
+            continue
+        place = f"builds/{job['attempt']:02d}-{job['id'][:8]}"
+        try:
+            found = evidence(db, root, state, job)
+        except HTTPException:  # still running, cancelled or never started
+            continue
+        yield place + "/evidence.json", json.dumps(found).encode()
+        for model in sorted((root / "runs" / job["id"]).glob("*/output/*.glb")):
+            yield f"{place}/{model.name}", model.read_bytes()
+
+
+def write(db, session, root, state=None):
     """Write the export into a temporary file and return its path."""
     sid, files = session["id"], {}
     with (
@@ -45,7 +81,21 @@ def write(db, session, root):
             add(name + ".json", json.dumps([json.loads(row[0]) for row in rows]).encode())
         add("log.json", json.dumps(product_log.entries(db, sid)).encode())
         add("session.json", json.dumps(session).encode())
-        manifest = dict(format=FORMAT, sessionId=sid, dataClass="private_restaurant", files=files)
+        note = sha256(sid.encode()).hexdigest() + ".json"
+        for name in ("sessions", "decisions", "perception", "feedback"):
+            try:
+                add(f"notes/{name}.json", (root / "e06" / name / note).read_bytes())
+            except OSError:
+                pass  # the optional research bridge was not running
+        for name, data in builds(db, root, state, sid):
+            add(name, data)
+        manifest = dict(
+            format=FORMAT,
+            sessionId=sid,
+            dataClass="private_restaurant",
+            contents=CONTENTS,
+            files=files,
+        )
         archive.writestr("manifest.json", json.dumps(manifest, indent=1))
     return out.name
 
@@ -102,9 +152,89 @@ def replay(path):
     return result
 
 
+def timeline(path):
+    """What happened when, and how close the phone came to each target. Nothing is recalculated."""
+    with ZipFile(path) as archive:
+        log = json.loads(archive.read("log.json"))
+    targets, rows, lost, last = {}, [], [], None
+    shown = {product_log.DECISION: "shown", product_log.REFUSED: "refused"}
+    for item in log:
+        body, kind = json.loads(item["body"]), item["kind"]
+        row = dict(at=item["at"], kind=kind)
+        if kind in shown:
+            value = json.loads(body["raw"]).get("decision")
+            if value:  # the older advice has no decision of its own
+                targets[value["decisionId"]] = dict(
+                    decisionId=value["decisionId"],
+                    outcome=shown[kind],
+                    strategy=value["strategy"],
+                    researchVersion=value["researchVersion"],
+                    target=value["targetPose"],
+                    issuedAt=value["issuedAt"],
+                    shownAfterMs=milliseconds(item["at"]) - value["issuedAt"],
+                    states=[],
+                )
+                row.update(decisionId=value["decisionId"])
+        elif kind == product_log.EVENT:
+            row.update({k: body[k] for k in ("decisionId", "state", "reason")})
+            target = targets.get(body["decisionId"])
+            if target:
+                target["states"].append([body["state"], item["at"], body["reason"]])
+                if body["state"] == "REACHED" and "deviation" in body:
+                    target.update(
+                        arrivedAfterMs=milliseconds(item["at"]) - target["issuedAt"],
+                        arrival=body["deviation"],
+                    )
+        elif kind == product_log.MEASUREMENT:
+            row.update(imageId=body["imageId"], code=body["code"])
+            answers = body.get("answers")
+            if answers and body["code"] is None and answers["decisionId"] in targets:
+                targets[answers["decisionId"]].update(
+                    photo=body["imageId"], photoDeviation=answers["deviation"]
+                )
+        elif kind == product_log.TRACK:
+            for record in body["records"]:
+                rows.append(dict(kind=record["kind"]) | record)
+                if record["kind"] != "pose":
+                    continue
+                if record["knowledge"] == "unknown":
+                    last = last or record
+                elif last:
+                    lost.append(
+                        dict(at=last["at"], ms=record["at"] - last["at"], reason=last["reason"])
+                    )
+                    last = None
+            continue
+        else:
+            row.update(body)
+        rows.append(row)
+    if last:
+        lost.append(dict(at=last["at"], ms=None, reason=last["reason"]))
+    off = sorted(
+        t["photoDeviation"]["directionDeg"] for t in targets.values() if "photoDeviation" in t
+    )
+    return dict(
+        targets=list(targets.values()),
+        photosAtTargets=len(off),
+        directionDeg=dict(median=off[len(off) // 2], largest=off[-1]) if off else None,
+        trackingLost=lost,
+        refusedPhotos=[r for r in rows if r["kind"] == product_log.MEASUREMENT and r["code"]],
+        events=rows,
+    )
+
+
+def milliseconds(stamp):
+    return int(datetime.fromisoformat(stamp).timestamp() * 1000)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export")
-    found = replay(parser.parse_args().export)
+    parser.add_argument("--timeline", action="store_true")
+    args = parser.parse_args()
+    if args.timeline:
+        print(json.dumps(timeline(args.export), indent=1))
+        raise SystemExit
+    found = replay(args.export)
     print(json.dumps(found, indent=1))
     raise SystemExit(0 if found["same"] else 2)

@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import re
+import sqlite3
 import time
 from collections import OrderedDict
 from contextlib import closing
@@ -13,7 +14,7 @@ from hashlib import sha256
 from io import BytesIO
 from threading import Lock
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageOps, ImageStat
 from starlette.background import BackgroundTask
@@ -34,10 +35,22 @@ from backend import product_size as size
 from backend import product_store as store
 from backend.product_decision import Screening, automatic_capture, run
 from backend.product_engines import DEFAULT, ENGINES, PRODUCT
-from backend.product_server import API, check, find, now, owner_model, save, token_hash, uid
+from backend.product_server import (
+    API,
+    check,
+    error,
+    find,
+    now,
+    owner_model,
+    save,
+    signed_in,
+    token_hash,
+    uid,
+)
 
 SESSION_BYTES = 40 * 1024**2
 ORIGINAL_BYTES = 96 * 1024**2
+WAIT_SECONDS = 15
 ADVICE, ADVICE_BYTES = "menuar.e06-live.v1", 16 * 1024
 IMAGE_URL = re.compile(re.escape(API) + "/images/([0-9a-f]{32})")
 
@@ -48,6 +61,8 @@ def session_view(session):
     low = engine["minimumPhotos"] if engine else None
     return session | dict(
         minimumPhotos=low,
+        maximumPhotos=engine["maximumPhotos"] if engine else None,
+        corrections=session.get("corrections", []),
         readyToBuild=bool(
             engine
             and session["acceptedCount"] >= low
@@ -56,17 +71,37 @@ def session_view(session):
         ),
         sizeCardMm=session.get("sizeCardMm"),
         stop=session.get("stop"),
+        operationalStatus=operational(session),
+        activeMs=session.get("activeMs", 0)
+        + (execution.clock() - session["activeSince"] if session.get("activeSince") else 0),
     )
 
 
-def move(db, session, status, reason=None, owner="product"):
+def operational(session):
+    """The state in the words of the E06 contract. It never says that research is complete by guess."""
+    if session["status"] == "active":
+        return "CAPTURING"
+    if session["status"] == "paused":
+        return session.get("pause") or log.PAUSED
+    return (session.get("stop") or {}).get("status")
+
+
+def move(db, session, status, reason=None, owner="product", detail=None):
     """Change the state of a capture and log it, and end a decision that waited for it."""
     if status == session["status"]:
         return
     before, stamp = session["status"], now()
     session.update(status=status, updatedAt=stamp)
-    if reason:
-        session["stop"] = dict(owner=owner, status=reason, at=stamp)
+    if session.get("activeSince"):
+        session["activeMs"] = (
+            session.get("activeMs", 0) + execution.clock() - session["activeSince"]
+        )
+    session["activeSince"] = execution.clock() if status == "active" else None
+    session["pause"] = reason if status == "paused" else None
+    if status == "active":
+        session["stop"] = None
+    if reason and status not in ("active", "paused"):
+        session["stop"] = dict(owner=owner, status=reason, detail=detail, at=stamp)
     log.append(
         db,
         session["id"],
@@ -74,9 +109,37 @@ def move(db, session, status, reason=None, owner="product"):
         before=before,
         after=status,
         reason=reason,
+        detail=detail,
         acceptedCount=session["acceptedCount"],
     )
     execution.settle(db, session)
+
+
+def full(db, session, detail):
+    """End a capture that cannot take another photo. Those it has stay, and it can be continued."""
+    check(session["status"] == "active", 409, "capture_not_active")
+    move(db, session, "incomplete", log.LIMIT, detail=detail)
+    return session_view(session)
+
+
+def resume(db, s, session):
+    """Take more photos after the capture ended, also after a build. Earlier builds stay as they are.
+
+    The person starts this. Nothing here says that more photos are needed.
+    """
+    check(session["status"] in ("incomplete", "completed"), 409, "capture_not_ended")
+    jobs = [job for job in s["jobs"] if job["sessionId"] == session["id"]]
+    check(all(job["status"] not in ("queued", "running") for job in jobs), 409, "build_running")
+    engine = PRODUCT.get(session["scenario"])
+    check(engine, 409, "engine_gone")
+    check(session["acceptedCount"] < engine["maximumPhotos"], 409, "engine_photo_limit")
+    session.setdefault("corrections", []).append(
+        dict(after=session["jobId"], acceptedCount=session["acceptedCount"], at=now())
+    )
+    session.update(jobId=None, plannedCount=engine["maximumPhotos"])
+    log.append(db, session["id"], log.CORRECTION, **session["corrections"][-1])
+    move(db, session, "active", "USER_CONTINUED")
+    return session_view(session)
 
 
 def normalize(body):
@@ -102,10 +165,16 @@ def screen(db, session, body, provider=None):
     sid = session["id"]
     digest = sha256(jpeg).hexdigest()
     answers = execution.claim(db, session, body.get("decisionId"), body.get("pose"))
+    place = None
+    if not answers and body.get("pose") is not None:
+        from backend.product_field import place as placed
+
+        place = placed(body["pose"])
     rows = db.execute(
         "SELECT digest,length(jpeg) FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
     ).fetchall()
-    check(sum(r[1] for r in rows) + len(jpeg) <= SESSION_BYTES, 413, "capture_too_large")
+    if sum(r[1] for r in rows) + len(jpeg) > SESSION_BYTES:
+        return full(db, session, "capture_too_large")
     code = None
     if measured["light"] == "bad":
         code = "improve_light"
@@ -189,13 +258,14 @@ def screen(db, session, body, provider=None):
         provider=record["provider"],
         quality=measured,
         answers=answers,
+        place=place,
     )
     if accepted and answers:
         execution.event(db, sid, answers["decisionId"], "EXECUTED", captureId=iid)
     execution.settle(db, session)  # a photo that no decision asked for ends the open one
     if last:
         # The photo plan of the engine is full. This says nothing about the coverage.
-        move(db, session, "incomplete", log.LIMIT)
+        move(db, session, "incomplete", log.LIMIT, detail="photo_plan_full")
     return session_view(session)
 
 
@@ -409,6 +479,8 @@ def process(db, req, s, method, path, b, root):
             updatedAt=stamp,
             jobId=None,
             sizeCardMm=card_mm,
+            activeSince=execution.clock(),
+            activeMs=0,
         )
         s["sessions"].insert(0, session)
         plan = dict(engine=level, plannedCount=session["plannedCount"])
@@ -418,10 +490,21 @@ def process(db, req, s, method, path, b, root):
         return session_view(session)
     if method == "POST" and path == f"capture-sessions/{key}/frames":
         session = find(s["sessions"], key)
-        check(store.room(db, s, len(b["prepared"][0])), 413, "storage_full")
+        if not store.room(db, s, len(b["prepared"][0])):
+            return full(db, session, "storage_full")
         return screen(db, session, b, req.app.state.decision_provider)
     if method == "POST" and path == f"capture-sessions/{key}/decision-events":
         return execution.report(db, find(s["sessions"], key), b)
+    if method == "POST" and path == f"capture-sessions/{key}/continue":
+        return resume(db, s, find(s["sessions"], key))
+    if method == "POST" and path in (
+        f"capture-sessions/{key}/experiment",
+        f"capture-sessions/{key}/records",
+    ):
+        from backend import product_field as field
+
+        keep = field.experiment if parts[2] == "experiment" else field.records
+        return keep(db, find(s["sessions"], key), b)
     if method == "GET" and path == f"jobs/{key}/evidence":
         from backend.product_evidence import evidence
 
@@ -435,7 +518,7 @@ def process(db, req, s, method, path, b, root):
     if method == "GET" and path == f"capture-sessions/{key}/export":
         from backend.product_export import write
 
-        file = write(db, session_view(find(s["sessions"], key)), root)
+        file = write(db, session_view(find(s["sessions"], key)), root, s)
         return FileResponse(
             file,
             media_type="application/zip",
@@ -451,8 +534,14 @@ def process(db, req, s, method, path, b, root):
             and b["status"] in ("active", "paused", "cancelled", "incomplete"),
             409,
         )
-        ends = dict(incomplete=log.FINISHED, cancelled=log.CANCELLED)
-        move(db, session, b["status"], ends.get(b["status"]))
+        ends = dict(incomplete=log.FINISHED, cancelled=log.CANCELLED, paused=log.PAUSED)
+        if b["status"] == "paused" and b.get("reason") is not None:
+            check(b["reason"] in log.PAUSES)
+            ends["paused"] = b["reason"]
+        status = b["status"]
+        if status == "cancelled" and session.get("corrections"):
+            status = "incomplete"  # the photos of the earlier builds stay usable
+        move(db, session, status, ends.get(b["status"]))
         return session_view(session)
     if method == "POST" and path == f"jobs/{key}/cancel":
         job = find(s["jobs"], key)
@@ -478,7 +567,8 @@ def process(db, req, s, method, path, b, root):
             id=uid(),
             dishId=session["dishId"],
             sessionId=session["id"],
-            attempt=prior["attempt"] + 1 if prior else 1,
+            attempt=1
+            + max((j["attempt"] for j in s["jobs"] if j["sessionId"] == session["id"]), default=0),
             status="queued",
             stage="prepare",
             progress=None,
@@ -524,7 +614,7 @@ def execute(root, email, dish, sid, jid, level, waited=None, stopping=lambda: Fa
                 raise ValueError("Missing frame")
             walk = PRODUCT[level]["walk"]
             side = walk["longestSide"] if walk else 1600
-            images = prepare(data, folder, most=PRODUCT[level]["recommendedPhotos"], side=side)
+            images = prepare(data, folder, most=PRODUCT[level]["maximumPhotos"], side=side)
             token = cancelled.set(progress.stopped)
             try:
                 finish(
@@ -570,6 +660,10 @@ def advice(file, accepted):
         return None, None
 
 
+def as_list(mark):
+    return json.loads(json.dumps(mark))
+
+
 def snapshot(database, token, sid, previous, command):
     """The next guidance event, None when nothing changed, or False when access ended."""
 
@@ -594,7 +688,7 @@ def snapshot(database, token, sid, previous, command):
         s, session = current(db)
         if session is None:
             return False
-        if previous == state(db, session) and not command:
+        if previous and as_list(previous) == as_list(state(db, session)) and not command:
             return None
         db.commit()
         db.execute("BEGIN IMMEDIATE")
@@ -602,7 +696,8 @@ def snapshot(database, token, sid, previous, command):
         if session is None:
             return False
         if command in ("pause", "resume") and session["status"] in ("active", "paused"):
-            move(db, session, "paused" if command == "pause" else "active")
+            pause = command == "pause"
+            move(db, session, *(("paused", log.PAUSED) if pause else ("active",)))
             save(db, s)
         if execution.receive(db, session, database):
             move(db, session, "incomplete", log.RESEARCH, "research")
@@ -666,7 +761,38 @@ def snapshot(database, token, sid, previous, command):
         )
 
 
+def parsed(text):
+    """The place in the events that an earlier answer named, or ValueError."""
+    found = json.loads(text)
+    if not isinstance(found, list) or len(found) != 4 or type(found[0]) is not int:
+        raise ValueError("Unknown mark")
+    return tuple(found)
+
+
 def install(app, database):
+    @app.get(API + "/capture-sessions/{sid}/guidance")
+    async def wait_for_guidance(req: Request, sid: str, after: str | None = None):
+        """The same events over ordinary HTTP, for a browser that refuses the socket."""
+        token = token_hash(req.cookies.get("product_session", ""))
+        try:
+            marker = parsed(after) if after else None
+        except (ValueError, RecursionError):
+            return error(422, "unknown_mark")
+        end = time.monotonic() + WAIT_SECONDS
+        while True:
+            try:
+                result = await asyncio.to_thread(snapshot, database, token, sid, marker, None)
+            except sqlite3.OperationalError:
+                return error(503)
+            if result is False:
+                known = await asyncio.to_thread(signed_in, database, token)
+                return error(404) if known else error(401, "signed_out")
+            if result:
+                return dict(mark=json.dumps(result[0]), event=result[1])
+            if time.monotonic() >= end or await req.is_disconnected():
+                return Response(status_code=204)
+            await asyncio.sleep(0.25)
+
     @app.websocket(API + "/capture-sessions/{sid}/guidance")
     async def guidance(ws: WebSocket, sid: str):
         if (
