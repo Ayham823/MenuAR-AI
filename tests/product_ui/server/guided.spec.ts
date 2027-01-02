@@ -344,3 +344,17 @@ test.describe("after a build", () => {
     expect((await call<{ sessionId: string }[]>(page, "GET", "/models")).filter((model) => model.sessionId === id)).toHaveLength(2);
   });
 });
+
+test.describe("a refused part of the record", () => {
+  test.use({ expectedErrors: /422/ });
+  test("is counted in the phone report", async ({ page }) => {
+    await begin(page);
+    await page.route(/\/records$/, (route) => route.fulfill({ status: 422, json: { error: { code: "invalid", request_id: "fixture" } } }));
+    const refused = page.waitForResponse(/\/records$/, { timeout: 15_000 });
+    await page.getByLabel("Also record this experiment").check();
+    await refused;
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Phone report" }).click();
+    expect(JSON.parse(readFileSync(await (await download).path(), "utf8")).events.record_part_refused).toBeGreaterThanOrEqual(1);
+  });
+});

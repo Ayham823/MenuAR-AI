@@ -45,7 +45,7 @@ export function GuidedCapture({ session, dish, held, event, connection, photos, 
   const ahead = useRef({ sequence: -1, ms: 0 });
   if (event.sequence !== ahead.current.sequence) ahead.current = { sequence: event.sequence, ms: event.serverTime ? event.serverTime - Date.now() : 0 };
   const clock = useCallback(() => Date.now() + ahead.current.ms, []);
-  const record = useRecorder(session.id, automatic ? "GUIDED_AUTOMATIC" : "GUIDED_MANUAL", live, camera.details, clock);
+  const record = useRecorder(session.id, automatic ? "GUIDED_AUTOMATIC" : "GUIDED_MANUAL", live, camera.details, clock, (event) => meter.event(event));
   useEffect(() => keepPlaces(session.id, taken), [session.id, taken]);
   useEffect(() => () => motion.stop(), [motion]);
   const now = (): Now => ({ stateRevision: event.stateRevision ?? -1, capturesSha256: event.capturesSha256 ?? "", clock: clock() });

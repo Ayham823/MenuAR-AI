@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExperimentMode, ExperimentRecord, SheetPose, TrackingMode } from "../../contracts/e06";
+import { ServiceError } from "../../contracts/services";
 import { findCapability } from "../../lib/capability";
 import { useServices } from "../../services";
 
@@ -9,12 +10,15 @@ export const keepRecord = (id: string, on: boolean) => { try { if (on) sessionSt
 
 /**
  * The record of an experiment: where the phone was and what the page said, sent every five seconds. Only after the person agreed to it,
- * which is a question of its own beside saving photos. A lost part is left out and never disturbs the capture.
+ * which is a question of its own beside saving photos. A lost part is counted in the phone report and never disturbs the capture.
  */
-export function useRecorder(id: string, mode: ExperimentMode, live: boolean, camera: () => { picture: { width: number; height: number }; settings: Record<string, unknown> } | null, clock: () => number) {
-  const { captureSessions } = useServices(), can = Boolean(captureSessions.experiment && captureSessions.records), [on, setOn] = useState(() => can && wantsRecord(id)), waiting = useRef<ExperimentRecord[]>([]), lastPose = useRef(-Infinity), running = useRef(false), look = useRef(camera);
+export function useRecorder(id: string, mode: ExperimentMode, live: boolean, camera: () => { picture: { width: number; height: number }; settings: Record<string, unknown> } | null, clock: () => number, lost: (event: string) => void) {
+  const { captureSessions } = useServices(), can = Boolean(captureSessions.experiment && captureSessions.records), [on, setOn] = useState(() => can && wantsRecord(id)), waiting = useRef<ExperimentRecord[]>([]), lastPose = useRef(-Infinity), running = useRef(false), look = useRef(camera), gone = useRef(lost);
   look.current = camera;
+  gone.current = lost;
   const add = useCallback((record: ExperimentRecord) => { if (running.current && waiting.current.length < MOST) waiting.current.push(record); }, []);
+  // The server refuses a whole part when one record in it is not valid, so the two cases are counted apart.
+  const missed = useCallback((what: string) => (error: unknown) => gone.current(`${what}_${error instanceof ServiceError && error.code !== "unavailable" ? "refused" : "not_sent"}`), []);
   useEffect(() => {
     if (!on || !live) return;
     let open = true;
@@ -24,11 +28,11 @@ export function useRecorder(id: string, mode: ExperimentMode, live: boolean, cam
       const tracking: TrackingMode = able.modes[0] ?? "TRACKING_UNAVAILABLE";
       await captureSessions.experiment!(id, { consent: true, mode, tracking, device });
       if (open) running.current = true;
-    })().catch(() => {});
-    const flush = () => { const records = waiting.current.splice(0); if (records.length) void captureSessions.records!(id, records).catch(() => {}); };
+    })().catch(missed("record_start"));
+    const flush = () => { const records = waiting.current.splice(0); if (records.length) void captureSessions.records!(id, records).catch(missed("record_part")); };
     const timer = setInterval(flush, 5000);
     return () => { open = false; clearInterval(timer); flush(); running.current = false; };
-  }, [on, live, mode, id, captureSessions]);
+  }, [on, live, mode, id, captureSessions, missed]);
   const choose = useCallback((next: boolean) => {
     keepRecord(id, next);
     setOn(next);
