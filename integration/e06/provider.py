@@ -46,7 +46,7 @@ class ResearchProvider(Protocol):
     def request_decision(self, session: str, strategy: str) -> Decision: ...
     def request_updated_decision(
         self, session: str, refused: Decision, reason: str
-    ) -> Decision: ...
+    ) -> Decision: ...  # the observation must be there already
     def acknowledge_decision(self, event: DecisionEvent) -> bool: ...
     def submit_execution_result(self, event: DecisionEvent) -> bool: ...
     def submit_reconstruction_evidence(self, evidence: ReconstructionEvidence) -> bool: ...
@@ -107,7 +107,7 @@ class PinnedRelease:
         return self._load()[0].researchVersion
 
     def start_session(self, session: str) -> None:
-        self.sessions.setdefault(session, dict(seen=None, limits=None, refused={}))
+        self.sessions.setdefault(session, dict(seen=None, limits=None, refused={}, blocked={}))
 
     def submit_observation(self, observation: Observation) -> None:
         self.start_session(observation.sessionId)
@@ -135,7 +135,9 @@ class PinnedRelease:
         raise Unavailable("no_reachable_view")
 
     def request_updated_decision(self, session: str, refused: Decision, reason: str) -> Decision:
-        self.sessions[session]["refused"][refused.targetId] = reason
+        """A person or the table was in the way. That view stays out until the session ends."""
+        self.start_session(session)
+        self.sessions[session]["blocked"][refused.targetId] = reason
         return self.request_decision(session, refused.strategy)
 
     def _decide(self, session: str, strategy: str) -> Decision:
@@ -162,7 +164,7 @@ class PinnedRelease:
         free = [
             dict(id=i, az=az, el=el)
             for i, (az, el) in views.items()
-            if i not in s["refused"] and (az, el) not in taken
+            if i not in s["refused"] and i not in s["blocked"] and (az, el) not in taken
         ]
         if not free:
             raise Unavailable("no_reachable_view")

@@ -142,6 +142,8 @@ def run() -> None:
                         began = time.perf_counter()
                         assert look.poll() == 1 and look.poll() == 0
                         late.append(time.perf_counter() - began)
+                        while look.look():  # the idle work between two photos, as in main()
+                            pass
                         truth.append(real)
                         text = (root / "e06/live" / name).read_text()
                         live = json.loads(text)

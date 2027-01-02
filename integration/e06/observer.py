@@ -14,10 +14,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
 from contextlib import closing
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
@@ -32,8 +34,13 @@ from provider import PinnedRelease, Unavailable
 from capture import sheet
 
 FORMAT, LIVE, DECISION = "menuar.e06-session.v1", "menuar.e06-live.v1", "menuar.e06-decision.v1"
+NAME = re.compile("[A-Za-z0-9_.:-]{1,80}")  # as in the contract
 FEEDBACK = "menuar.e06-feedback.v1"
-METHOD = "support"
+STRATEGY = "support"  # of the published ones; MENUAR_E06_STRATEGY or --strategy names another
+STATUS = {
+    "active": "CAPTURING", "paused": "CAPTURE_PAUSED", "cancelled": "USER_CANCELLED",
+    "incomplete": "USER_FINISHED",
+}  # fmt: skip
 RENEWALS = 10  # new decisions for the same photos, after a pause or when one got too old
 
 
@@ -83,13 +90,14 @@ def camera_pose(found: dict, place, now: int, lens) -> contract.CameraPose:
         position=tuple(float(v) for v in place.position), orientation=place.orientation,
         captureCentre=(0, 0, 0), azimuth=place.az, elevation=place.el, distance=place.distance,
         timestamp=now, calibrationId=None if built or not lens else lens.calibrationId,
-        markers=found.get("markers"),
+        markers=found.get("markers"), reprojectionError=found.get("misfitPx"),
         uncertainty=contract.Uncertainty(angleDeg=found.get("angleSdDeg")),
     )  # fmt: skip
 
 
 class Observer:
-    def __init__(self, database: Path, out: Path, provider=None):
+    def __init__(self, database: Path, out: Path, provider=None, strategy=None):
+        self.strategy = strategy or os.getenv("MENUAR_E06_STRATEGY") or STRATEGY
         self.database, self.out = Path(database), Path(out)
         self.provider = provider or PinnedRelease(PIN)
         self.lenses: dict[str, dict] = {}  # sid -> photo count, lens and sheet when last solved
@@ -98,6 +106,10 @@ class Observer:
         self.done: dict[str, tuple] = {}  # sid -> digests already handled, with or without build
         self.places: dict[str, dict] = {}  # sid -> digest -> R, t, lens and photo size
         self.looks: dict[str, perception.Perception] = {}
+        self.due: dict[str, tuple] = {}  # sid -> corners and sizes for a new lens
+        self.told: dict[str, int] = {}  # sid -> last entry of the product log passed on
+        self.blocked: dict[str, dict] = {}  # sid -> decision ID -> refused decision and reason
+        self.answers: dict[str, dict] = {}  # sid -> photo digest -> decision ID, live pose
         self.reported: set[str] = set()  # jobs
         self.evidence: dict[str, tuple] = {}  # sid -> job, what its build showed
 
@@ -114,13 +126,16 @@ class Observer:
                 sessions.setdefault(sid, []).append(digest)
             builds, facts = self.builds(db), self.facts(db)
             self.feedback(db)
+            self.events(db, sessions)
             for sid, digests in sessions.items():
-                revision, status = facts.get(sid, (None, "active"))
-                state = tuple(digests), builds.get(sid), revision, status
+                fact = facts.get(sid, {})
+                revision, status = fact.get("revision"), fact.get("status", "active")
+                refused = tuple(self.blocked.get(sid, ()))
+                state = tuple(digests), builds.get(sid), refused, revision, status
                 before = self.done.get(sid)
                 if before == state and not self.stale(sid, status):
                     continue
-                if before and before[:2] == state[:2] and status != "active":
+                if before and before[:3] == state[:3] and status != "active":
                     self.done[sid] = state  # paused or ended: nothing new to say
                     continue
                 if before and before[0] != state[0]:
@@ -140,14 +155,19 @@ class Observer:
                         self.marks[digest] = ({}, (0, 0))
                         continue
                     self.marks[digest] = sheet.detect(image), image.shape[::-1]
-                if self.handle(sid, digests, builds.get(sid), revision):
+                if self.handle(sid, digests, builds.get(sid), fact):
                     self.done[sid] = state
                 changed += 1
         self.forget(sessions)
         return changed
 
     def look(self) -> bool:
-        """Examine one photo that has its answer already. False when none is left."""
+        """Idle work for photos that have their answer: the lens, then food and quality of one
+        photo. False when nothing is left."""
+        if self.due:
+            sid = next(iter(self.due))
+            self.solve(sid, *self.due.pop(sid))  # for the next photo
+            return True
         for sid, (digests, *_) in self.done.items():
             ident = sha256(sid.encode()).hexdigest()
             seen = self.looks.setdefault(sid, perception.Perception(ident))
@@ -227,14 +247,57 @@ class Observer:
             and time.time() * 1000 >= end
         )
 
-    def facts(self, db) -> dict[str, tuple]:
-        """Session -> (revision of its photos, status)."""
+    def events(self, db, sessions) -> None:
+        """Pass on what became of each decision, in order. After a restart everything again."""
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='product_log'").fetchone():
+            return
+        for sid in sessions:
+            rows = db.execute(
+                "SELECT seq,kind,stamp,body FROM product_log WHERE sid=? AND seq>? ORDER BY seq",
+                (sid, self.told.get(sid, 0)),
+            ).fetchall()
+            for seq, kind, stamp, text in rows:
+                self.told[sid] = seq
+                body = json.loads(text)
+                if kind == "LIVE_MEASUREMENT" and body.get("answers"):
+                    self.answers.setdefault(sid, {})[body["sha256"]] = body["answers"]
+                if kind != "DECISION_EVENT" or not body["decisionId"]:
+                    continue
+                if not NAME.fullmatch(body["decisionId"]):
+                    continue
+                event = contract.DecisionEvent(
+                    sessionId=sha256(sid.encode()).hexdigest(), decisionId=body["decisionId"],
+                    state=body["state"], reason=body["reason"],
+                    timestamp=int(datetime.fromisoformat(stamp).timestamp() * 1000),
+                    captureId=body.get("captureId"), pose=body.get("pose"),
+                )  # fmt: skip
+                if event.state == "VALIDATED":
+                    self.provider.acknowledge_decision(event)
+                elif event.state in ("EXECUTED", "REJECTED", "CANCELLED", "EXPIRED"):
+                    self.provider.submit_execution_result(event)
+                if event.reason == "person_refused":
+                    row = db.execute(
+                        "SELECT body FROM product_execution WHERE did=?", (event.decisionId,)
+                    ).fetchone()
+                    refused = contract.Decision(**json.loads(row[0]))
+                    self.blocked.setdefault(sid, {})[event.decisionId] = refused, event.reason
+
+    def facts(self, db) -> dict[str, dict]:
+        """What the product knows about each session."""
         rows = db.execute(
             "SELECT json_extract(s.value,'$.id'),json_extract(s.value,'$.stateRevision'),"
-            "json_extract(s.value,'$.acceptedCount'),json_extract(s.value,'$.status') "
+            "json_extract(s.value,'$.acceptedCount'),json_extract(s.value,'$.status'),"
+            "json_extract(s.value,'$.rejectedCount'),json_extract(s.value,'$.plannedCount'),"
+            "json_extract(s.value,'$.createdAt') "
             "FROM owners,json_each(owners.data,'$.sessions') s"
         )
-        return {sid: (count if n is None else n, status) for sid, n, count, status in rows}
+        return {
+            sid: dict(
+                revision=count if n is None else n, status=status, rejected=rejected or 0,
+                planned=planned, created=created,
+            )
+            for sid, n, count, status, rejected, planned, created in rows
+        }  # fmt: skip
 
     def place(self, sid: str, found: dict, sizes: dict) -> dict[str, dict]:
         """Positions of all photos. Lens and sheet are solved again only now and then."""
@@ -246,16 +309,24 @@ class Observer:
             count, settled = before["count"], before["known"][2]
             if count <= len(found) < (1.5 * count if settled else count + 4):
                 return poses.bent(found, size, None, None, before["known"])
-        lenses = {}
-        placed = poses.solve(found, sizes, lenses)
+        alike = before and before["size"] == size and len(set(sizes.values())) == 1
+        if alike and len(found) >= poses.FULL_LENS:
+            return self.solve(sid, found, sizes, before["known"])
+        return self.solve(sid, found, sizes)
+
+    def solve(self, sid: str, found: dict, sizes: dict, known=None) -> dict[str, dict]:
+        size, lenses = list(sizes.values())[-1], {}
+        placed = poses.solve(found, sizes, lenses, known)
         if size in lenses:
             self.lenses[sid] = dict(size=size, count=len(found), known=lenses[size])
             self.lenses[sid]["calibration"] = calibration(size, *lenses[size])
+        elif known:  # answered with the lens known so far; the new one is solved when idle
+            self.due[sid] = found, sizes
         else:
             self.lenses.pop(sid, None)
         return placed
 
-    def handle(self, sid: str, digests: list[str], trace: Path | None, revision=None) -> bool:
+    def handle(self, sid: str, digests: list[str], trace: Path | None, fact=None) -> bool:
         ident = sha256(sid.encode()).hexdigest()
         names = [str(i) for i in range(len(digests))]
         placed = self.place(
@@ -292,7 +363,7 @@ class Observer:
         self.keep(sid, digests, placed)
         seen = self.looks.get(sid)
         shown = self.evidence.get(sid, (None, None))[1]
-        answer, ok = self.decide(ident, photos, revision, now, self.calibration(sid), seen, shown)
+        answer, ok = self.decide(sid, photos, fact or {}, now, seen, shown)
         fresh, old = answer.pop("shadow"), photos[-1]["shadow"]
         if old["status"] == "observed" and answer["decision"]:
             fresh["before"] = [*old.pop("before", []), old]  # what was given is never lost
@@ -312,7 +383,7 @@ class Observer:
         live = self.live(photos, answer["decision"])
         if live["knowledge"] == "reconstructed":  # known only now, so it guided nobody
             live |= dict(state="after_build", target=None, move=None)
-        write(path, dict(format=FORMAT, id=ident, pin=PIN, method=METHOD, photos=photos))
+        write(path, dict(format=FORMAT, id=ident, pin=PIN, method=self.strategy, photos=photos))
         write(self.out / "decisions" / f"{ident}.json", answer)
         write(self.out / "live" / f"{ident}.json", live)
         return ok
@@ -334,11 +405,14 @@ class Observer:
             and self.marks[d][1] == self.lenses[sid]["size"]
         }  # fmt: skip
 
-    def decide(
-        self, ident, photos, revision, now, lens, looked=None, shown=None
-    ) -> tuple[dict, bool]:
+    def decide(self, sid, photos, fact, now, looked=None, shown=None) -> tuple[dict, bool]:
         """Research's answer for the photos as they are now. False: worth asking again soon."""
-        answer = dict(format=DECISION, decision=None, unavailable=None, calibration=None)
+        ident, lens, revision = (
+            sha256(sid.encode()).hexdigest(), self.calibration(sid), fact.get("revision"),
+        )  # fmt: skip
+        answer = dict(
+            format=DECISION, decision=None, unavailable=None, calibration=None, capabilities=None
+        )
         if lens:
             answer["calibration"] = lens.model_dump(mode="json")
         last = photos[-1]["contract"]
@@ -346,7 +420,12 @@ class Observer:
             reason = last.reason or "no_live_position"  # cameras of a finished build guide nobody
             return answer | dict(unavailable=reason, shadow=dict(status="no_pose")), True
         captures = [
-            contract.Capture(captureId=f"p{p['id']}", sha256=p["digest"], pose=p["contract"])
+            contract.Capture(
+                captureId=f"p{p['id']}",
+                sha256=p["digest"],
+                pose=p["contract"],
+                decisionId=self.answers.get(sid, {}).get(p["digest"], {}).get("decisionId"),
+            )  # fmt: skip
             for p in photos
         ]
         digest = contract.captures_sha256(p["digest"] for p in photos)
@@ -355,21 +434,33 @@ class Observer:
             sessionId=ident, observationId=f"o{number}-{digest[:12]}", stateRevision=number,
             capturesSha256=digest, timestamp=now, cameraPose=last, calibration=lens,
             acceptedCaptures=captures,
-            physicalConstraints=perception.constraints(now, looked and looked.limits),
+            physicalConstraints=perception.constraints(
+                now, looked and looked.limits,
+                {} if fact.get("planned") is None else dict(maximumPhotos=fact["planned"]),
+            ),
             **(looked.newest([p["digest"] for p in photos]) if looked else {}),
             reconstructionEvidence=shown,
             operationalStatus=contract.OperationalStatus(
-                status="CAPTURING", mode="RESEARCH_EXPERIMENTAL", tracking="MARKER_BASED",
-                acceptedCount=len(photos), rejectedCount=0,
+                status=STATUS.get(fact.get("status", "active"), "USER_FINISHED"),
+                mode="RESEARCH_EXPERIMENTAL", tracking="MARKER_BASED",
+                acceptedCount=len(photos), rejectedCount=fact.get("rejected", 0),
+                elapsedMs=max(0, now - int(datetime.fromisoformat(fact["created"]).timestamp() * 1000))
+                if fact.get("created") else None,
             ),
         )  # fmt: skip
         try:
             started = time.perf_counter()
             self.provider.submit_observation(seen)
-            chosen = {
-                m: self.provider.request_decision(ident, m)
-                for m in self.provider.capabilities().strategies
-            }
+            offers = self.provider.capabilities()
+            if self.strategy not in offers.strategies:
+                raise Unavailable("strategy_not_published")
+            chosen = {}
+            for m in offers.strategies:
+                chosen[m] = self.provider.request_decision(ident, m)
+                for refused, reason in self.blocked.get(sid, {}).values():
+                    chosen[m] = self.provider.request_updated_decision(
+                        ident, refused.model_copy(update=dict(strategy=m)), reason
+                    )
         except Unavailable as error:
             again = str(error).startswith(("provider_", "research_"))
             return answer | dict(
@@ -379,22 +470,26 @@ class Observer:
             self.provider.close_session(ident)
         shadow = dict(
             status="observed",
-            decisionId=chosen[METHOD].decisionId,
+            decisionId=chosen[self.strategy].decisionId,
             stateRevision=number,
             options={
                 m: dict(az=d.targetPose.azimuth, el=d.targetPose.elevation, score=d.score)
                 for m, d in chosen.items()
+                if d.targetPose
             },
             milliseconds=round(1000 * (time.perf_counter() - started), 1),
         )
-        return answer | dict(decision=chosen[METHOD].model_dump(mode="json"), shadow=shadow), True
+        return answer | dict(
+            decision=chosen[self.strategy].model_dump(mode="json"), shadow=shadow,
+            capabilities=offers.model_dump(mode="json"),
+        ), True  # fmt: skip
 
     def live(self, photos: list[dict], decision: dict | None) -> dict:
         """Experimental advice for the next photo. Without a measured pose there is none."""
         last = photos[-1]
         pose, answer = last["pose"], last["shadow"]
         event = dict(
-            format=LIVE, experimental=True, pin=PIN, method=METHOD, acceptedCount=len(photos),
+            format=LIVE, experimental=True, pin=PIN, method=self.strategy, acceptedCount=len(photos),
             knowledge=pose["knowledge"], state="no_pose", reason=pose.get("reason"),
             position=None, target=None, move=None,
             photos=[p["view"] and dict(az=round(p["view"]["az"], 1), el=round(p["view"]["el"], 1))
@@ -407,6 +502,8 @@ class Observer:
             reason = answer.get("reason") or answer["status"]
             return event | dict(state="no_advice", reason=reason)
         target = decision["targetPose"]
+        if target is None:
+            return event | dict(state="stop", reason=decision["stoppingReason"])
         now = frames.Station(pose["az"], pose["el"], pose["distance"], pose["unit"], 0)
         return event | dict(
             state="advice",
@@ -427,6 +524,10 @@ class Observer:
         self.given = {sid: v for sid, v in self.given.items() if sid in sessions}
         self.lenses = {sid: v for sid, v in self.lenses.items() if sid in sessions}
         self.places = {sid: v for sid, v in self.places.items() if sid in sessions}
+        self.due = {sid: v for sid, v in self.due.items() if sid in sessions}
+        self.told = {sid: v for sid, v in self.told.items() if sid in sessions}
+        self.blocked = {sid: v for sid, v in self.blocked.items() if sid in sessions}
+        self.answers = {sid: v for sid, v in self.answers.items() if sid in sessions}
         self.evidence = {sid: v for sid, v in self.evidence.items() if sid in sessions}
         self.looks = {sid: v for sid, v in self.looks.items() if sid in sessions}
         used = {d for digests in sessions.values() for d in digests}
@@ -440,10 +541,11 @@ def main() -> None:
     )
     parser.add_argument("--out", type=Path, help="default: the folder e06 beside the database")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--strategy", help="mad, support or shape; default: support")
     args = parser.parse_args()
     if os.getenv("MENUAR_E06") != "1":
         raise SystemExit("Off. Set MENUAR_E06=1 to run this experiment.")
-    watcher = Observer(args.database, args.out or args.database.parent / "e06")
+    watcher = Observer(args.database, args.out or args.database.parent / "e06", None, args.strategy)
     while True:
         try:
             if count := watcher.poll():

@@ -67,11 +67,15 @@ def first_lens(seen: dict, size) -> sheet.Camera | None:
     return sheet.Camera(tuple(size), K, dist.ravel()[:5])
 
 
-def solve(photos: dict[str, dict], sizes: dict[str, tuple], lenses=None) -> dict[str, dict]:
+def solve(
+    photos: dict[str, dict], sizes: dict[str, tuple], lenses=None, known=None
+) -> dict[str, dict]:
     """Marker corners of each photo to a station or a reason, photos of one size together.
 
     A flat, well-taped sheet is used as printed. Otherwise ``track`` solves how it really lies.
     ``lenses`` receives, for each photo size, the camera, the layout and how they were found.
+    With ``known``, an earlier entry of it, a sheet that is not flat is not solved again, which can
+    take seconds: the earlier lens places the photos, and ``lenses`` stays without an entry.
     """
     out = {}
     for size in set(sizes.values()):
@@ -118,10 +122,14 @@ def solve(photos: dict[str, dict], sizes: dict[str, tuple], lenses=None) -> dict
                 station=place,
                 markers=pose.markers,
                 misfitMm=round(misfit, 3),
+                misfitPx=round(pose.rms_px, 3),
             )
         fits = [n for n, p in flat.items() if p["knowledge"] == "measured"]
         if visible and len(fits) < FLAT_SHARE * len(visible):
-            flat = bent(group, size, solution.camera if fits else None, lenses)
+            if known:
+                flat = bent(group, size, None, None, known)
+            else:
+                flat = bent(group, size, solution.camera if fits else None, lenses)
         elif fits and lenses is not None:
             lenses[size] = solution.camera, track.Layout(), lens == "photos"
         out |= flat
@@ -151,6 +159,7 @@ def bent(group: dict, size, camera, lenses, known=None) -> dict[str, dict]:
             station=seat,
             markers=place.markers,
             misfitMm=round(place.misfit_mm, 3),
+            misfitPx=round(place.rms_px, 3),
             angleSdDeg=round(place.angle_sd, 2),
         )
     # from one side only, lens and distance are not yet settled

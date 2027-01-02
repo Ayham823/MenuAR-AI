@@ -24,7 +24,9 @@ MOST = 12  # outlines used for the size of the food, spread over the capture
 STEP = 5.0  # mm; 3 takes five times as long and moves the length by about 1 mm
 
 
-def constraints(now: int, measured: dict | None = None) -> contract.PhysicalConstraints:
+def constraints(
+    now: int, measured: dict | None = None, operational=None
+) -> contract.PhysicalConstraints:
     """The height from which the sheet can be read, and what was measured beyond that."""
     values = dict(measured or dict(coordinateFrame="sheet_z_up_mm", timestamp=now))
     values["elevationLimits"] = dict(low=LOWEST, high=90)
@@ -32,6 +34,7 @@ def constraints(now: int, measured: dict | None = None) -> contract.PhysicalCons
         "sheet_unreadable_when_lower",
         *values.get("measuredRestrictions", []),
     ]
+    values["operationalLimits"] = {**values.get("operationalLimits", {}), **(operational or {})}
     return contract.PhysicalConstraints(**values)
 
 

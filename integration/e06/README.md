@@ -52,12 +52,16 @@ The others show too few markers. This is agreement between two calculations on t
 
 Each observation holds the pose, lens and sheet, the accepted photos, and the newest food outline, photo quality and distance limits that are ready. They are measured after the answer for a photo is out, so `imageId` may name the photo before. `e06/perception` keeps the numbers, never the outline. When a build is finished, also a refused one, its measured defects go to the provider and into `e06/feedback`. The published release reads none of this yet: it uses only the directions of the photos, and its answer to feedback is recorded as `release_takes_no_feedback`.
 
+What became of each decision goes back too: shown, photo taken, expired, cancelled. When the person presses "I can't get there", the release gets that view as refused and chooses again; the view stays out until the capture ends.
+
 ## Decisions
 
 `<product root>/e06/decisions/<sha256 of the capture ID>.json`, format `menuar.e06-decision.v1`, holds `decision` or the reason in `unavailable`, and the `calibration` for the phone. The server checks it with `execution.py` before showing it and takes one photo for it. A decision lives 120 seconds; the observer asks anew after a photo, a pause or that time. `e06/live` is the older form for the page of version 1.
 
 - **Views:** the release chooses only from a set it is given. It gets the set it was published with, unchanged. Version 1 of this bridge made its own set; that is gone. A view the phone cannot reach goes back to the release with the reason, and it chooses again.
 - **Missing in research:** own candidate views for a real scene, limits as input, distance, coverage, gain, budget, stopping, feedback. Their fields are null and nothing takes their place.
+- **Strategy:** `support` unless `MENUAR_E06_STRATEGY` or `--strategy` names `mad` or `shape`. The other two are recorded as shadow choices. Anything else gives `strategy_not_published`.
+- **Time:** an uneven sheet needs seconds to solve. The answer uses the lens known so far, and the new one is solved after it.
 - **Older view choosers:** `ai/next_view.py`, `ai/capture_guidance.py` and `ai/view_trial.py` belong to the earlier stages and are reached only from the spatial study and its scripts, not from the product server. They stay as they are and are not extended.
 
 ## Checks

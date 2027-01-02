@@ -320,6 +320,80 @@ class ObserverTest(unittest.TestCase):
         self.assertFalse(record["acceptedByResearch"])
         self.assertEqual(record["reason"], "release_takes_no_feedback")
 
+    def log(self, *bodies, kind="DECISION_EVENT"):
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS product_log(sid TEXT,seq INTEGER,stamp TEXT,kind TEXT,body TEXT)"
+            )
+            db.execute("CREATE TABLE IF NOT EXISTS product_execution(did TEXT,body TEXT)")
+            for body in bodies:
+                db.execute(
+                    "INSERT INTO product_log SELECT 's1',COUNT(*)+1,'2027-01-02T00:00:00+00:00',?,? FROM product_log",
+                    (kind, json.dumps(body)),
+                )
+
+    def test_a_view_the_person_refused_goes_back_to_research(self):
+        sent = []
+        self.look.provider.submit_execution_result = lambda e: sent.append(e.state) or False
+        self.add(0, 100)
+        self.look.poll()
+        first = self.read("decisions")["decision"]
+        did = first["decisionId"]
+        self.log(
+            dict(decisionId=did, state="ACTIVE", reason=None),
+            dict(decisionId=did, state="CANCELLED", reason="person_refused"),
+        )
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("INSERT INTO product_execution VALUES(?,?)", (did, json.dumps(first)))
+        self.assertEqual(self.look.poll(), 1)  # the same photos, but research must choose again
+        second = self.read("decisions")["decision"]
+        self.assertNotEqual(first["targetId"], second["targetId"])
+        self.assertEqual(sent, ["CANCELLED"])
+        self.assertEqual(self.look.poll(), 0)
+        self.add(1, 140)
+        self.look.poll()  # and it stays out after the next photo
+        self.assertNotEqual(self.read("decisions")["decision"]["targetId"], first["targetId"])
+
+    def test_a_photo_taken_back_no_longer_counts(self):
+        for pos, place in enumerate((0, 1, 2)):
+            self.add(pos, 100 + 40 * place)
+            self.look.poll()
+            while self.look.look():
+                pass
+        with closing(sqlite3.connect(self.root / "product.sqlite")) as db, db:
+            db.execute("DELETE FROM product_frames WHERE pos=1")
+        self.assertEqual(self.look.poll(), 1)
+        self.assertEqual(len(self.read("sessions")["photos"]), 2)
+        self.assertIsNotNone(self.read("decisions")["decision"])
+
+    def test_strategy_and_capabilities_travel_with_the_decision(self):
+        self.add(0, 100)
+        self.look.strategy = "mad"
+        self.look.poll()
+        answer = self.read("decisions")
+        self.assertEqual(answer["decision"]["strategy"], "mad")
+        self.assertFalse(answer["capabilities"]["stopping"])
+        self.look.strategy = "hybrid"
+        self.add(1, 140)
+        self.look.poll()
+        self.assertEqual(self.read("decisions")["unavailable"], "strategy_not_published")
+
+    def test_a_stop_of_a_later_release_names_no_target(self):
+        """FIXTURE: no published release can stop."""
+        provider, real = self.look.provider, self.look.provider.request_decision
+
+        def stop(session, strategy):
+            return real(session, strategy).model_copy(
+                update=dict(action="STOP", targetPose=None, targetId=None, stoppingReason="fixture")
+            )
+
+        provider.request_decision = stop
+        self.add(0, 100)
+        self.look.poll()
+        self.assertEqual(self.read("decisions")["decision"]["action"], "STOP")
+        live = self.read("live")
+        self.assertEqual((live["state"], live["target"]), ("stop", None))
+
     def test_replay_reads_one_recorded_session(self):
         import replay
 
