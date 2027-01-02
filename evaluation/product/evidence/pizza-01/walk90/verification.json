@@ -1,0 +1,116 @@
+{
+  "status": "failed",
+  "reason": "insufficient_food_coverage",
+  "reasons": [
+    "insufficient_food_coverage"
+  ],
+  "warnings": [
+    "base_height_estimated",
+    "hollows_filled",
+    "one_side_barely_photographed",
+    "silhouettes_not_independent",
+    "top_shape_estimated"
+  ],
+  "checks": [
+    {
+      "id": "mesh_valid",
+      "status": "passed",
+      "value": 30000,
+      "limit": 200
+    },
+    {
+      "id": "camera_registration",
+      "status": "passed",
+      "value": 90,
+      "limit": 45
+    },
+    {
+      "id": "reprojection_error",
+      "status": "passed",
+      "value": 0.71541,
+      "limit": 3.0
+    },
+    {
+      "id": "outlines_agree",
+      "status": "passed",
+      "value": 0.8254,
+      "limit": 0.7
+    },
+    {
+      "id": "all_sides_photographed",
+      "status": "passed",
+      "value": 75.4,
+      "limit": 120.0
+    },
+    {
+      "id": "food_present",
+      "status": "passed",
+      "value": 0.9869,
+      "limit": 0.15
+    },
+    {
+      "id": "food_coverage",
+      "status": "passed",
+      "value": null,
+      "limit": null
+    },
+    {
+      "id": "whole_food",
+      "status": "failed",
+      "value": 0.8864,
+      "limit": 0.9
+    },
+    {
+      "id": "background",
+      "status": "passed",
+      "value": 0.0063,
+      "limit": 0.45
+    },
+    {
+      "id": "silhouettes",
+      "status": "passed",
+      "value": 0.9623,
+      "limit": 0.5
+    },
+    {
+      "id": "floating_parts",
+      "status": "passed",
+      "value": 0.0,
+      "limit": 0.05
+    },
+    {
+      "id": "texture",
+      "status": "passed",
+      "value": 20.05,
+      "limit": 15.0
+    }
+  ],
+  "metrics": {
+    "input_images": 90,
+    "registered_cameras": 90,
+    "sparse_points": 13997,
+    "foreground_points": 4668,
+    "reprojection_px": 0.71541,
+    "food_cutter": null,
+    "food_masks_used": 9,
+    "outlines_agreement": 0.8254,
+    "side_gap_degrees": 75.4,
+    "food_coverage": 0.9953,
+    "food_coverage_low": 0.8864,
+    "table_under_food": 0.0,
+    "food_surface_coverage": 0.9869,
+    "background_share": 0.0063,
+    "silhouette_iou_median": 0.9623,
+    "silhouette_iou_lowest": 0.811,
+    "components": 1,
+    "floating_share": 0.0,
+    "texture_psnr_db": 20.05,
+    "invented_wall_share": null,
+    "triangles": 30000,
+    "degenerate_share": 0.0,
+    "flatness": 0.414,
+    "largest_component_share": 1.0
+  },
+  "checker": "geometry-check-v3",
+  "seconds": 19.7
+}

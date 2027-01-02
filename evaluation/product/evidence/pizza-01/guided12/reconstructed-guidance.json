@@ -1,0 +1,541 @@
+{
+  "method": "support",
+  "pin": "f8c6b05410a1cb3db8f39acfeaa58057601364d3",
+  "photos": [
+    {
+      "id": "0",
+      "digest": "944095e6c32c258bfc49eeec5d0a481d42ad77457a5af5fc05da6ea0c5a222a2",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 21.2,
+        "el": 87.58,
+        "distance": 0.542,
+        "unit": "display",
+        "offAxisDeg": 2.0
+      },
+      "view": {
+        "id": "0",
+        "az": 21.198795192284642,
+        "el": 87.5787553971161
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "e55318c97c1a2628f9f30bc046671ef5923305b0a701d9a71ea0f99f552cc5d8",
+        "options": {
+          "mad": {
+            "az": 315.0,
+            "el": 22.0,
+            "score": 72.04497727532431
+          },
+          "support": {
+            "az": 315.0,
+            "el": 30.0,
+            "score": 0.14901543822321434
+          },
+          "shape": {
+            "az": 315.0,
+            "el": 30.0,
+            "score": 0.14901543822321434
+          }
+        },
+        "milliseconds": 156.9,
+        "nextPhotoApartDeg": {
+          "mad": 96.6,
+          "support": 89.1,
+          "shape": 89.1
+        }
+      }
+    },
+    {
+      "id": "1",
+      "digest": "cbba8ba1ce78da160e13503cf1c23c7ced688207aed2a2a9a0e7f5c2a585b3e1",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 99.11,
+        "el": 55.61,
+        "distance": 0.472,
+        "unit": "display",
+        "offAxisDeg": 3.3
+      },
+      "view": {
+        "id": "1",
+        "az": 99.10856410225686,
+        "el": 55.61484096132552
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "c2594d3edb23a95ce084324ce85f1b933484ff3a47a6a9221883f2f9e5fd8324",
+        "options": {
+          "mad": {
+            "az": 315.0,
+            "el": 22.0,
+            "score": 72.04497727532431
+          },
+          "support": {
+            "az": 315.0,
+            "el": 30.0,
+            "score": 0.14609316305780784
+          },
+          "shape": {
+            "az": 315.0,
+            "el": 30.0,
+            "score": 0.14609316305780784
+          }
+        },
+        "milliseconds": 93.0,
+        "nextPhotoApartDeg": {
+          "mad": 101.9,
+          "support": 94.5,
+          "shape": 94.5
+        }
+      }
+    },
+    {
+      "id": "2",
+      "digest": "b3730f69ef9752c5333fc45657562fc0429c5111e6cdbdf4b9e94ba8c65e3058",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 169.52,
+        "el": 49.82,
+        "distance": 0.413,
+        "unit": "display",
+        "offAxisDeg": 12.4
+      },
+      "view": {
+        "id": "2",
+        "az": 169.5189594716846,
+        "el": 49.821203991924435
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "e832b21ccc09ccc743a0fa04ca380e2ed2b20ad9c03da836153def0d82fa6e5d",
+        "options": {
+          "mad": {
+            "az": 0.0,
+            "el": 22.0,
+            "score": 70.1491915555314
+          },
+          "support": {
+            "az": 45.0,
+            "el": 30.0,
+            "score": 0.13373410385883916
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 30.0,
+            "score": 0.13373410385883916
+          }
+        },
+        "milliseconds": 91.2,
+        "nextPhotoApartDeg": {
+          "mad": 59.4,
+          "support": 80.9,
+          "shape": 80.9
+        }
+      }
+    },
+    {
+      "id": "3",
+      "digest": "53923728001857cb10fc91945faee9cbe5795bd642694b878b04e91c817ee998",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 291.81,
+        "el": 49.5,
+        "distance": 0.352,
+        "unit": "display",
+        "offAxisDeg": 11.4
+      },
+      "view": {
+        "id": "3",
+        "az": 291.80936314826465,
+        "el": 49.49911585146395
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "a1e6e7e6fe94f1031b4a25e196e84ae69cb85b14952e275323898950aefab1be",
+        "options": {
+          "mad": {
+            "az": 90.0,
+            "el": 22.0,
+            "score": 60.780548386022204
+          },
+          "support": {
+            "az": 90.0,
+            "el": 22.0,
+            "score": 0.0803502104794818
+          },
+          "shape": {
+            "az": 90.0,
+            "el": 22.0,
+            "score": 0.0803502104794818
+          }
+        },
+        "milliseconds": 105.8,
+        "nextPhotoApartDeg": {
+          "mad": 79.5,
+          "support": 79.5,
+          "shape": 79.5
+        }
+      }
+    },
+    {
+      "id": "4",
+      "digest": "fa34ca0dc0bb3963cf7dd8bfdb276e9b71858c2aa6e05bb1b5718de78f59b47d",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 345.17,
+        "el": 56.6,
+        "distance": 0.335,
+        "unit": "display",
+        "offAxisDeg": 7.7
+      },
+      "view": {
+        "id": "4",
+        "az": 345.1708508670428,
+        "el": 56.60401874762708
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "39d1a77d12e5f1f52a3a45dfb9f78537bcc7ccae76689f8bda258c5d332c3208",
+        "options": {
+          "mad": {
+            "az": 315.0,
+            "el": 22.0,
+            "score": 57.4761528957387
+          },
+          "support": {
+            "az": 315.0,
+            "el": 22.0,
+            "score": 0.06294497931992302
+          },
+          "shape": {
+            "az": 315.0,
+            "el": 22.0,
+            "score": 0.06294497931992302
+          }
+        },
+        "milliseconds": 91.3,
+        "nextPhotoApartDeg": {
+          "mad": 57.0,
+          "support": 57.0,
+          "shape": 57.0
+        }
+      }
+    },
+    {
+      "id": "5",
+      "digest": "ef09ad67c15558e02265de33376d720b22366960cab082bf44b247b6fef53447",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 251.39,
+        "el": 30.47,
+        "distance": 0.409,
+        "unit": "display",
+        "offAxisDeg": 20.6
+      },
+      "view": {
+        "id": "5",
+        "az": 251.38948532252573,
+        "el": 30.46555009245565
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "9672f9e8eb8cd04bf66e088ed8c7d52acef93dbfe7d3912cab45c95c298b2850",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 51.966174627341225
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          }
+        },
+        "milliseconds": 91.7,
+        "nextPhotoApartDeg": {
+          "mad": 100.4,
+          "support": 100.4,
+          "shape": 100.4
+        }
+      }
+    },
+    {
+      "id": "6",
+      "digest": "422df71a0b70f555ae456f44a772485f4ae57c0e5634f81cf981d822639b1c24",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 260.41,
+        "el": 51.3,
+        "distance": 0.44,
+        "unit": "display",
+        "offAxisDeg": 11.8
+      },
+      "view": {
+        "id": "6",
+        "az": 260.4113727225931,
+        "el": 51.30155210199268
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "3936117e623e525d2f7376a2370400ea81d6c05af9123910bdb344bd030c738b",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 51.966174627341225
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          }
+        },
+        "milliseconds": 113.1,
+        "nextPhotoApartDeg": {
+          "mad": 114.5,
+          "support": 114.5,
+          "shape": 114.5
+        }
+      }
+    },
+    {
+      "id": "7",
+      "digest": "3c8efb7a0a952991e82980feeb0e4eee060e5b8039c0cfa25b8680040c46ac94",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 247.68,
+        "el": 39.97,
+        "distance": 0.405,
+        "unit": "display",
+        "offAxisDeg": 14.9
+      },
+      "view": {
+        "id": "7",
+        "az": 247.68367978113042,
+        "el": 39.96743809654661
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "eaf9d857c08925487826689eb47a2f2195ac2754f589590b34e5bd5932c3e98b",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 51.966174627341225
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          }
+        },
+        "milliseconds": 102.1,
+        "nextPhotoApartDeg": {
+          "mad": 69.5,
+          "support": 69.5,
+          "shape": 69.5
+        }
+      }
+    },
+    {
+      "id": "8",
+      "digest": "3a948e8ecba20af9745b3d12487aedbbfdae3234f62a569b0c82be63f28be739",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 132.93,
+        "el": 63.73,
+        "distance": 0.374,
+        "unit": "display",
+        "offAxisDeg": 9.8
+      },
+      "view": {
+        "id": "8",
+        "az": 132.93156913033067,
+        "el": 63.73138001451753
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "5af9ab134ffdeffecce20d44c645ea459ca1e0146ec45d367a28e9b71b984924",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 51.966174627341225
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05558255390211114
+          }
+        },
+        "milliseconds": 96.3,
+        "nextPhotoApartDeg": {
+          "mad": 48.3,
+          "support": 48.3,
+          "shape": 48.3
+        }
+      }
+    },
+    {
+      "id": "9",
+      "digest": "0b54b5adc43c9836866c7cc12307e919fdb797012fdd99ab9977d33b836d8a17",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 92.35,
+        "el": 55.45,
+        "distance": 0.413,
+        "unit": "display",
+        "offAxisDeg": 6.1
+      },
+      "view": {
+        "id": "9",
+        "az": 92.34719574408702,
+        "el": 55.45318895014483
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "8b6f65d17e1cb0a86ac7685e09ec02c69304434ff8d6b1c0433ec8157652521b",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 48.33311908148121
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05170056149702609
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.05170056149702609
+          }
+        },
+        "milliseconds": 102.2,
+        "nextPhotoApartDeg": {
+          "mad": 48.2,
+          "support": 48.2,
+          "shape": 48.2
+        }
+      }
+    },
+    {
+      "id": "10",
+      "digest": "becd278f4cad46192982c77ec96ddc38cb9617fe7de799f5e7897a1d6a163692",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 8.06,
+        "el": 63.43,
+        "distance": 0.404,
+        "unit": "display",
+        "offAxisDeg": 0.8
+      },
+      "view": {
+        "id": "10",
+        "az": 8.05796931019309,
+        "el": 63.42541172371948
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "63550a5c6d059efa4edce5cfdb0e87954923b32a02f3f211c885fb5e793b123a",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 48.19890961862955
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.048822764066306305
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.048822764066306305
+          }
+        },
+        "milliseconds": 88.4,
+        "nextPhotoApartDeg": {
+          "mad": 97.1,
+          "support": 97.1,
+          "shape": 97.1
+        }
+      }
+    },
+    {
+      "id": "11",
+      "digest": "5ff3b1744b0e001e7162aed177dce29d6e4f2da1ae46ce260f99652b2d3ebd47",
+      "pose": {
+        "knowledge": "reconstructed",
+        "method": "engine-trace",
+        "az": 177.67,
+        "el": 49.44,
+        "distance": 0.375,
+        "unit": "display",
+        "offAxisDeg": 12.7
+      },
+      "view": {
+        "id": "11",
+        "az": 177.669358305851,
+        "el": 49.43799541385776
+      },
+      "shadow": {
+        "status": "observed",
+        "inputSha256": "3aa2802e294206dc3aecc960603969fe460905b682e5b1874a7ba76faefbda51",
+        "options": {
+          "mad": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 48.19890961862955
+          },
+          "support": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.048822764066306305
+          },
+          "shape": {
+            "az": 45.0,
+            "el": 22.0,
+            "score": 0.048822764066306305
+          }
+        },
+        "milliseconds": 104.2
+      }
+    }
+  ]
+}
