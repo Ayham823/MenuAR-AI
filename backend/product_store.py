@@ -35,6 +35,7 @@ def create(database):
         CREATE TABLE IF NOT EXISTS product_cleanup(kind TEXT,id TEXT,PRIMARY KEY(kind,id));
         CREATE TABLE IF NOT EXISTS product_frames(sid TEXT,pos INTEGER,digest TEXT,jpeg BLOB,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_originals(sid TEXT,pos INTEGER,digest TEXT,media TEXT,data BLOB,PRIMARY KEY(sid,pos));
+        CREATE TABLE IF NOT EXISTS product_withdrawn(sid TEXT,pos INTEGER,digest TEXT,jpeg BLOB,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_events(sid TEXT,pos INTEGER,digest TEXT,policy TEXT,action TEXT,photo TEXT,stamp TEXT,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_decisions(sid TEXT,pos INTEGER,record TEXT,PRIMARY KEY(sid,pos));
         CREATE TABLE IF NOT EXISTS product_images(id TEXT PRIMARY KEY,email TEXT,jpeg BLOB);
@@ -64,7 +65,9 @@ def usage(db, state):
         "SELECT COALESCE(SUM(length(jpeg)),0) FROM product_images WHERE email=?", (email,)
     ).fetchone()[0]
     parts = dict(
-        captureBytes=total("product_frames", "jpeg") + total("product_originals", "data"),
+        captureBytes=total("product_frames", "jpeg")
+        + total("product_withdrawn", "jpeg")
+        + total("product_originals", "data"),
         imageBytes=images,
         modelBytes=sum(
             (m["assets"].get("glbBytes") or 0) + (m["assets"].get("usdzBytes") or 0)

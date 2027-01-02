@@ -23,9 +23,15 @@ def optional(path):
 
 
 def accepted(db, sid):
+    """Image ids of the photos that are part of the capture, in order."""
     rows = db.execute("SELECT photo FROM product_events WHERE sid=? ORDER BY pos", (sid,))
+    gone = {
+        str(row[0]) for row in db.execute("SELECT pos FROM product_withdrawn WHERE sid=?", (sid,))
+    }
     photos = [json.loads(row[0]) for row in rows]
-    return [p["id"] for p in photos if p["disposition"] == "accepted"]
+    return [
+        p["id"] for p in photos if p["disposition"] == "accepted" and p["viewpointId"] not in gone
+    ]
 
 
 def measure(db, folder, engine, job):

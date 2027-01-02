@@ -142,6 +142,33 @@ def resume(db, s, session):
     return session_view(session)
 
 
+def withdraw(db, session, pos):
+    """Take an accepted photo out of the capture. The photo and its log entries stay stored."""
+    sid = session["id"]
+    check(session["status"] in ("active", "paused"), 409, "capture_not_active")
+    row = db.execute(
+        "SELECT digest FROM product_frames WHERE sid=? AND pos=?", (sid, pos)
+    ).fetchone()
+    check(row, 404)
+    # An earlier build used the photos that were there then. They stay, so its evidence holds.
+    used = (session.get("corrections") or [{}])[-1].get("acceptedCount", 0)
+    before = db.execute(
+        "SELECT COUNT(*) FROM product_frames WHERE sid=? AND pos<?", (sid, pos)
+    ).fetchone()[0]
+    check(before >= used, 409, "photo_in_build")
+    db.execute(
+        "INSERT INTO product_withdrawn SELECT sid,pos,digest,jpeg FROM product_frames "
+        "WHERE sid=? AND pos=?",
+        (sid, pos),
+    )
+    db.execute("DELETE FROM product_frames WHERE sid=? AND pos=?", (sid, pos))
+    session["stateRevision"] = session.get("stateRevision", session["acceptedCount"]) + 1
+    session.update(acceptedCount=session["acceptedCount"] - 1, updatedAt=now())
+    log.append(db, sid, log.WITHDRAWN, position=pos, sha256=row[0])
+    execution.settle(db, session)
+    return session_view(session)
+
+
 def normalize(body):
     """An oriented JPEG without metadata, at most 1600 px wide or high."""
     check(isinstance(body.get("image"), bytes))
@@ -204,7 +231,9 @@ def screen(db, session, body, provider=None):
         view["quality"]["imageId"] = iid
     if view["food"]:
         view["food"].update(imageId=iid, foodId=session["dishId"])
-    index = session["acceptedCount"] + session["rejectedCount"] + 1
+    # Withdrawn photos keep their numbers, so these do not follow from the counts.
+    index = 1 + last_position(db, "product_events", sid, 0)
+    pos = 1 + max(last_position(db, f"product_{t}", sid, -1) for t in ("frames", "withdrawn"))
     event = CaptureEvent(
         sid, iid, index, datetime.now(UTC), ArtifactRef(iid, digest), ImageGrid(*size)
     )
@@ -217,8 +246,8 @@ def screen(db, session, body, provider=None):
     last = accepted and len(rows) + 1 == session["plannedCount"]
     result, record = run(DecisionInput(assessment, None, None, ()), Screening(code, last), provider)
     if accepted:
-        db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", (sid, len(rows), digest, jpeg))
-        keep_original(db, sid, len(rows), body, measured)
+        db.execute("INSERT INTO product_frames VALUES(?,?,?,?)", (sid, pos, digest, jpeg))
+        keep_original(db, sid, pos, body, measured)
         session["stateRevision"] = session.get("stateRevision", session["acceptedCount"]) + 1
         session["acceptedCount"] += 1
     else:
@@ -226,7 +255,7 @@ def screen(db, session, body, provider=None):
     session["updatedAt"] = now()
     photo = dict(
         id=iid,
-        viewpointId=str(len(rows)),
+        viewpointId=str(pos),
         disposition=assessment.disposition.value,
         code=code,
         quality=measured,
@@ -267,6 +296,11 @@ def screen(db, session, body, provider=None):
         # The photo plan of the engine is full. This says nothing about the coverage.
         move(db, session, "incomplete", log.LIMIT, detail="photo_plan_full")
     return session_view(session)
+
+
+def last_position(db, table, sid, none):
+    found = db.execute(f"SELECT MAX(pos) FROM {table} WHERE sid=?", (sid,)).fetchone()[0]
+    return none if found is None else found
 
 
 def keep_original(db, sid, pos, body, measured):
@@ -384,7 +418,7 @@ def frames(db, session, rest):
         ]
     check(len(rest) == 2 and rest[0] == "frames" and rest[1].isascii() and rest[1].isdigit(), 404)
     row = db.execute(
-        "SELECT jpeg FROM product_frames WHERE sid=? AND pos=?", (sid, int(rest[1][:3]))
+        "SELECT jpeg FROM product_frames WHERE sid=? AND pos=?", (sid, int(rest[1][:4]))
     ).fetchone()
     check(row, 404)
     return Response(
@@ -525,6 +559,13 @@ def process(db, req, s, method, path, b, root):
             filename=f"capture-{key[:12]}.zip",
             background=BackgroundTask(os.unlink, file),
         )
+    if (
+        method == "POST"
+        and len(parts) == 5
+        and (parts[0], parts[2], parts[4]) == ("capture-sessions", "frames", "withdraw")
+    ):
+        check(re.fullmatch("[0-9]{1,4}", parts[3]), 404)
+        return withdraw(db, find(s["sessions"], key), int(parts[3]))
     if method == "GET" and len(parts) in (3, 4) and parts[0] == "capture-sessions":
         return frames(db, find(s["sessions"], key), parts[2:])
     if method == "PATCH" and path == f"capture-sessions/{key}":
@@ -677,9 +718,10 @@ def snapshot(database, token, sid, previous, command):
         return (s, session) if session and session["status"] != "cancelled" else (None, None)
 
     def state(db, session):
-        count = session["acceptedCount"] + session["rejectedCount"]
+        count = last_position(db, "product_events", sid, 0)
+        revision = execution.captures(db, session)[0]
         mark = execution.mark(db, database, sid)
-        return count, session["status"], advice_time(file), mark
+        return count, session["status"], advice_time(file), mark, revision
 
     file = advice_file(database, sid)
 
@@ -764,7 +806,7 @@ def snapshot(database, token, sid, previous, command):
 def parsed(text):
     """The place in the events that an earlier answer named, or ValueError."""
     found = json.loads(text)
-    if not isinstance(found, list) or len(found) != 4 or type(found[0]) is not int:
+    if not isinstance(found, list) or len(found) != 5 or type(found[0]) is not int:
         raise ValueError("Unknown mark")
     return tuple(found)
 

@@ -17,6 +17,10 @@ IDENT = re.compile("[0-9a-f]{32}")
 # A request and the build worker may clean up at the same moment.
 CLEANING = Lock()
 IDLE_HOURS = 24
+# What is stored for one capture besides its entry in the account.
+TABLES = (
+    "frames", "withdrawn", "originals", "sequence", "events", "decisions", "log", "execution",
+)  # fmt: skip
 
 
 def remove(db, s, key, whole_dish):
@@ -37,7 +41,7 @@ def remove(db, s, key, whole_dish):
     for ident in ids | {j["id"] for j in jobs}:
         db.execute("INSERT OR IGNORE INTO product_cleanup VALUES('run',?)", (ident,))
     for sid in ids:  # the log allows this only for a capture that is on the cleanup list
-        for table in ("frames", "originals", "sequence", "events", "decisions", "log", "execution"):
+        for table in TABLES:
             db.execute(f"DELETE FROM product_{table} WHERE sid=?", (sid,))
     for model in models:
         drop_model(db, s, model)

@@ -140,6 +140,45 @@ class FieldTests(Case):
         self.assertEqual(len(after["sourceCaptureIds"]), 4)
         self.assertEqual([b["photoCount"] for b in self.log("RECONSTRUCTION")], [4, 5])
 
+    def test_a_photo_can_be_taken_back_until_a_build_used_it(self):
+        from backend.product_export import replay
+
+        for step in range(5):
+            self.send(step).raise_for_status()
+        mark = self.a.get(self.url + "/guidance").json()
+        back = lambda pos: self.a.post(f"{self.url}/frames/{pos}/withdraw", json={})  # noqa: E731
+        after = back(2).raise_for_status().json()
+        self.assertEqual((after["acceptedCount"], after["stateRevision"]), (4, 6))
+        seen = self.a.get(self.url + "/guidance", params=dict(after=mark["mark"])).json()["event"]
+        self.assertNotEqual(seen["capturesSha256"], mark["event"]["capturesSha256"])
+        self.assertIsNone(seen["photo"])
+        self.assertEqual(back(2).status_code, 404)
+        back(4).raise_for_status()
+        self.send(6).raise_for_status()
+        self.send(7).raise_for_status()
+        places = [p["position"] for p in self.a.get(self.url + "/frames").json()]
+        self.assertEqual(places, [0, 1, 3, 5, 6])
+        b, _ = self.restaurant("b")
+        self.assertEqual(b.post(f"{self.url}/frames/0/withdraw", json={}).status_code, 404)
+        self.a.patch(self.url, json=dict(status="incomplete")).raise_for_status()
+        job = self.make()
+        self.assertEqual(job["status"], "succeeded", job["error"])
+        evidence = self.a.get(f"{API}/jobs/{job['id']}/evidence").json()
+        ids = [p["id"] for p in self.a.get(self.url + "/frames").json()]
+        self.assertEqual(evidence["sourceCaptureIds"], ids)
+        self.a.post(self.url + "/continue", json={}).raise_for_status()
+        self.assertEqual(back(6).json()["error"]["reason"], "photo_in_build")
+        self.send(8).raise_for_status()
+        back(7).raise_for_status()
+        file = self.root / "a.zip"
+        file.write_bytes(self.a.get(self.url + "/export").raise_for_status().content)
+        found = replay(file)
+        self.assertTrue(found["same"], found)
+        self.assertEqual(found["photos"], 5)
+        self.assertEqual(self.a.delete(self.url).status_code, 204)
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM product_withdrawn").fetchone()[0], 0)
+
     def test_guidance_comes_over_plain_http_too(self):
         url = self.url + "/guidance"
         first = self.a.get(url).raise_for_status().json()

@@ -57,6 +57,8 @@ def build(db, folder, level, state, sid, job, images, trial, check, measured):
         json.loads(row[0])
         for row in db.execute("SELECT photo FROM product_events WHERE sid=? ORDER BY pos", (sid,))
     ]
+    from backend.product_evidence import accepted
+
     engine = folder / level
     masks = sorted((engine / "masks").glob("*.png"))
     trace = engine / "output" / "trace.npz"
@@ -76,7 +78,7 @@ def build(db, folder, level, state, sid, job, images, trial, check, measured):
         engineOptions=trial.get("options"),
         images=images,
         views=views,
-        acceptedViews=[v["id"] for v in views if v["disposition"] == "accepted"],
+        acceptedViews=accepted(db, sid),
         rejectedViews=[dict(id=v["id"], code=v["code"]) for v in views if v["code"]],
         decisions=decisions,
         masks=[dict(name=p.name, sha256=sha256(p.read_bytes()).hexdigest()) for p in masks],

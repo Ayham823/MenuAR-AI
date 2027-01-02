@@ -16,12 +16,13 @@ from backend import product_log
 
 FORMAT = "menuar.capture-export.v1"
 EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
-MOST_BYTES = 256 * 1024**2
+MOST_BYTES = 1024**3
 
 
 # What each part is, so that a later reader never takes one kind of position for another.
 CONTENTS = {
     "photos/": "Accepted photos in order, turned upright and without metadata",
+    "withdrawn/": "Accepted photos that the person took back. No later build uses them",
     "originals/": "The same photos as the phone sent them, where they were kept",
     "events.json": "Every photo with its measured quality, refused ones too",
     "decisions.json": "The product's own screening of each photo, no research decision",
@@ -69,6 +70,10 @@ def write(db, session, root, state=None):
             "SELECT pos,jpeg FROM product_frames WHERE sid=? ORDER BY pos", (sid,)
         ):
             add(f"photos/{pos:03d}.jpg", jpeg)
+        for pos, jpeg in db.execute(
+            "SELECT pos,jpeg FROM product_withdrawn WHERE sid=? ORDER BY pos", (sid,)
+        ):
+            add(f"withdrawn/{pos:03d}.jpg", jpeg)
         for pos, media, data in db.execute(
             "SELECT pos,media,data FROM product_originals WHERE sid=? ORDER BY pos", (sid,)
         ):
@@ -121,14 +126,29 @@ def replay(path):
     sid = manifest["sessionId"]
     session, log = json.loads(data["session.json"]), json.loads(data["log.json"])
     photos = [data[name] for name in sorted(data) if name.startswith("photos/")]
-    logged = [json.loads(item["body"]) for item in log if item["kind"] == product_log.MEASUREMENT]
-    accepted = [item["sha256"] for item in logged if item["code"] is None]
     walk = bool(PRODUCT.get(session["scenario"], {}).get("walk"))
-    repeats = [
-        place
-        for place in range(1, len(photos))
-        if quality.compare(photos[place - 1], photos[place], walk)[2]
-    ]
+    known = {
+        sha256(data[name]).hexdigest(): data[name]
+        for name in data
+        if name.startswith(("photos/", "withdrawn/"))
+    }
+    accepted, repeats = [], []
+    for item in log:
+        body = json.loads(item["body"])
+        if item["kind"] == product_log.WITHDRAWN:
+            accepted.remove(body["sha256"])
+        elif item["kind"] == product_log.MEASUREMENT and body["code"] is None:
+            # Each photo was judged against the one that was the last at that moment.
+            pair = [known.get(digest) for digest in (*accepted[-1:], body["sha256"])]
+            if len(pair) == 2 and all(pair) and quality.compare(*pair, walk)[2]:
+                repeats.append(len(accepted))
+            accepted.append(body["sha256"])
+    if not log:
+        repeats = [
+            place
+            for place in range(1, len(photos))
+            if quality.compare(photos[place - 1], photos[place], walk)[2]
+        ]
     result = dict(
         sessionId=sid,
         photos=len(photos),
