@@ -208,6 +208,20 @@ class FreshnessTest(unittest.TestCase):
         self.assertEqual(run.state, "PROVIDER_UNAVAILABLE")
 
 
+class BoundaryTest(unittest.TestCase):
+    def test_only_the_bridge_loads_research_code(self):
+        """Product code reaches the research release through the bridge process and nowhere else."""
+        import re
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        loads = re.compile(r"^\s*(?:from|import)\s+(?:fa_monbv|research)\b", re.MULTILINE)
+        files = [*(root / "integration").rglob("*.py"), *(root / "backend").glob("product_*.py")]
+        files += (root / "ai").glob("*.py")
+        found = {f.name for f in files if loads.search(f.read_text(encoding="utf-8"))}
+        self.assertEqual(found, {"bridge.py"})
+
+
 @unittest.skipUnless(HAS_WEB, "product environment")
 class PinnedReleaseTest(unittest.TestCase):
     """Against the real published planner, without the network."""
